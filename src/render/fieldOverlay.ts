@@ -1,14 +1,14 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import type { BallBody } from '../core/ballBody';
-import { listBoomFlashes } from '../core/boomFlashes';
-import { listEqualizeFlashes } from '../core/chainEqualize';
+import { listBoomFlashes, type BoomFlash } from '../core/boomFlashes';
+import { listEqualizeFlashes, type EqualizeFlash } from '../core/chainEqualize';
 import { POTION_RADIUS } from '../core/constants';
 import { listMagnetWells, type MagnetWell } from '../core/magnetWells';
-import { listMirrorWalls } from '../core/mirrorWalls';
+import { listMirrorWalls, type MirrorWall } from '../core/mirrorWalls';
 import { POTION_KIND_COLOR, type PotionPickup } from '../core/potionField';
 import type { RiftSnapshot } from '../core/riftHazard';
-import { listStakes } from '../core/ropeStakes';
-import { listTrapZones } from '../core/trapZones';
+import { listStakes, type RopeStake } from '../core/ropeStakes';
+import { listTrapZones, type TrapZone } from '../core/trapZones';
 import { RING_FIELD } from '../heroes/ringKit';
 import { MIRROR_WALL } from '../heroes/mirrorKit';
 import { WELL_STAKE } from '../heroes/wellKit';
@@ -25,82 +25,160 @@ export type FieldOverlay = {
 
 const AURA = 0x5eead4;
 const TRAP = 0xa78bfa;
-const STAKE = 0xf59e0b;
 const BOOM = 0xfb7185;
 const EQUALIZE = 0x86efac;
 const GLASS = 0xa5d8ff;
 
 const GOLD = 0xd4a017;
+const BRONZE_DARK = 0x422a12;
+const BRONZE_MID = 0xb58438;
+const BRONZE_HI = 0xf2d184;
 const WELL_MAG = 0x4f7cff;
 const WELL_COUNT_SCALE = 0.03;
 
+/** 炼金圆肚药剂瓶：木塞、黄铜瓶颈箍、半月液面与玻璃弧形反光 */
 function paintPotion(g: Graphics, potion: PotionPickup): void {
   const color = POTION_KIND_COLOR[potion.kind];
   const r = POTION_RADIUS;
-  g.circle(potion.x, potion.y + r * 0.12, r * 0.92);
-  g.fill({ color: 0x1a140c, alpha: 0.35 });
+
+  // 落地椭圆软阴影
+  g.ellipse(potion.x + r * 0.08, potion.y + r * 0.18, r * 0.96, r * 0.72);
+  g.fill({ color: 0x160f08, alpha: 0.42 });
+
+  // 玻璃瓶体外壁与药液主体
   g.circle(potion.x, potion.y, r);
-  g.fill({ color, alpha: 0.92 });
-  g.stroke({ color: 0x2f241a, width: 0.06, alpha: 0.9 });
-  g.circle(potion.x - r * 0.28, potion.y - r * 0.28, r * 0.28);
-  g.fill({ color: 0xfff8e7, alpha: 0.35 });
-  g.rect(potion.x - r * 0.18, potion.y - r * 1.15, r * 0.36, r * 0.42);
-  g.fill({ color });
-  g.stroke({ color: 0x2f241a, width: 0.045, alpha: 0.9 });
-  g.rect(potion.x - r * 0.32, potion.y - r * 1.28, r * 0.64, r * 0.18);
-  g.fill({ color: 0xf3e6c8 });
-  g.stroke({ color: 0x8b5a2b, width: 0.04, alpha: 0.95 });
+  g.fill({ color: 0xe8f4f8, alpha: 0.9 });
+  g.circle(potion.x, potion.y + r * 0.06, r * 0.84);
+  g.fill({ color, alpha: 0.94 });
+  g.circle(potion.x, potion.y, r);
+  g.stroke({ color: 0x2c1d10, width: 0.065, alpha: 0.95 });
+
+  // 液面高光与左上方玻璃弧光
+  g.ellipse(potion.x, potion.y - r * 0.22, r * 0.64, r * 0.22);
+  g.fill({ color: 0xffffff, alpha: 0.28 });
+  g.circle(potion.x - r * 0.34, potion.y - r * 0.32, r * 0.22);
+  g.fill({ color: 0xfffdf5, alpha: 0.58 });
+
+  // 瓶颈与黄铜护箍
+  g.roundRect(potion.x - r * 0.22, potion.y - r * 1.18, r * 0.44, r * 0.42, 0.04);
+  g.fill({ color: 0xdbe9ee, alpha: 0.95 });
+  g.stroke({ color: 0x2c1d10, width: 0.048, alpha: 0.92 });
+  g.roundRect(potion.x - r * 0.28, potion.y - r * 0.95, r * 0.56, r * 0.16, 0.03);
+  g.fill({ color: BRONZE_MID });
+  g.stroke({ color: BRONZE_DARK, width: 0.035 });
+
+  // 软木塞
+  g.roundRect(potion.x - r * 0.26, potion.y - r * 1.38, r * 0.52, r * 0.24, 0.04);
+  g.fill({ color: 0xc9965b });
+  g.stroke({ color: 0x5c3818, width: 0.042, alpha: 0.95 });
 }
 
+/** 焦石鎏金地刺裂隙（预警刻阵 → 破土鎏金矛刺） */
 function paintRift(g: Graphics, rift: RiftSnapshot): void {
   const { x, y, radius } = rift;
   if (rift.phase === 'warn') {
     const pulse = 0.35 + 0.25 * Math.min(1, rift.remain / 2);
     g.circle(x, y, radius);
-    g.fill({ color: 0x3a2e24, alpha: 0.22 });
+    g.fill({ color: 0x2b1d12, alpha: 0.32 });
     g.circle(x, y, radius);
-    g.stroke({ color: GOLD, width: 0.12, alpha: 0.55 + pulse });
-    g.circle(x, y, radius * 0.72);
-    g.stroke({ color: GOLD, width: 0.04, alpha: 0.4 });
-    for (let i = 0; i < 6; i += 1) {
-      const ang = (i / 6) * Math.PI * 2 + 0.2;
-      const inner = radius * 0.18;
-      const outer = radius * 0.88;
+    g.stroke({ color: BRONZE_DARK, width: 0.16, alpha: 0.72 });
+    g.circle(x, y, radius);
+    g.stroke({ color: GOLD, width: 0.09, alpha: 0.6 + pulse });
+    g.circle(x, y, radius * 0.74);
+    g.stroke({ color: BRONZE_HI, width: 0.045, alpha: 0.52 });
+    for (let i = 0; i < 8; i += 1) {
+      const ang = (i / 8) * Math.PI * 2 + 0.2;
+      const inner = radius * 0.22;
+      const outer = radius * 0.9;
       g.moveTo(x + Math.cos(ang) * inner, y + Math.sin(ang) * inner);
       g.lineTo(x + Math.cos(ang) * outer, y + Math.sin(ang) * outer);
     }
-    g.stroke({ color: GOLD, width: 0.05, alpha: 0.7 });
+    g.stroke({ color: GOLD, width: 0.052, alpha: 0.75 });
     return;
   }
+
+  // 激活态：焦岩坑口 + 双面切光鎏金尖刺
   g.circle(x, y, radius);
-  g.fill({ color: GOLD, alpha: 0.16 });
+  g.fill({ color: 0x2c1b0e, alpha: 0.42 });
+  g.circle(x, y, radius * 0.76);
+  g.fill({ color: GOLD, alpha: 0.22 });
   g.circle(x, y, radius);
-  g.stroke({ color: GOLD, width: 0.1, alpha: 0.95 });
+  g.stroke({ color: BRONZE_DARK, width: 0.15, alpha: 0.92 });
+  g.circle(x, y, radius);
+  g.stroke({ color: GOLD, width: 0.085, alpha: 0.96 });
+
   const tips = 10;
   for (let i = 0; i < tips; i += 1) {
     const ang = (i / tips) * Math.PI * 2;
     const ox = Math.cos(ang);
     const oy = Math.sin(ang);
-    const base = radius * 0.22;
-    const tip = radius * 0.92;
-    const side = 0.22;
+    const base = radius * 0.24;
+    const tip = radius * 0.94;
+    const side = 0.23;
     g.moveTo(x + ox * tip, y + oy * tip);
     g.lineTo(x + ox * base - oy * side, y + oy * base + ox * side);
     g.lineTo(x + ox * base + oy * side, y + oy * base - ox * side);
     g.closePath();
-    g.fill({ color: GOLD, alpha: 0.95 });
-    g.stroke({ color: 0xa07812, width: 0.04, alpha: 0.9 });
+    g.fill({ color: GOLD, alpha: 0.96 });
+    g.stroke({ color: BRONZE_DARK, width: 0.042, join: 'round', alpha: 0.92 });
+
+    // 单侧高光棱面
+    g.moveTo(x + ox * (tip - 0.05), y + oy * (tip - 0.05));
+    g.lineTo(x + ox * base - oy * (side * 0.75), y + oy * base + ox * (side * 0.75));
+    g.lineTo(x + ox * (base * 1.15), y + oy * (base * 1.15));
+    g.closePath();
+    g.fill({ color: BRONZE_HI, alpha: 0.75 });
   }
 }
 
+/** 磁环大招「沉磁井」：古青铜司南符文刻盘 + 内旋磁石涡流 */
 function paintMagnetWell(g: Graphics, well: MagnetWell): void {
-  const pulse = 0.16 + 0.12 * Math.min(1, well.remain / Math.max(well.duration, 1e-6));
-  g.circle(well.x, well.y, well.radius);
-  g.fill({ color: WELL_MAG, alpha: pulse });
-  g.circle(well.x, well.y, well.radius);
-  g.stroke({ color: WELL_MAG, width: 0.08, alpha: 0.88 });
-  g.circle(well.x, well.y, well.radius * 0.18);
-  g.stroke({ color: 0xdbe7ff, width: 0.045, alpha: 0.7 });
+  const ratio = Math.min(1, well.remain / Math.max(well.duration, 1e-6));
+  const spin = (1 - ratio) * Math.PI * 1.6;
+  const r = well.radius;
+
+  // 沉降暗蓝磁盆底色
+  g.circle(well.x, well.y, r);
+  g.fill({ color: 0x162847, alpha: 0.28 + 0.12 * ratio });
+
+  // 外圈青铜铭文双环边框
+  g.circle(well.x, well.y, r);
+  g.stroke({ color: BRONZE_DARK, width: 0.14, alpha: 0.88 });
+  g.circle(well.x, well.y, r);
+  g.stroke({ color: BRONZE_MID, width: 0.078, alpha: 0.95 });
+
+  g.circle(well.x, well.y, r * 0.86);
+  g.stroke({ color: WELL_MAG, width: 0.055, alpha: 0.85 });
+
+  // 12 道司南罗盘刻度符文齿
+  for (let i = 0; i < 12; i += 1) {
+    const a = (i / 12) * Math.PI * 2 + spin * 0.25;
+    const r0 = i % 3 === 0 ? r * 0.78 : r * 0.84;
+    const r1 = r * 0.96;
+    g.moveTo(well.x + Math.cos(a) * r0, well.y + Math.sin(a) * r0);
+    g.lineTo(well.x + Math.cos(a) * r1, well.y + Math.sin(a) * r1);
+  }
+  g.stroke({ color: BRONZE_HI, width: 0.045, cap: 'round', alpha: 0.88 });
+
+  // 4 道向心牵引磁力旋臂
+  for (let i = 0; i < 4; i += 1) {
+    const a0 = (i / 4) * Math.PI * 2 + spin;
+    const aMid = a0 + 0.55;
+    const a1 = a0 + 1.05;
+    g.moveTo(well.x + Math.cos(a0) * (r * 0.78), well.y + Math.sin(a0) * (r * 0.78));
+    g.quadraticCurveTo(
+      well.x + Math.cos(aMid) * (r * 0.48),
+      well.y + Math.sin(aMid) * (r * 0.48),
+      well.x + Math.cos(a1) * (r * 0.24),
+      well.y + Math.sin(a1) * (r * 0.24),
+    );
+  }
+  g.stroke({ color: 0x7ac7ff, width: 0.05, cap: 'round', alpha: 0.68 });
+
+  // 中心磁石底座（衬托 3.0 倒计时数字）
+  g.circle(well.x, well.y, r * 0.23);
+  g.fill({ color: 0x13223b, alpha: 0.82 });
+  g.stroke({ color: BRONZE_MID, width: 0.05, alpha: 0.92 });
 }
 
 function makeWellCountdown(well: MagnetWell): Text {
@@ -119,6 +197,193 @@ function makeWellCountdown(well: MagnetWell): Text {
   label.position.set(well.x, well.y);
   label.eventMode = 'none';
   return label;
+}
+
+/** 磁环 1 技能「辉环」：黄铜星盘罗盘符文阵 */
+function paintRingAura(g: Graphics, ball: BallBody): void {
+  const ratio = Math.min(1, ball.fieldRemain / Math.max(RING_FIELD.duration, 1e-6));
+  const r = RING_FIELD.radius;
+  const rot = ball.fieldRemain * 0.85;
+
+  g.circle(ball.x, ball.y, r);
+  g.fill({ color: AURA, alpha: 0.09 + 0.06 * ratio });
+  g.circle(ball.x, ball.y, r);
+  g.stroke({ color: BRONZE_MID, width: 0.075, alpha: 0.58 });
+  g.circle(ball.x, ball.y, r * 0.92);
+  g.stroke({ color: AURA, width: 0.048, alpha: 0.72 });
+
+  // 8 枚星盘方位菱形刻度
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2 + rot;
+    const cx = ball.x + Math.cos(a) * (r * 0.96);
+    const cy = ball.y + Math.sin(a) * (r * 0.96);
+    g.circle(cx, cy, i % 2 === 0 ? 0.085 : 0.055);
+    g.fill({ color: i % 2 === 0 ? BRONZE_HI : AURA, alpha: 0.85 });
+  }
+}
+
+/** 磁环 4 技能「困圈」：乌铁捕兽齿环符印 */
+function paintTrapZone(g: Graphics, zone: TrapZone): void {
+  const r = zone.radius;
+  const pulse = 0.16 + 0.08 * Math.min(1, zone.remain);
+
+  g.circle(zone.x, zone.y, r);
+  g.fill({ color: 0x2c223b, alpha: pulse + 0.08 });
+  g.circle(zone.x, zone.y, r);
+  g.stroke({ color: 0x2a2533, width: 0.12, alpha: 0.88 });
+  g.circle(zone.x, zone.y, r);
+  g.stroke({ color: TRAP, width: 0.058, alpha: 0.85 });
+
+  // 8 枚朝向圆心的锻铁倒刺齿
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    const ox = Math.cos(a);
+    const oy = Math.sin(a);
+    const px = -oy;
+    const py = ox;
+    g.moveTo(zone.x + ox * (r * 0.98) + px * 0.11, zone.y + oy * (r * 0.98) + py * 0.11);
+    g.lineTo(zone.x + ox * (r * 0.74), zone.y + oy * (r * 0.74));
+    g.lineTo(zone.x + ox * (r * 0.98) - px * 0.11, zone.y + oy * (r * 0.98) - py * 0.11);
+    g.closePath();
+    g.fill({ color: 0xc4b5fd, alpha: 0.86 });
+    g.stroke({ color: 0x241c30, width: 0.032, join: 'round', alpha: 0.9 });
+  }
+}
+
+/** 井绳 3 技能「索桩」：立体打入地面的盘绳包铁系缆木桩 */
+function paintRopeStake(g: Graphics, stake: RopeStake): void {
+  const r = stake.radius;
+  const ratio = Math.min(1, stake.remain / Math.max(WELL_STAKE.duration, 1e-6));
+
+  // 斜向落地投影
+  g.ellipse(stake.x + r * 0.14, stake.y + r * 0.18, r * 1.05, r * 0.85);
+  g.fill({ color: 0x1a120a, alpha: 0.42 });
+
+  // 外圈粗麻盘绳垫圈
+  g.circle(stake.x, stake.y, r);
+  g.fill({ color: 0xc8995a, alpha: 0.95 });
+  g.stroke({ color: 0x3b2410, width: 0.065, alpha: 0.95 });
+
+  // 绳股斜绞纹理
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2;
+    g.moveTo(stake.x + Math.cos(a) * (r * 0.7), stake.y + Math.sin(a) * (r * 0.7));
+    g.lineTo(stake.x + Math.cos(a + 0.35) * (r * 0.98), stake.y + Math.sin(a + 0.35) * (r * 0.98));
+  }
+  g.stroke({ color: 0x6e4720, width: 0.042, cap: 'round', alpha: 0.85 });
+
+  // 中央硬木桩年轮顶面 + 锻铁箍与中心铁帽钉
+  g.circle(stake.x, stake.y, r * 0.68);
+  g.fill({ color: 0x825128 });
+  g.stroke({ color: 0x47505c, width: 0.072, alpha: 0.96 });
+
+  g.circle(stake.x, stake.y, r * 0.42);
+  g.stroke({ color: 0xb57f4a, width: 0.036, alpha: 0.75 + 0.2 * ratio });
+
+  g.circle(stake.x, stake.y, r * 0.2);
+  g.fill({ color: 0xd0d8e0 });
+  g.stroke({ color: 0x262c34, width: 0.032 });
+}
+
+/** 镜卫 4 技能「镜壁」：银框八角端柱 + 多切面圣晶棱镜折墙 */
+function paintMirrorWall(g: Graphics, wall: MirrorWall): void {
+  const ratio = Math.min(1, wall.remain / Math.max(MIRROR_WALL.duration, 1e-6));
+  const dx = wall.x1 - wall.x0;
+  const dy = wall.y1 - wall.y0;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  const nx = -uy;
+  const ny = ux;
+  const w = wall.halfWidth * 2;
+
+  // 落地投影
+  g.moveTo(wall.x0 + 0.08, wall.y0 + 0.12);
+  g.lineTo(wall.x1 + 0.08, wall.y1 + 0.12);
+  g.stroke({ color: 0x132030, width: w * 1.15, cap: 'round', alpha: 0.34 });
+
+  // 深蓝银外框基座
+  g.moveTo(wall.x0, wall.y0);
+  g.lineTo(wall.x1, wall.y1);
+  g.stroke({ color: 0x284566, width: w * 1.08, cap: 'round', alpha: 0.92 });
+
+  // 冰晶棱镜主体
+  g.moveTo(wall.x0, wall.y0);
+  g.lineTo(wall.x1, wall.y1);
+  g.stroke({ color: GLASS, width: w * 0.78, cap: 'round', alpha: 0.78 + 0.18 * ratio });
+
+  // 中央高光晶脊与斜切反光面
+  g.moveTo(wall.x0, wall.y0);
+  g.lineTo(wall.x1, wall.y1);
+  g.stroke({ color: 0xf4fbff, width: w * 0.26, cap: 'round', alpha: 0.92 });
+
+  const steps = Math.max(3, Math.floor(len / 0.65));
+  for (let i = 1; i < steps; i += 1) {
+    const t = i / steps;
+    const cx = wall.x0 + dx * t;
+    const cy = wall.y0 + dy * t;
+    g.moveTo(cx - ux * 0.12 - nx * (wall.halfWidth * 0.68), cy - uy * 0.12 - ny * (wall.halfWidth * 0.68));
+    g.lineTo(cx + ux * 0.12 + nx * (wall.halfWidth * 0.68), cy + uy * 0.12 + ny * (wall.halfWidth * 0.68));
+  }
+  g.stroke({ color: 0xffffff, width: 0.045, cap: 'round', alpha: 0.82 });
+
+  // 两端银框圣晶锚柱
+  for (const [px, py] of [
+    [wall.x0, wall.y0],
+    [wall.x1, wall.y1],
+  ] as const) {
+    g.circle(px, py, wall.halfWidth * 1.25);
+    g.fill({ color: 0xdbe9f6 });
+    g.stroke({ color: 0x284566, width: 0.048 });
+    g.circle(px, py, wall.halfWidth * 0.62);
+    g.fill({ color: 0xf7fcff });
+  }
+}
+
+/** 井绳 1 技能「索爆」：崩断麻绳与赤金冲击星芒 */
+function paintBoomFlash(g: Graphics, flash: BoomFlash): void {
+  const life = Math.max(flash.life, 1e-6);
+  const t = Math.min(1, flash.remain / life);
+  const r = flash.radius;
+
+  g.circle(flash.x, flash.y, r);
+  g.fill({ color: BOOM, alpha: 0.12 + 0.24 * t });
+  g.circle(flash.x, flash.y, r);
+  g.stroke({ color: 0x7a202c, width: 0.11, alpha: 0.72 * t });
+  g.circle(flash.x, flash.y, r);
+  g.stroke({ color: 0xfbbf24, width: 0.065, alpha: 0.88 * t });
+
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2 + 0.25;
+    g.moveTo(flash.x + Math.cos(a) * (r * 0.42), flash.y + Math.sin(a) * (r * 0.42));
+    g.lineTo(flash.x + Math.cos(a) * (r * 1.04), flash.y + Math.sin(a) * (r * 1.04));
+  }
+  g.stroke({ color: 0xffe4b5, width: 0.055, cap: 'round', alpha: 0.85 * t });
+}
+
+/** 链生大招「均血」：翠金咬合锁链法阵结算圈 */
+function paintEqualizeFlash(g: Graphics, flash: EqualizeFlash): void {
+  const life = Math.max(flash.life, 1e-6);
+  const t = Math.min(1, flash.remain / life);
+  const r = flash.radius;
+
+  g.circle(flash.x, flash.y, r);
+  g.fill({ color: EQUALIZE, alpha: 0.1 + 0.22 * t });
+  g.circle(flash.x, flash.y, r);
+  g.stroke({ color: 0x205735, width: 0.12, alpha: 0.78 * t });
+  g.circle(flash.x, flash.y, r);
+  g.stroke({ color: EQUALIZE, width: 0.062, alpha: 0.88 * t });
+
+  // 16 节环绕金翠锁链节
+  const links = 16;
+  for (let i = 0; i < links; i += 1) {
+    const a = (i / links) * Math.PI * 2;
+    const cx = flash.x + Math.cos(a) * r;
+    const cy = flash.y + Math.sin(a) * r;
+    g.circle(cx, cy, 0.11);
+    g.fill({ color: i % 2 === 0 ? 0xe2b94b : EQUALIZE, alpha: 0.9 * t });
+    g.stroke({ color: 0x26170d, width: 0.03, alpha: 0.8 * t });
+  }
 }
 
 /** 磁场身周圈 + 困圈落点圈 + 沉磁井场地圈与倒计时 + 均血短暂结算圈。 */
@@ -149,10 +414,7 @@ export function createFieldOverlay(): FieldOverlay {
       if (!ball.inPlay || ball.fieldRemain <= 0) {
         continue;
       }
-      const pulse = 0.14 + 0.08 * Math.min(1, ball.fieldRemain / RING_FIELD.duration);
-      gfx.circle(ball.x, ball.y, RING_FIELD.radius);
-      gfx.fill({ color: AURA, alpha: pulse });
-      gfx.stroke({ color: AURA, width: 0.06, alpha: 0.55 });
+      paintRingAura(gfx, ball);
     }
     for (const ball of balls) {
       if (!ball.inPlay) {
@@ -160,44 +422,27 @@ export function createFieldOverlay(): FieldOverlay {
       }
       if (ball.potionDamageRemain > 0) {
         gfx.circle(ball.x, ball.y, ball.radius + 0.34);
-        gfx.stroke({ color: POTION_KIND_COLOR.damage, width: 0.05, alpha: 0.78 });
+        gfx.stroke({ color: POTION_KIND_COLOR.damage, width: 0.055, alpha: 0.82 });
       }
       if (ball.potionSpeedRemain > 0) {
         gfx.circle(ball.x, ball.y, ball.radius + 0.42);
-        gfx.stroke({ color: POTION_KIND_COLOR.speed, width: 0.045, alpha: 0.72 });
+        gfx.stroke({ color: POTION_KIND_COLOR.speed, width: 0.05, alpha: 0.78 });
       }
     }
     for (const zone of listTrapZones()) {
-      const pulse = 0.16 + 0.1 * Math.min(1, zone.remain);
-      gfx.circle(zone.x, zone.y, zone.radius);
-      gfx.fill({ color: TRAP, alpha: pulse });
-      gfx.stroke({ color: TRAP, width: 0.07, alpha: 0.7 });
+      paintTrapZone(gfx, zone);
     }
     for (const stake of listStakes()) {
-      const pulse = 0.28 + 0.12 * Math.min(1, stake.remain / WELL_STAKE.duration);
-      gfx.circle(stake.x, stake.y, stake.radius);
-      gfx.fill({ color: STAKE, alpha: pulse });
-      gfx.stroke({ color: STAKE, width: 0.07, alpha: 0.85 });
+      paintRopeStake(gfx, stake);
     }
     for (const wall of listMirrorWalls()) {
-      const pulse = 0.22 + 0.16 * Math.min(1, wall.remain / MIRROR_WALL.duration);
-      gfx.moveTo(wall.x0, wall.y0);
-      gfx.lineTo(wall.x1, wall.y1);
-      gfx.stroke({ color: GLASS, width: wall.halfWidth * 2, cap: 'round', alpha: 0.45 + pulse });
+      paintMirrorWall(gfx, wall);
     }
     for (const flash of listBoomFlashes()) {
-      const life = Math.max(flash.life, 1e-6);
-      const pulse = 0.1 + 0.28 * Math.min(1, flash.remain / life);
-      gfx.circle(flash.x, flash.y, flash.radius);
-      gfx.fill({ color: BOOM, alpha: pulse });
-      gfx.stroke({ color: BOOM, width: 0.07, alpha: 0.7 });
+      paintBoomFlash(gfx, flash);
     }
     for (const flash of listEqualizeFlashes()) {
-      const life = Math.max(flash.life, 1e-6);
-      const pulse = 0.12 + 0.26 * Math.min(1, flash.remain / life);
-      gfx.circle(flash.x, flash.y, flash.radius);
-      gfx.fill({ color: EQUALIZE, alpha: pulse });
-      gfx.stroke({ color: EQUALIZE, width: 0.07, alpha: 0.72 });
+      paintEqualizeFlash(gfx, flash);
     }
   };
 

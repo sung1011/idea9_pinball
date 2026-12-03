@@ -49,6 +49,7 @@ import { verifyGm } from './core/verifyGm';
 import { verifyHelpCard } from './core/verifyHelpCard';
 import { verifyUpdatePrompt } from './core/verifyUpdatePrompt';
 import { verifyHookBrakeConvoy } from './core/verifyHookBrakeConvoy';
+import { verifyHeroSilhouette } from './core/verifyHeroSilhouette';
 import { creditUltCombat } from './core/ultEnergy';
 import { type HeroId } from './heroes/heroIds';
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
@@ -115,6 +116,7 @@ async function boot(): Promise<void> {
   verifyUlt();
   verifyAimStick();
   verifyHookRider();
+  verifyHeroSilhouette();
   verifyTechTree();
   verifyGm();
   verifyHelpCard();

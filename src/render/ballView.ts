@@ -15,6 +15,7 @@ import {
   HOOK_RIDER_RUN_JOINTS,
   type HookRiderRunArt,
 } from './hookRiderRunArt';
+import { drawHeroLanceShaft, drawHeroRiderGear, drawHeroWeaponHead } from './heroGear';
 
 export type BallViewSyncOpts = {
   charging?: boolean;
@@ -34,9 +35,6 @@ export type BallView = {
 };
 
 const SPEAR_GOLD = 0xffe08a;
-const LANCE_GOLD_MAIN = 0xd9a520;
-const LANCE_GOLD_HI = 0xfff1a8;
-const LANCE_BRONZE_DARK = 0x5c3a1a;
 const SHIELD_RIM = 0xf4f0e4;
 /**
  * 撞后微调仍开 0.3s 强拧窗；青色提示圈不再画到单位身上。
@@ -195,64 +193,148 @@ function drawPlume(g: Graphics, fx: number, fy: number, color: number): void {
   g.fill({ color: SHIELD_RIM, alpha: 0.95 });
 }
 
-/** 骑装模式连贯黄金骑枪杆：从骑手右手护手锥一路收束衔接至 1.88→2.24 鎏金矛尖底座。 */
-function drawRiderLanceShaft(g: Graphics, fx: number, fy: number, fade: number, ready: boolean): void {
-  // 右手侧法向（朝上 (0,-1) 时右手在 +X）
-  const rx = -fy;
-  const ry = fx;
-
-  // 枪尾配重球（骑手右肘后方）
-  const buttX = -fx * 0.28 + rx * 0.44;
-  const buttY = -fy * 0.28 + ry * 0.44;
-  // 右手握持喇叭护手盘（vamplate）
-  const guardBackX = fx * 0.14 + rx * 0.37;
-  const guardBackY = fy * 0.14 + ry * 0.37;
-  const guardFrontX = fx * 0.36 + rx * 0.33;
-  const guardFrontY = fy * 0.36 + ry * 0.33;
-  // 矛头套筒衔接点（贴齐 hook-spear 底座 1.82~1.90）
-  const neckX = fx * 1.9;
-  const neckY = fy * 1.9;
-
-  // 杆体轴向与横向单位向量
-  const dx = neckX - buttX;
-  const dy = neckY - buttY;
-  const len = Math.hypot(dx, dy) || 1;
-  const nx = -dy / len;
-  const ny = dx / len;
-
-  // 后段枪把
-  g.moveTo(buttX, buttY);
-  g.lineTo(guardBackX, guardBackY);
-  g.stroke({ color: LANCE_BRONZE_DARK, width: 0.13, cap: 'round', alpha: 0.95 * fade });
-  g.moveTo(buttX, buttY);
-  g.lineTo(guardBackX, guardBackY);
-  g.stroke({ color: LANCE_GOLD_MAIN, width: 0.075, cap: 'round', alpha: 0.95 * fade });
-
-  // 锥形主黄金枪杆（从护手前缘平滑收窄至矛头套筒）
-  const w0 = 0.088;
-  const w1 = 0.036;
-  g.moveTo(guardFrontX + nx * w0, guardFrontY + ny * w0);
-  g.lineTo(neckX + nx * w1, neckY + ny * w1);
-  g.lineTo(neckX - nx * w1, neckY - ny * w1);
-  g.lineTo(guardFrontX - nx * w0, guardFrontY - ny * w0);
-  g.closePath();
-  g.fill({ color: LANCE_GOLD_MAIN, alpha: fade });
-  g.stroke({ color: LANCE_BRONZE_DARK, width: 0.032, join: 'round', alpha: 0.92 * fade });
-
-  // 枪杆受光高光脊线
-  g.moveTo(guardFrontX + nx * 0.025, guardFrontY + ny * 0.025);
-  g.lineTo(neckX + nx * 0.01, neckY + ny * 0.01);
-  g.stroke({ color: LANCE_GOLD_HI, width: 0.028, cap: 'round', alpha: (ready ? 0.92 : 0.45) * fade });
-
-  // 骑士护手锥盘（vamplate）
-  const vw = 0.145;
-  g.moveTo(guardBackX + nx * vw, guardBackY + ny * vw);
-  g.lineTo(guardFrontX + nx * (vw * 0.52), guardFrontY + ny * (vw * 0.52));
-  g.lineTo(guardFrontX - nx * (vw * 0.52), guardFrontY - ny * (vw * 0.52));
-  g.lineTo(guardBackX - nx * vw, guardBackY - ny * vw);
-  g.closePath();
-  g.fill({ color: LANCE_GOLD_MAIN, alpha: fade });
-  g.stroke({ color: LANCE_BRONZE_DARK, width: 0.034, join: 'round', alpha: 0.95 * fade });
+/** 中古材质化单位身周状态环：空闲时绝不绘制（保持 body 为空），且绝不使用旧微调青色 0x7ee8ff。 */
+function drawUnitStatusFx(body: Graphics, next: BallBody): void {
+  if (next.invincibleRemain > 0) {
+    const pulse = 0.45 + 0.45 * (0.5 + 0.5 * Math.sin(next.invincibleRemain * 10));
+    const r = BALL_RADIUS + 0.14 * SKIN;
+    body.circle(0, 0, r);
+    body.stroke({ color: 0xd4af37, width: 0.085 * SKIN, alpha: pulse * 0.65 });
+    body.circle(0, 0, r);
+    body.stroke({ color: 0xffffff, width: 0.048 * SKIN, alpha: pulse });
+  }
+  if (next.activeRamRemain > 0) {
+    const r = BALL_RADIUS + 0.08 * SKIN;
+    body.circle(0, 0, r);
+    body.stroke({ color: 0x8c5a1c, width: 0.082 * SKIN, alpha: 0.85 });
+    body.circle(0, 0, r);
+    body.stroke({ color: SPEAR_GOLD, width: 0.048 * SKIN, alpha: 0.96 });
+  }
+  // fineTuneRemain 只驱动 0.3s 强拧，不再画青色提示圈。
+  if (FINE_TUNE_RING.draw && next.fineTuneRemain > 0) {
+    body.circle(0, 0, BALL_RADIUS + FINE_TUNE_RING.extraRadius * SKIN);
+    body.stroke({ color: FINE_TUNE_RING.color, width: 0.05 * SKIN, alpha: 0.9 });
+  }
+  if (next.fieldRemain > 0) {
+    const r = BALL_RADIUS + 0.2 * SKIN;
+    body.circle(0, 0, r);
+    body.stroke({ color: 0xb8893c, width: 0.072 * SKIN, alpha: 0.72 });
+    body.circle(0, 0, r);
+    body.stroke({ color: 0x5eead4, width: 0.042 * SKIN, alpha: 0.88 });
+  }
+  if (next.healRemain > 0) {
+    // 链生回春：翠金锁链珠环
+    const r = BALL_RADIUS + 0.19 * SKIN;
+    body.circle(0, 0, r);
+    body.stroke({ color: 0x285e3b, width: 0.075 * SKIN, alpha: 0.82 });
+    body.circle(0, 0, r);
+    body.stroke({ color: 0x86efac, width: 0.042 * SKIN, alpha: 0.92 });
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * Math.PI * 2;
+      body.circle(Math.cos(a) * r, Math.sin(a) * r, 0.042 * SKIN);
+      body.fill({ color: i % 2 === 0 ? 0xe2b94b : 0x86efac, alpha: 0.92 });
+    }
+  }
+  if (next.burnRemain > 0) {
+    const r = BALL_RADIUS + 0.2 * SKIN;
+    body.circle(0, 0, r);
+    body.stroke({ color: 0x7f1d1d, width: 0.072 * SKIN, alpha: 0.78 });
+    body.circle(0, 0, r);
+    body.stroke({ color: 0xfb7185, width: 0.042 * SKIN, alpha: 0.88 });
+  }
+  if (next.shieldRemain > 0 || next.leechRemain > 0) {
+    const r = BALL_RADIUS + 0.24 * SKIN;
+    body.circle(0, 0, r);
+    body.stroke({ color: 0x8a6116, width: 0.078 * SKIN, alpha: 0.82 });
+    body.circle(0, 0, r);
+    body.stroke({ color: 0xfde68a, width: 0.046 * SKIN, alpha: 0.92 });
+  }
+  if (next.armorRemain > 0) {
+    // 钉壳重甲/荆棘：乌铁八刺尖钉护环
+    const fade = next.armorBroken ? 0.42 : 0.95;
+    const r = BALL_RADIUS + 0.25 * SKIN;
+    body.circle(0, 0, r);
+    body.stroke({ color: 0x3a4048, width: 0.092 * SKIN, alpha: fade });
+    body.circle(0, 0, r);
+    body.stroke({ color: 0xf4bf6a, width: 0.046 * SKIN, alpha: fade });
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * Math.PI * 2;
+      const ox = Math.cos(a);
+      const oy = Math.sin(a);
+      const px = -oy;
+      const py = ox;
+      body.moveTo(ox * r + px * 0.048 * SKIN, oy * r + py * 0.048 * SKIN);
+      body.lineTo(ox * (r + 0.12 * SKIN), oy * (r + 0.12 * SKIN));
+      body.lineTo(ox * r - px * 0.048 * SKIN, oy * r - py * 0.048 * SKIN);
+      body.closePath();
+      body.fill({ color: 0xd8dfe8, alpha: fade });
+      body.stroke({ color: 0x262b32, width: 0.02 * SKIN, join: 'round', alpha: fade });
+    }
+  }
+  if (next.reflectRemain > 0 && next.reflectArmed) {
+    const r = BALL_RADIUS + 0.17 * SKIN;
+    body.circle(0, 0, r);
+    body.stroke({ color: 0x881337, width: 0.075 * SKIN, alpha: 0.82 });
+    body.circle(0, 0, r);
+    body.stroke({ color: 0xfb7185, width: 0.044 * SKIN, alpha: 0.92 });
+  }
+  if (next.pinRemain > 0) {
+    // 井绳捆缚/定身：粗麻绞索绳结箍
+    const r = BALL_RADIUS + 0.12 * SKIN;
+    body.circle(0, 0, r);
+    body.stroke({ color: 0x5c3a1a, width: 0.095 * SKIN, alpha: 0.92 });
+    body.circle(0, 0, r);
+    body.stroke({ color: 0xf59e0b, width: 0.052 * SKIN, alpha: 0.95 });
+    for (let i = 0; i < 6; i += 1) {
+      const a = (i / 6) * Math.PI * 2;
+      body.circle(Math.cos(a) * r, Math.sin(a) * r, 0.045 * SKIN);
+      body.fill({ color: 0xd9aa6c, alpha: 0.95 });
+      body.stroke({ color: 0x422810, width: 0.02 * SKIN, alpha: 0.9 });
+    }
+  }
+  if (next.grazeRemain > 0) {
+    // 闪弧掠风：四道苍银新月旋刃弧
+    const r = BALL_RADIUS + 0.18 * SKIN;
+    const baseA = next.grazeRemain * 4;
+    for (let i = 0; i < 4; i += 1) {
+      const a0 = baseA + (i / 4) * Math.PI * 2;
+      body.arc(0, 0, r, a0, a0 + 0.95);
+      body.stroke({ color: 0x7dd3fc, width: 0.055 * SKIN, cap: 'round', alpha: 0.9 });
+    }
+  }
+  if (next.echoMarkRemain > 0) {
+    const r = BALL_RADIUS + 0.22 * SKIN;
+    body.circle(0, 0, r);
+    body.stroke({ color: 0x581c87, width: 0.075 * SKIN, alpha: 0.8 });
+    body.circle(0, 0, r);
+    body.stroke({ color: 0xf0abfc, width: 0.045 * SKIN, alpha: 0.92 });
+  }
+  if (next.phaseRemain > 0) {
+    body.circle(0, 0, BALL_RADIUS + 0.15 * SKIN);
+    body.stroke({ color: 0xe0f2fe, width: 0.048 * SKIN, alpha: 0.68 });
+  }
+  if (next.refractRemain > 0) {
+    // 镜卫折射：八角多切面冰晶棱镜护环
+    const r = BALL_RADIUS + 0.25 * SKIN;
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * Math.PI * 2;
+      const px = Math.cos(a) * r;
+      const py = Math.sin(a) * r;
+      if (i === 0) {
+        body.moveTo(px, py);
+      } else {
+        body.lineTo(px, py);
+      }
+    }
+    body.closePath();
+    body.stroke({ color: 0x2c4c70, width: 0.088 * SKIN, join: 'round', alpha: 0.88 });
+    body.stroke({ color: 0xa5d8ff, width: 0.048 * SKIN, join: 'round', alpha: 0.95 });
+    for (let i = 0; i < 8; i += 2) {
+      const a = (i / 8) * Math.PI * 2;
+      body.circle(Math.cos(a) * r, Math.sin(a) * r, 0.036 * SKIN);
+      body.fill({ color: 0xf5fbff, alpha: 0.95 });
+    }
+  }
 }
 
 /** 矛尖（缺图回退）：指示 targetDir（点地 / 鼠标 / bot 目标）。 */
@@ -534,8 +616,12 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
   mark.eventMode = 'none';
   const fx = new Graphics();
   const body = new Graphics();
+  const riderGear = new Graphics();
+  riderGear.eventMode = 'none';
   const lanceShaft = new Graphics();
   lanceShaft.eventMode = 'none';
+  const weaponHead = new Graphics();
+  weaponHead.eventMode = 'none';
   const slotLabel = makeSlotLabel(ball.teamSlot);
   const hpBar = new Graphics();
   const spear = new Graphics();
@@ -550,11 +636,11 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
   if (runRig) {
     root.addChild(runRig.root);
   }
-  root.addChild(body, lanceShaft);
+  root.addChild(body, riderGear, lanceShaft);
   if (rider) {
     root.addChild(rider.spear);
   }
-  root.addChild(hpBar, slotLabel, spear);
+  root.addChild(weaponHead, hpBar, slotLabel, spear);
   const trail: Array<{ x: number; y: number }> = [];
   let marked = !!init.selfMark;
   let showRun = init.showRun !== false && !!runRig;
@@ -576,8 +662,12 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
     if (!next.inPlay) {
       trail.length = 0;
       fx.clear();
+      riderGear.clear();
+      riderGear.visible = false;
       lanceShaft.clear();
       lanceShaft.visible = false;
+      weaponHead.clear();
+      weaponHead.visible = false;
       mark.clear();
       mark.visible = false;
       slotLabel.visible = false;
@@ -621,7 +711,9 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
 
     const dir = next.hasAim ? unit(next.aimX, next.aimY) : unit(next.facingX, next.facingY);
     body.clear();
+    riderGear.clear();
     lanceShaft.clear();
+    weaponHead.clear();
     if (hideChrome) {
       slotLabel.visible = false;
     } else {
@@ -642,8 +734,8 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
       rider.horse.rotation = rot;
       rider.spear.rotation = rot;
       rider.spear.position.set(dir.x * SPEAR_TIP_DIST, dir.y * SPEAR_TIP_DIST);
-      lanceShaft.visible = true;
-      drawRiderLanceShaft(lanceShaft, dir.x, dir.y, fade, next.spearCdRemain <= 1e-4);
+
+      let pose = hookRiderRunIdentity();
       if (runRig && runArt) {
         const red = next.team === 'red';
         const runBody = red ? runArt.bodyRed : runArt.body;
@@ -657,7 +749,7 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
         runRig.root.visible = useRun;
         runRig.root.rotation = rot;
         runRig.root.alpha = fade;
-        const pose =
+        pose =
           useRun && (opts.runDt ?? 0) >= 0
             ? stepHookRiderGait(runState, {
                 vx: next.vx,
@@ -673,69 +765,30 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
           applyRunPose(runRig, hookRiderRunIdentity());
         }
       }
+
+      riderGear.visible = true;
+      riderGear.rotation = rot + (useRun ? pose.riderRot : 0);
+      riderGear.position.set(
+        useRun ? -Math.sin(rot) * pose.riderY : 0,
+        useRun ? Math.cos(rot) * pose.riderY : 0,
+      );
+      drawHeroRiderGear(riderGear, next, fade);
+
+      lanceShaft.visible = true;
+      lanceShaft.rotation = rot;
+      drawHeroLanceShaft(lanceShaft, next, fade, next.spearCdRemain <= 1e-4);
+
+      weaponHead.visible = true;
+      weaponHead.rotation = rot;
+      drawHeroWeaponHead(weaponHead, next, fade);
     } else {
+      riderGear.visible = false;
       lanceShaft.visible = false;
+      weaponHead.visible = false;
       drawKnightShield(body, next);
       drawPlume(body, dir.x, dir.y, next.color);
     }
-    if (next.invincibleRemain > 0) {
-      const pulse = 0.45 + 0.45 * (0.5 + 0.5 * Math.sin(next.invincibleRemain * 10));
-      body.circle(0, 0, BALL_RADIUS + 0.14 * SKIN);
-      body.stroke({ color: 0xffffff, width: 0.065 * SKIN, alpha: pulse });
-    }
-    if (next.activeRamRemain > 0) {
-      body.circle(0, 0, BALL_RADIUS + 0.08 * SKIN);
-      body.stroke({ color: SPEAR_GOLD, width: 0.055 * SKIN, alpha: 0.95 });
-    }
-    // fineTuneRemain 只驱动 0.3s 强拧，不再画青色提示圈。
-    if (FINE_TUNE_RING.draw && next.fineTuneRemain > 0) {
-      body.circle(0, 0, BALL_RADIUS + FINE_TUNE_RING.extraRadius * SKIN);
-      body.stroke({ color: FINE_TUNE_RING.color, width: 0.05 * SKIN, alpha: 0.9 });
-    }
-    if (next.fieldRemain > 0) {
-      body.circle(0, 0, BALL_RADIUS + 0.2 * SKIN);
-      body.stroke({ color: 0x5eead4, width: 0.05 * SKIN, alpha: 0.85 });
-    }
-    if (next.healRemain > 0) {
-      body.circle(0, 0, BALL_RADIUS + 0.19 * SKIN);
-      body.stroke({ color: 0x86efac, width: 0.05 * SKIN, alpha: 0.88 });
-    }
-    if (next.burnRemain > 0) {
-      body.circle(0, 0, BALL_RADIUS + 0.2 * SKIN);
-      body.stroke({ color: 0xfb7185, width: 0.048 * SKIN, alpha: 0.85 });
-    }
-    if (next.shieldRemain > 0 || next.leechRemain > 0) {
-      body.circle(0, 0, BALL_RADIUS + 0.24 * SKIN);
-      body.stroke({ color: 0xfde68a, width: 0.055 * SKIN, alpha: 0.9 });
-    }
-    if (next.armorRemain > 0) {
-      body.circle(0, 0, BALL_RADIUS + 0.26 * SKIN);
-      body.stroke({ color: 0xf4bf6a, width: 0.068 * SKIN, alpha: next.armorBroken ? 0.42 : 0.94 });
-    }
-    if (next.reflectRemain > 0 && next.reflectArmed) {
-      body.circle(0, 0, BALL_RADIUS + 0.17 * SKIN);
-      body.stroke({ color: 0xfb7185, width: 0.052 * SKIN, alpha: 0.9 });
-    }
-    if (next.pinRemain > 0) {
-      body.circle(0, 0, BALL_RADIUS + 0.12 * SKIN);
-      body.stroke({ color: 0xf59e0b, width: 0.07 * SKIN, alpha: 0.95 });
-    }
-    if (next.grazeRemain > 0) {
-      body.circle(0, 0, BALL_RADIUS + 0.18 * SKIN);
-      body.stroke({ color: 0x7dd3fc, width: 0.048 * SKIN, alpha: 0.88 });
-    }
-    if (next.echoMarkRemain > 0) {
-      body.circle(0, 0, BALL_RADIUS + 0.22 * SKIN);
-      body.stroke({ color: 0xf0abfc, width: 0.055 * SKIN, alpha: 0.9 });
-    }
-    if (next.phaseRemain > 0) {
-      body.circle(0, 0, BALL_RADIUS + 0.15 * SKIN);
-      body.stroke({ color: 0xe0f2fe, width: 0.048 * SKIN, alpha: 0.68 });
-    }
-    if (next.refractRemain > 0) {
-      body.circle(0, 0, BALL_RADIUS + 0.26 * SKIN);
-      body.stroke({ color: 0xa5d8ff, width: 0.058 * SKIN, alpha: 0.9 });
-    }
+    drawUnitStatusFx(body, next);
 
     hpBar.clear();
     hpBar.visible = !hideChrome;
