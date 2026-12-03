@@ -27,8 +27,8 @@ export const HOOK_RIDER_BODY_FILE = 'hook-body.webp';
 export const HOOK_RIDER_BODY_RED_FILE = 'hook-body-red.webp';
 export const HOOK_RIDER_SPEAR_FILE = 'hook-spear.webp';
 export const HOOK_RIDER_BODY_BYTES = 24810;
-export const HOOK_RIDER_BODY_RED_BYTES = 25256;
-export const HOOK_RIDER_SPEAR_BYTES = 3828;
+export const HOOK_RIDER_BODY_RED_BYTES = 24948;
+export const HOOK_RIDER_SPEAR_BYTES = 4182;
 export const HOOK_RIDER_BYTES = HOOK_RIDER_BODY_BYTES + HOOK_RIDER_SPEAR_BYTES;
 export const HOOK_RIDER_TEAM_BYTES = HOOK_RIDER_BYTES + HOOK_RIDER_BODY_RED_BYTES;
 

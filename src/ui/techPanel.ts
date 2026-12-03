@@ -1,4 +1,5 @@
 import { HERO_IDS, heroZh, type HeroId } from '../heroes/heroIds';
+import { skillIconUrl } from '../heroes/skillIcons';
 import { heroTechSlots, isBuyableTechId, type HeroTechSlot } from '../core/heroTechSlots';
 import { heroUnlockCost } from '../core/techIds';
 import type { MatchPhase } from '../core/matchSession';
@@ -140,15 +141,36 @@ export function createTechPanel(host: HTMLElement, opts: TechPanelOpts): TechPan
     const heroList = el('div', 'techList');
     for (const id of HERO_IDS) {
       const unlocked = id === 'hook' || state.unlockedHeroes.includes(id);
-      const btn = el('button', 'techItem');
+      const btn = el('button', 'techItem techHeroCard');
       btn.type = 'button';
       btn.setAttribute('data-touch-control', '');
       btn.dataset.techHero = id;
       if (focusHero === id) {
         btn.classList.add('isOn');
       }
+      if (!unlocked) {
+        btn.classList.add('isLocked');
+      }
+      const lead = el('span', 'techItemLead');
+      const crest = document.createElement('img');
+      crest.className = 'techHeroCrest';
+      crest.alt = '';
+      crest.draggable = false;
+      crest.decoding = 'async';
+      crest.setAttribute('aria-hidden', 'true');
+      crest.style.pointerEvents = 'none';
+      const crestUrl = skillIconUrl(id, 1);
+      if (crestUrl) {
+        crest.onerror = () => {
+          crest.hidden = true;
+        };
+        crest.src = crestUrl;
+      } else {
+        crest.hidden = true;
+      }
+      lead.append(crest, el('span', 'techItemName', heroZh(id)));
       const price = id === 'hook' ? '免费' : unlocked ? '已解锁' : `${heroUnlockCost(state.unlockedHeroes)}点`;
-      btn.append(el('span', 'techItemName', heroZh(id)), el('span', 'techItemMeta', price));
+      btn.append(lead, el('span', 'techItemMeta', price));
       btn.addEventListener('click', (ev) => {
         ev.preventDefault();
         selected = { kind: 'hero', id };

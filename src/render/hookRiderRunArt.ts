@@ -16,17 +16,17 @@ export const HOOK_RIDER_RUN_FILES = {
 
 export const HOOK_RIDER_RUN_LAYER_COUNT = 7;
 
-export const HOOK_RIDER_RUN_BODY_BYTES = 15384;
-export const HOOK_RIDER_RUN_BODY_RED_BYTES = 15564;
-export const HOOK_RIDER_RUN_RIDER_BYTES = 8424;
-export const HOOK_RIDER_RUN_RIDER_RED_BYTES = 8398;
+export const HOOK_RIDER_RUN_BODY_BYTES = 14392;
+export const HOOK_RIDER_RUN_BODY_RED_BYTES = 14522;
+export const HOOK_RIDER_RUN_RIDER_BYTES = 9374;
+export const HOOK_RIDER_RUN_RIDER_RED_BYTES = 10400;
 export const HOOK_RIDER_RUN_TAIL_BYTES = 1814;
 export const HOOK_RIDER_RUN_FL_BYTES = 1016;
 export const HOOK_RIDER_RUN_FR_BYTES = 1258;
 export const HOOK_RIDER_RUN_HL_BYTES = 1020;
 export const HOOK_RIDER_RUN_HR_BYTES = 1238;
 /** 9 张分层 WebP 合计；不含原静态整图。 */
-export const HOOK_RIDER_RUN_BYTES = 54116;
+export const HOOK_RIDER_RUN_BYTES = 55034;
 
 /** 贴图像素关节；前蹄为后蹄补绘后的收腿位置。 */
 export const HOOK_RIDER_RUN_JOINTS = {

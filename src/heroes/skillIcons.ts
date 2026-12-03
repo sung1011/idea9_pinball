@@ -59,19 +59,19 @@ export const SKILL_ICON_LABELS: Record<HeroId, readonly [string, string, string,
 };
 
 export const SKILL_ICON_COUNT = 28;
-export const SKILL_ICON_BYTES = 2583594;
+export const SKILL_ICON_BYTES = 892728;
 
-/** 钩刺第五键无畏冲锋：与预览 readyToIntegrate 同一张 512 WebP，不改能量环。 */
+/** 钩刺第五键无畏冲锋：512 WebP 轻卡通徽章全幅插画，不改能量环。 */
 export const HOOK_ULT_ICON_FILE = 'skill-hook-5-ult.webp';
-export const HOOK_ULT_ICON_BYTES = 102152;
+export const HOOK_ULT_ICON_BYTES = 30574;
 
-/** 磁环第五键沉磁井：与预览 readyToIntegrate 同一张 512 WebP，不改能量环。 */
+/** 磁环第五键沉磁井：512 WebP 轻卡通徽章全幅插画，不改能量环。 */
 export const RING_ULT_ICON_FILE = 'skill-ring-5-ult.webp';
-export const RING_ULT_ICON_BYTES = 87150;
+export const RING_ULT_ICON_BYTES = 39678;
 
-/** 链生第五键均血：与附件 webp-512 同一张 512 WebP，不改能量环。 */
+/** 链生第五键均血：512 WebP 轻卡通徽章全幅插画，不改能量环。 */
 export const CHAIN_ULT_ICON_FILE = 'skill-chain-5-ult.webp';
-export const CHAIN_ULT_ICON_BYTES = 97352;
+export const CHAIN_ULT_ICON_BYTES = 39614;
 
 export function skillIconFile(hero: HeroId, slot: SkillSlot): string {
   if (slot === 5) {

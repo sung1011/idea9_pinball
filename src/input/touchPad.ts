@@ -270,6 +270,7 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
         }
         ultIcon.hidden = true;
         ultIcon.classList.add('isMiss');
+        ultBtn.classList.remove('hasIcon');
       }
       ultNameEl.textContent = ultShort(hero);
       ultBtn.setAttribute('aria-label', ultName(hero));

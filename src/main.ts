@@ -133,7 +133,7 @@ async function boot(): Promise<void> {
   const app = new Application();
   await app.init({
     resizeTo: host,
-    background: 0x071018,
+    background: 0x1d130c,
     antialias: true,
     autoDensity: true,
     resolution: Math.min(window.devicePixelRatio || 1, 2),

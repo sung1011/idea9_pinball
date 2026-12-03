@@ -34,6 +34,9 @@ export type BallView = {
 };
 
 const SPEAR_GOLD = 0xffe08a;
+const LANCE_GOLD_MAIN = 0xd9a520;
+const LANCE_GOLD_HI = 0xfff1a8;
+const LANCE_BRONZE_DARK = 0x5c3a1a;
 const SHIELD_RIM = 0xf4f0e4;
 /**
  * 撞后微调仍开 0.3s 强拧窗；青色提示圈不再画到单位身上。
@@ -55,6 +58,12 @@ export const HP_BAR_LAYOUT = {
   width: HP_BAR_WIDTH,
   height: HP_BAR_HEIGHT,
 } as const;
+
+/** 血条左侧阵营微盾章位置（承载 1/2 队伍编号，不遮挡骑士头盔） */
+const BADGE_CX = -HP_BAR_WIDTH / 2 - 0.08 * SKIN;
+const BADGE_CY = HP_BAR_Y + HP_BAR_HEIGHT * 0.66;
+const BADGE_HALF_W = 0.105 * SKIN;
+const BADGE_HALF_H = 0.125 * SKIN;
 
 /**
  * 本人血条上方亮金实心倒三角（尖朝血条）+ 深色描边。
@@ -83,10 +92,10 @@ export function selfMarkTipY(bob = 0): number {
   return HP_BAR_Y - SELF_MARK.gap + bob;
 }
 
-const SLOT_FILL = 0xf8f4ea;
-const SLOT_STROKE = 0x1a1410;
-const SLOT_FONT = 72;
-const SLOT_SCALE = 0.009;
+const SLOT_FILL = 0xfff8e7;
+const SLOT_STROKE = 0x24160e;
+const SLOT_FONT = 64;
+const SLOT_BADGE_SCALE = 0.0022;
 
 function unit(x: number, y: number): { x: number; y: number } {
   const len = Math.hypot(x, y);
@@ -103,7 +112,7 @@ export function drawTeamRing(g: Graphics, ball: BallBody): void {
   g.stroke({ color: ball.color, width: 0.07 * SKIN, alpha: 0.95 * alpha });
 }
 
-/** 圆盾 + 本队第几人大号数字。盾半径与碰撞圆一致。 */
+/** 圆盾（贴图加载失败回退）。盾半径与碰撞圆一致。 */
 function drawKnightShield(g: Graphics, ball: BallBody): void {
   const alpha = ball.invincibleRemain > 0 || ball.phaseRemain > 0 ? 0.72 : 1;
   const rim =
@@ -151,8 +160,9 @@ function syncSlotLabel(label: Text, ball: BallBody): void {
   if (label.text !== digits) {
     label.text = digits;
   }
-  label.scale.set((digits.length > 1 ? SLOT_SCALE * 0.72 : SLOT_SCALE) * SKIN);
-  label.alpha = ball.invincibleRemain > 0 || ball.phaseRemain > 0 ? 0.72 : 1;
+  label.position.set(BADGE_CX, BADGE_CY - 0.008 * SKIN);
+  label.scale.set((digits.length > 1 ? SLOT_BADGE_SCALE * 0.78 : SLOT_BADGE_SCALE) * SKIN);
+  label.alpha = ball.invincibleRemain > 0 || ball.phaseRemain > 0 ? 0.85 : 1;
   label.visible = ball.inPlay;
 }
 
@@ -185,7 +195,67 @@ function drawPlume(g: Graphics, fx: number, fy: number, color: number): void {
   g.fill({ color: SHIELD_RIM, alpha: 0.95 });
 }
 
-/** 矛尖：指示 targetDir（点地 / 鼠标 / bot 目标）。 */
+/** 骑装模式连贯黄金骑枪杆：从骑手右手护手锥一路收束衔接至 1.88→2.24 鎏金矛尖底座。 */
+function drawRiderLanceShaft(g: Graphics, fx: number, fy: number, fade: number, ready: boolean): void {
+  // 右手侧法向（朝上 (0,-1) 时右手在 +X）
+  const rx = -fy;
+  const ry = fx;
+
+  // 枪尾配重球（骑手右肘后方）
+  const buttX = -fx * 0.28 + rx * 0.44;
+  const buttY = -fy * 0.28 + ry * 0.44;
+  // 右手握持喇叭护手盘（vamplate）
+  const guardBackX = fx * 0.14 + rx * 0.37;
+  const guardBackY = fy * 0.14 + ry * 0.37;
+  const guardFrontX = fx * 0.36 + rx * 0.33;
+  const guardFrontY = fy * 0.36 + ry * 0.33;
+  // 矛头套筒衔接点（贴齐 hook-spear 底座 1.82~1.90）
+  const neckX = fx * 1.9;
+  const neckY = fy * 1.9;
+
+  // 杆体轴向与横向单位向量
+  const dx = neckX - buttX;
+  const dy = neckY - buttY;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+
+  // 后段枪把
+  g.moveTo(buttX, buttY);
+  g.lineTo(guardBackX, guardBackY);
+  g.stroke({ color: LANCE_BRONZE_DARK, width: 0.13, cap: 'round', alpha: 0.95 * fade });
+  g.moveTo(buttX, buttY);
+  g.lineTo(guardBackX, guardBackY);
+  g.stroke({ color: LANCE_GOLD_MAIN, width: 0.075, cap: 'round', alpha: 0.95 * fade });
+
+  // 锥形主黄金枪杆（从护手前缘平滑收窄至矛头套筒）
+  const w0 = 0.088;
+  const w1 = 0.036;
+  g.moveTo(guardFrontX + nx * w0, guardFrontY + ny * w0);
+  g.lineTo(neckX + nx * w1, neckY + ny * w1);
+  g.lineTo(neckX - nx * w1, neckY - ny * w1);
+  g.lineTo(guardFrontX - nx * w0, guardFrontY - ny * w0);
+  g.closePath();
+  g.fill({ color: LANCE_GOLD_MAIN, alpha: fade });
+  g.stroke({ color: LANCE_BRONZE_DARK, width: 0.032, join: 'round', alpha: 0.92 * fade });
+
+  // 枪杆受光高光脊线
+  g.moveTo(guardFrontX + nx * 0.025, guardFrontY + ny * 0.025);
+  g.lineTo(neckX + nx * 0.01, neckY + ny * 0.01);
+  g.stroke({ color: LANCE_GOLD_HI, width: 0.028, cap: 'round', alpha: (ready ? 0.92 : 0.45) * fade });
+
+  // 骑士护手锥盘（vamplate）
+  const vw = 0.145;
+  g.moveTo(guardBackX + nx * vw, guardBackY + ny * vw);
+  g.lineTo(guardFrontX + nx * (vw * 0.52), guardFrontY + ny * (vw * 0.52));
+  g.lineTo(guardFrontX - nx * (vw * 0.52), guardFrontY - ny * (vw * 0.52));
+  g.lineTo(guardBackX - nx * vw, guardBackY - ny * vw);
+  g.closePath();
+  g.fill({ color: LANCE_GOLD_MAIN, alpha: fade });
+  g.stroke({ color: LANCE_BRONZE_DARK, width: 0.034, join: 'round', alpha: 0.95 * fade });
+}
+
+/** 矛尖（缺图回退）：指示 targetDir（点地 / 鼠标 / bot 目标）。 */
 function drawTargetSpear(g: Graphics, tx: number, ty: number): void {
   const { x: fx, y: fy } = unit(tx, ty);
   const px = -fy;
@@ -214,28 +284,90 @@ function drawTargetSpear(g: Graphics, tx: number, ty: number): void {
 
 const SPEAR_CD_HEIGHT = 0.042 * SKIN;
 const SPEAR_CD_GAP = 0.016 * SKIN;
-const SPEAR_CD_TRACK = 0x1a1410;
-const SPEAR_CD_FILL = 0xe8d8b8;
+const SPEAR_CD_TRACK = 0x24180f;
+const SPEAR_CD_FILL_READY = 0xf0c94a;
+const SPEAR_CD_FILL_WAIT = 0xd6bfa0;
 
-function drawHpBar(g: Graphics, hp: number, maxHp: number, spearCdRemain: number): void {
-  const x = -HP_BAR_WIDTH / 2;
-  g.rect(x, HP_BAR_Y, HP_BAR_WIDTH, HP_BAR_HEIGHT);
-  g.fill({ color: 0x102020, alpha: 0.8 });
-  const ratio = maxHp > 0 ? Math.max(0, Math.min(1, hp / maxHp)) : 0;
+/** 绘制左侧阵营微盾章 */
+function drawTeamBadgeShield(g: Graphics, cx: number, cy: number, team: BallBody['team']): void {
+  const hw = BADGE_HALF_W;
+  const hh = BADGE_HALF_H;
+  const fill = team === 'red' ? 0xc43c3c : 0x3a6fbf;
+  const hi = team === 'red' ? 0xe86a5a : 0x6a9ae0;
+
+  const traceShield = (scale: number): void => {
+    const w = hw * scale;
+    const h = hh * scale;
+    g.moveTo(cx - w, cy - h * 0.78);
+    g.lineTo(cx + w, cy - h * 0.78);
+    g.lineTo(cx + w * 0.92, cy + h * 0.16);
+    g.quadraticCurveTo(cx + w * 0.45, cy + h * 0.78, cx, cy + h);
+    g.quadraticCurveTo(cx - w * 0.45, cy + h * 0.78, cx - w * 0.92, cy + h * 0.16);
+    g.closePath();
+  };
+
+  // 外圈羊皮金边 + 深木描边
+  traceShield(1.16);
+  g.fill({ color: 0xe8d5b0 });
+  g.stroke({ color: 0x2b1b10, width: 0.028 * SKIN, join: 'round' });
+
+  // 阵营内芯
+  traceShield(0.92);
+  g.fill({ color: fill });
+
+  // 顶部受光带
+  g.roundRect(cx - hw * 0.72, cy - hh * 0.62, hw * 1.44, hh * 0.34, 0.02 * SKIN);
+  g.fill({ color: hi, alpha: 0.45 });
+}
+
+function drawHpBar(g: Graphics, ball: BallBody): void {
+  const x = -HP_BAR_WIDTH / 2 + 0.04 * SKIN;
+  const barW = HP_BAR_WIDTH - 0.04 * SKIN;
+  const r = HP_BAR_HEIGHT * 0.36;
+
+  // 木质深色底槽外框
+  g.roundRect(x - 0.018 * SKIN, HP_BAR_Y - 0.018 * SKIN, barW + 0.036 * SKIN, HP_BAR_HEIGHT + 0.036 * SKIN, r * 1.2);
+  g.fill({ color: 0x2b1c11, alpha: 0.92 });
+
+  g.roundRect(x, HP_BAR_Y, barW, HP_BAR_HEIGHT, r);
+  g.fill({ color: 0x18120d, alpha: 0.9 });
+
+  const ratio = ball.maxHp > 0 ? Math.max(0, Math.min(1, ball.hp / ball.maxHp)) : 0;
   if (ratio > 0) {
-    const color = ratio > 0.5 ? 0x3dcc6f : ratio > 0.25 ? 0xe0b43a : 0xe24a4a;
-    g.rect(x, HP_BAR_Y, HP_BAR_WIDTH * ratio, HP_BAR_HEIGHT);
+    const color = ratio > 0.5 ? 0x48c964 : ratio > 0.25 ? 0xe3b33b : 0xde4747;
+    const fillW = Math.max(HP_BAR_HEIGHT * 0.5, barW * ratio);
+    g.roundRect(x, HP_BAR_Y, fillW, HP_BAR_HEIGHT, r);
     g.fill({ color });
+    // 顶部玻璃感高光细条
+    g.roundRect(x + 0.015 * SKIN, HP_BAR_Y + 0.012 * SKIN, Math.max(0.02, fillW - 0.03 * SKIN), HP_BAR_HEIGHT * 0.32, r * 0.5);
+    g.fill({ color: 0xffffff, alpha: 0.26 });
   }
 
-  const cdY = HP_BAR_Y + HP_BAR_HEIGHT + SPEAR_CD_GAP;
-  const fill = spearCdFill(spearCdRemain);
-  g.rect(x, cdY, HP_BAR_WIDTH, SPEAR_CD_HEIGHT);
-  g.fill({ color: SPEAR_CD_TRACK, alpha: 0.82 });
-  if (fill > 0) {
-    g.rect(x, cdY, HP_BAR_WIDTH * fill, SPEAR_CD_HEIGHT);
-    g.fill({ color: SPEAR_CD_FILL, alpha: 0.92 });
+  // 护盾可视化叠层（药水护盾 + 钩刺盾冲科技护盾）
+  const shieldHp =
+    (ball.potionShieldRemain > 0 ? ball.potionShieldHp : 0) +
+    (ball.hookShoveShieldRemain > 0 ? ball.hookShoveShieldHp : 0);
+  if (shieldHp > 0 && ball.maxHp > 0) {
+    const sRatio = Math.min(1, shieldHp / ball.maxHp);
+    const sw = Math.max(0.05 * SKIN, barW * sRatio);
+    const sx = Math.min(x + barW - sw, x + barW * ratio);
+    g.roundRect(Math.max(x, sx), HP_BAR_Y, sw, HP_BAR_HEIGHT, r);
+    g.fill({ color: 0x5eead4, alpha: 0.88 });
   }
+
+  // 下方普攻枪尖 CD 细槽
+  const cdY = HP_BAR_Y + HP_BAR_HEIGHT + SPEAR_CD_GAP;
+  const fill = spearCdFill(ball.spearCdRemain);
+  g.roundRect(x, cdY, barW, SPEAR_CD_HEIGHT, SPEAR_CD_HEIGHT * 0.45);
+  g.fill({ color: SPEAR_CD_TRACK, alpha: 0.88 });
+  if (fill > 0) {
+    const cdReady = ball.spearCdRemain <= 1e-4;
+    g.roundRect(x, cdY, barW * fill, SPEAR_CD_HEIGHT, SPEAR_CD_HEIGHT * 0.45);
+    g.fill({ color: cdReady ? SPEAR_CD_FILL_READY : SPEAR_CD_FILL_WAIT, alpha: 0.95 });
+  }
+
+  // 左侧阵营编号微盾章（盖在血条左端）
+  drawTeamBadgeShield(g, BADGE_CX, BADGE_CY, ball.team);
 }
 
 const TRAIL_MAX = 10;
@@ -402,6 +534,8 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
   mark.eventMode = 'none';
   const fx = new Graphics();
   const body = new Graphics();
+  const lanceShaft = new Graphics();
+  lanceShaft.eventMode = 'none';
   const slotLabel = makeSlotLabel(ball.teamSlot);
   const hpBar = new Graphics();
   const spear = new Graphics();
@@ -416,11 +550,11 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
   if (runRig) {
     root.addChild(runRig.root);
   }
-  root.addChild(body, slotLabel, hpBar);
+  root.addChild(body, lanceShaft);
   if (rider) {
     root.addChild(rider.spear);
   }
-  root.addChild(spear);
+  root.addChild(hpBar, slotLabel, spear);
   const trail: Array<{ x: number; y: number }> = [];
   let marked = !!init.selfMark;
   let showRun = init.showRun !== false && !!runRig;
@@ -442,6 +576,8 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
     if (!next.inPlay) {
       trail.length = 0;
       fx.clear();
+      lanceShaft.clear();
+      lanceShaft.visible = false;
       mark.clear();
       mark.visible = false;
       slotLabel.visible = false;
@@ -485,6 +621,7 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
 
     const dir = next.hasAim ? unit(next.aimX, next.aimY) : unit(next.facingX, next.facingY);
     body.clear();
+    lanceShaft.clear();
     if (hideChrome) {
       slotLabel.visible = false;
     } else {
@@ -505,6 +642,8 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
       rider.horse.rotation = rot;
       rider.spear.rotation = rot;
       rider.spear.position.set(dir.x * SPEAR_TIP_DIST, dir.y * SPEAR_TIP_DIST);
+      lanceShaft.visible = true;
+      drawRiderLanceShaft(lanceShaft, dir.x, dir.y, fade, next.spearCdRemain <= 1e-4);
       if (runRig && runArt) {
         const red = next.team === 'red';
         const runBody = red ? runArt.bodyRed : runArt.body;
@@ -535,13 +674,14 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
         }
       }
     } else {
+      lanceShaft.visible = false;
       drawKnightShield(body, next);
       drawPlume(body, dir.x, dir.y, next.color);
     }
     if (next.invincibleRemain > 0) {
       const pulse = 0.45 + 0.45 * (0.5 + 0.5 * Math.sin(next.invincibleRemain * 10));
       body.circle(0, 0, BALL_RADIUS + 0.14 * SKIN);
-      body.stroke({ color: 0xffffff, width: 0.07 * SKIN, alpha: pulse });
+      body.stroke({ color: 0xffffff, width: 0.065 * SKIN, alpha: pulse });
     }
     if (next.activeRamRemain > 0) {
       body.circle(0, 0, BALL_RADIUS + 0.08 * SKIN);
@@ -553,54 +693,54 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
       body.stroke({ color: FINE_TUNE_RING.color, width: 0.05 * SKIN, alpha: 0.9 });
     }
     if (next.fieldRemain > 0) {
-      body.circle(0, 0, BALL_RADIUS + 0.22 * SKIN);
-      body.stroke({ color: 0x5eead4, width: 0.055 * SKIN, alpha: 0.88 });
+      body.circle(0, 0, BALL_RADIUS + 0.2 * SKIN);
+      body.stroke({ color: 0x5eead4, width: 0.05 * SKIN, alpha: 0.85 });
     }
     if (next.healRemain > 0) {
-      body.circle(0, 0, BALL_RADIUS + 0.2 * SKIN);
-      body.stroke({ color: 0x86efac, width: 0.05 * SKIN, alpha: 0.9 });
+      body.circle(0, 0, BALL_RADIUS + 0.19 * SKIN);
+      body.stroke({ color: 0x86efac, width: 0.05 * SKIN, alpha: 0.88 });
     }
     if (next.burnRemain > 0) {
-      body.circle(0, 0, BALL_RADIUS + 0.21 * SKIN);
-      body.stroke({ color: 0xfb7185, width: 0.05 * SKIN, alpha: 0.88 });
+      body.circle(0, 0, BALL_RADIUS + 0.2 * SKIN);
+      body.stroke({ color: 0xfb7185, width: 0.048 * SKIN, alpha: 0.85 });
     }
     if (next.shieldRemain > 0 || next.leechRemain > 0) {
-      body.circle(0, 0, BALL_RADIUS + 0.26 * SKIN);
-      body.stroke({ color: 0xfde68a, width: 0.06 * SKIN, alpha: 0.92 });
+      body.circle(0, 0, BALL_RADIUS + 0.24 * SKIN);
+      body.stroke({ color: 0xfde68a, width: 0.055 * SKIN, alpha: 0.9 });
     }
     if (next.armorRemain > 0) {
-      body.circle(0, 0, BALL_RADIUS + 0.28 * SKIN);
-      body.stroke({ color: 0xf4bf6a, width: 0.07 * SKIN, alpha: next.armorBroken ? 0.45 : 0.95 });
+      body.circle(0, 0, BALL_RADIUS + 0.26 * SKIN);
+      body.stroke({ color: 0xf4bf6a, width: 0.068 * SKIN, alpha: next.armorBroken ? 0.42 : 0.94 });
     }
     if (next.reflectRemain > 0 && next.reflectArmed) {
-      body.circle(0, 0, BALL_RADIUS + 0.18 * SKIN);
-      body.stroke({ color: 0xfb7185, width: 0.055 * SKIN, alpha: 0.92 });
+      body.circle(0, 0, BALL_RADIUS + 0.17 * SKIN);
+      body.stroke({ color: 0xfb7185, width: 0.052 * SKIN, alpha: 0.9 });
     }
     if (next.pinRemain > 0) {
       body.circle(0, 0, BALL_RADIUS + 0.12 * SKIN);
       body.stroke({ color: 0xf59e0b, width: 0.07 * SKIN, alpha: 0.95 });
     }
     if (next.grazeRemain > 0) {
-      body.circle(0, 0, BALL_RADIUS + 0.2 * SKIN);
-      body.stroke({ color: 0x7dd3fc, width: 0.05 * SKIN, alpha: 0.9 });
+      body.circle(0, 0, BALL_RADIUS + 0.18 * SKIN);
+      body.stroke({ color: 0x7dd3fc, width: 0.048 * SKIN, alpha: 0.88 });
     }
     if (next.echoMarkRemain > 0) {
-      body.circle(0, 0, BALL_RADIUS + 0.24 * SKIN);
-      body.stroke({ color: 0xf0abfc, width: 0.06 * SKIN, alpha: 0.92 });
+      body.circle(0, 0, BALL_RADIUS + 0.22 * SKIN);
+      body.stroke({ color: 0xf0abfc, width: 0.055 * SKIN, alpha: 0.9 });
     }
     if (next.phaseRemain > 0) {
-      body.circle(0, 0, BALL_RADIUS + 0.16 * SKIN);
-      body.stroke({ color: 0xe0f2fe, width: 0.05 * SKIN, alpha: 0.7 });
+      body.circle(0, 0, BALL_RADIUS + 0.15 * SKIN);
+      body.stroke({ color: 0xe0f2fe, width: 0.048 * SKIN, alpha: 0.68 });
     }
     if (next.refractRemain > 0) {
-      body.circle(0, 0, BALL_RADIUS + 0.3 * SKIN);
-      body.stroke({ color: 0xa5d8ff, width: 0.06 * SKIN, alpha: 0.92 });
+      body.circle(0, 0, BALL_RADIUS + 0.26 * SKIN);
+      body.stroke({ color: 0xa5d8ff, width: 0.058 * SKIN, alpha: 0.9 });
     }
 
     hpBar.clear();
     hpBar.visible = !hideChrome;
     if (!hideChrome) {
-      drawHpBar(hpBar, next.hp, next.maxHp, next.spearCdRemain);
+      drawHpBar(hpBar, next);
     }
 
     spear.clear();

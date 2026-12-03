@@ -63,23 +63,33 @@ export function mountUltIcon(btn: HTMLButtonElement): HTMLImageElement {
   return img;
 }
 
-/** 换图时只改 src；失败则藏图标，短名兜底。 */
+/** 换图时只改 src；加载成功隐藏中心叠字，失败则藏图标、短名兜底。 */
 export function bindSkillIcon(face: SkillCdFace, url: string): void {
+  const btn = face.icon.parentElement;
   if (face.icon.dataset.iconUrl === url) {
+    if (face.icon.complete && face.icon.naturalWidth > 0 && !face.icon.hidden) {
+      btn?.classList.add('hasIcon');
+    }
     return;
   }
   face.icon.dataset.iconUrl = url;
   face.icon.classList.remove('isMiss');
   face.icon.hidden = false;
+  btn?.classList.remove('hasIcon');
   face.icon.onload = () => {
     face.icon.hidden = false;
     face.icon.classList.remove('isMiss');
+    face.icon.parentElement?.classList.add('hasIcon');
   };
   face.icon.onerror = () => {
     face.icon.hidden = true;
     face.icon.classList.add('isMiss');
+    face.icon.parentElement?.classList.remove('hasIcon');
   };
   face.icon.src = url;
+  if (face.icon.complete && face.icon.naturalWidth > 0) {
+    btn?.classList.add('hasIcon');
+  }
 }
 
 export function syncSkillCdFace(

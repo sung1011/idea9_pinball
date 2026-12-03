@@ -7,7 +7,8 @@ body,
   width: 100dvw;
   height: 100dvh;
   overflow: hidden;
-  background: #071018;
+  background-color: #1D130C;
+  background-image: radial-gradient(circle at 50% 50%, #2A1C12 0%, #160E08 100%);
   position: relative;
   touch-action: none;
   overscroll-behavior: none;
@@ -49,7 +50,7 @@ html.isStandalone #app {
   --float-damage: #E85A2A;
   --float-heal: #3CB371;
   --float-shield: #3DB8C5;
-  --hud-shadow: 0 2px 6px rgba(47, 36, 26, 0.24);
+  --hud-shadow: 0 3px 8px rgba(34, 22, 12, 0.42), 0 1px 0 rgba(92, 58, 26, 0.65);
 }
 
 #app {
@@ -97,14 +98,14 @@ canvas {
     calc(var(--hud-safe-left) + var(--hud-pad))
   ));
   box-sizing: border-box;
-  padding: 3px 12px;
+  padding: 3px 14px;
   border-radius: 999px;
   background-color: var(--parchment-base);
-  background-image: linear-gradient(180deg, var(--parchment-highlight) 0%, transparent 42%);
+  background-image: linear-gradient(180deg, var(--parchment-highlight) 0%, rgba(243, 230, 200, 0) 48%, rgba(212, 193, 154, 0.45) 100%);
   border: 2px solid var(--wood-frame);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
-  box-shadow: inset 0 1px 0 var(--parchment-highlight), var(--hud-shadow);
+  box-shadow: inset 0 1px 0 var(--parchment-highlight), inset 0 -1px 0 rgba(166, 124, 82, 0.35), var(--hud-shadow);
 }
 
 .matchHudSide {
@@ -130,14 +131,14 @@ canvas {
 .matchHudMark {
   display: grid;
   place-items: center;
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
 }
 
 .matchHudMarkSvg {
   display: block;
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
 }
 
 .matchHudSep {
@@ -156,7 +157,7 @@ canvas {
   color: var(--gold-spear);
   font-size: 13px;
   min-width: 4.6em;
-  text-shadow: 0 1px 0 var(--gold-spear-shadow);
+  text-shadow: 0 1px 0 var(--parchment-highlight);
 }
 
 .matchHudClock.isOvertime {
@@ -183,8 +184,9 @@ canvas {
   color: var(--parchment-highlight);
   min-height: 0;
   font-size: 12px;
+  font-weight: 700;
   text-align: center;
-  text-shadow: 0 1px 4px var(--outline-ui);
+  text-shadow: 0 1px 3px var(--outline-ui), 0 0 8px rgba(47, 36, 26, 0.65);
   max-width: min(52vw, 420px);
 }
 
@@ -192,14 +194,14 @@ canvas {
   display: none;
   position: absolute;
   left: var(--stage-center-x, 50%);
-  top: var(--stage-center-y, 42%);
+  top: 28%;
   transform: translate(-50%, -50%);
   z-index: 8;
   pointer-events: none;
   text-align: center;
-  color: #ffe08a;
+  color: var(--gold-spear-highlight);
   font: 700 16px/1.2 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
-  text-shadow: 0 0 18px #041616cc, 0 2px 0 #041616aa;
+  text-shadow: 0 2px 0 var(--outline-ui), 0 4px 14px rgba(36, 22, 12, 0.72);
   user-select: none;
 }
 
@@ -208,12 +210,12 @@ canvas {
 }
 
 .openingHud.isRespawn {
-  top: 34%;
+  top: 32%;
   background: none;
 }
 
 .openingHudNum {
-  font-size: clamp(72px, 18vmin, 140px);
+  font-size: clamp(64px, 16vmin, 124px);
   font-weight: 800;
   letter-spacing: 0.04em;
   line-height: 0.95;
@@ -226,10 +228,11 @@ canvas {
 }
 
 .openingHudHint {
-  margin-top: 10px;
-  color: #e8ffffcc;
-  font-size: clamp(13px, 2.4vmin, 18px);
-  font-weight: 600;
+  margin-top: 8px;
+  color: var(--parchment-highlight);
+  font-size: clamp(13px, 2.3vmin, 17px);
+  font-weight: 700;
+  text-shadow: 0 1px 3px var(--outline-ui), 0 2px 8px rgba(36, 22, 12, 0.75);
 }
 
 .helpFab,
@@ -241,9 +244,10 @@ canvas {
   height: var(--hud-fab, 28px);
   border-radius: 50%;
   border: 2px solid var(--wood-frame);
-  background: var(--button-idle);
+  background-color: var(--button-idle);
+  background-image: linear-gradient(180deg, var(--parchment-highlight) 0%, rgba(247, 237, 214, 0) 55%, rgba(212, 193, 154, 0.4) 100%);
   color: var(--ink);
-  font: 700 16px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  font: 700 15px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
   cursor: pointer;
   z-index: 28;
   pointer-events: auto;
@@ -252,7 +256,7 @@ canvas {
   display: grid;
   place-items: center;
   padding: 0;
-  box-shadow: var(--hud-shadow);
+  box-shadow: inset 0 1px 0 var(--parchment-highlight), var(--hud-shadow);
 }
 
 .settingsFab {
@@ -349,10 +353,19 @@ canvas {
 .settingsPanel,
 .techPanel {
   background-color: var(--parchment-base);
-  background-image: linear-gradient(180deg, var(--parchment-highlight) 0%, transparent 42%);
+  background-image:
+    radial-gradient(circle at 12px 12px, rgba(92, 58, 26, 0.22) 0 3px, transparent 3.5px),
+    radial-gradient(circle at calc(100% - 12px) 12px, rgba(92, 58, 26, 0.22) 0 3px, transparent 3.5px),
+    radial-gradient(circle at 12px calc(100% - 12px), rgba(92, 58, 26, 0.22) 0 3px, transparent 3.5px),
+    radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), rgba(92, 58, 26, 0.22) 0 3px, transparent 3.5px),
+    linear-gradient(180deg, var(--parchment-highlight) 0%, rgba(243, 230, 200, 0) 38%, rgba(212, 193, 154, 0.42) 100%);
   border: 2px solid var(--wood-frame);
   color: var(--ink);
-  box-shadow: inset 0 1px 0 var(--parchment-highlight), var(--hud-shadow);
+  box-shadow:
+    inset 0 1px 0 var(--parchment-highlight),
+    inset 0 0 0 3px rgba(166, 124, 82, 0.26),
+    0 12px 28px rgba(24, 15, 8, 0.56),
+    var(--hud-shadow);
 }
 
 .resultPanel {
@@ -365,6 +378,8 @@ canvas {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(166, 124, 82, 0.45);
 }
 
 .helpCard h2,
@@ -372,12 +387,17 @@ canvas {
 .techTitle {
   margin: 0;
   font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
   color: var(--ink);
+  text-shadow: 0 1px 0 var(--parchment-highlight);
 }
 
 .resultPanelTitle {
   margin: 0;
-  font-size: 22px;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
 }
 
 .helpCardClose,
@@ -393,7 +413,7 @@ canvas {
   font-size: 20px;
   line-height: 1;
   cursor: pointer;
-  box-shadow: var(--hud-shadow);
+  box-shadow: inset 0 1px 0 var(--parchment-highlight), var(--hud-shadow);
 }
 
 .helpCardClose:hover,
@@ -418,7 +438,7 @@ canvas {
 }
 
 .helpCardBlock {
-  margin-top: 4px;
+  margin-top: 6px;
 }
 
 .helpCardBlock h3 {
@@ -429,11 +449,11 @@ canvas {
 
 .helpCardBlock ul {
   margin: 0;
-  padding-left: 1.1em;
+  padding-left: 1.15em;
 }
 
 .helpCardBlock li + li {
-  margin-top: 4px;
+  margin-top: 6px;
 }
 
 .resultPanelBurst {
@@ -527,11 +547,12 @@ canvas {
 
 .resultPanelTitle.isWin {
   color: var(--gold-spear);
-  text-shadow: 0 1px 0 var(--gold-spear-shadow), 0 0 12px var(--gold-spear-highlight);
+  text-shadow: 0 2px 0 var(--outline-ui), 0 0 14px var(--gold-spear-highlight);
 }
 
 .resultPanelTitle.isLose {
   color: var(--team-red);
+  text-shadow: 0 1px 0 var(--parchment-highlight);
 }
 
 .resultPanelReason,
@@ -545,14 +566,29 @@ canvas {
 }
 
 .resultPanelTech {
+  display: table;
+  margin: 10px auto 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--panel-border);
+  background: var(--button-idle);
   color: var(--ink);
   font-weight: 700;
+}
+
+.resultPanelTech:empty {
+  display: none;
 }
 
 .resultPanelScores {
   position: relative;
   z-index: 1;
-  margin-top: 14px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--panel-border);
+  background: rgba(212, 193, 154, 0.34);
+  box-shadow: inset 0 1px 3px rgba(92, 58, 26, 0.14);
   display: grid;
   gap: 6px;
 }
@@ -567,22 +603,27 @@ canvas {
 .resultPanelRow.isHead {
   color: var(--ink-muted);
   font-size: 13px;
+  font-weight: 700;
 }
 
 .resultPanelRow.isTotal {
   font-size: 20px;
-  font-weight: 700;
+  font-weight: 800;
   margin-bottom: 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed rgba(166, 124, 82, 0.5);
   color: var(--ink);
 }
 
 .resultPanelRed {
   color: var(--team-red);
+  font-weight: 700;
   text-align: right;
 }
 
 .resultPanelBlue {
   color: var(--team-blue);
+  font-weight: 700;
   text-align: right;
 }
 
@@ -711,9 +752,28 @@ canvas {
 }
 
 .techBalance {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  align-self: flex-start;
   margin: 0;
+  padding: 4px 12px 4px 9px;
+  border-radius: 999px;
+  border: 2px solid var(--wood-frame);
+  background: var(--button-idle);
   color: var(--ink);
-  font: 700 16px/1.3 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  box-shadow: inset 0 1px 0 var(--parchment-highlight), var(--hud-shadow);
+  font: 800 15px/1.2 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+}
+
+.techBalance::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #f5d77f 0%, #c88d22 72%, #8b5a2b 100%);
+  border: 1.5px solid var(--wood-frame-dark);
+  flex: none;
 }
 
 .techHint,
@@ -750,12 +810,13 @@ canvas {
   margin: 0 0 6px;
   color: var(--ink);
   font-size: 15px;
+  font-weight: 800;
 }
 
 .techList {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 7px;
 }
 
 .techItem,
@@ -764,15 +825,16 @@ canvas {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 40px;
+  min-height: 42px;
   padding: 6px 10px;
   border: 2px solid var(--wood-frame);
-  border-radius: 10px;
-  background: var(--button-idle);
+  border-radius: 11px;
+  background-color: var(--button-idle);
+  background-image: linear-gradient(180deg, var(--parchment-highlight) 0%, rgba(247, 237, 214, 0) 55%);
   color: var(--ink);
   font: 700 14px/1.2 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
   cursor: pointer;
-  box-shadow: var(--hud-shadow);
+  box-shadow: inset 0 1px 0 var(--parchment-highlight), var(--hud-shadow);
   touch-action: manipulation;
   min-width: 0;
 }
@@ -785,13 +847,21 @@ canvas {
   flex: 1 1 auto;
 }
 
-.techItemIcon {
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
+.techItemIcon,
+.techHeroCrest {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
   border-radius: 50%;
+  border: 1.5px solid var(--wood-frame);
+  box-sizing: border-box;
   object-fit: cover;
   pointer-events: none;
+  box-shadow: 0 1px 3px rgba(47, 36, 26, 0.28);
+}
+
+.techHeroCard.isLocked .techHeroCrest {
+  filter: saturate(0.55) brightness(0.92);
 }
 
 .techItemName {
@@ -817,14 +887,16 @@ canvas {
 
 .techItemMeta {
   color: var(--ink-muted);
-  font-weight: 600;
+  font-weight: 700;
   font-size: 12px;
   flex: 0 0 auto;
 }
 
 .techDetail {
-  padding-top: 8px;
-  border-top: 1px solid var(--panel-border);
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--panel-border);
+  background: rgba(212, 193, 154, 0.3);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -958,16 +1030,17 @@ canvas {
   position: absolute;
   top: calc(var(--hud-safe-top) + var(--hud-pad) + 36px);
   right: calc(var(--hud-safe-right) + var(--hud-pad));
-  z-index: 29;
-  width: min(280px, 42vw);
-  max-height: min(50vh, 360px);
+  z-index: 18;
+  width: min(272px, 40vw);
+  max-height: min(48vh, 340px);
   overflow: hidden;
   padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid #9af6f655;
-  background: #0c2c2cee;
-  color: #e8ffff;
-  box-shadow: 0 8px 24px #041616aa;
+  border-radius: 14px;
+  border: 2px solid var(--wood-frame);
+  background-color: var(--parchment-base);
+  background-image: linear-gradient(180deg, var(--parchment-highlight) 0%, transparent 42%);
+  color: var(--ink);
+  box-shadow: inset 0 1px 0 var(--parchment-highlight), var(--hud-shadow);
   pointer-events: auto;
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
@@ -983,8 +1056,9 @@ canvas {
 
 .updatePromptTitle {
   margin: 0;
-  font-weight: 700;
+  font-weight: 800;
   font-size: 15px;
+  color: var(--ink);
   flex-shrink: 0;
 }
 
@@ -997,23 +1071,27 @@ canvas {
   min-height: 0;
   flex: 1 1 auto;
   overflow: auto;
+  color: var(--ink-muted);
 }
 
 .updatePromptBtn {
-  min-height: 40px;
-  padding: 8px 10px;
-  border: 1px solid #9af6f688;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 2px solid var(--wood-frame);
   border-radius: 10px;
-  background: #164848;
-  color: #e8ffff;
-  font: 700 15px/1.2 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  background: var(--button-idle);
+  color: var(--ink);
+  font: 700 14px/1.2 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  box-shadow: inset 0 1px 0 var(--parchment-highlight), var(--hud-shadow);
   cursor: pointer;
   flex-shrink: 0;
 }
 
-.updatePromptBtn:hover {
-  border-color: #ffe08a;
-  color: #ffe08a;
+.updatePromptBtn:hover,
+.updatePromptBtn:active {
+  background: var(--button-pressed);
+  border-color: var(--wood-frame-dark);
+  color: var(--ink);
 }
 
 .settingsSwitch {
@@ -1240,20 +1318,24 @@ canvas {
 
 .touchStickBase {
   inset: 0;
-  border: 2px solid rgba(139, 90, 43, 0.42);
-  background: rgba(243, 230, 200, 0.28);
-  box-shadow: inset 0 1px 0 rgba(255, 248, 231, 0.28), 0 2px 6px rgba(47, 36, 26, 0.18);
+  border: 2.5px solid rgba(139, 90, 43, 0.72);
+  background-color: rgba(243, 230, 200, 0.42);
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(255, 248, 231, 0.25) 0%, rgba(166, 124, 82, 0.18) 68%, rgba(92, 58, 26, 0.28) 100%),
+    repeating-conic-gradient(from -4deg, rgba(92, 58, 26, 0.2) 0deg 8deg, transparent 8deg 45deg);
+  box-shadow: inset 0 1px 0 rgba(255, 248, 231, 0.48), 0 3px 8px rgba(34, 22, 12, 0.34);
 }
 
 .touchStickHead {
   left: 50%;
   top: 50%;
-  width: 42%;
-  height: 42%;
-  margin: -21% 0 0 -21%;
-  border: 2px solid rgba(92, 58, 26, 0.5);
-  background: rgba(247, 237, 214, 0.55);
-  box-shadow: inset 0 1px 0 rgba(255, 248, 231, 0.45);
+  width: 44%;
+  height: 44%;
+  margin: -22% 0 0 -22%;
+  border: 2px solid rgba(92, 58, 26, 0.78);
+  background-color: rgba(247, 237, 214, 0.82);
+  background-image: radial-gradient(circle at 38% 34%, rgba(255, 248, 231, 0.92) 0%, rgba(212, 193, 154, 0.65) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 248, 231, 0.7), 0 2px 5px rgba(34, 22, 12, 0.35);
   will-change: transform;
 }
 
@@ -1287,11 +1369,14 @@ canvas {
   border-radius: 50%;
   pointer-events: none;
   z-index: 0;
+  border: 1px solid rgba(47, 36, 26, 0.65);
+  box-sizing: border-box;
   background: conic-gradient(
     from -90deg,
-    var(--wood-frame) 0 calc(var(--ult-energy, 0) * 1turn),
-    rgba(47, 36, 26, 0.18) 0
+    #C87D28 0 calc(var(--ult-energy, 0) * 1turn),
+    rgba(243, 230, 200, 0.32) 0
   );
+  box-shadow: 0 2px 6px rgba(34, 22, 12, 0.4);
 }
 
 .touchUltBtn {
@@ -1303,6 +1388,7 @@ canvas {
   place-items: center;
   width: 100%;
   height: 100%;
+  padding: 0;
   border-radius: 50%;
   border: 2px solid var(--wood-frame);
   background: var(--button-idle);
@@ -1311,6 +1397,17 @@ canvas {
   box-shadow: var(--hud-shadow);
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+.touchUltBtn::after,
+.touchSkillBtn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  box-shadow: inset 0 1px 2px rgba(255, 248, 231, 0.42), inset 0 0 0 1.5px rgba(47, 36, 26, 0.48);
 }
 
 .touchUltBtn.isAiming,
@@ -1326,17 +1423,30 @@ canvas {
 .touchUltName,
 .touchUltNeed {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   pointer-events: none;
   user-select: none;
-  text-shadow: 0 1px 2px var(--outline-ui);
+  text-shadow: 0 1px 2px var(--parchment-highlight);
+}
+
+.touchUltBtn.hasIcon .touchUltName {
+  opacity: 0;
 }
 
 .touchUltNeed {
   position: absolute;
-  bottom: 4px;
+  bottom: 3px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(42, 30, 20, 0.72);
   font-size: 10px;
-  color: var(--ink-muted);
+  font-weight: 800;
+  color: var(--parchment-highlight);
+  text-shadow: 0 1px 2px var(--outline-ui);
+}
+
+.touchUltNeed:empty {
+  display: none;
 }
 
 .touchUltTodo {
@@ -1370,6 +1480,7 @@ canvas {
   height: min(12vmin, 60px);
   min-width: 60px;
   min-height: 60px;
+  padding: 0;
   border-radius: 50%;
   border: 2px solid var(--wood-frame);
   background: var(--button-idle);
@@ -1382,12 +1493,12 @@ canvas {
 
 .touchSkillIcon {
   position: absolute;
-  inset: 3px;
-  width: auto;
-  height: auto;
-  max-width: calc(100% - 6px);
-  max-height: calc(100% - 6px);
-  object-fit: contain;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: cover;
   pointer-events: none;
   user-select: none;
   -webkit-user-drag: none;
@@ -1405,7 +1516,11 @@ canvas {
   z-index: 1;
   pointer-events: none;
   user-select: none;
-  text-shadow: 0 1px 2px var(--outline-ui);
+  text-shadow: 0 1px 0 var(--parchment-highlight);
+}
+
+.touchSkillBtn.hasIcon .touchSkillName {
+  opacity: 0;
 }
 
 .touchSkillCdWipe {
@@ -1429,9 +1544,9 @@ canvas {
   z-index: 3;
   pointer-events: none;
   place-items: center;
-  font: 700 14px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  font: 800 15px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
   color: var(--parchment-highlight);
-  text-shadow: 0 1px 2px var(--outline-ui);
+  text-shadow: 0 1px 3px var(--outline-ui), 0 0 6px rgba(34, 22, 12, 0.8);
 }
 
 .touchSkillBtn.isAiming,
@@ -1442,11 +1557,16 @@ canvas {
   box-shadow: 0 1px 2px rgba(47, 36, 26, 0.22);
 }
 
+.touchSkillBtn.isAiming .touchSkillIcon,
+.touchUltBtn.isAiming .touchSkillIcon {
+  filter: brightness(1.25) contrast(1.1) saturate(1.15);
+}
+
 .touchSkillBtn.isCd {
   background: var(--button-idle);
 }
 
-.touchSkillBtn.isCd .touchSkillName {
+.touchSkillBtn.isCd:not(.hasIcon) .touchSkillName {
   opacity: 0.22;
 }
 
@@ -1465,7 +1585,7 @@ canvas {
   pointer-events: none;
   min-width: 88px;
   max-width: min(200px, 38vw);
-  padding: 6px 8px 7px;
+  padding: 6px 9px 7px;
   border-radius: 10px;
   background-color: var(--parchment-base);
   background-image: linear-gradient(180deg, var(--parchment-highlight) 0%, transparent 50%);
@@ -1502,17 +1622,19 @@ canvas {
   z-index: 6;
   flex: none;
   min-width: 56px;
-  height: 32px;
+  height: 30px;
   padding: 0 10px;
   border-radius: 999px;
-  border: 1px solid #e24a4a;
-  background: #0b1014cc;
-  color: #ffd0d0;
+  border: 2px solid var(--team-red);
+  background-color: var(--parchment-base);
+  background-image: linear-gradient(180deg, var(--parchment-highlight) 0%, transparent 60%);
+  color: var(--team-red-shadow);
+  box-shadow: var(--hud-shadow);
   pointer-events: auto;
   touch-action: none;
   white-space: nowrap;
   transform: translateX(-50%);
-  font: 12px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  font: 700 12px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
 }
 
 #app.isShortHud {

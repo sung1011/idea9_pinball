@@ -75,10 +75,10 @@ export function verifyHookRider(): void {
     assert(HOOK_RIDER.spearTexW === 29 && HOOK_RIDER.spearTexH === 96, '钩刺骑装：枪头贴图应为 29×96');
     assert(HOOK_RIDER_BODY_FILE === 'hook-body.webp' && HOOK_RIDER_SPEAR_FILE === 'hook-spear.webp', '钩刺骑装：文件名');
     assert(HOOK_RIDER_BODY_RED_FILE === 'hook-body-red.webp', '钩刺骑装：红方身躯文件名');
-    assert(HOOK_RIDER_BODY_BYTES === 24810 && HOOK_RIDER_SPEAR_BYTES === 3828, '钩刺骑装：压缩图字节应与预览同一套');
-    assert(HOOK_RIDER_BODY_RED_BYTES === 25256, '钩刺骑装：红方局部换色图应为 25256 字节');
-    assert(HOOK_RIDER_BYTES === 28638, '钩刺骑装：蓝方两张合计 28638 字节');
-    assert(HOOK_RIDER_TEAM_BYTES === 53894, '钩刺骑装：红蓝身躯+枪头合计 53894 字节');
+    assert(HOOK_RIDER_BODY_BYTES === 24810 && HOOK_RIDER_SPEAR_BYTES === 4182, '钩刺骑装：压缩图字节应与预览同一套');
+    assert(HOOK_RIDER_BODY_RED_BYTES === 24948, '钩刺骑装：红方局部换色图应为 24948 字节');
+    assert(HOOK_RIDER_BYTES === 28992, '钩刺骑装：蓝方两张合计 28992 字节');
+    assert(HOOK_RIDER_TEAM_BYTES === 53940, '钩刺骑装：红蓝身躯+枪头合计 53940 字节');
     assert(hookRiderArtUrl(HOOK_RIDER_BODY_FILE).includes('/rider/hook-body.webp'), '钩刺骑装：身躯 URL 应走 public/rider');
     assert(hookRiderArtUrl(HOOK_RIDER_BODY_RED_FILE).includes('/rider/hook-body-red.webp'), '钩刺骑装：红方 URL 应走 public/rider');
     assert(hookRiderArtUrl(HOOK_RIDER_SPEAR_FILE).includes('/rider/hook-spear.webp'), '钩刺骑装：枪头 URL 应走 public/rider');

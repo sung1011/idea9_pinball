@@ -10,7 +10,7 @@ import type { RiftSnapshot } from '../core/riftHazard';
 import { listStakes } from '../core/ropeStakes';
 import { listTrapZones } from '../core/trapZones';
 import { RING_FIELD } from '../heroes/ringKit';
-import { MIRROR_REFRACT, MIRROR_WALL } from '../heroes/mirrorKit';
+import { MIRROR_WALL } from '../heroes/mirrorKit';
 import { WELL_STAKE } from '../heroes/wellKit';
 
 export type FieldOverlayExtras = {
@@ -25,8 +25,6 @@ export type FieldOverlay = {
 
 const AURA = 0x5eead4;
 const TRAP = 0xa78bfa;
-const MARK = 0xf0abfc;
-const GRAZE = 0x7dd3fc;
 const STAKE = 0xf59e0b;
 const BOOM = 0xfb7185;
 const EQUALIZE = 0x86efac;
@@ -160,30 +158,13 @@ export function createFieldOverlay(): FieldOverlay {
       if (!ball.inPlay) {
         continue;
       }
-      if (ball.echoMarkRemain > 0) {
-        gfx.circle(ball.x, ball.y, ball.radius + 0.28);
-        gfx.stroke({ color: MARK, width: 0.06, alpha: 0.8 });
-      }
-      if (ball.grazeRemain > 0) {
-        gfx.circle(ball.x, ball.y, ball.radius + 0.18);
-        gfx.stroke({ color: GRAZE, width: 0.045, alpha: 0.7 });
-      }
-      if (ball.refractRemain > 0) {
-        const pulse = 0.18 + 0.16 * Math.min(1, ball.refractRemain / MIRROR_REFRACT.duration);
-        gfx.circle(ball.x, ball.y, ball.radius + 0.32);
-        gfx.stroke({ color: GLASS, width: 0.07, alpha: 0.55 + pulse });
-      }
       if (ball.potionDamageRemain > 0) {
-        gfx.circle(ball.x, ball.y, ball.radius + 0.38);
-        gfx.stroke({ color: POTION_KIND_COLOR.damage, width: 0.05, alpha: 0.8 });
+        gfx.circle(ball.x, ball.y, ball.radius + 0.34);
+        gfx.stroke({ color: POTION_KIND_COLOR.damage, width: 0.05, alpha: 0.78 });
       }
       if (ball.potionSpeedRemain > 0) {
-        gfx.circle(ball.x, ball.y, ball.radius + 0.48);
-        gfx.stroke({ color: POTION_KIND_COLOR.speed, width: 0.045, alpha: 0.75 });
-      }
-      if (ball.potionShieldRemain > 0 && ball.potionShieldHp > 0) {
-        gfx.circle(ball.x, ball.y, ball.radius + 0.58);
-        gfx.stroke({ color: POTION_KIND_COLOR.shield, width: 0.06, alpha: 0.8 });
+        gfx.circle(ball.x, ball.y, ball.radius + 0.42);
+        gfx.stroke({ color: POTION_KIND_COLOR.speed, width: 0.045, alpha: 0.72 });
       }
     }
     for (const zone of listTrapZones()) {

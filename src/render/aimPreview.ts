@@ -34,7 +34,22 @@ function drawCone(
   g.moveTo(0, 0);
   g.arc(0, 0, radius, ang - half, ang + half);
   g.closePath();
-  g.fill({ color, alpha });
+  g.fill({ color, alpha: alpha * 0.78 });
+
+  // 扇形外弧高亮描边（对应 Demo 1 瞄准扇金青双层弧线）
+  g.arc(0, 0, radius, ang - half, ang + half);
+  g.stroke({ color: 0xf0c94a, width: 0.065, alpha: Math.min(0.92, alpha * 2.4) });
+
+  // 两侧收束边线
+  const ax = Math.cos(ang - half) * radius;
+  const ay = Math.sin(ang - half) * radius;
+  const bx = Math.cos(ang + half) * radius;
+  const by = Math.sin(ang + half) * radius;
+  g.moveTo(0, 0);
+  g.lineTo(ax, ay);
+  g.moveTo(0, 0);
+  g.lineTo(bx, by);
+  g.stroke({ color, width: 0.045, alpha: Math.min(0.75, alpha * 1.9) });
 }
 
 function drawCircle(
@@ -46,8 +61,11 @@ function drawCircle(
   alpha: number,
 ): void {
   g.circle(ox, oy, radius);
-  g.fill({ color, alpha });
-  g.stroke({ color, width: 0.06, alpha: Math.min(0.85, alpha + 0.3) });
+  g.fill({ color, alpha: alpha * 0.72 });
+  g.circle(ox, oy, radius);
+  g.stroke({ color: 0xf0c94a, width: 0.06, alpha: Math.min(0.88, alpha + 0.35) });
+  g.circle(ox, oy, radius * 0.92);
+  g.stroke({ color, width: 0.04, alpha: Math.min(0.7, alpha + 0.2) });
 }
 
 function drawAimArrow(g: Graphics, fx: number, fy: number, color: number, len = ARROW_LEN): void {

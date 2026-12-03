@@ -88,16 +88,16 @@ export function verifyHookRiderRun(): void {
     assert(HOOK_RIDER_RUN_FILES.fr === 'hookRunLegFr.webp', '四蹄：前右文件名');
     assert(HOOK_RIDER_RUN_FILES.hl === 'hookRunLegHl.webp', '四蹄：后左文件名');
     assert(HOOK_RIDER_RUN_FILES.hr === 'hookRunLegHr.webp', '四蹄：后右文件名');
-    assert(HOOK_RIDER_RUN_BODY_BYTES === 15384, '四蹄：身躯字节');
-    assert(HOOK_RIDER_RUN_BODY_RED_BYTES === 15564, '四蹄：红身躯字节');
-    assert(HOOK_RIDER_RUN_RIDER_BYTES === 8424, '四蹄：骑手字节');
-    assert(HOOK_RIDER_RUN_RIDER_RED_BYTES === 8398, '四蹄：红骑手字节');
+    assert(HOOK_RIDER_RUN_BODY_BYTES === 14392, '四蹄：身躯字节');
+    assert(HOOK_RIDER_RUN_BODY_RED_BYTES === 14522, '四蹄：红身躯字节');
+    assert(HOOK_RIDER_RUN_RIDER_BYTES === 9374, '四蹄：骑手字节');
+    assert(HOOK_RIDER_RUN_RIDER_RED_BYTES === 10400, '四蹄：红骑手字节');
     assert(HOOK_RIDER_RUN_TAIL_BYTES === 1814, '四蹄：尾字节');
     assert(HOOK_RIDER_RUN_FL_BYTES === 1016, '四蹄：前左字节');
     assert(HOOK_RIDER_RUN_FR_BYTES === 1258, '四蹄：前右字节');
     assert(HOOK_RIDER_RUN_HL_BYTES === 1020, '四蹄：后左字节');
     assert(HOOK_RIDER_RUN_HR_BYTES === 1238, '四蹄：后右字节');
-    assert(HOOK_RIDER_RUN_BYTES === 54116, '四蹄：分层合计 54116');
+    assert(HOOK_RIDER_RUN_BYTES === 55034, '四蹄：分层合计 55034');
     assert(hookRiderArtUrl(HOOK_RIDER_RUN_FILES.body).includes('/rider/hookRunBody.webp'), '四蹄：身躯 URL');
     assert(hookRiderArtUrl(HOOK_RIDER_RUN_FILES.hr).includes('/rider/hookRunLegHr.webp'), '四蹄：后右 URL');
 
