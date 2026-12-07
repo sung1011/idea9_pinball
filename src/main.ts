@@ -51,6 +51,7 @@ import { verifyUpdatePrompt } from './core/verifyUpdatePrompt';
 import { verifyHookBrakeConvoy } from './core/verifyHookBrakeConvoy';
 import { verifyHeroSilhouette } from './core/verifyHeroSilhouette';
 import { verifyHookSkillFx } from './core/verifyHookSkillFx';
+import { verifyRingSkillFx } from './core/verifyRingSkillFx';
 import { creditUltCombat } from './core/ultEnergy';
 import { type HeroId } from './heroes/heroIds';
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
@@ -72,6 +73,7 @@ import { createBallView } from './render/ballView';
 import { loadHookRiderArt } from './render/hookRiderArt';
 import { loadHookRiderRunArt } from './render/hookRiderRunArt';
 import { createHookSkillFxView } from './render/hookSkillFxView';
+import { createRingSkillFxView } from './render/ringSkillFxView';
 import { createCombatFloatView } from './render/combatFloatView';
 import { createVisibleLockGate, createWorldViewSession, shiftWorldViewLayout } from './render/worldViewLock';
 import { applyWorldTransform, type WorldTransform } from './render/worldTransform';
@@ -120,6 +122,7 @@ async function boot(): Promise<void> {
   verifyHookRider();
   verifyHeroSilhouette();
   verifyHookSkillFx();
+  verifyRingSkillFx();
   verifyTechTree();
   verifyGm();
   verifyHelpCard();
@@ -184,7 +187,9 @@ async function boot(): Promise<void> {
   const hoofDust = createHoofDustView();
   world.addChild(hoofDust.root);
   const hookSkillFx = createHookSkillFxView();
+  const ringSkillFx = createRingSkillFxView();
   world.addChild(hookSkillFx.under);
+  world.addChild(ringSkillFx.under);
   const views = balls.map((ball) => createBallView(ball, { selfMark: ball.id === player.id }));
   for (const view of views) {
     world.addChild(view.root);
@@ -192,6 +197,7 @@ async function boot(): Promise<void> {
   const fields = createFieldOverlay();
   world.addChild(fields.root);
   world.addChild(hookSkillFx.over);
+  world.addChild(ringSkillFx.over);
   const aimPreview = createAimPreview();
   world.addChild(aimPreview.root);
   const combatFloats = createCombatFloatView();
@@ -576,6 +582,7 @@ async function boot(): Promise<void> {
     });
     fields.sync(balls, { potion: next.potion, rift: next.rift });
     hookSkillFx.sync(balls, dt);
+    ringSkillFx.sync(balls, dt);
     aimPreview.sync(player, aimingSlot, sample, windup, aimHint);
     for (let i = 0; i < balls.length; i += 1) {
       views[i].sync(balls[i], {

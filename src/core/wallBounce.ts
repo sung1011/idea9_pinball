@@ -10,6 +10,7 @@ import {
   RIGHT_PILLAR,
   WALL_RESTITUTION,
 } from './constants';
+import { spawnWallRailSpark } from './ringSkillFx';
 
 const EPS = 1e-8;
 
@@ -24,8 +25,22 @@ export function bounceAlongInwardNormal(ball: BallBody, nx: number, ny: number):
     return false;
   }
   if (ball.slideWalls) {
-    ball.vx -= vn * nx;
-    ball.vy -= vn * ny;
+    const nvx = ball.vx - vn * nx;
+    const nvy = ball.vy - vn * ny;
+    ball.vx = nvx;
+    ball.vy = nvy;
+    const tLen = hypot2(nvx, nvy);
+    const tx = tLen > EPS ? nvx / tLen : -ny;
+    const ty = tLen > EPS ? nvy / tLen : nx;
+    spawnWallRailSpark(
+      ball.id,
+      ball.x - nx * ball.radius * 0.92,
+      ball.y - ny * ball.radius * 0.92,
+      nx,
+      ny,
+      tx,
+      ty,
+    );
     return true;
   }
   const scale = 1 + WALL_RESTITUTION;

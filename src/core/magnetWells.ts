@@ -1,6 +1,7 @@
 import type { BallBody, TeamId } from './ballBody';
 import type { CollisionHit } from './collisionDamage';
 import { RING_ULT } from '../heroes/ringKit';
+import { spawnRingBurst } from './ringSkillFx';
 import { applySkillDamage } from './skillHits';
 
 const EPS = 1e-8;
@@ -215,6 +216,21 @@ export function tickMagnetWellBlasts(balls: readonly BallBody[], dt: number): Co
 
   const hits: CollisionHit[] = [];
   for (const snap of snaps) {
+    const victims = snap.enemyIds
+      .map((enemyId) => balls.find((ball) => ball.id === enemyId))
+      .filter((enemy): enemy is BallBody => !!enemy)
+      .map((enemy) => ({ x: enemy.x, y: enemy.y }));
+    spawnRingBurst({
+      kind: 'ultSupernova',
+      ownerId: snap.well.ownerId,
+      x: snap.well.x,
+      y: snap.well.y,
+      radius: snap.well.radius,
+      n: snap.n,
+      victims,
+      remain: 0.52,
+      life: 0.52,
+    });
     const source = balls.find((ball) => ball.id === snap.well.ownerId);
     if (!source) {
       continue;

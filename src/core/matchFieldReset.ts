@@ -7,6 +7,7 @@ import { resetHookSkillFx } from './hookSkillFx';
 import { takeShieldAbsorbs } from './hpLoss';
 import { resetMagnetWells } from './magnetWells';
 import { resetMirrorWalls } from './mirrorWalls';
+import { resetRingSkillFx } from './ringSkillFx';
 import { resetStakes } from './ropeStakes';
 import { resetTrapZones } from './trapZones';
 
@@ -20,6 +21,7 @@ export function resetMatchFieldFx(): void {
   resetBoomFlashes();
   clearHookBleeds();
   resetHookSkillFx();
+  resetRingSkillFx();
   takeShieldAbsorbs();
   takeHookShieldGrants();
   resetCombatFloatAcc();

@@ -22,7 +22,21 @@ import { setFacingFrom } from './skillStub';
 import { placeMagnetWell } from './magnetWells';
 import { convoyBlocksSkillRelease } from './hookBrakeConvoy';
 import { canSpendUlt, spendUltEnergy } from './ultEnergy';
-import { clearTrapZone, isInEnemyTrap, markTrapOccupants, setTrapZone, tickTrapZone } from './trapZones';
+import {
+  clearRingSlideFx,
+  clearRingWindupFx,
+  setRingSlideFx,
+  setRingWindupFx,
+  spawnRingBurst,
+} from './ringSkillFx';
+import {
+  clearTrapZone,
+  flashEnemyTrapBlock,
+  isInEnemyTrap,
+  markTrapOccupants,
+  setTrapZone,
+  tickTrapZone,
+} from './trapZones';
 
 const TIME_EPS = 1e-7;
 
@@ -77,10 +91,16 @@ export function createRingCaster(): SkillCaster {
     cds[slot - 1] = ringSkillCd(slot);
   };
 
-  const punishDisplace = (slot: SkillSlot): void => {
+  const punishDisplace = (slot: SkillSlot, ball?: BallBody): void => {
     cds[slot - 1] = RING_TRAP.punishCd;
     aimingSlot = 0;
     effect = null;
+    if (ownerId >= 0) {
+      clearRingWindupFx(ownerId);
+    }
+    if (ball) {
+      flashEnemyTrapBlock(ball);
+    }
   };
 
   const blockedByTrap = (ball: BallBody, slot: SkillSlot): boolean => {
@@ -91,6 +111,9 @@ export function createRingCaster(): SkillCaster {
     slideRemain = 0;
     if (ball) {
       ball.slideWalls = false;
+      clearRingSlideFx(ball.id);
+    } else if (ownerId >= 0) {
+      clearRingSlideFx(ownerId);
     }
   };
 
@@ -104,11 +127,37 @@ export function createRingCaster(): SkillCaster {
   const startField = (ball: BallBody): void => {
     fieldRemain = RING_FIELD.duration;
     ball.fieldRemain = fieldRemain;
+    spawnRingBurst({
+      kind: 'fieldIgnite',
+      ownerId: ball.id,
+      x: ball.x,
+      y: ball.y,
+      radius: RING_FIELD.radius,
+      remain: 0.38,
+      life: 0.38,
+    });
   };
 
   const startSlide = (ball: BallBody): void => {
     slideRemain = RING_SLIDE.slideTime;
     ball.slideWalls = true;
+    setRingSlideFx(ball.id, {
+      ballId: ball.id,
+      team: ball.team,
+      remain: RING_SLIDE.slideTime,
+      total: RING_SLIDE.slideTime,
+    });
+    const dir = unitVec(ball.facingX, ball.facingY) ?? { x: 1, y: 0 };
+    spawnRingBurst({
+      kind: 'slideStart',
+      ownerId: ball.id,
+      x: ball.x,
+      y: ball.y,
+      dirX: dir.x,
+      dirY: dir.y,
+      remain: 0.3,
+      life: 0.3,
+    });
   };
 
   const popSlide = (ball: BallBody): void => {
@@ -119,6 +168,16 @@ export function createRingCaster(): SkillCaster {
     ball.vy = dir.y * RING_SLIDE.popSpeed;
     ball.allowOverCap = true;
     openActiveRam(ball);
+    spawnRingBurst({
+      kind: 'slidePop',
+      ownerId: ball.id,
+      x: ball.x,
+      y: ball.y,
+      dirX: dir.x,
+      dirY: dir.y,
+      remain: 0.36,
+      life: 0.36,
+    });
   };
 
   const resolveWave = (
@@ -129,16 +188,19 @@ export function createRingCaster(): SkillCaster {
   ): CollisionHit[] => {
     const dir = unitVec(aimX, aimY) ?? { x: ball.facingX, y: ball.facingY };
     const hits: CollisionHit[] = [];
+    const halfRad = (RING_WAVE.fanDeg * Math.PI) / 360;
     const picked = pickFanEnemies(
       ball,
       roster,
       dir.x,
       dir.y,
-      (RING_WAVE.fanDeg * Math.PI) / 360,
+      halfRad,
       RING_WAVE.range,
       false,
     );
+    const targets: Array<{ x: number; y: number }> = [];
     for (const item of picked) {
+      targets.push({ x: item.target.x, y: item.target.y });
       const dmg = applySkillDamage(item.target, ball, RING_WAVE.damage);
       if (dmg) {
         hits.push(dmg);
@@ -147,6 +209,19 @@ export function createRingCaster(): SkillCaster {
       item.target.vy = dir.y * RING_WAVE.knockback;
       item.target.allowOverCap = true;
     }
+    spawnRingBurst({
+      kind: 'repulseWave',
+      ownerId: ball.id,
+      x: ball.x,
+      y: ball.y,
+      dirX: dir.x,
+      dirY: dir.y,
+      halfRad,
+      range: RING_WAVE.range,
+      targets,
+      remain: 0.38,
+      life: 0.38,
+    });
     return hits;
   };
 
@@ -160,6 +235,17 @@ export function createRingCaster(): SkillCaster {
       remain: RING_TRAP.duration,
     });
     markTrapOccupants(roster);
+    spawnRingBurst({
+      kind: 'trapCast',
+      ownerId: ball.id,
+      x0: ball.x,
+      y0: ball.y,
+      x1: markX,
+      y1: markY,
+      radius: RING_TRAP.radius,
+      remain: 0.34,
+      life: 0.34,
+    });
   };
 
   const finishWindup = (
@@ -172,7 +258,7 @@ export function createRingCaster(): SkillCaster {
     roster: readonly BallBody[],
   ): CollisionHit[] => {
     if (blockedByTrap(ball, slot)) {
-      punishDisplace(slot);
+      punishDisplace(slot, ball);
       return [];
     }
     if (slot === 1) {
@@ -217,6 +303,17 @@ export function createRingCaster(): SkillCaster {
         x: mark.x,
         y: mark.y,
       });
+      spawnRingBurst({
+        kind: 'ultDeploy',
+        ownerId: ball.id,
+        x0: ball.x,
+        y0: ball.y,
+        x1: mark.x,
+        y1: mark.y,
+        radius: RING_ULT.radius,
+        remain: 0.42,
+        life: 0.42,
+      });
       return;
     }
     if (cds[slot - 1] > 0) {
@@ -227,7 +324,7 @@ export function createRingCaster(): SkillCaster {
       return;
     }
     if (blockedByTrap(ball, slot)) {
-      punishDisplace(slot);
+      punishDisplace(slot, ball);
       return;
     }
     startCd(slot);
@@ -247,6 +344,15 @@ export function createRingCaster(): SkillCaster {
       markX: mark.x,
       markY: mark.y,
     };
+    setRingWindupFx(ball.id, {
+      ballId: ball.id,
+      team: ball.team,
+      slot,
+      remain: delay,
+      total: delay,
+      markX: mark.x,
+      markY: mark.y,
+    });
   };
 
   const handleInput = (ball: BallBody, sample: ActionSample, roster: readonly BallBody[] = []): void => {
@@ -311,6 +417,7 @@ export function createRingCaster(): SkillCaster {
   const tickSlide = (ball: BallBody, dt: number): void => {
     if (slideRemain <= 0) {
       ball.slideWalls = false;
+      clearRingSlideFx(ball.id);
       return;
     }
     slideRemain -= dt;
@@ -320,6 +427,12 @@ export function createRingCaster(): SkillCaster {
       return;
     }
     ball.slideWalls = true;
+    setRingSlideFx(ball.id, {
+      ballId: ball.id,
+      team: ball.team,
+      remain: slideRemain,
+      total: RING_SLIDE.slideTime,
+    });
   };
 
   const tick = (ball: BallBody, dt: number, roster: readonly BallBody[]): CollisionHit[] => {
@@ -338,6 +451,7 @@ export function createRingCaster(): SkillCaster {
     if (!ball.inPlay) {
       aimingSlot = 0;
       effect = null;
+      clearRingWindupFx(ball.id);
       clearSlide(ball);
       clearField(ball);
       return [];
@@ -349,7 +463,18 @@ export function createRingCaster(): SkillCaster {
       if (effect.remain <= TIME_EPS) {
         const { slot, aimX, aimY, markX, markY } = effect;
         effect = null;
+        clearRingWindupFx(ball.id);
         hits.push(...finishWindup(ball, slot, aimX, aimY, markX, markY, roster));
+      } else {
+        setRingWindupFx(ball.id, {
+          ballId: ball.id,
+          team: ball.team,
+          slot: effect.slot,
+          remain: effect.remain,
+          total: ringWindup(effect.slot),
+          markX: effect.markX,
+          markY: effect.markY,
+        });
       }
     }
 
@@ -362,6 +487,7 @@ export function createRingCaster(): SkillCaster {
     bindOwner(ball);
     if (!ball.inPlay) {
       effect = null;
+      clearRingWindupFx(ball.id);
       clearSlide(ball);
       clearField(ball);
       return [];
@@ -387,6 +513,8 @@ export function createRingCaster(): SkillCaster {
       slideRemain = 0;
       if (ownerId >= 0) {
         clearTrapZone(ownerId);
+        clearRingSlideFx(ownerId);
+        clearRingWindupFx(ownerId);
       }
     },
     getAimingSlot: () => aimingSlot,

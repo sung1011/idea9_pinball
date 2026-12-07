@@ -1,4 +1,5 @@
 import type { BallBody, TeamId } from './ballBody';
+import { spawnTrapRimSlam } from './ringSkillFx';
 
 const RIM_EPS = 1e-8;
 
@@ -72,6 +73,34 @@ export function isInEnemyTrap(ball: Pick<BallBody, 'id' | 'x' | 'y' | 'team'>): 
   return false;
 }
 
+/** 敌在困圈内强开位移被惩罚时触发紫电锁链反震闪光。 */
+export function flashEnemyTrapBlock(ball: Pick<BallBody, 'id' | 'x' | 'y' | 'team'>): void {
+  for (const zone of zones.values()) {
+    if (zone.remain <= 0 || !isEnemyOfZone(zone, ball)) {
+      continue;
+    }
+    if (isInsideTrap(zone, ball.x, ball.y)) {
+      const dx = ball.x - zone.x;
+      const dy = ball.y - zone.y;
+      const dist = Math.hypot(dx, dy);
+      const nx = dist > RIM_EPS ? dx / dist : 1;
+      const ny = dist > RIM_EPS ? dy / dist : 0;
+      spawnTrapRimSlam(
+        zone.ownerId,
+        ball.id,
+        zone.x,
+        zone.y,
+        zone.x + nx * zone.radius,
+        zone.y + ny * zone.radius,
+        nx,
+        ny,
+        zone.radius,
+      );
+      return;
+    }
+  }
+}
+
 /** 把当前在圈内的敌记进 containedIds；外进圈后也关死。 */
 export function markTrapOccupants(balls: readonly Pick<BallBody, 'id' | 'x' | 'y' | 'team' | 'inPlay'>[]): void {
   for (const zone of zones.values()) {
@@ -99,6 +128,7 @@ function clampToRim(ball: BallBody, zone: TrapZone): boolean {
   if (dist < RIM_EPS) {
     ball.x = zone.x + zone.radius;
     ball.y = zone.y;
+    spawnTrapRimSlam(zone.ownerId, ball.id, zone.x, zone.y, ball.x, ball.y, 1, 0, zone.radius);
     return true;
   }
   const nx = dx / dist;
@@ -110,6 +140,7 @@ function clampToRim(ball: BallBody, zone: TrapZone): boolean {
     ball.vx -= outward * nx;
     ball.vy -= outward * ny;
   }
+  spawnTrapRimSlam(zone.ownerId, ball.id, zone.x, zone.y, ball.x, ball.y, nx, ny, zone.radius);
   return true;
 }
 

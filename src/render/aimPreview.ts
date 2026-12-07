@@ -157,6 +157,105 @@ export function createAimPreview(): AimPreview {
         windup?.markX,
         windup?.markY,
       );
+      const dir = aimDirOf(player, sample);
+      const px = -dir.y;
+      const py = dir.x;
+      const ringCyan = 0x5eead4;
+      const ringGold = 0xf0c94a;
+
+      if (slot === 1 && shape?.kind === 'circle') {
+        drawCircle(root, 0, 0, shape.radius, ringCyan, alpha);
+        for (let i = 0; i < 8; i += 1) {
+          const a = (i / 8) * Math.PI * 2;
+          const r0 = i % 2 === 0 ? shape.radius * 0.84 : shape.radius * 0.9;
+          root.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+          root.lineTo(Math.cos(a) * shape.radius, Math.sin(a) * shape.radius);
+        }
+        root.stroke({ color: ringGold, width: 0.045, cap: 'round', alpha: 0.78 });
+        return;
+      }
+
+      if (slot === 2 && shape?.kind === 'cone') {
+        drawCone(root, dir.x, dir.y, shape.halfRad, shape.radius, 0x38bdf8, alpha);
+        const ang = Math.atan2(dir.y, dir.x);
+        for (const rMul of [0.38, 0.66, 0.94]) {
+          openArc(
+            root,
+            0,
+            0,
+            shape.radius * rMul,
+            ang - shape.halfRad * 0.88,
+            ang + shape.halfRad * 0.88,
+          );
+        }
+        root.stroke({ color: 0x67e8f9, width: 0.048, cap: 'round', alpha: 0.68 });
+        drawAimArrow(root, dir.x, dir.y, ringGold, 2.65);
+        return;
+      }
+
+      if (slot === 3) {
+        // 3·壁行：银青磁浮双翼滑轨导引箭
+        for (const side of [-1, 1] as const) {
+          root.moveTo(dir.x * 0.72 + px * side * 0.34, dir.y * 0.72 + py * side * 0.34);
+          root.lineTo(dir.x * 0.18 + px * side * 0.82, dir.y * 0.18 + py * side * 0.82);
+          root.lineTo(dir.x * 1.65 + px * side * 0.22, dir.y * 1.65 + py * side * 0.22);
+        }
+        root.stroke({ color: 0x67e8f9, width: 0.052, cap: 'round', join: 'round', alpha: 0.82 });
+        drawAimArrow(root, dir.x, dir.y, 0xe2f1f8, 2.75);
+        return;
+      }
+
+      if (slot === 4 && shape?.kind === 'circle') {
+        // 4·囚环：虚线投射导引 + 四向内刺紫铁牢笼圆
+        const dist = Math.hypot(shape.offsetX, shape.offsetY);
+        if (dist > 0.35) {
+          for (let i = 0; i < 5; i += 1) {
+            const t0 = i / 5;
+            const t1 = t0 + 0.11;
+            root.moveTo(shape.offsetX * t0, shape.offsetY * t0);
+            root.lineTo(shape.offsetX * t1, shape.offsetY * t1);
+          }
+          root.stroke({ color: 0xe9d5ff, width: 0.05, cap: 'round', alpha: 0.72 });
+        }
+        drawCircle(root, shape.offsetX, shape.offsetY, shape.radius, color, alpha);
+        for (let i = 0; i < 4; i += 1) {
+          const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+          root.moveTo(
+            shape.offsetX + Math.cos(a) * shape.radius,
+            shape.offsetY + Math.sin(a) * shape.radius,
+          );
+          root.lineTo(
+            shape.offsetX + Math.cos(a) * (shape.radius * 0.78),
+            shape.offsetY + Math.sin(a) * (shape.radius * 0.78),
+          );
+        }
+        root.stroke({ color: 0xe9d5ff, width: 0.055, cap: 'round', alpha: 0.8 });
+        return;
+      }
+
+      if (slot === 5 && shape?.kind === 'circle') {
+        // 5·沉磁井：投射导引 + 4格引力涡流盘 + 中心 0.9 格软核圈
+        const dist = Math.hypot(shape.offsetX, shape.offsetY);
+        if (dist > 0.35) {
+          for (let i = 0; i < 6; i += 1) {
+            const t0 = i / 6;
+            const t1 = t0 + 0.1;
+            root.moveTo(shape.offsetX * t0, shape.offsetY * t0);
+            root.lineTo(shape.offsetX * t1, shape.offsetY * t1);
+          }
+          root.stroke({ color: 0x67e8f9, width: 0.052, cap: 'round', alpha: 0.74 });
+        }
+        drawCircle(root, shape.offsetX, shape.offsetY, shape.radius, 0x6366f1, alpha);
+        root.circle(shape.offsetX, shape.offsetY, 0.9);
+        root.stroke({ color: 0x67e8f9, width: 0.048, alpha: 0.72 });
+        for (let i = 0; i < 4; i += 1) {
+          const a0 = (i / 4) * Math.PI * 2;
+          openArc(root, shape.offsetX, shape.offsetY, shape.radius * 0.62, a0, a0 + 0.85);
+        }
+        root.stroke({ color: 0xc084fc, width: 0.05, cap: 'round', alpha: 0.7 });
+        return;
+      }
+
       if (shape?.kind === 'circle') {
         drawCircle(root, shape.offsetX, shape.offsetY, shape.radius, color, alpha);
       } else if (shape?.kind === 'cone') {
