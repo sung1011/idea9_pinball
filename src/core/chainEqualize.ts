@@ -1,4 +1,5 @@
 import type { BallBody } from './ballBody';
+import { spawnChainBurst } from './chainSkillFx';
 import type { HealPulse } from './combatFloat';
 import { CHAIN_ULT } from '../heroes/chainKit';
 
@@ -108,6 +109,20 @@ function spawnFlash(caster: Pick<BallBody, 'id' | 'x' | 'y'>): void {
 export function applyChainEqualize(caster: BallBody, roster: readonly BallBody[]): HealPulse[] {
   spawnFlash(caster);
   const participants = roster.filter((ball) => isChainUltParticipant(caster, ball));
+  spawnChainBurst({
+    kind: 'ultEqualize',
+    ownerId: caster.id,
+    x: caster.x,
+    y: caster.y,
+    radius: CHAIN_ULT.radius,
+    participants: participants.map((ball) => ({
+      x: ball.x,
+      y: ball.y,
+      isAlly: isAllyOf(caster, ball),
+    })),
+    remain: 0.56,
+    life: 0.56,
+  });
   const avg = chainEqualizeAvg(participants.map(chainHpRatio));
   for (const ball of participants) {
     ball.hp = Math.min(ball.maxHp, Math.max(0, ball.maxHp * avg));

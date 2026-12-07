@@ -1,5 +1,6 @@
 import { resetBoomFlashes } from './boomFlashes';
 import { resetChainEqualize } from './chainEqualize';
+import { resetChainSkillFx } from './chainSkillFx';
 import { resetCombatFloatAcc } from './combatFloat';
 import { clearHookBleeds } from './hookBleed';
 import { takeHookShieldGrants } from './hookShield';
@@ -16,6 +17,7 @@ export function resetMatchFieldFx(): void {
   resetTrapZones();
   resetMagnetWells();
   resetChainEqualize();
+  resetChainSkillFx();
   resetStakes();
   resetMirrorWalls();
   resetBoomFlashes();

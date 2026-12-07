@@ -266,6 +266,84 @@ export function createAimPreview(): AimPreview {
     }
     if (chain) {
       const shape = chainAimShape(slot);
+      const dir = aimDirOf(player, sample);
+      const chainEmerald = 0x34d399;
+      const chainGold = 0xf0c94a;
+      const chainFlame = 0xf97316;
+
+      if (slot === 1 && shape?.kind === 'cone') {
+        // 1·愈链：40°×6格双极扇形（左翠绿愈友 / 右赤橙灼敌导引线）
+        drawCone(root, dir.x, dir.y, shape.halfRad, shape.radius, chainEmerald, alpha);
+        const ang = Math.atan2(dir.y, dir.x);
+        root.moveTo(Math.cos(ang - shape.halfRad * 0.5) * 0.9, Math.sin(ang - shape.halfRad * 0.5) * 0.9);
+        root.lineTo(
+          Math.cos(ang - shape.halfRad * 0.5) * (shape.radius * 0.94),
+          Math.sin(ang - shape.halfRad * 0.5) * (shape.radius * 0.94),
+        );
+        root.stroke({ color: 0x6ee7b7, width: 0.055, cap: 'round', alpha: 0.8 });
+
+        root.moveTo(Math.cos(ang + shape.halfRad * 0.5) * 0.9, Math.sin(ang + shape.halfRad * 0.5) * 0.9);
+        root.lineTo(
+          Math.cos(ang + shape.halfRad * 0.5) * (shape.radius * 0.94),
+          Math.sin(ang + shape.halfRad * 0.5) * (shape.radius * 0.94),
+        );
+        root.stroke({ color: chainFlame, width: 0.055, cap: 'round', alpha: 0.8 });
+        drawAimArrow(root, dir.x, dir.y, chainGold, 2.7);
+        return;
+      }
+
+      if (slot === 2 && shape?.kind === 'circle') {
+        // 2·盾脉：5格虹吸索敌圆 + 自身六边形圣盾轮廓
+        drawCircle(root, 0, 0, shape.radius, chainEmerald, alpha);
+        const hexR = BALL_RADIUS * 1.28;
+        for (let i = 0; i < 6; i += 1) {
+          const a = (i / 6) * Math.PI * 2;
+          if (i === 0) {
+            root.moveTo(Math.cos(a) * hexR, Math.sin(a) * hexR);
+          } else {
+            root.lineTo(Math.cos(a) * hexR, Math.sin(a) * hexR);
+          }
+        }
+        root.closePath();
+        root.stroke({ color: 0x6ee7b7, width: 0.06, join: 'round', alpha: 0.84 });
+        return;
+      }
+
+      if (slot === 3 && shape?.kind === 'circle') {
+        // 3·援勾：8格大范围救援锚/流星锤索敌环 + 四方位锚钩刻度
+        drawCircle(root, 0, 0, shape.radius, chainEmerald, alpha * 0.85);
+        for (let i = 0; i < 4; i += 1) {
+          const a = (i / 4) * Math.PI * 2;
+          openArc(root, 0, 0, shape.radius * 0.95, a - 0.14, a + 0.14);
+        }
+        root.stroke({ color: chainGold, width: 0.068, cap: 'round', alpha: 0.82 });
+        drawAimArrow(root, dir.x, dir.y, chainGold, 2.5);
+        return;
+      }
+
+      if (slot === 4 && shape?.kind === 'circle') {
+        // 4·扰锋：5格紫金封魔锁链圆（16段断续铁链弧）
+        drawCircle(root, 0, 0, shape.radius, 0xa855f7, alpha);
+        for (let i = 0; i < 16; i += 1) {
+          const a0 = (i / 16) * Math.PI * 2 + 0.04;
+          const a1 = ((i + 0.65) / 16) * Math.PI * 2;
+          openArc(root, 0, 0, shape.radius * 0.94, a0, a1);
+        }
+        root.stroke({ color: 0xe9d5ff, width: 0.055, cap: 'round', alpha: 0.78 });
+        return;
+      }
+
+      if (slot === 5 && shape?.kind === 'circle') {
+        // 5·均血：4格黄金天平圣印誓约环
+        drawCircle(root, 0, 0, shape.radius, chainEmerald, alpha);
+        root.moveTo(-0.55, -0.2);
+        root.lineTo(0.55, -0.2);
+        root.moveTo(0, -0.45);
+        root.lineTo(0, 0.45);
+        root.stroke({ color: chainGold, width: 0.065, cap: 'round', alpha: 0.88 });
+        return;
+      }
+
       if (shape?.kind === 'circle') {
         drawCircle(root, shape.offsetX, shape.offsetY, shape.radius, color, alpha);
       } else if (shape?.kind === 'cone') {
