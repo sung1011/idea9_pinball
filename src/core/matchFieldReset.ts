@@ -3,6 +3,7 @@ import { resetChainEqualize } from './chainEqualize';
 import { resetCombatFloatAcc } from './combatFloat';
 import { clearHookBleeds } from './hookBleed';
 import { takeHookShieldGrants } from './hookShield';
+import { resetHookSkillFx } from './hookSkillFx';
 import { takeShieldAbsorbs } from './hpLoss';
 import { resetMagnetWells } from './magnetWells';
 import { resetMirrorWalls } from './mirrorWalls';
@@ -18,6 +19,7 @@ export function resetMatchFieldFx(): void {
   resetMirrorWalls();
   resetBoomFlashes();
   clearHookBleeds();
+  resetHookSkillFx();
   takeShieldAbsorbs();
   takeHookShieldGrants();
   resetCombatFloatAcc();

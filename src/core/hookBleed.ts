@@ -47,6 +47,17 @@ export function hookBleedCount(): number {
   return dots.length;
 }
 
+/** 供渲染层读取当前挂有钩刺流血的目标 id 列表（只读不改逻辑）。 */
+export function listHookBleedTargets(): number[] {
+  const ids = new Set<number>();
+  for (const dot of dots) {
+    if (dot && dot.ticksLeft > 0) {
+      ids.add(dot.targetId);
+    }
+  }
+  return [...ids];
+}
+
 /**
  * 到点跳一次。无敌跳过该 tick 不延时（仍消耗次数）。
  * 施法者死亡不取消；目标离场/死亡清除，不跨复活。

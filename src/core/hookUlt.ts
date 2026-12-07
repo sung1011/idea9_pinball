@@ -2,6 +2,7 @@ import type { BallBody } from './ballBody';
 import { spearAimDir } from './collisionDamage';
 import { MAP_HEIGHT, MAP_WIDTH } from './constants';
 import { HOOK_ULT } from '../heroes/hookKit';
+import { spawnHookBurst } from './hookSkillFx';
 import { applySkillDamage } from './skillHits';
 import { distToSegment, unitVec } from './skillQuery';
 import { capBallSpeed } from './skillStub';
@@ -49,6 +50,17 @@ export function liveSpear(ball: BallBody): { x: number; y: number } {
 export function beginUltBack(ball: BallBody, step: number): UltBackEffect {
   const spear = liveSpear(ball);
   const back = unitVec(-spear.x, -spear.y) ?? { x: -1, y: 0 };
+  spawnHookBurst({
+    kind: 'ultStomp',
+    ownerId: ball.id,
+    x: ball.x,
+    y: ball.y,
+    dirX: spear.x,
+    dirY: spear.y,
+    step: (step === 1 || step === 2 ? step : 3) as 1 | 2 | 3,
+    remain: 0.92,
+    life: 0.92,
+  });
   return {
     kind: 'ultBack',
     step,
@@ -168,7 +180,7 @@ export function ultOutOfBounds(ball: BallBody): boolean {
   );
 }
 
-function separateLateral(self: BallBody, other: BallBody, dirX: number, dirY: number): void {
+function separateLateral(self: BallBody, other: BallBody, dirX: number, dirY: number): 1 | -1 {
   const px = -dirY;
   const py = dirX;
   const dx = other.x - self.x;
@@ -177,10 +189,11 @@ function separateLateral(self: BallBody, other: BallBody, dirX: number, dirY: nu
   if (Math.abs(side) < EPS) {
     side = 1;
   }
-  const n = side >= 0 ? 1 : -1;
+  const n: 1 | -1 = side >= 0 ? 1 : -1;
   const need = self.radius + other.radius + 0.04;
   other.x = self.x + px * n * need;
   other.y = self.y + py * n * need;
+  return n;
 }
 
 export function sweepUltHits(
@@ -212,9 +225,34 @@ export function sweepUltHits(
     if (dmg) {
       hits.push(dmg);
     }
-    separateLateral(ball, other, dir.x, dir.y);
+    const side = separateLateral(ball, other, dir.x, dir.y);
+    spawnHookBurst({
+      kind: 'ultCleave',
+      ownerId: ball.id,
+      x: ball.x + dir.x * 1.05,
+      y: ball.y + dir.y * 1.05,
+      dirX: dir.x,
+      dirY: dir.y,
+      side,
+      remain: 0.38,
+      life: 0.38,
+    });
   }
   const moved = Math.hypot(ball.x - effect.lastX, ball.y - effect.lastY);
+  if (moved > 0.03) {
+    spawnHookBurst({
+      kind: 'ultFurrow',
+      ownerId: ball.id,
+      x0: effect.lastX,
+      y0: effect.lastY,
+      x1: ball.x,
+      y1: ball.y,
+      dirX: dir.x,
+      dirY: dir.y,
+      remain: 0.62,
+      life: 0.62,
+    });
+  }
   if (moved < 0.02 && effect.speed > 1) {
     effect.stall += Math.max(0, dt);
   } else {

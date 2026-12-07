@@ -50,6 +50,7 @@ import { verifyHelpCard } from './core/verifyHelpCard';
 import { verifyUpdatePrompt } from './core/verifyUpdatePrompt';
 import { verifyHookBrakeConvoy } from './core/verifyHookBrakeConvoy';
 import { verifyHeroSilhouette } from './core/verifyHeroSilhouette';
+import { verifyHookSkillFx } from './core/verifyHookSkillFx';
 import { creditUltCombat } from './core/ultEnergy';
 import { type HeroId } from './heroes/heroIds';
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
@@ -70,6 +71,7 @@ import { createArenaView } from './render/arenaView';
 import { createBallView } from './render/ballView';
 import { loadHookRiderArt } from './render/hookRiderArt';
 import { loadHookRiderRunArt } from './render/hookRiderRunArt';
+import { createHookSkillFxView } from './render/hookSkillFxView';
 import { createCombatFloatView } from './render/combatFloatView';
 import { createVisibleLockGate, createWorldViewSession, shiftWorldViewLayout } from './render/worldViewLock';
 import { applyWorldTransform, type WorldTransform } from './render/worldTransform';
@@ -117,6 +119,7 @@ async function boot(): Promise<void> {
   verifyAimStick();
   verifyHookRider();
   verifyHeroSilhouette();
+  verifyHookSkillFx();
   verifyTechTree();
   verifyGm();
   verifyHelpCard();
@@ -180,12 +183,15 @@ async function boot(): Promise<void> {
   const match = createMatchSession(balls, { mode: matchMode });
   const hoofDust = createHoofDustView();
   world.addChild(hoofDust.root);
+  const hookSkillFx = createHookSkillFxView();
+  world.addChild(hookSkillFx.under);
   const views = balls.map((ball) => createBallView(ball, { selfMark: ball.id === player.id }));
   for (const view of views) {
     world.addChild(view.root);
   }
   const fields = createFieldOverlay();
   world.addChild(fields.root);
+  world.addChild(hookSkillFx.over);
   const aimPreview = createAimPreview();
   world.addChild(aimPreview.root);
   const combatFloats = createCombatFloatView();
@@ -333,6 +339,7 @@ async function boot(): Promise<void> {
     resetMatchFieldFx();
     combatFloats.clear();
     hoofDust.clear();
+    hookSkillFx.clear();
     combatStats.reset();
     combatStatsPanel.sync(balls, player.id);
     match.setPractice(practice);
@@ -568,6 +575,7 @@ async function boot(): Promise<void> {
       stickEnabled: player.inPlay && next.phase !== 'result',
     });
     fields.sync(balls, { potion: next.potion, rift: next.rift });
+    hookSkillFx.sync(balls, dt);
     aimPreview.sync(player, aimingSlot, sample, windup, aimHint);
     for (let i = 0; i < balls.length; i += 1) {
       views[i].sync(balls[i], {

@@ -44,6 +44,7 @@ import { resolveArenaObstacles } from './wallBounce';
 import { applyHookBleed } from './hookBleed';
 import { beginHookBrakeConvoy, convoyBlocksSkillRelease, isValidTechEnemy } from './hookBrakeConvoy';
 import { grantHookShoveShield } from './hookShield';
+import { clearHookActiveFx, setHookActiveFx, spawnHookBurst } from './hookSkillFx';
 import { HOOK_PULL_TECH } from './hookTech';
 import { copyCombatTechs, EMPTY_COMBAT_TECHS, type CombatTechSnapshot } from './techIds';
 
@@ -83,6 +84,8 @@ type Effect =
       remainDist: number;
       speed: number;
       shieldUsed: boolean;
+      lastX: number;
+      lastY: number;
     }
   | UltEffect;
 
@@ -210,8 +213,90 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
   let pullFarDone = false;
   const stabLanded = [false, false, false];
   let now = 0;
+  let lastBallId = -1;
 
   const techsOf = (): CombatTechSnapshot => copyCombatTechs(getTechs?.() ?? EMPTY_COMBAT_TECHS);
+
+  const syncVisualFx = (ball: BallBody): void => {
+    lastBallId = ball.id;
+    if (!ball.inPlay) {
+      clearHookActiveFx(ball.id);
+      return;
+    }
+    if (brakeArmed) {
+      setHookActiveFx(ball.id, {
+        kind: 'brake',
+        ballId: ball.id,
+        team: ball.team,
+        remain: brakeRemain,
+        total: brakeMax,
+        elapsed: brakeElapsed,
+      });
+      return;
+    }
+    if (effect?.kind === 'windup') {
+      setHookActiveFx(ball.id, {
+        kind: 'windup',
+        ballId: ball.id,
+        team: ball.team,
+        slot: effect.slot,
+        remain: effect.remain,
+        total: hookWindup(effect.slot),
+        aimX: effect.aimX,
+        aimY: effect.aimY,
+        targetId: effect.targetId ?? -1,
+      });
+      return;
+    }
+    if (effect?.kind === 'hookFly') {
+      setHookActiveFx(ball.id, {
+        kind: 'hookFly',
+        ballId: ball.id,
+        team: ball.team,
+        targetId: effect.targetId,
+      });
+      return;
+    }
+    if (effect?.kind === 'dash') {
+      setHookActiveFx(ball.id, {
+        kind: 'dash',
+        ballId: ball.id,
+        team: ball.team,
+        dirX: effect.dirX,
+        dirY: effect.dirY,
+        remain: effect.remainTime,
+        total: HOOK_SHOVE.dashTime,
+      });
+      return;
+    }
+    if (effect?.kind === 'ultBack') {
+      const sp = spearAimDir(ball);
+      setHookActiveFx(ball.id, {
+        kind: 'ultBack',
+        ballId: ball.id,
+        team: ball.team,
+        step: effect.step,
+        remain: effect.remain,
+        total: HOOK_ULT.stepTime,
+        spearX: sp.x,
+        spearY: sp.y,
+      });
+      return;
+    }
+    if (effect?.kind === 'ultCharge') {
+      setHookActiveFx(ball.id, {
+        kind: 'ultCharge',
+        ballId: ball.id,
+        team: ball.team,
+        speed: effect.speed,
+        speedCap: HOOK_ULT.chargeSpeedCap,
+        dirX: effect.dirX,
+        dirY: effect.dirY,
+      });
+      return;
+    }
+    clearHookActiveFx(ball.id);
+  };
 
   const cancelBrake = (): void => {
     brakeRemain = 0;
@@ -251,6 +336,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       if (slot !== 5) {
         punishDisplace(slot);
       }
+      syncVisualFx(ball);
       return;
     }
     if (slot === 5) {
@@ -260,6 +346,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       aimingSlot = 0;
       cancelBrake();
       effect = beginUltBack(ball, 1);
+      syncVisualFx(ball);
       return;
     }
     startCd(slot);
@@ -280,6 +367,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       brakeElapsed = 0;
       brakeRemain = brakeMax;
       brakeArmed = true;
+      syncVisualFx(ball);
       return;
     }
     effect = {
@@ -290,9 +378,11 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       aimY: ball.facingY,
       targetId: lockId,
     };
+    syncVisualFx(ball);
   };
 
   const handleInput = (ball: BallBody, sample: ActionSample, roster: readonly BallBody[] = []): void => {
+    lastBallId = ball.id;
     if (consumeAimBreak(ball)) {
       aimingSlot = 0;
     }
@@ -320,10 +410,28 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     }
   };
 
-  const resolveHook = (ball: BallBody, roster: readonly BallBody[], lockId: number): CollisionHit[] => {
+  const resolveHook = (
+    ball: BallBody,
+    roster: readonly BallBody[],
+    lockId: number,
+    aimX: number,
+    aimY: number,
+  ): CollisionHit[] => {
+    const fallbackDir = unitVec(aimX, aimY) ?? { x: ball.facingX, y: ball.facingY };
     const target = lockedPullTarget(ball, roster, lockId);
     if (!target) {
       cds[0] = Math.min(cds[0], HOOK_PULL.missCd);
+      spawnHookBurst({
+        kind: 'hookMiss',
+        ownerId: ball.id,
+        x: ball.x,
+        y: ball.y,
+        dirX: fallbackDir.x,
+        dirY: fallbackDir.y,
+        range: HOOK_PULL.range,
+        remain: 0.28,
+        life: 0.28,
+      });
       return [];
     }
     cancelBrake();
@@ -334,6 +442,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     }
     const techs = techsOf();
     const path = Math.hypot(target.x - pullOriginX, target.y - pullOriginY);
+    let triggeredFar = false;
     if (
       techs.pull &&
       !pullFarDone &&
@@ -342,11 +451,34 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     ) {
       cds[0] = Math.max(0, cds[0] - pullFullCd * HOOK_PULL_TECH.cdRefundRatio);
       pullFarDone = true;
+      triggeredFar = true;
     }
+    const linkDir = unitVec(target.x - ball.x, target.y - ball.y) ?? fallbackDir;
+    spawnHookBurst({
+      kind: 'hookLatch',
+      ownerId: ball.id,
+      x: target.x - linkDir.x * target.radius * 0.82,
+      y: target.y - linkDir.y * target.radius * 0.82,
+      dirX: linkDir.x,
+      dirY: linkDir.y,
+      farTech: triggeredFar,
+      remain: 0.36,
+      life: 0.36,
+    });
     const gap = Math.hypot(target.x - ball.x, target.y - ball.y);
     const touch = ball.radius + target.radius;
     if (gap <= touch + TOUCH_PAD) {
       openActiveRam(ball);
+      spawnHookBurst({
+        kind: 'hookArrive',
+        ownerId: ball.id,
+        x: (ball.x + target.x) * 0.5,
+        y: (ball.y + target.y) * 0.5,
+        dirX: linkDir.x,
+        dirY: linkDir.y,
+        remain: 0.24,
+        life: 0.24,
+      });
       return hits;
     }
     effect = { kind: 'hookFly', targetId: target.id };
@@ -373,7 +505,24 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       HOOK_STAB.range,
       false,
     );
+    const stepIdx = (index === 0 || index === 1 ? index : 2) as 0 | 1 | 2;
+    const thrustLife = stepIdx === 2 ? 0.42 : 0.36;
     if (!picked) {
+      spawnHookBurst({
+        kind: 'stabThrust',
+        ownerId: ball.id,
+        x: ball.x,
+        y: ball.y,
+        dirX: dir.x,
+        dirY: dir.y,
+        stepIndex: stepIdx,
+        hit: false,
+        hitX: ball.x + dir.x * HOOK_STAB.range,
+        hitY: ball.y + dir.y * HOOK_STAB.range,
+        bleedTech: false,
+        remain: thrustLife,
+        life: thrustLife,
+      });
       return [];
     }
     if (isValidTechEnemy(ball, picked.target) && index >= 0 && index < stabLanded.length) {
@@ -384,12 +533,29 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     if (dmg) {
       hits.push(dmg);
     }
+    let appliedBleed = false;
     if (index === HOOK_STAB.hits - 1) {
       applyHardCc(picked.target, HOOK_STAB.thirdStun, now);
       if (techsOf().stab && stabLanded[0] && stabLanded[1] && stabLanded[2]) {
         applyHookBleed(picked.target, ball);
+        appliedBleed = true;
       }
     }
+    spawnHookBurst({
+      kind: 'stabThrust',
+      ownerId: ball.id,
+      x: ball.x,
+      y: ball.y,
+      dirX: dir.x,
+      dirY: dir.y,
+      stepIndex: stepIdx,
+      hit: true,
+      hitX: picked.target.x,
+      hitY: picked.target.y,
+      bleedTech: appliedBleed,
+      remain: thrustLife,
+      life: thrustLife,
+    });
     return hits;
   };
 
@@ -408,6 +574,8 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       remainDist: HOOK_SHOVE.dashDist,
       speed,
       shieldUsed: false,
+      lastX: ball.x,
+      lastY: ball.y,
     };
     ball.vx = dir.x * speed;
     ball.vy = dir.y * speed;
@@ -429,7 +597,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       return [];
     }
     if (slot === 1) {
-      return resolveHook(ball, roster, lockId);
+      return resolveHook(ball, roster, lockId, aimX, aimY);
     }
     if (slot === 2) {
       cancelBrake();
@@ -496,12 +664,23 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     ball.vy = dir.y * HOOK_BRAKE.popSpeed;
     ball.allowOverCap = true;
     openActiveRam(ball);
+    spawnHookBurst({
+      kind: 'brakeBrand',
+      ownerId: ball.id,
+      x: ball.x,
+      y: ball.y,
+      dirX: dir.x,
+      dirY: dir.y,
+      remain: 0.78,
+      life: 0.78,
+    });
     if (techsOf().brake) {
       beginHookBrakeConvoy(ball, roster);
     }
   };
 
   const tick = (ball: BallBody, dt: number, roster: readonly BallBody[]): CollisionHit[] => {
+    lastBallId = ball.id;
     const step = Math.max(0, dt);
     now += step;
     if (consumeAimBreak(ball)) {
@@ -519,6 +698,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       aimingSlot = 0;
       effect = null;
       cancelBrake();
+      clearHookActiveFx(ball.id);
       return [];
     }
 
@@ -527,6 +707,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       finishUltThrust(ball);
       effect = null;
       aimingSlot = 0;
+      syncVisualFx(ball);
       return hits;
     }
     if (effect?.kind === 'windup') {
@@ -579,6 +760,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     } else if (effect?.kind === 'ultCharge') {
       applyUltChargeVel(ball, effect, step);
     }
+    syncVisualFx(ball);
     return hits;
   };
 
@@ -588,12 +770,14 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     roster: readonly BallBody[],
     wallHit: boolean,
   ): CollisionHit[] => {
+    lastBallId = ball.id;
     if (!ball.inPlay) {
       if (isUltEffect(effect)) {
         finishUltThrust(ball);
       }
       effect = null;
       cancelBrake();
+      clearHookActiveFx(ball.id);
       return [];
     }
     if (effect?.kind === 'hookFly') {
@@ -601,19 +785,33 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       const target = roster.find((other) => other.id === fly.targetId);
       if (!target || !target.inPlay) {
         effect = null;
+        syncVisualFx(ball);
         return [];
       }
       const dist = Math.hypot(target.x - ball.x, target.y - ball.y);
       if (dist <= ball.radius + target.radius + ARRIVE_PAD) {
         openActiveRam(ball);
+        const linkDir = unitVec(target.x - ball.x, target.y - ball.y) ?? { x: ball.facingX, y: ball.facingY };
+        spawnHookBurst({
+          kind: 'hookArrive',
+          ownerId: ball.id,
+          x: (ball.x + target.x) * 0.5,
+          y: (ball.y + target.y) * 0.5,
+          dirX: linkDir.x,
+          dirY: linkDir.y,
+          remain: 0.24,
+          life: 0.24,
+        });
         effect = null;
       }
+      syncVisualFx(ball);
       return [];
     }
     if (isUltEffect(effect) && skillsBlocked(ball)) {
       finishUltThrust(ball);
       effect = null;
       aimingSlot = 0;
+      syncVisualFx(ball);
       return [];
     }
     if (effect?.kind === 'ultBack') {
@@ -625,6 +823,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
         effect.remainDist -= (HOOK_ULT.stepDist / HOOK_ULT.stepTime) * Math.max(0, dt);
       }
       keepUltFacing(ball, effect);
+      syncVisualFx(ball);
       return [];
     }
     if (effect?.kind === 'ultCharge') {
@@ -636,16 +835,48 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
         !Number.isFinite(ball.vy) ||
         effect.stall >= HOOK_ULT.stallAbortSec
       ) {
+        if (wallHit) {
+          spawnHookBurst({
+            kind: 'ultWallSlam',
+            ownerId: ball.id,
+            x: ball.x + effect.dirX * ball.radius * 0.9,
+            y: ball.y + effect.dirY * ball.radius * 0.9,
+            dirX: effect.dirX,
+            dirY: effect.dirY,
+            remain: 0.42,
+            life: 0.42,
+          });
+        }
         finishUltThrust(ball);
         effect = null;
+        syncVisualFx(ball);
         return chargeHits;
       }
       restoreUltChargeVel(ball, effect);
       keepUltFacing(ball, effect);
+      syncVisualFx(ball);
       return chargeHits;
     }
     if (effect?.kind !== 'dash') {
+      syncVisualFx(ball);
       return [];
+    }
+    const movedDash = Math.hypot(ball.x - effect.lastX, ball.y - effect.lastY);
+    if (movedDash > 0.03) {
+      spawnHookBurst({
+        kind: 'shoveFurrow',
+        ownerId: ball.id,
+        x0: effect.lastX,
+        y0: effect.lastY,
+        x1: ball.x,
+        y1: ball.y,
+        dirX: effect.dirX,
+        dirY: effect.dirY,
+        remain: 0.56,
+        life: 0.56,
+      });
+      effect.lastX = ball.x;
+      effect.lastY = ball.y;
     }
     const hits: CollisionHit[] = [];
     let touched: BallBody | null = null;
@@ -680,15 +911,32 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       if (extra) {
         hits.push(extra);
       }
+      let grantedShield = false;
       if (techsOf().shove && !effect.shieldUsed && isValidTechEnemy(ball, touched) && ball.inPlay && ball.hp > 0) {
         grantHookShoveShield(ball);
         effect.shieldUsed = true;
+        grantedShield = true;
       }
+      spawnHookBurst({
+        kind: 'shoveSlam',
+        ownerId: ball.id,
+        x: (ball.x + touched.x) * 0.5,
+        y: (ball.y + touched.y) * 0.5,
+        casterX: ball.x,
+        casterY: ball.y,
+        dirX: effect.dirX,
+        dirY: effect.dirY,
+        shieldTech: grantedShield,
+        remain: 0.4,
+        life: 0.4,
+      });
       effect = null;
+      syncVisualFx(ball);
       return hits;
     }
     if (wallHit) {
       effect = null;
+      syncVisualFx(ball);
       return [];
     }
     effect.remainTime -= Math.max(0, dt);
@@ -696,6 +944,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     if (effect.remainTime <= TIME_EPS || effect.remainDist <= EPS) {
       effect = null;
     }
+    syncVisualFx(ball);
     return [];
   };
 
@@ -711,6 +960,9 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       cds[3] = 0;
       effect = null;
       cancelBrake();
+      if (lastBallId >= 0) {
+        clearHookActiveFx(lastBallId);
+      }
       pullFarDone = false;
       stabLanded[0] = false;
       stabLanded[1] = false;

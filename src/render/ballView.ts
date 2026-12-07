@@ -298,6 +298,7 @@ function drawUnitStatusFx(body: Graphics, next: BallBody): void {
     const baseA = next.grazeRemain * 4;
     for (let i = 0; i < 4; i += 1) {
       const a0 = baseA + (i / 4) * Math.PI * 2;
+      body.moveTo(Math.cos(a0) * r, Math.sin(a0) * r);
       body.arc(0, 0, r, a0, a0 + 0.95);
       body.stroke({ color: 0x7dd3fc, width: 0.055 * SKIN, cap: 'round', alpha: 0.9 });
     }
