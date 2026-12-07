@@ -1,6 +1,7 @@
 import type { BallBody } from './ballBody';
 import type { HealPulse } from './combatFloat';
 import { absorbWithShieldLayers } from './hookShield';
+import { spawnMirrorRefractAbsorb } from './mirrorSkillFx';
 
 export type HpLossOpts = {
   /** 裂镜自伤：不吃折光，避免和「自伤 24 入账」双算 */
@@ -41,6 +42,7 @@ export function applyHpLoss(victim: BallBody, incoming: number, opts: HpLossOpts
     const mitigated = wouldLose - Math.min(before, applied);
     if (mitigated > 0) {
       victim.mirrorLedger += mitigated;
+      spawnMirrorRefractAbsorb(victim.id, victim.x, victim.y, mitigated);
     }
   }
   const absorbed = absorbWithShieldLayers(victim, applied);

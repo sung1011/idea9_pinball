@@ -19,6 +19,7 @@ import { applySkillDamage } from './skillHits';
 import { pickEnemiesAround, pickFanEnemy, unitVec } from './skillQuery';
 import { setFacingFrom } from './skillStub';
 import { convoyBlocksSkillRelease } from './hookBrakeConvoy';
+import { spawnMirrorBurst } from './mirrorSkillFx';
 import { isInEnemyTrap } from './trapZones';
 
 const TIME_EPS = 1e-7;
@@ -74,6 +75,14 @@ export function createMirrorCaster(): SkillCaster {
 
   const resolveRefract = (ball: BallBody): void => {
     applyRefract(ball, MIRROR_REFRACT.duration);
+    spawnMirrorBurst({
+      kind: 'refractOpen',
+      ownerId: ball.id,
+      x: ball.x,
+      y: ball.y,
+      remain: 0.34,
+      life: 0.34,
+    });
   };
 
   const resolveReflect = (
@@ -100,6 +109,18 @@ export function createMirrorCaster(): SkillCaster {
       return [];
     }
     const dmg = applySkillDamage(picked.target, ball, spent);
+    spawnMirrorBurst({
+      kind: 'reflectBeam',
+      ownerId: ball.id,
+      x0: ball.x,
+      y0: ball.y,
+      x1: picked.target.x,
+      y1: picked.target.y,
+      spent,
+      cap: MIRROR_REFLECT.cap,
+      remain: 0.52,
+      life: 0.52,
+    });
     return dmg ? [dmg] : [];
   };
 
@@ -113,18 +134,42 @@ export function createMirrorCaster(): SkillCaster {
     if (selfHit) {
       hits.push(selfHit);
     }
+    const victims: Array<{ x: number; y: number }> = [];
     for (const item of pickEnemiesAround(ball, roster, ball.x, ball.y, MIRROR_SHATTER.radius)) {
       const splash = applySkillDamage(item.target, ball, MIRROR_SHATTER.splash);
       if (splash) {
         hits.push(splash);
       }
+      victims.push({ x: item.target.x, y: item.target.y });
     }
+    spawnMirrorBurst({
+      kind: 'shatterBurst',
+      ownerId: ball.id,
+      x: ball.x,
+      y: ball.y,
+      radius: MIRROR_SHATTER.radius,
+      victims,
+      remain: 0.52,
+      life: 0.52,
+    });
     return hits;
   };
 
   const resolveWall = (ball: BallBody, aimX: number, aimY: number): void => {
     const wall = mirrorWallSegment(ball, aimX, aimY);
     placeMirrorWall(ball, wall.x0, wall.y0, wall.x1, wall.y1, wall.halfWidth);
+    spawnMirrorBurst({
+      kind: 'wallConjure',
+      ownerId: ball.id,
+      cx: ball.x,
+      cy: ball.y,
+      x0: wall.x0,
+      y0: wall.y0,
+      x1: wall.x1,
+      y1: wall.y1,
+      remain: 0.38,
+      life: 0.38,
+    });
   };
 
   const finishWindup = (

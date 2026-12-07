@@ -56,6 +56,7 @@ import { verifyChainSkillFx } from './core/verifyChainSkillFx';
 import { verifyNailSkillFx } from './core/verifyNailSkillFx';
 import { verifyArcSkillFx } from './core/verifyArcSkillFx';
 import { verifyWellSkillFx } from './core/verifyWellSkillFx';
+import { verifyMirrorSkillFx } from './core/verifyMirrorSkillFx';
 import { creditUltCombat } from './core/ultEnergy';
 import { type HeroId } from './heroes/heroIds';
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
@@ -82,6 +83,7 @@ import { createChainSkillFxView } from './render/chainSkillFxView';
 import { createNailSkillFxView } from './render/nailSkillFxView';
 import { createArcSkillFxView } from './render/arcSkillFxView';
 import { createWellSkillFxView } from './render/wellSkillFxView';
+import { createMirrorSkillFxView } from './render/mirrorSkillFxView';
 import { createCombatFloatView } from './render/combatFloatView';
 import { createVisibleLockGate, createWorldViewSession, shiftWorldViewLayout } from './render/worldViewLock';
 import { applyWorldTransform, type WorldTransform } from './render/worldTransform';
@@ -135,6 +137,7 @@ async function boot(): Promise<void> {
   verifyNailSkillFx();
   verifyArcSkillFx();
   verifyWellSkillFx();
+  verifyMirrorSkillFx();
   verifyTechTree();
   verifyGm();
   verifyHelpCard();
@@ -204,12 +207,14 @@ async function boot(): Promise<void> {
   const nailSkillFx = createNailSkillFxView();
   const arcSkillFx = createArcSkillFxView();
   const wellSkillFx = createWellSkillFxView();
+  const mirrorSkillFx = createMirrorSkillFxView();
   world.addChild(hookSkillFx.under);
   world.addChild(ringSkillFx.under);
   world.addChild(chainSkillFx.under);
   world.addChild(nailSkillFx.under);
   world.addChild(arcSkillFx.under);
   world.addChild(wellSkillFx.under);
+  world.addChild(mirrorSkillFx.under);
   const views = balls.map((ball) => createBallView(ball, { selfMark: ball.id === player.id }));
   for (const view of views) {
     world.addChild(view.root);
@@ -222,6 +227,7 @@ async function boot(): Promise<void> {
   world.addChild(nailSkillFx.over);
   world.addChild(arcSkillFx.over);
   world.addChild(wellSkillFx.over);
+  world.addChild(mirrorSkillFx.over);
   const aimPreview = createAimPreview();
   world.addChild(aimPreview.root);
   const combatFloats = createCombatFloatView();
@@ -611,6 +617,7 @@ async function boot(): Promise<void> {
     nailSkillFx.sync(balls, dt);
     arcSkillFx.sync(balls, dt);
     wellSkillFx.sync(balls, dt);
+    mirrorSkillFx.sync(balls, dt);
     aimPreview.sync(player, aimingSlot, sample, windup, aimHint);
     for (let i = 0; i < balls.length; i += 1) {
       views[i].sync(balls[i], {

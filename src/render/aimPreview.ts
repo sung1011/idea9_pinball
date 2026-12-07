@@ -8,7 +8,7 @@ import { chainAimShape } from '../heroes/chainKit';
 import { hookAimShape } from '../heroes/hookKit';
 import { nailAimShape } from '../heroes/nailKit';
 import { ringAimShape } from '../heroes/ringKit';
-import { mirrorAimShape } from '../heroes/mirrorKit';
+import { MIRROR_REFLECT, mirrorAimShape } from '../heroes/mirrorKit';
 import { WELL_BLAST, wellAimShape } from '../heroes/wellKit';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
 
@@ -590,6 +590,77 @@ export function createAimPreview(): AimPreview {
     }
     if (mirror) {
       const shape = mirrorAimShape(slot, player, fx, fy);
+      const dir = aimDirOf(player, sample);
+      const mirrorGold = 0xfacc15;
+      const mirrorIce = 0xbae6fd;
+
+      if (slot === 1 && shape?.kind === 'circle') {
+        // 1·折光：八角圣晶多切面穹顶预览
+        for (let i = 0; i < 8; i += 1) {
+          const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+          const px = Math.cos(a) * shape.radius;
+          const py = Math.sin(a) * shape.radius;
+          if (i === 0) {
+            root.moveTo(px, py);
+          } else {
+            root.lineTo(px, py);
+          }
+        }
+        root.closePath();
+        root.fill({ color: mirrorIce, alpha: alpha * 0.78 });
+        root.stroke({ color: mirrorGold, width: 0.062, join: 'round', alpha: 0.88 });
+        return;
+      }
+
+      if (slot === 2 && shape?.kind === 'cone') {
+        // 2·反照：50°×5.5格棱镜扇形 + 随账本蓄量变粗变金的中轴贯射激光准线
+        const power = Math.min(1, Math.max(0, player.mirrorLedger / MIRROR_REFLECT.cap));
+        drawCone(root, dir.x, dir.y, shape.halfRad, shape.radius, power >= 0.99 ? mirrorGold : color, alpha);
+        if (player.mirrorLedger > 0) {
+          root.moveTo(dir.x * 0.9, dir.y * 0.9);
+          root.lineTo(dir.x * (shape.radius * 0.96), dir.y * (shape.radius * 0.96));
+          root.stroke({
+            color: power >= 0.75 ? mirrorGold : 0xffffff,
+            width: 0.055 + 0.075 * power,
+            cap: 'round',
+            alpha: 0.88,
+          });
+        }
+        drawAimArrow(root, dir.x, dir.y, mirrorGold, 2.7);
+        return;
+      }
+
+      if (slot === 3 && shape?.kind === 'circle') {
+        // 3·裂镜：2.2格碎镜爆环 + 12 枚向外放射冰金晶刃刻度
+        drawCircle(root, 0, 0, shape.radius, color, alpha);
+        for (let i = 0; i < 12; i += 1) {
+          const a = (i / 12) * Math.PI * 2;
+          root.moveTo(Math.cos(a) * (shape.radius * 0.86), Math.sin(a) * (shape.radius * 0.86));
+          root.lineTo(Math.cos(a) * (shape.radius * 1.06), Math.sin(a) * (shape.radius * 1.06));
+        }
+        root.stroke({ color: mirrorIce, width: 0.058, cap: 'round', alpha: 0.88 });
+        return;
+      }
+
+      if (slot === 4 && shape?.kind === 'wall') {
+        // 4·镜壁：圣晶棱镜壁预览 + 两端鎏金八角端柱
+        const x0 = shape.x0 - player.x;
+        const y0 = shape.y0 - player.y;
+        const x1 = shape.x1 - player.x;
+        const y1 = shape.y1 - player.y;
+        root.moveTo(x0, y0);
+        root.lineTo(x1, y1);
+        root.stroke({ color, width: shape.halfWidth * 2, cap: 'round', alpha: alpha + 0.22 });
+        root.moveTo(x0, y0);
+        root.lineTo(x1, y1);
+        root.stroke({ color: 0xffffff, width: 0.06, cap: 'round', alpha: 0.9 });
+        root.circle(x0, y0, shape.halfWidth * 1.35);
+        root.circle(x1, y1, shape.halfWidth * 1.35);
+        root.stroke({ color: mirrorGold, width: 0.055, alpha: 0.9 });
+        drawAimArrow(root, dir.x, dir.y, mirrorGold, 1.9);
+        return;
+      }
+
       if (shape?.kind === 'circle') {
         drawCircle(root, shape.offsetX, shape.offsetY, shape.radius, color, alpha);
       } else if (shape?.kind === 'cone') {
@@ -599,7 +670,7 @@ export function createAimPreview(): AimPreview {
         root.lineTo(shape.x1 - player.x, shape.y1 - player.y);
         root.stroke({ color, width: shape.halfWidth * 2, cap: 'round', alpha: alpha + 0.18 });
       }
-      drawAimArrow(root, fx, fy, color, slot === 2 ? 2.6 : ARROW_LEN);
+      drawAimArrow(root, fx, fy, color, ARROW_LEN);
       return;
     }
     const dir = aimDirOf(player, sample);

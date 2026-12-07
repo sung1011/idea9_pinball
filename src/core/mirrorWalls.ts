@@ -1,5 +1,6 @@
 import { openActiveRam, type BallBody, type TeamId } from './ballBody';
 import { MIRROR_WALL } from '../heroes/mirrorKit';
+import { spawnMirrorWallBounce } from './mirrorSkillFx';
 import { distToSegment } from './skillQuery';
 import { bounceAlongInwardNormal } from './wallBounce';
 
@@ -119,9 +120,11 @@ export function resolveMirrorWallHit(ball: BallBody, wall: MirrorWall): boolean 
   ball.x = closestX + nx * minDist;
   ball.y = closestY + ny * minDist;
   bounceAlongInwardNormal(ball, nx, ny);
-  if (isWallAlly(ball, wall)) {
+  const ally = isWallAlly(ball, wall);
+  if (ally) {
     openActiveRam(ball);
   }
+  spawnMirrorWallBounce(wall.ownerId, closestX, closestY, nx, ny, ally);
   return true;
 }
 
