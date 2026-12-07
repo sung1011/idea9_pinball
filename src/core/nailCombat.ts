@@ -1,6 +1,7 @@
 import { clearReflect, type BallBody } from './ballBody';
 import type { CollisionHit } from './collisionDamage';
 import { NAIL_PIN, NAIL_THORN } from '../heroes/nailKit';
+import { spawnNailBurst } from './nailSkillFx';
 import { applySkillDamage } from './skillHits';
 import { unitVec } from './skillQuery';
 
@@ -25,6 +26,17 @@ export function applyNailReflect(
     if (victim.reflectOnce) {
       clearReflect(victim);
     }
+    spawnNailBurst({
+      kind: 'thornCounter',
+      ownerId: victim.id,
+      x0: victim.x,
+      y0: victim.y,
+      x1: source.x,
+      y1: source.y,
+      heavy: true,
+      remain: 0.4,
+      life: 0.4,
+    });
     return hit;
   }
   if (victim.hero !== 'nail' || !isActiveRam) {
@@ -36,6 +48,17 @@ export function applyNailReflect(
   victim.reflectDamage = NAIL_THORN.passiveDamage;
   victim.reflectOnce = false;
   victim.reflectArmed = false;
+  spawnNailBurst({
+    kind: 'thornCounter',
+    ownerId: victim.id,
+    x0: victim.x,
+    y0: victim.y,
+    x1: source.x,
+    y1: source.y,
+    heavy: false,
+    remain: 0.36,
+    life: 0.36,
+  });
   return hit;
 }
 
@@ -50,5 +73,17 @@ export function applyPinRamBonus(victim: BallBody, source: BallBody): CollisionH
   if (source.activeRamRemain <= 0) {
     return null;
   }
-  return applySkillDamage(victim, source, NAIL_PIN.allyRamExtra);
+  const hit = applySkillDamage(victim, source, NAIL_PIN.allyRamExtra);
+  const dir = unitVec(victim.x - source.x, victim.y - source.y) ?? { x: 1, y: 0 };
+  spawnNailBurst({
+    kind: 'pinShatter',
+    ownerId: source.id,
+    x: victim.x,
+    y: victim.y,
+    dirX: dir.x,
+    dirY: dir.y,
+    remain: 0.48,
+    life: 0.48,
+  });
+  return hit;
 }

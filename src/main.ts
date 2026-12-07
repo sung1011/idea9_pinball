@@ -53,6 +53,7 @@ import { verifyHeroSilhouette } from './core/verifyHeroSilhouette';
 import { verifyHookSkillFx } from './core/verifyHookSkillFx';
 import { verifyRingSkillFx } from './core/verifyRingSkillFx';
 import { verifyChainSkillFx } from './core/verifyChainSkillFx';
+import { verifyNailSkillFx } from './core/verifyNailSkillFx';
 import { creditUltCombat } from './core/ultEnergy';
 import { type HeroId } from './heroes/heroIds';
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
@@ -76,6 +77,7 @@ import { loadHookRiderRunArt } from './render/hookRiderRunArt';
 import { createHookSkillFxView } from './render/hookSkillFxView';
 import { createRingSkillFxView } from './render/ringSkillFxView';
 import { createChainSkillFxView } from './render/chainSkillFxView';
+import { createNailSkillFxView } from './render/nailSkillFxView';
 import { createCombatFloatView } from './render/combatFloatView';
 import { createVisibleLockGate, createWorldViewSession, shiftWorldViewLayout } from './render/worldViewLock';
 import { applyWorldTransform, type WorldTransform } from './render/worldTransform';
@@ -126,6 +128,7 @@ async function boot(): Promise<void> {
   verifyHookSkillFx();
   verifyRingSkillFx();
   verifyChainSkillFx();
+  verifyNailSkillFx();
   verifyTechTree();
   verifyGm();
   verifyHelpCard();
@@ -192,9 +195,11 @@ async function boot(): Promise<void> {
   const hookSkillFx = createHookSkillFxView();
   const ringSkillFx = createRingSkillFxView();
   const chainSkillFx = createChainSkillFxView();
+  const nailSkillFx = createNailSkillFxView();
   world.addChild(hookSkillFx.under);
   world.addChild(ringSkillFx.under);
   world.addChild(chainSkillFx.under);
+  world.addChild(nailSkillFx.under);
   const views = balls.map((ball) => createBallView(ball, { selfMark: ball.id === player.id }));
   for (const view of views) {
     world.addChild(view.root);
@@ -204,6 +209,7 @@ async function boot(): Promise<void> {
   world.addChild(hookSkillFx.over);
   world.addChild(ringSkillFx.over);
   world.addChild(chainSkillFx.over);
+  world.addChild(nailSkillFx.over);
   const aimPreview = createAimPreview();
   world.addChild(aimPreview.root);
   const combatFloats = createCombatFloatView();
@@ -590,6 +596,7 @@ async function boot(): Promise<void> {
     hookSkillFx.sync(balls, dt);
     ringSkillFx.sync(balls, dt);
     chainSkillFx.sync(balls, dt);
+    nailSkillFx.sync(balls, dt);
     aimPreview.sync(player, aimingSlot, sample, windup, aimHint);
     for (let i = 0; i < balls.length; i += 1) {
       views[i].sync(balls[i], {

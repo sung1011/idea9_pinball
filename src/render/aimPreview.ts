@@ -354,10 +354,74 @@ export function createAimPreview(): AimPreview {
     }
     if (nail) {
       const shape = nailAimShape(slot);
+      const dir = aimDirOf(player, sample);
+      const px = -dir.y;
+      const py = dir.x;
+      const nailGold = 0xf0c94a;
+      const nailAmber = 0xf59e0b;
+
+      if (slot === 1) {
+        // 1·甲垒：身周八片重甲护垒预览环
+        root.circle(0, 0, BALL_RADIUS * 1.24);
+        root.stroke({ color: nailGold, width: 0.068, alpha: 0.84 });
+        for (let i = 0; i < 8; i += 1) {
+          const a = (i / 8) * Math.PI * 2;
+          openArc(root, 0, 0, BALL_RADIUS * 1.12, a - 0.16, a + 0.16);
+        }
+        root.stroke({ color: 0x6ee7b7, width: 0.055, cap: 'round', alpha: 0.78 });
+        return;
+      }
+
+      if (slot === 2) {
+        // 2·刺盾：12枚放射反击尖刺预览环
+        root.circle(0, 0, BALL_RADIUS * 1.15);
+        root.stroke({ color: nailAmber, width: 0.06, alpha: 0.82 });
+        for (let i = 0; i < 12; i += 1) {
+          const a = (i / 12) * Math.PI * 2;
+          root.moveTo(Math.cos(a) * (BALL_RADIUS * 1.05), Math.sin(a) * (BALL_RADIUS * 1.05));
+          root.lineTo(Math.cos(a) * (BALL_RADIUS * 1.48), Math.sin(a) * (BALL_RADIUS * 1.48));
+        }
+        root.stroke({ color: nailGold, width: 0.052, cap: 'round', alpha: 0.84 });
+        return;
+      }
+
+      if (slot === 3) {
+        // 3·顶冲：3格等宽黑铁塔盾冲撞走廊 + 前沿三刺导引
+        const dashLen = 3.0;
+        const hw = BALL_RADIUS * 0.92;
+        root.moveTo(px * hw, py * hw);
+        root.lineTo(dir.x * dashLen + px * hw, dir.y * dashLen + py * hw);
+        root.lineTo(dir.x * dashLen - px * hw, dir.y * dashLen - py * hw);
+        root.lineTo(-px * hw, -py * hw);
+        root.closePath();
+        root.fill({ color: nailAmber, alpha: alpha * 0.75 });
+        root.stroke({ color: nailGold, width: 0.058, join: 'round', alpha: 0.82 });
+
+        const ang = Math.atan2(dir.y, dir.x);
+        openArc(root, dir.x * (dashLen - 0.35), dir.y * (dashLen - 0.35), hw * 1.02, ang - 0.9, ang + 0.9);
+        root.stroke({ color: 0xfff1a8, width: 0.09, cap: 'round', alpha: 0.9 });
+        drawAimArrow(root, dir.x, dir.y, nailGold, 2.55);
+        return;
+      }
+
+      if (slot === 4 && shape) {
+        // 4·钉锚：45°×5格定身重楔扇形 + 交叉锁钉十字标
+        drawCone(root, dir.x, dir.y, shape.halfRad, shape.radius, nailAmber, alpha);
+        const cx = dir.x * (shape.radius * 0.68);
+        const cy = dir.y * (shape.radius * 0.68);
+        root.moveTo(cx - 0.38, cy - 0.28);
+        root.lineTo(cx + 0.38, cy + 0.28);
+        root.moveTo(cx + 0.38, cy - 0.28);
+        root.lineTo(cx - 0.38, cy + 0.28);
+        root.stroke({ color: nailGold, width: 0.06, cap: 'round', alpha: 0.85 });
+        drawAimArrow(root, dir.x, dir.y, nailGold, 2.75);
+        return;
+      }
+
       if (shape) {
         drawCone(root, fx, fy, shape.halfRad, shape.radius, color, alpha);
       }
-      drawAimArrow(root, fx, fy, color, slot === 3 ? 2.4 : ARROW_LEN);
+      drawAimArrow(root, fx, fy, color, ARROW_LEN);
       return;
     }
     if (arc) {

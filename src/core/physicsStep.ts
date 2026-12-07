@@ -28,6 +28,7 @@ import { tickHookShoveShield } from './hookShield';
 import { FRICTION } from './constants';
 import { takeChainEqualizeHeals, tickEqualizeFlashes } from './chainEqualize';
 import { applyMagnetWellPull, tickMagnetWellBlasts } from './magnetWells';
+import { spawnNailBurst } from './nailSkillFx';
 import { applyFloorSpeed } from './skillStub';
 import { resolveAllMirrorWalls, tickAllMirrorWalls } from './mirrorWalls';
 import { resolveAllStakes } from './ropeStakes';
@@ -216,6 +217,14 @@ export function stepPhysics(
       const before = item.hp;
       item.hp = Math.min(item.maxHp, item.hp + NAIL_ARMOR.heal);
       const gained = item.hp - before;
+      spawnNailBurst({
+        kind: 'armorMend',
+        ownerId: item.id,
+        x: item.x,
+        y: item.y,
+        remain: 0.42,
+        life: 0.42,
+      });
       if (gained > 0) {
         heals.push({
           unitId: item.id,

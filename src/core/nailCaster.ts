@@ -21,13 +21,14 @@ import {
 import { RING_TRAP } from '../heroes/ringKit';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import { applyNailReflect, applyPinRamBonus } from './nailCombat';
+import { clearNailActiveFx, setNailActiveFx, spawnNailBurst } from './nailSkillFx';
 import { applyHardCc, scaleHardCc } from './hardCc';
 import { convoyBlocksSkillRelease } from './hookBrakeConvoy';
 import type { SkillCaster, SkillCds, WindupInfo } from './skillCaster';
 import { applySkillDamage } from './skillHits';
 import { pickFanEnemy, unitVec } from './skillQuery';
 import { setFacingFrom } from './skillStub';
-import { isInEnemyTrap } from './trapZones';
+import { flashEnemyTrapBlock, isInEnemyTrap } from './trapZones';
 
 const EPS = 1e-8;
 const TIME_EPS = 1e-7;
@@ -35,7 +36,16 @@ const TOUCH_PAD = 0.12;
 
 type Effect =
   | { kind: 'windup'; slot: SkillSlot; remain: number; aimX: number; aimY: number }
-  | { kind: 'dash'; dirX: number; dirY: number; remainTime: number; remainDist: number; speed: number };
+  | {
+      kind: 'dash';
+      dirX: number;
+      dirY: number;
+      remainTime: number;
+      remainDist: number;
+      speed: number;
+      lastX: number;
+      lastY: number;
+    };
 
 function emptyCds(): SkillCds {
   return [0, 0, 0, 0];
@@ -58,15 +68,26 @@ export function createNailCaster(): SkillCaster {
   const cds = emptyCds();
   let effect: Effect | null = null;
   let now = 0;
+  let ownerId = -1;
+
+  const bindOwner = (ball: BallBody): void => {
+    ownerId = ball.id;
+  };
 
   const startCd = (slot: SkillSlot): void => {
     cds[slot - 1] = nailSkillCd(slot);
   };
 
-  const punishDisplace = (slot: SkillSlot): void => {
+  const punishDisplace = (slot: SkillSlot, ball?: BallBody): void => {
     cds[slot - 1] = RING_TRAP.punishCd;
     aimingSlot = 0;
     effect = null;
+    if (ownerId >= 0) {
+      clearNailActiveFx(ownerId);
+    }
+    if (ball) {
+      flashEnemyTrapBlock(ball);
+    }
   };
 
   const blockedByTrap = (ball: BallBody, slot: SkillSlot): boolean => {
@@ -75,10 +96,26 @@ export function createNailCaster(): SkillCaster {
 
   const resolveArmor = (ball: BallBody): void => {
     applyArmor(ball, NAIL_ARMOR.mul, NAIL_ARMOR.duration);
+    spawnNailBurst({
+      kind: 'armorForge',
+      ownerId: ball.id,
+      x: ball.x,
+      y: ball.y,
+      remain: 0.38,
+      life: 0.38,
+    });
   };
 
   const resolveThorn = (ball: BallBody): void => {
     applyReflectWindow(ball, NAIL_THORN.activeDamage, NAIL_THORN.activeWindow, true);
+    spawnNailBurst({
+      kind: 'thornArm',
+      ownerId: ball.id,
+      x: ball.x,
+      y: ball.y,
+      remain: 0.32,
+      life: 0.32,
+    });
   };
 
   const startDash = (ball: BallBody, aimX: number, aimY: number): void => {
@@ -94,7 +131,18 @@ export function createNailCaster(): SkillCaster {
       remainTime: NAIL_RAM.dashTime,
       remainDist: NAIL_RAM.dashDist,
       speed,
+      lastX: ball.x,
+      lastY: ball.y,
     };
+    setNailActiveFx(ball.id, {
+      kind: 'ramDash',
+      ballId: ball.id,
+      team: ball.team,
+      dirX: dir.x,
+      dirY: dir.y,
+      remain: NAIL_RAM.dashTime,
+      total: NAIL_RAM.dashTime,
+    });
     ball.vx = dir.x * speed;
     ball.vy = dir.y * speed;
     ball.allowOverCap = true;
@@ -119,6 +167,17 @@ export function createNailCaster(): SkillCaster {
       false,
     );
     if (!picked) {
+      spawnNailBurst({
+        kind: 'pinLaunch',
+        ownerId: ball.id,
+        x0: ball.x,
+        y0: ball.y,
+        x1: ball.x + dir.x * (NAIL_PIN.range * 0.55),
+        y1: ball.y + dir.y * (NAIL_PIN.range * 0.55),
+        hit: false,
+        remain: 0.28,
+        life: 0.28,
+      });
       return [];
     }
     const lastAt = picked.target.lastHardCcAt;
@@ -127,6 +186,17 @@ export function createNailCaster(): SkillCaster {
     picked.target.vx = 0;
     picked.target.vy = 0;
     applyPin(picked.target, scaled, ball.team);
+    spawnNailBurst({
+      kind: 'pinLaunch',
+      ownerId: ball.id,
+      x0: ball.x,
+      y0: ball.y,
+      x1: picked.target.x,
+      y1: picked.target.y,
+      hit: true,
+      remain: 0.36,
+      life: 0.36,
+    });
     const hit = applySkillDamage(picked.target, ball, dmg);
     return hit ? [hit] : [];
   };
@@ -139,7 +209,7 @@ export function createNailCaster(): SkillCaster {
     roster: readonly BallBody[],
   ): CollisionHit[] => {
     if (blockedByTrap(ball, slot)) {
-      punishDisplace(slot);
+      punishDisplace(slot, ball);
       return [];
     }
     if (slot === 1) {
@@ -176,7 +246,7 @@ export function createNailCaster(): SkillCaster {
       return;
     }
     if (blockedByTrap(ball, slot)) {
-      punishDisplace(slot);
+      punishDisplace(slot, ball);
       return;
     }
     startCd(slot);
@@ -193,9 +263,20 @@ export function createNailCaster(): SkillCaster {
       aimX: ball.facingX,
       aimY: ball.facingY,
     };
+    setNailActiveFx(ball.id, {
+      kind: 'windup',
+      ballId: ball.id,
+      team: ball.team,
+      slot,
+      remain: delay,
+      total: delay,
+      aimX: ball.facingX,
+      aimY: ball.facingY,
+    });
   };
 
   const handleInput = (ball: BallBody, sample: ActionSample, roster: readonly BallBody[] = []): void => {
+    bindOwner(ball);
     if (consumeAimBreak(ball)) {
       aimingSlot = 0;
     }
@@ -238,6 +319,7 @@ export function createNailCaster(): SkillCaster {
   const tick = (ball: BallBody, dt: number, roster: readonly BallBody[]): CollisionHit[] => {
     const step = Math.max(0, dt);
     now += step;
+    bindOwner(ball);
     if (consumeAimBreak(ball)) {
       aimingSlot = 0;
     }
@@ -250,6 +332,7 @@ export function createNailCaster(): SkillCaster {
     if (!ball.inPlay) {
       aimingSlot = 0;
       effect = null;
+      clearNailActiveFx(ball.id);
       return [];
     }
 
@@ -259,7 +342,19 @@ export function createNailCaster(): SkillCaster {
       if (effect.remain <= TIME_EPS) {
         const { slot, aimX, aimY } = effect;
         effect = null;
+        clearNailActiveFx(ball.id);
         hits.push(...finishWindup(ball, slot, aimX, aimY, roster));
+      } else {
+        setNailActiveFx(ball.id, {
+          kind: 'windup',
+          ballId: ball.id,
+          team: ball.team,
+          slot: effect.slot,
+          remain: effect.remain,
+          total: nailWindup(effect.slot),
+          aimX: effect.aimX,
+          aimY: effect.aimY,
+        });
       }
     }
 
@@ -273,12 +368,31 @@ export function createNailCaster(): SkillCaster {
     roster: readonly BallBody[],
     wallHit: boolean,
   ): CollisionHit[] => {
+    bindOwner(ball);
     if (!ball.inPlay) {
       effect = null;
+      clearNailActiveFx(ball.id);
       return [];
     }
     if (effect?.kind !== 'dash') {
       return [];
+    }
+    const moved = Math.hypot(ball.x - effect.lastX, ball.y - effect.lastY);
+    if (moved > 0.04) {
+      spawnNailBurst({
+        kind: 'ramFurrow',
+        ownerId: ball.id,
+        x0: effect.lastX,
+        y0: effect.lastY,
+        x1: ball.x,
+        y1: ball.y,
+        dirX: effect.dirX,
+        dirY: effect.dirY,
+        remain: 0.52,
+        life: 0.52,
+      });
+      effect.lastX = ball.x;
+      effect.lastY = ball.y;
     }
     const hits: CollisionHit[] = [];
     let touched: BallBody | null = null;
@@ -301,6 +415,16 @@ export function createNailCaster(): SkillCaster {
       if (dmg) {
         hits.push(dmg);
       }
+      spawnNailBurst({
+        kind: 'ramImpact',
+        ownerId: ball.id,
+        x: (ball.x + touched.x) * 0.5,
+        y: (ball.y + touched.y) * 0.5,
+        dirX: effect.dirX,
+        dirY: effect.dirY,
+        remain: 0.38,
+        life: 0.38,
+      });
       openActiveRam(ball);
       const extra = applyPinRamBonus(touched, ball);
       if (extra) {
@@ -311,16 +435,29 @@ export function createNailCaster(): SkillCaster {
         hits.push(reflect);
       }
       effect = null;
+      clearNailActiveFx(ball.id);
       return hits;
     }
     if (wallHit) {
       effect = null;
+      clearNailActiveFx(ball.id);
       return [];
     }
     effect.remainTime -= Math.max(0, dt);
     effect.remainDist -= effect.speed * Math.max(0, dt);
     if (effect.remainTime <= TIME_EPS || effect.remainDist <= EPS) {
       effect = null;
+      clearNailActiveFx(ball.id);
+    } else {
+      setNailActiveFx(ball.id, {
+        kind: 'ramDash',
+        ballId: ball.id,
+        team: ball.team,
+        dirX: effect.dirX,
+        dirY: effect.dirY,
+        remain: effect.remainTime,
+        total: NAIL_RAM.dashTime,
+      });
     }
     return [];
   };
@@ -337,6 +474,9 @@ export function createNailCaster(): SkillCaster {
       cds[3] = 0;
       effect = null;
       now = 0;
+      if (ownerId >= 0) {
+        clearNailActiveFx(ownerId);
+      }
     },
     getAimingSlot: () => aimingSlot,
     getCds: () => [cds[0], cds[1], cds[2], cds[3]],
