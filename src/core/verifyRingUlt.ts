@@ -149,7 +149,7 @@ export function verifyRingUlt(): void {
   resetMagnetWells();
   assert(RING_ULT.energyCost === 100, '沉磁井：能量消耗应为 100');
   assert(RING_ULT.placeRange === 6 && RING_ULT.radius === 4 && RING_ULT.duration === 3, '沉磁井：投放 6 / 半径 4 / 持续 3');
-  assert(RING_ULT.damageBase === 20 && RING_ULT.damagePerN === 10, '沉磁井：爆炸 20+10N');
+  assert(RING_ULT.damageBase === 30 && RING_ULT.damagePerN === 14, '沉磁井：爆炸 30+14N');
   assert(RING_ULT.pullAccel === 7 && RING_ULT.pullSoftRadius === 0.9, '沉磁井：吸力首测 accel=7 soft=0.9');
   assert(FRICTION === Math.log(SPEED_CAP / 0.4) / 2, '沉磁井：不得改全局摩擦');
   assert(SPEED_CAP === 8 && FLOOR_SPEED === 2.5, '沉磁井：不得改全局速度上限/保底');
@@ -157,8 +157,8 @@ export function verifyRingUlt(): void {
   assert(POTION_FIRST_SEC === 10 && POTION_INTERVAL_SEC === 45, '沉磁井：药剂 10s 首刷 / 45s 间隔不得回退');
   assert(ultShort('ring') === '沉磁' && ultName('ring') === '沉磁井', '沉磁井：对外暂名');
   assert(ultTip('ring').includes('3') && ultTip('ring').includes('4'), '沉磁井：长按提示应含 3 秒与半径 4');
-  assert(HOOK_ULT.damage === 36 && HOOK_SHOVE.damage === 12, '沉磁井：钩刺必杀/盾冲数值回归');
-  assert(RING_TRAP.radius === 2.5 && RING_FIELD.dps === 6, '沉磁井：磁环四技能数值回归');
+  assert(HOOK_ULT.damage === 56 && HOOK_SHOVE.damage === 22, '沉磁井：钩刺必杀/盾冲数值回归');
+  assert(RING_TRAP.radius === 2.5 && RING_FIELD.dps === 10, '沉磁井：磁环四技能数值回归');
 
   const placed = ringUltCenter({ x: 10, y: 6 }, 20, 6, true);
   assert(near(placed.x, 16, 1e-6) && placed.y === 6, '沉磁井：落点应夹在距己 6 格内');

@@ -26,15 +26,15 @@ export const MIRROR_REFLECT = {
   windup: 0,
   fanDeg: 50,
   range: 5.5,
-  cap: 60,
+  cap: 75,
 } as const;
 
 export const MIRROR_SHATTER = {
   slot: 3,
   cd: 10,
   windup: 0,
-  selfDamage: 24,
-  splash: 12,
+  selfDamage: 28,
+  splash: 24,
   radius: 2.2,
 } as const;
 

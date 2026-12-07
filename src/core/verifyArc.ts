@@ -114,9 +114,9 @@ export function verifyArc(): void {
   assert(ARC_SIDESTEP.cd === 7 && ARC_SIDESTEP.windup === 0.15, '闪弧：侧闪应为 CD7 / 前摇0.15');
   assert(ARC_SIDESTEP.fanDeg === 40 && ARC_SIDESTEP.range === 6, '闪弧：侧闪应为扇 40° / 距 6');
   assert(ARC_SIDESTEP.failCd === 2, '闪弧：侧闪无目标短 CD 应为 2s');
-  assert(ARC_GRAZE.cd === 9 && ARC_GRAZE.duration === 8 && ARC_GRAZE.extra === 6, '闪弧：掠刃应为 CD9 / 荼毒 8s / +6');
+  assert(ARC_GRAZE.cd === 9 && ARC_GRAZE.duration === 8 && ARC_GRAZE.extra === 18, '闪弧：掠刃应为 CD9 / 荼毒 8s / +18');
   assert(ARC_MARK.cd === 11 && ARC_MARK.windup === 0.25 && ARC_MARK.range === 5, '闪弧：标记应为 CD11 / 前摇0.25 / 距5');
-  assert(ARC_MARK.duration === 6 && ARC_MARK.extra === 14, '闪弧：标记应为 6s / 额外14');
+  assert(ARC_MARK.duration === 6 && ARC_MARK.extra === 28, '闪弧：标记应为 6s / 额外28');
   assert(ARC_PHASE.cd === 14 && ARC_PHASE.duration === 2.4 && ARC_PHASE.minSpeed === 6, '闪弧：虚晃应为 CD14 / 2.4s / 结束速≥6');
   assert(ARC_PHASE.ramWindow === 0.2, '闪弧：虚晃达标后撞窗应为 0.2s');
   assert(nextHero('hook') === 'ring' && nextHero('ring') === 'chain', '闪弧：英雄循环前段钩刺→磁环→链生');

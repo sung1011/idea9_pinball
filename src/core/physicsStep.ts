@@ -121,6 +121,8 @@ export function stepPhysics(
     relSpeed: number;
     relVx: number;
     relVy: number;
+    netForwardA: number;
+    netForwardB: number;
   }> = [];
 
   for (let i = 0; i < COLLISION_ITERS; i += 1) {
@@ -164,6 +166,8 @@ export function stepPhysics(
           relSpeed: contact.relSpeed,
           relVx: contact.relVx,
           relVy: contact.relVy,
+          netForwardA: contact.netForwardA,
+          netForwardB: contact.netForwardB,
         });
       }
     }
@@ -183,6 +187,8 @@ export function stepPhysics(
         contact.relSpeed,
         contact.relVx,
         contact.relVy,
+        contact.netForwardA,
+        contact.netForwardB,
       ),
     );
   }

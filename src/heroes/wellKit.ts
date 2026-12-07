@@ -20,7 +20,7 @@ export const WELL_BLAST = {
   pulses: 4,
   interval: 0.35,
   radius: 2.2,
-  damage: 8,
+  damage: 13,
 } as const;
 
 export const WELL_SWAP = {
@@ -28,7 +28,7 @@ export const WELL_SWAP = {
   cd: 16,
   windup: 0.45,
   range: 5,
-  damage: 5,
+  damage: 16,
   speedKeep: 0.5,
 } as const;
 
@@ -46,7 +46,7 @@ export const WELL_REEL = {
   cd: 9,
   windup: 0,
   width: 1,
-  damage: 6,
+  damage: 18,
   duration: 2,
 } as const;
 

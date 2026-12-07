@@ -27,7 +27,7 @@ export const ARC_GRAZE = {
   cd: 9,
   windup: 0,
   duration: 8,
-  extra: 6,
+  extra: 18,
 } as const;
 
 export const ARC_MARK = {
@@ -36,7 +36,7 @@ export const ARC_MARK = {
   windup: 0.25,
   range: 5,
   duration: 6,
-  extra: 14,
+  extra: 28,
 } as const;
 
 export const ARC_PHASE = {

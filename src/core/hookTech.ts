@@ -14,13 +14,13 @@ export const HOOK_STAB_TECH = {
   cost: 30,
   ticks: 3,
   interval: 1,
-  damage: 4,
+  damage: 6,
 } as const;
 
 export const HOOK_SHOVE_TECH = {
   id: 'hookShove' as const,
   cost: 50,
-  shieldHp: 12,
+  shieldHp: 20,
   shieldSec: 2,
 } as const;
 
@@ -52,7 +52,7 @@ export const HOOK_TECH_DEFS: readonly HookTechDef[] = [
     cost: HOOK_STAB_TECH.cost,
     name: HOOK_SKILL_NAMES[1],
     effect:
-      '同一次三下都有效命中敌人即可（可不同敌），仅第三下给该目标流血：触发后第 1/2/3 秒各 4 伤，共 12。同施法者同目标不叠层，再触发重计 3 秒。普通盾算有效，无敌不算。',
+      '同一次三下都有效命中敌人即可（可不同敌），仅第三下给该目标流血：触发后第 1/2/3 秒各 6 伤，共 18。同施法者同目标不叠层，再触发重计 3 秒。普通盾算有效，无敌不算。',
   },
   {
     id: HOOK_SHOVE_TECH.id,
@@ -60,7 +60,7 @@ export const HOOK_TECH_DEFS: readonly HookTechDef[] = [
     cost: HOOK_SHOVE_TECH.cost,
     name: HOOK_SKILL_NAMES[2],
     effect:
-      '盾冲实际撞中非无敌敌方后获得 12 点护盾 2 秒，每次盾冲最多一次。碰撞伤害先结算再发盾，不能挡本次对撞；自己已死不挂幽灵盾。再触发重置 12 点与 2 秒，不叠加。',
+      '盾冲实际撞中非无敌敌方后获得 20 点护盾 2 秒，每次盾冲最多一次。碰撞伤害先结算再发盾，不能挡本次对撞；自己已死不挂幽灵盾。再触发重置 20 点与 2 秒，不叠加。',
   },
   {
     id: HOOK_BRAKE_TECH.id,

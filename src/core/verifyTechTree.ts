@@ -144,9 +144,9 @@ function settingsActs() {
 
 /** 科技树首版：存档/解锁/结算/钩刺四槽/练习/UI。 */
 export function verifyTechTree(): void {
-  assert(HOOK_PULL.cd === 8 && HOOK_PULL.damage === 8 && HOOK_PULL.range === 6, '科技：钩矛基础值未改');
-  assert(HOOK_STAB.damages[0] === 9 && HOOK_STAB.damages[2] === 14, '科技：连刺基础伤未改');
-  assert(HOOK_SHOVE.damage === 12 && HOOK_SHOVE.cd === 10, '科技：盾冲基础值未改');
+  assert(HOOK_PULL.cd === 8 && HOOK_PULL.damage === 16 && HOOK_PULL.range === 6, '科技：钩矛基础值');
+  assert(HOOK_STAB.damages[0] === 14 && HOOK_STAB.damages[2] === 22, '科技：连刺基础伤');
+  assert(HOOK_SHOVE.damage === 22 && HOOK_SHOVE.cd === 10, '科技：盾冲基础值');
   assert(HOOK_BRAKE.popSpeed === 16.5 && HOOK_BRAKE.brakeTime === 2.6, '科技：蓄势基础值未改');
   assert(HERO_IDS.length === 7 && heroZh('mirror') === '镜卫', '科技：七英雄池完整，含镜卫');
 
@@ -355,17 +355,17 @@ export function verifyTechTree(): void {
   stabBlue.suppressCombat = true;
   fire(stabTech, stabRed, 2, 1, 0, [stabRed, stabBlue]);
   advance(stabTech, stabRed, [stabRed, stabBlue], HOOK_STAB.windup + HOOK_STAB.interval * 2 + 0.02);
-  assert(Math.abs(stabBlue.hp - (MAX_HP - 32)) < 1e-6, '科技：连刺基础 9/9/14 仍在');
+  assert(Math.abs(stabBlue.hp - (MAX_HP - 50)) < 1e-6, '科技：连刺基础 14/14/22 仍在');
   assert(hookBleedCount() === 1, '科技：三下都命中应上流血');
   const hpAfterStab = stabBlue.hp;
   advance(stabTech, stabRed, [stabRed, stabBlue], HOOK_STAB_TECH.interval - 0.05);
   assert(Math.abs(stabBlue.hp - hpAfterStab) < 0.2, '科技：流血第 1 秒前不应跳伤');
   advance(stabTech, stabRed, [stabRed, stabBlue], 0.1);
-  assert(Math.abs(stabBlue.hp - (hpAfterStab - HOOK_STAB_TECH.damage)) < 0.2, '科技：第 1 秒 4 伤');
+  assert(Math.abs(stabBlue.hp - (hpAfterStab - HOOK_STAB_TECH.damage)) < 0.2, '科技：第 1 秒 6 伤');
   advance(stabTech, stabRed, [stabRed, stabBlue], 1);
-  assert(Math.abs(stabBlue.hp - (hpAfterStab - HOOK_STAB_TECH.damage * 2)) < 0.25, '科技：第 2 秒再 4 伤');
+  assert(Math.abs(stabBlue.hp - (hpAfterStab - HOOK_STAB_TECH.damage * 2)) < 0.25, '科技：第 2 秒再 6 伤');
   advance(stabTech, stabRed, [stabRed, stabBlue], 1);
-  assert(Math.abs(stabBlue.hp - (hpAfterStab - 12)) < 0.3, '科技：三跳共 12');
+  assert(Math.abs(stabBlue.hp - (hpAfterStab - 18)) < 0.3, '科技：三跳共 18');
   assert(hookBleedCount() === 0, '科技：3 秒后流血应清');
 
   clearHookBleeds();
@@ -422,7 +422,7 @@ export function verifyTechTree(): void {
   }
   assert(shoved, '科技：盾冲应撞到人');
   grantHookShoveShield(svRed);
-  assert(svRed.hookShoveShieldHp === 12 && svRed.hookShoveShieldRemain > 1.9, '科技：再触发重置 12 点 2 秒不叠加');
+  assert(svRed.hookShoveShieldHp === 20 && svRed.hookShoveShieldRemain > 1.9, '科技：再触发重置 20 点 2 秒不叠加');
 
   const wallDash = createSkillCaster('hook', { techs: allTechs });
   const wallBall = createBallBody({ x: MAP_WIDTH - 1.4, y: 6, color: 1, team: 'red', facingX: 1 });
@@ -452,7 +452,7 @@ export function verifyTechTree(): void {
   const lost = applyHpLoss(mix, 20);
   assert(lost === 0, '科技：护盾应吸收');
   assert(mix.potionShieldHp === POTION_SHIELD - 20, '科技：先到期的药水盾先消耗');
-  assert(mix.hookShoveShieldHp === 12, '科技：另一来源盾独立保留');
+  assert(mix.hookShoveShieldHp === 20, '科技：另一来源盾独立保留');
 
   const dead = createBallBody({ x: 8, y: 6, color: 1, team: 'red', hp: 0 });
   dead.inPlay = false;

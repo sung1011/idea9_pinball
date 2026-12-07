@@ -260,12 +260,12 @@ export function verifyM5(): void {
   stabBlue.suppressCombat = true;
   fire(stab, stabRed, 2);
   advance(stab, stabRed, [stabRed, stabBlue], HOOK_STAB.windup + 0.001);
-  assert(Math.abs(stabBlue.hp - (MAX_HP - 9)) < 1e-6, 'M5：第一捅应为 9');
+  assert(Math.abs(stabBlue.hp - (MAX_HP - 14)) < 1e-6, 'M5：第一捅应为 14');
   assert(stabRed.x > startX + HOOK_STAB.selfPush * 0.5, 'M5：捅时应自推');
   advance(stab, stabRed, [stabRed, stabBlue], HOOK_STAB.interval);
-  assert(Math.abs(stabBlue.hp - (MAX_HP - 18)) < 1e-6, 'M5：第二捅应为 9');
+  assert(Math.abs(stabBlue.hp - (MAX_HP - 28)) < 1e-6, 'M5：第二捅应为 14');
   advance(stab, stabRed, [stabRed, stabBlue], HOOK_STAB.interval);
-  assert(Math.abs(stabBlue.hp - (MAX_HP - 32)) < 1e-6, 'M5：第三捅应为 14');
+  assert(Math.abs(stabBlue.hp - (MAX_HP - 50)) < 1e-6, 'M5：第三捅应为 22（共 50）');
   assert(stabBlue.stunRemain > 0.2, 'M5：第三下应上 0.25s 硬直');
   assert(Math.abs((stab.getCds()[1] ?? 0) - (HOOK_STAB.cd - HOOK_STAB.windup - 2 * HOOK_STAB.interval)) < 0.08, 'M5：挥空与命中均进捅 CD');
 

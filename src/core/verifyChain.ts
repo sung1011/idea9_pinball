@@ -132,9 +132,9 @@ function tickPinned(
 /** 链生四技能：愈链友HOT/敌DoT、盾脉贴敌吸血、援勾拉友或击退敌、扰锋范围沉默。 */
 export function verifyChain(): void {
   resetTrapZones();
-  assert(CHAIN_HEAL.cd === 10 && CHAIN_HEAL.dps === 6 && CHAIN_HEAL.duration === 4, '链生：愈链应为 CD10 / 每秒6 / 4s');
+  assert(CHAIN_HEAL.cd === 10 && CHAIN_HEAL.dps === 10 && CHAIN_HEAL.duration === 4, '链生：愈链应为 CD10 / 每秒10 / 4s');
   assert(CHAIN_HEAL.windup === 0.3 && CHAIN_HEAL.fanDeg === 40 && CHAIN_HEAL.range === 6, '链生：愈链应为前摇0.3 / ±40° / 距6');
-  assert(CHAIN_SHIELD.cd === 12 && CHAIN_SHIELD.dps === 8 && CHAIN_SHIELD.duration === 3, '链生：盾脉应为 CD12 / 每秒8 / 3s');
+  assert(CHAIN_SHIELD.cd === 12 && CHAIN_SHIELD.dps === 13 && CHAIN_SHIELD.duration === 3, '链生：盾脉应为 CD12 / 每秒13 / 3s');
   assert(CHAIN_TOW.cd === 8 && CHAIN_TOW.lowHpRatio === 0.4 && CHAIN_TOW.pullDist === 2, '链生：援勾应为 CD8 / 残血40% / 轻拉2');
   assert(CHAIN_TOW.knockback === 10, '链生：援勾对敌击退初速应为 10');
   assert(CHAIN_FAIL_CD === 2, '链生：无目标短 CD 应为 2s');
@@ -162,7 +162,7 @@ export function verifyChain(): void {
   assert(healBlue.healRemain === 0 && healBlue.burnRemain === 0, '链生：更远的敌不应被选中');
   tickPinned(heal, healRed, [healRed, healAlly, healBlue], 1);
   assert(Math.abs(healRed.hp - 70) < 0.35, '链生：愈链 1s 己不应回血');
-  assert(Math.abs(healAlly.hp - 76) < 0.35, '链生：愈链 1s 友应回约 6');
+  assert(Math.abs(healAlly.hp - 80) < 0.45, '链生：愈链 1s 友应回约 10');
   tickPinned(heal, healRed, [healRed, healAlly, healBlue], CHAIN_HEAL.duration);
   const afterHeal = healAlly.hp;
   tickPinned(heal, healRed, [healRed, healAlly, healBlue], 0.4);
@@ -180,7 +180,7 @@ export function verifyChain(): void {
   assert(burnRed.healRemain === 0, '链生：对敌愈链不应给自己 HOT');
   const burnHp = burnBlue.hp;
   tickPinned(burn, burnRed, [burnRed, burnAlly, burnBlue], 1);
-  assert(Math.abs(burnBlue.hp - (burnHp - 6)) < 0.35, '链生：愈链 1s 敌应掉约 6');
+  assert(Math.abs(burnBlue.hp - (burnHp - 10)) < 0.45, '链生：愈链 1s 敌应掉约 10');
 
   resetTrapZones();
   const missHeal = createSkillCaster('chain');
@@ -201,8 +201,8 @@ export function verifyChain(): void {
   const leechSelf = shieldRed.hp;
   const leechEnemy = shieldFar.hp;
   advance(shield, shieldRed, [shieldRed, shieldAlly, shieldFar], 1);
-  assert(Math.abs(shieldRed.hp - (leechSelf + 8)) < 0.45, '链生：盾脉 1s 己应回约 8');
-  assert(Math.abs(shieldFar.hp - (leechEnemy - 8)) < 0.45, '链生：盾脉 1s 敌应掉约 8');
+  assert(Math.abs(shieldRed.hp - (leechSelf + 13)) < 0.55, '链生：盾脉 1s 己应回约 13');
+  assert(Math.abs(shieldFar.hp - (leechEnemy - 13)) < 0.55, '链生：盾脉 1s 敌应掉约 13');
   assert(
     Math.hypot(shieldRed.x - shieldFar.x, shieldRed.y - shieldFar.y) < BALL_RADIUS * 2 + 0.25,
     '链生：盾脉期间应贴在敌身侧',

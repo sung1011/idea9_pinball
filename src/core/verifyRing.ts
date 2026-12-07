@@ -127,7 +127,7 @@ function tickPinned(
 /** 磁环四技能：磁场 DoT、推波击退、粘壁滑墙弹出、困圈物理关死 + 禁位移。 */
 export function verifyRing(): void {
   resetTrapZones();
-  assert(RING_FIELD.cd === 11 && RING_FIELD.dps === 6 && RING_FIELD.radius === 2, '磁环：磁场应为 CD11 / 半径2 / 每秒6');
+  assert(RING_FIELD.cd === 11 && RING_FIELD.dps === 10 && RING_FIELD.radius === 2, '磁环：磁场应为 CD11 / 半径2 / 每秒10');
   assert(RING_FIELD.duration === 5, '磁环：磁场持续应为 5s');
   assert(RING_WAVE.cd === 9 && RING_WAVE.fanDeg === 70 && RING_WAVE.knockback === 9, '磁环：推波应为 CD9 / 70° / 击退9');
   assert(RING_SLIDE.cd === 14 && RING_SLIDE.slideTime === 4 && RING_SLIDE.popSpeed === 8, '磁环：粘壁应为 CD14 / 4s / 弹出8');

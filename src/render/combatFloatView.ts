@@ -26,19 +26,22 @@ type FloatItem = {
 const TEXT_SCALE = 0.018;
 
 function makeLabel(event: CombatFloatEvent, stack: number): Text {
+  const heavy = event.kind === 'damage' && event.amount >= 25;
+  const light = event.kind === 'damage' && event.amount < 13;
+  const scaleMul = heavy ? 1.26 : light ? 0.88 : 1;
   const label = new Text({
     text: formatCombatFloat(event.kind, event.amount),
     style: {
       fontFamily: 'ui-rounded, ui-sans-serif, system-ui, sans-serif',
       fontSize: 48,
       fontWeight: '800',
-      fill: combatFloatColor(event.kind),
-      stroke: { color: 0x140808, width: 6, join: 'round' },
+      fill: heavy ? 0xffb703 : combatFloatColor(event.kind),
+      stroke: { color: 0x140808, width: heavy ? 7 : 6, join: 'round' },
     },
   });
   const off = combatFloatStackOffset(stack);
   label.anchor.set(0.5, 1);
-  label.scale.set(TEXT_SCALE);
+  label.scale.set(TEXT_SCALE * scaleMul);
   label.position.set(event.x + off.dx, event.y - BALL_RADIUS * 1.24 + off.dy);
   label.eventMode = 'none';
   return label;

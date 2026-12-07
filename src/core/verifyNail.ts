@@ -134,13 +134,13 @@ function tickPinned(
 export function verifyNail(): void {
   resetTrapZones();
   assert(NAIL_ARMOR.cd === 10 && NAIL_ARMOR.duration === 3.5 && NAIL_ARMOR.mul === 0.4, '钉壳：叠甲应为 CD10 / 3.5s / ×0.4');
-  assert(NAIL_ARMOR.heal === 8, '钉壳：未破甲结束应回 8');
-  assert(NAIL_THORN.cd === 9 && NAIL_THORN.passiveWindow === 2.5 && NAIL_THORN.passiveDamage === 12, '钉壳：反击刺被动应为 2.5s / 12');
-  assert(NAIL_THORN.activeWindow === 3 && NAIL_THORN.activeDamage === 16, '钉壳：反击刺主动应为 3s / 16');
+  assert(NAIL_ARMOR.heal === 16, '钉壳：未破甲结束应回 16');
+  assert(NAIL_THORN.cd === 9 && NAIL_THORN.passiveWindow === 2.5 && NAIL_THORN.passiveDamage === 18, '钉壳：反击刺被动应为 2.5s / 18');
+  assert(NAIL_THORN.activeWindow === 3 && NAIL_THORN.activeDamage === 28, '钉壳：反击刺主动应为 3s / 28');
   assert(NAIL_RAM.cd === 8 && NAIL_RAM.dashDist === 3, '钉壳：短冲顶应为 CD8 / 冲 3');
   assert(NAIL_PIN.cd === 13 && NAIL_PIN.windup === 0.3 && NAIL_PIN.fanDeg === 45, '钉壳：定锚应为 CD13 / 前摇0.3 / 45°');
-  assert(NAIL_PIN.range === 5 && NAIL_PIN.duration === 0.6 && NAIL_PIN.damage === 6, '钉壳：定锚应为距5 / 0.6s / 伤6');
-  assert(NAIL_PIN.breakDist === 1 && NAIL_PIN.allyRamExtra === 10, '钉壳：断钉≥1、友军主动撞额外10');
+  assert(NAIL_PIN.range === 5 && NAIL_PIN.duration === 0.6 && NAIL_PIN.damage === 14, '钉壳：定锚应为距5 / 0.6s / 伤14');
+  assert(NAIL_PIN.breakDist === 1 && NAIL_PIN.allyRamExtra === 24, '钉壳：断钉≥1、友军主动撞额外24');
   assert(HARD_CC_DIMINISH_WINDOW === 1.5, '钉壳：二次硬控窗仍为 1.5s');
   assert(nextHero('hook') === 'ring' && nextHero('ring') === 'chain', '钉壳：英雄循环前段钩刺→磁环→链生');
   assert(nextHero('chain') === 'nail' && nextHero('nail') === 'arc', '钉壳：英雄循环应接到钉壳再接到闪弧');
@@ -153,7 +153,7 @@ export function verifyNail(): void {
   assert(Math.abs(armor.getCds()[0] - NAIL_ARMOR.cd) < 1e-6, '钉壳：叠甲应即放进 10s CD');
   assert(armorRed.armorRemain > NAIL_ARMOR.duration - 0.05 && Math.abs(armorRed.armorMul - NAIL_ARMOR.mul) < 1e-6, '钉壳：叠甲应上 3.5s ×0.4');
   tickPinned(armor, armorRed, [armorRed], NAIL_ARMOR.duration + 0.02);
-  assert(Math.abs(armorRed.hp - 78) < 1e-6, '钉壳：未破甲结束应回 8');
+  assert(Math.abs(armorRed.hp - 86) < 1e-6, '钉壳：未破甲结束应回 16');
   assert(armorRed.armorRemain === 0, '钉壳：叠甲结束后应变层应掉');
 
   resetTrapZones();

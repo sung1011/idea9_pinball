@@ -3,11 +3,18 @@ import { outgoingDamageMul, type BallBody } from './ballBody';
 import { applyHpLoss } from './hpLoss';
 import { applyNailReflect, applyPinRamBonus } from './nailCombat';
 import {
+  ACTIVE_RAM_DAMAGE_CAP,
+  ACTIVE_RAM_DAMAGE_MUL,
   ACTIVE_RAM_SPEED_THRESHOLD,
   BALL_RADIUS,
   COLLISION_DAMAGE_CAP,
   COLLISION_DAMAGE_SCALE,
   COLLISION_SPEED_THRESHOLD,
+  JOUST_FOE_SPEED_WEIGHT,
+  JOUST_LOSER_DAMAGE_MUL,
+  JOUST_RAM_POWER_BONUS,
+  JOUST_SELF_SPEED_WEIGHT,
+  JOUST_WIN_MARGIN,
   KNOCKBACK_FEEL_CAP,
   KNOCKBACK_SCALE,
   KNOCKBACK_SPEED_SPAN,
@@ -71,13 +78,23 @@ export function spearTipHitsBody(attacker: SpearAim, victim: SpearVictim): boole
   return dist <= victim.radius + SPEAR_TIP_RADIUS + EPS;
 }
 
-/** 枪尖普攻：6 × 相对速度标量，cap 28；伤≤0 不当命中。 */
-export function collisionDamage(relSpeed: number): number {
-  const raw = COLLISION_DAMAGE_SCALE * Math.max(0, relSpeed);
+/** 非对称有效冲刺速度：己方前冲占 1.6 权重，敌方迎头占 0.4 权重（等速对冲时恒等于 relSpeed）。 */
+export function joustEffectiveSpeed(selfForward: number, foeForward: number): number {
+  return JOUST_SELF_SPEED_WEIGHT * Math.max(0, selfForward) + JOUST_FOE_SPEED_WEIGHT * Math.max(0, foeForward);
+}
+
+/** 枪尖普攻：2.4 × 有效冲刺速，常驻 cap 22；主动撞窗内 ×1.35 且破限至 34。 */
+export function collisionDamage(effectiveSpeed: number, activeRam = false): number {
+  if (effectiveSpeed <= 0) {
+    return 0;
+  }
+  const mul = activeRam ? ACTIVE_RAM_DAMAGE_MUL : 1;
+  const cap = activeRam ? ACTIVE_RAM_DAMAGE_CAP : COLLISION_DAMAGE_CAP;
+  const raw = COLLISION_DAMAGE_SCALE * effectiveSpeed * mul;
   if (raw <= 0) {
     return 0;
   }
-  return Math.min(COLLISION_DAMAGE_CAP, raw);
+  return Math.min(cap, raw);
 }
 
 export function knockbackSpeed(relSpeed: number): number {
@@ -96,22 +113,28 @@ export function spearCdFill(remain: number): number {
   return Math.max(0, Math.min(1, 1 - remain / SPEAR_TIP_CD));
 }
 
+function canSpearStrike(source: BallBody, victim: BallBody): boolean {
+  return source.spearCdRemain <= 0 && spearTipHitsBody(source, victim);
+}
+
 function hitVictim(
   victim: BallBody,
   source: BallBody,
   knockNx: number,
   knockNy: number,
   relSpeed: number,
+  effectiveSpeed: number,
+  joustDmgMul: number,
+  joustKbMul: number,
 ): CollisionHit | null {
-  if (!spearTipHitsBody(source, victim)) {
-    return null;
-  }
-  if (source.spearCdRemain > 0) {
+  if (!canSpearStrike(source, victim)) {
     return null;
   }
   const shieldMul = victim.shieldRemain > 0 ? victim.shieldMul : 1;
   const armorMul = victim.armorRemain > 0 ? victim.armorMul : 1;
-  const incoming = collisionDamage(relSpeed) * shieldMul * armorMul * outgoingDamageMul(source);
+  const activeRam = source.activeRamRemain > 0;
+  const base = collisionDamage(effectiveSpeed, activeRam) * joustDmgMul;
+  const incoming = base * shieldMul * armorMul * outgoingDamageMul(source);
   if (incoming <= 0) {
     return null;
   }
@@ -127,7 +150,7 @@ function hitVictim(
   if (victim.armorRemain > 0) {
     victim.armorBroken = true;
   }
-  const kb = knockbackSpeed(relSpeed);
+  const kb = Math.min(KNOCKBACK_FEEL_CAP, knockbackSpeed(relSpeed) * joustKbMul);
   victim.vx += knockNx * kb;
   victim.vy += knockNy * kb;
   return {
@@ -142,10 +165,51 @@ function hitVictim(
   };
 }
 
+function resolveNetForwards(
+  a: BallBody,
+  b: BallBody,
+  nx: number,
+  ny: number,
+  relSpeed: number,
+  preNetA?: number,
+  preNetB?: number,
+): [number, number] {
+  if (relSpeed <= EPS) {
+    return [0, 0];
+  }
+  if (preNetA !== undefined && preNetB !== undefined) {
+    if (preNetA + preNetB > EPS) {
+      return [preNetA, preNetB];
+    }
+    // 纯切向高速掠戳时按各自切向速度占比折算有效冲刺，绝不让静止方白蹭高速
+    const spdA = Math.hypot(a.vx, a.vy);
+    const spdB = Math.hypot(b.vx, b.vy);
+    const sum = spdA + spdB;
+    if (sum > EPS) {
+      return [relSpeed * (spdA / sum), relSpeed * (spdB / sum)];
+    }
+    return [0, 0];
+  }
+  const vnA = a.vx * nx + a.vy * ny;
+  const vnB = b.vx * nx + b.vy * ny;
+  const netA = Math.max(0, vnA - Math.max(0, vnB));
+  const netB = Math.max(0, -vnB - Math.max(0, -vnA));
+  if (netA + netB > EPS) {
+    return [netA, netB];
+  }
+  const spdA = Math.hypot(a.vx, a.vy);
+  const spdB = Math.hypot(b.vx, b.vy);
+  if (spdA + spdB <= EPS) {
+    // 单元测试直接传入 relSpeed 而未赋初速度时，按等速正面对冲还原
+    return [relSpeed * 0.5, relSpeed * 0.5];
+  }
+  const sum = spdA + spdB;
+  return [relSpeed * (spdA / sum), relSpeed * (spdB / sum)];
+}
+
 /**
- * 枪尖戳中对方身体才掉血（单向，可互戳）；仅掉血时沿法线轻弹。
- * 身子圆碰圆仍由物理分离/弹开，无枪尖命中则不掉血。
- * 普攻 CD 中戳中不掉血、不进 CD。技能走独立通道，不受此 CD 限制。
+ * 枪尖戳中对方身体才掉血（非对称有效冲刺 + 拼枪优胜压制）；
+ * 双方同帧互戳时，前冲动量或主动撞显著占优的一方压制败方本次反戳（伤害 ×0.5、击退 ×1.3）。
  * nx, ny = 由 a 指向 b 的接触法线。
  */
 export function applyCollisionCombat(
@@ -156,7 +220,12 @@ export function applyCollisionCombat(
   relSpeed: number,
   _relVx = a.vx - b.vx,
   _relVy = a.vy - b.vy,
+  preNetForwardA?: number,
+  preNetForwardB?: number,
 ): CollisionHit[] {
+  if (relSpeed <= EPS) {
+    return [];
+  }
   if (a.invincibleRemain > 0 || b.invincibleRemain > 0) {
     return [];
   }
@@ -167,9 +236,31 @@ export function applyCollisionCombat(
     return [];
   }
 
+  const [netA, netB] = resolveNetForwards(a, b, nx, ny, relSpeed, preNetForwardA, preNetForwardB);
+  const effA = joustEffectiveSpeed(netA, netB);
+  const effB = joustEffectiveSpeed(netB, netA);
+
+  let aDmgMul = 1;
+  let bDmgMul = 1;
+  let aVictimKbMul = 1;
+  let bVictimKbMul = 1;
+  if (canSpearStrike(a, b) && canSpearStrike(b, a)) {
+    const powerA = netA + (a.activeRamRemain > 0 ? JOUST_RAM_POWER_BONUS : 0);
+    const powerB = netB + (b.activeRamRemain > 0 ? JOUST_RAM_POWER_BONUS : 0);
+    if (powerA - powerB >= JOUST_WIN_MARGIN) {
+      bDmgMul = JOUST_LOSER_DAMAGE_MUL;
+      bVictimKbMul = 1.3;
+      aVictimKbMul = 0.5;
+    } else if (powerB - powerA >= JOUST_WIN_MARGIN) {
+      aDmgMul = JOUST_LOSER_DAMAGE_MUL;
+      aVictimKbMul = 1.3;
+      bVictimKbMul = 0.5;
+    }
+  }
+
   const hits: CollisionHit[] = [];
-  const hitA = hitVictim(a, b, -nx, -ny, relSpeed);
-  const hitB = hitVictim(b, a, nx, ny, relSpeed);
+  const hitA = hitVictim(a, b, -nx, -ny, relSpeed, effB, bDmgMul, aVictimKbMul);
+  const hitB = hitVictim(b, a, nx, ny, relSpeed, effA, aDmgMul, bVictimKbMul);
   if (hitA) {
     hits.push(hitA);
   }
@@ -202,23 +293,29 @@ export function applyCollisionCombat(
   return hits;
 }
 
-/** 锁点公式自检：启动时跑一遍，避免枪尖门闩 / 伤害 / 弹开 / CD 算错。 */
+/** 锁点公式自检：启动时跑一遍，验证非对称冲刺、散步降伤、主动撞破限与拼枪压制。 */
 export function selfCheckCollisionDamage(): void {
-  if (collisionDamage(8) !== COLLISION_DAMAGE_CAP) {
-    throw new Error('碰撞伤害：相对速度 8 应 cap 28');
+  if (Math.abs(collisionDamage(5) - 12) > 1e-6) {
+    throw new Error('碰撞伤害：保底对冲有效速 5 应为 12 伤');
   }
-  if (collisionDamage(16) !== COLLISION_DAMAGE_CAP) {
-    throw new Error('碰撞伤害：应 cap 28');
+  if (collisionDamage(12) !== COLLISION_DAMAGE_CAP || COLLISION_DAMAGE_CAP !== 22) {
+    throw new Error('碰撞伤害：常驻普攻应 cap 22');
   }
-  if (collisionDamage(3) !== 18) {
-    throw new Error('碰撞伤害：相对速度 3 应为 18，无门槛');
+  if (collisionDamage(16, true) !== ACTIVE_RAM_DAMAGE_CAP || ACTIVE_RAM_DAMAGE_CAP !== 34) {
+    throw new Error('碰撞伤害：主动撞窗内应破限至 cap 34');
+  }
+  if (Math.abs(collisionDamage(3) - 7.2) > 1e-6) {
+    throw new Error('碰撞伤害：有效速度 3 应为 7.2');
   }
   if (collisionDamage(0) !== 0 || collisionDamage(-1) !== 0) {
-    throw new Error('碰撞伤害：相对速度≤0 不当命中');
+    throw new Error('碰撞伤害：有效速度≤0 不当命中');
+  }
+  if (joustEffectiveSpeed(8, 2.5) <= joustEffectiveSpeed(2.5, 8) * 1.8) {
+    throw new Error('非对称冲刺：高速方有效冲刺速度应显著高于慢速方');
   }
   const kb = knockbackSpeed(16);
   if (Math.abs(kb - KNOCKBACK_SCALE) > 1e-6) {
-    throw new Error('弹开：满额应只按速度顶在 2.0，不再乘朝向');
+    throw new Error('弹开：满额基础应为 2.0');
   }
   if (SPEAR_TIP_CD !== 1.5) {
     throw new Error('枪尖 CD：应为 1.5s，不是 1s 或 2s');

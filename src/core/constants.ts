@@ -79,12 +79,23 @@ export const MAX_HP = 300;
  */
 export const COLLISION_SPEED_THRESHOLD = 4;
 
-/** 主动撞窗口内，技能门槛降到此值（格/秒）；不影响枪尖普攻 */
+/** 主动撞窗口内，技能门槛降到此值（格/秒） */
 export const ACTIVE_RAM_SPEED_THRESHOLD = 2.5;
 
-/** 枪尖普攻伤害 = SCALE × 相对速度标量，再 cap；不乘朝向、无门槛 */
-export const COLLISION_DAMAGE_SCALE = 6;
-export const COLLISION_DAMAGE_CAP = 28;
+/**
+ * 枪尖普攻伤害：按各自有效前冲速度结算（1.6×己方净前冲 + 0.4×敌迎头分量），
+ * 降低保底平蹭伤害（2.5对2.5仅12伤），主动撞窗内 ×1.35 且破限至 34；
+ * 双方同帧对戳时动量占优方触发拼枪压制，败方反戳伤害 ×0.5。
+ */
+export const COLLISION_DAMAGE_SCALE = 2.4;
+export const COLLISION_DAMAGE_CAP = 22;
+export const ACTIVE_RAM_DAMAGE_MUL = 1.35;
+export const ACTIVE_RAM_DAMAGE_CAP = 34;
+export const JOUST_SELF_SPEED_WEIGHT = 1.6;
+export const JOUST_FOE_SPEED_WEIGHT = 0.4;
+export const JOUST_WIN_MARGIN = 2;
+export const JOUST_RAM_POWER_BONUS = 3.5;
+export const JOUST_LOSER_DAMAGE_MUL = 0.5;
 
 /** 枪尖普攻 CD（秒）；仅成功掉血后进入。1.5，不是 2。 */
 export const SPEAR_TIP_CD = 1.5;

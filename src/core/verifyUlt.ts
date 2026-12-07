@@ -104,7 +104,7 @@ export function verifyUlt(): void {
   assert(HOOK_ULT.steps === 3 && HOOK_ULT.stepTime === 0.4 && HOOK_ULT.stepDist === 0.8, '必杀：三步各 0.4s / 0.8 格');
   assert(HOOK_ULT.energyCost === 100, '必杀：能量消耗仍为 100');
   assert(HOOK_ULT.chargeSpeed0 === 8 && HOOK_ULT.chargeAccel === 12 && HOOK_ULT.chargeSpeedCap === 16, '必杀：冲锋 8 加速 12 封顶 16');
-  assert(HOOK_ULT.damage === 36 && HOOK_ULT.turnDegPerSec === 90, '必杀：36 伤、转向 90°/s');
+  assert(HOOK_ULT.damage === 56 && HOOK_ULT.turnDegPerSec === 90, '必杀：56 伤、转向 90°/s');
   assert(Number(HOOK_ULT.damage) !== Number(HOOK_SHOVE.damage), '必杀：伤害应与盾冲不同');
   assert(ultShort('hook') === '无畏' && ultName('hook') === '无畏冲锋', '必杀：钩刺第五键文案应为无畏/无畏冲锋');
   assert(ultShort('ring') === '沉磁' && ultName('ring') === '沉磁井', '必杀：磁环第五键文案应为沉磁/沉磁井');

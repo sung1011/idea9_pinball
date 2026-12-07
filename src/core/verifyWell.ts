@@ -124,12 +124,12 @@ export function verifyWell(): void {
   resetBoomFlashes();
   assert(WELL_BLAST.cd === 11 && WELL_BLAST.windup === 0.2, '井绳：索爆应为 CD11 / 前摇0.2');
   assert(WELL_BLAST.pulses === 4 && WELL_BLAST.interval === 0.35, '井绳：索爆应为 4 脉冲 / 间隔0.35');
-  assert(WELL_BLAST.radius === 2.2 && WELL_BLAST.damage === 8, '井绳：索爆应为半径2.2 / 伤8');
+  assert(WELL_BLAST.radius === 2.2 && WELL_BLAST.damage === 13, '井绳：索爆应为半径2.2 / 伤13');
   assert(WELL_SWAP.cd === 16 && WELL_SWAP.windup === 0.45 && WELL_SWAP.range === 5, '井绳：换位应为 CD16 / 前摇0.45 / 距5');
-  assert(WELL_SWAP.damage === 5 && WELL_SWAP.speedKeep === 0.5, '井绳：换位应为伤5 / 速度50%');
+  assert(WELL_SWAP.damage === 16 && WELL_SWAP.speedKeep === 0.5, '井绳：换位应为伤16 / 速度50%');
   assert(WELL_STAKE.cd === 12 && WELL_STAKE.windup === 0.3 && WELL_STAKE.range === 6, '井绳：弹索桩应为 CD12 / 前摇0.3 / 距6');
   assert(WELL_STAKE.duration === 7, '井绳：弹索桩应持续 7s');
-  assert(WELL_REEL.cd === 9 && WELL_REEL.width === 1 && WELL_REEL.damage === 6, '井绳：收索应为 CD9 / 宽1 / 伤6');
+  assert(WELL_REEL.cd === 9 && WELL_REEL.width === 1 && WELL_REEL.damage === 18, '井绳：收索应为 CD9 / 宽1 / 伤18');
   assert(WELL_REEL.duration === 2, '井绳：收索硬根应为 2s（超出旧硬控 0.6s 上限）');
   assert(nextHero('hook') === 'ring' && nextHero('ring') === 'chain', '井绳：英雄循环前段钩刺→磁环→链生');
   assert(nextHero('chain') === 'nail' && nextHero('nail') === 'arc', '井绳：英雄循环应接到钉壳再接到闪弧');

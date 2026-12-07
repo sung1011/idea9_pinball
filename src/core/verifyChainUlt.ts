@@ -153,12 +153,12 @@ export function verifyChainUlt(): void {
   assert(chainAimShape(5)?.kind === 'circle' && chainAimShape(5)?.radius === 4, '均血：瞄准应为自身半径 4 圆');
   assert(ultShort('chain') === '均血' && ultName('chain') === '均血', '均血：对外用描述名，不定华丽名');
   assert(ultTip('chain').includes('4') && ultTip('chain').includes('10'), '均血：长按提示应含半径 4 与 10%');
-  assert(HOOK_ULT.damage === 36 && HOOK_SHOVE.damage === 12, '均血：钩刺必杀/盾冲数值回归');
+  assert(HOOK_ULT.damage === 56 && HOOK_SHOVE.damage === 22, '均血：钩刺必杀/盾冲数值回归');
   assert(RING_ULT.placeRange === 6 && RING_ULT.radius === 4 && RING_ULT.duration === 3, '均血：沉磁井投放/半径/持续回归');
-  assert(RING_ULT.damageBase === 20 && RING_ULT.damagePerN === 10, '均血：沉磁井 20+10N 回归');
+  assert(RING_ULT.damageBase === 30 && RING_ULT.damagePerN === 14, '均血：沉磁井 30+14N 回归');
   assert(RING_ULT.pullAccel === 7 && RING_ULT.pullSoftRadius === 0.9, '均血：沉磁井吸力 7 / 0.9 回归');
-  assert(RING_TRAP.radius === 2.5 && RING_FIELD.dps === 6, '均血：磁环四技能数值回归');
-  assert(CHAIN_HEAL.dps === 6 && CHAIN_SHIELD.duration === 3 && CHAIN_TOW.knockback === 10, '均血：链生四技能数值回归');
+  assert(RING_TRAP.radius === 2.5 && RING_FIELD.dps === 10, '均血：磁环四技能数值回归');
+  assert(CHAIN_HEAL.dps === 10 && CHAIN_SHIELD.duration === 3 && CHAIN_TOW.knockback === 10, '均血：链生四技能数值回归');
   assert(CHAIN_SCRAMBLE.range === 5 && CHAIN_SCRAMBLE.duration === 3, '均血：扰锋数值回归');
   assert(EIGHT_KILL_RIFT_ENABLED === false, '均血：八杀环境圈仍关闭');
   assert(POTION_FIRST_SEC === 10 && POTION_INTERVAL_SEC === 45, '均血：药剂 10s 首刷 / 45s 间隔不得回退');

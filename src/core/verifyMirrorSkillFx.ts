@@ -99,7 +99,7 @@ export function verifyMirrorSkillFx(): void {
     fire(caster, red, 3, [red, blue]);
     caster.tick(red, 0.016, [red, blue]);
     assert(
-      red.mirrorLedger === 44 && listMirrorBursts().some((b) => b.kind === 'shatterBurst'),
+      red.mirrorLedger === 48 && listMirrorBursts().some((b) => b.kind === 'shatterBurst'),
       '镜卫特效：裂镜应累计自伤账本并爆发 14 刃放射碎镜',
     );
     view.sync([red, blue], 0.016);
@@ -110,7 +110,7 @@ export function verifyMirrorSkillFx(): void {
     caster.tick(red, 0.016, [red, blue]);
     const beam = listMirrorBursts().find((b) => b.kind === 'reflectBeam');
     assert(
-      beam?.kind === 'reflectBeam' && beam.spent === 44 && red.mirrorLedger === 0,
+      beam?.kind === 'reflectBeam' && beam.spent === 48 && red.mirrorLedger === 0,
       '镜卫特效：反照应按消耗账本量生成聚焦棱镜贯射光束',
     );
     view.sync([red, blue], 0.016);

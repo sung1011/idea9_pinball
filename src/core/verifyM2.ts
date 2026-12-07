@@ -221,8 +221,36 @@ export function verifyM2(): void {
   if (!frontHit || !rearHit || Math.abs(frontHit.damage - rearHit.damage) > 1e-6) {
     throw new Error('M2：背刺伤害应与正戳相同，不再乘朝向');
   }
-  if (Math.abs(frontHit.damage - expected) > 1e-6 || expected !== 28) {
-    throw new Error('M2：碰撞伤害应为 6×相对速度，cap 28');
+  if (Math.abs(frontHit.damage - expected) > 1e-6 || Math.abs(expected - 19.2) > 1e-6) {
+    throw new Error('M2：等速对冲有效速 8 伤害应为 19.2，常驻 cap 22');
+  }
+
+  // 非对称冲刺 + 主动撞破限 + 拼枪优胜压制验证
+  const joustFast = createBallBody({
+    x: 10 - SPEAR_HALF,
+    y: 9,
+    color: 0xe24a4a,
+    team: 'red',
+    vx: 12,
+    facingX: 1,
+  });
+  joustFast.activeRamRemain = 0.25;
+  const joustSlow = createBallBody({
+    x: 10 + SPEAR_HALF,
+    y: 9,
+    color: 0x3d7cf0,
+    team: 'blue',
+    vx: -2.5,
+    facingX: -1,
+  });
+  const joustHits = applyCollisionCombat(joustFast, joustSlow, 1, 0, 14.5, 14.5, 0, 12, 2.5);
+  const fastStrike = joustHits.find((hit) => hit.sourceId === joustFast.id);
+  const slowStrike = joustHits.find((hit) => hit.sourceId === joustSlow.id);
+  if (!fastStrike || !slowStrike) {
+    throw new Error('M2：正面对戳双方均应结算命中');
+  }
+  if (Math.abs(fastStrike.damage - 34) > 1e-6 || fastStrike.damage < slowStrike.damage * 3) {
+    throw new Error(`M2：主动高速冲锋应打出 34 破限伤并压制慢速反戳（实得 ${fastStrike.damage} vs ${slowStrike.damage}）`);
   }
 
   const slowA = createBallBody({
@@ -241,8 +269,8 @@ export function verifyM2(): void {
   });
   const slowHits = applyCollisionCombat(slowA, slowB, 1, 0, 3);
   const slowHit = slowHits.find((hit) => hit.victimId === slowB.id);
-  if (!slowHit || Math.abs(slowHit.damage - 18) > 1e-6) {
-    throw new Error('M2：相对速度 3 的枪尖戳中应为 18，不再被门槛挡掉');
+  if (!slowHit || Math.abs(slowHit.damage - 7.2) > 1e-6) {
+    throw new Error('M2：有效速度 3 的枪尖戳中应为 7.2，不再被门槛挡掉');
   }
 
   const cdA = createBallBody({

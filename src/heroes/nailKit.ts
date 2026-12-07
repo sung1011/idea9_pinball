@@ -7,7 +7,7 @@ export const NAIL_ARMOR = {
   windup: 0,
   duration: 3.5,
   mul: 0.4,
-  heal: 8,
+  heal: 16,
 } as const;
 
 export const NAIL_THORN = {
@@ -15,10 +15,10 @@ export const NAIL_THORN = {
   cd: 9,
   windup: 0,
   passiveWindow: 2.5,
-  passiveDamage: 12,
+  passiveDamage: 18,
   passivePush: 4,
   activeWindow: 3,
-  activeDamage: 16,
+  activeDamage: 28,
 } as const;
 
 export const NAIL_RAM = {
@@ -27,7 +27,7 @@ export const NAIL_RAM = {
   windup: 0,
   dashDist: 3,
   dashTime: 0.25,
-  damage: 10,
+  damage: 20,
 } as const;
 
 export const NAIL_PIN = {
@@ -37,9 +37,9 @@ export const NAIL_PIN = {
   fanDeg: 45,
   range: 5,
   duration: 0.6,
-  damage: 6,
+  damage: 14,
   breakDist: 1,
-  allyRamExtra: 10,
+  allyRamExtra: 24,
 } as const;
 
 /** 对内仍是钉壳四槽：叠甲 / 反击刺 / 短冲顶 / 定锚 */

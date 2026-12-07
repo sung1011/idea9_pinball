@@ -7,7 +7,7 @@ export const CHAIN_HEAL = {
   windup: 0.3,
   fanDeg: 40,
   range: 6,
-  dps: 6,
+  dps: 10,
   duration: 4,
 } as const;
 
@@ -17,7 +17,7 @@ export const CHAIN_SHIELD = {
   windup: 0,
   range: 5,
   duration: 3,
-  dps: 8,
+  dps: 13,
 } as const;
 
 export const CHAIN_TOW = {

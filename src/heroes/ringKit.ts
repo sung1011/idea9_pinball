@@ -8,7 +8,7 @@ export const RING_FIELD = {
   windup: 0,
   radius: 2,
   duration: 5,
-  dps: 6,
+  dps: 10,
 } as const;
 
 export const RING_WAVE = {
@@ -18,7 +18,7 @@ export const RING_WAVE = {
   fanDeg: 70,
   range: 4,
   knockback: 9,
-  damage: 8,
+  damage: 18,
 } as const;
 
 export const RING_SLIDE = {
@@ -49,8 +49,8 @@ export const RING_ULT = {
   placeRange: 6,
   radius: 4,
   duration: 3,
-  damageBase: 20,
-  damagePerN: 10,
+  damageBase: 30,
+  damagePerN: 14,
   /** 圈内向心加速度（格/秒²）；不改全局摩擦/上限 */
   pullAccel: 7,
   /** 距圆心小于此值时加速度按距离线性减弱，防中心抖动 */

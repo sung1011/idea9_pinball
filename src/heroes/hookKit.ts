@@ -9,7 +9,7 @@ export const HOOK_PULL = {
   fanDeg: 50,
   range: 6,
   flySpeed: 10,
-  damage: 8,
+  damage: 16,
 } as const;
 
 export const HOOK_STAB = {
@@ -20,7 +20,7 @@ export const HOOK_STAB = {
   range: 2.2,
   interval: 0.15,
   hits: 3,
-  damages: [9, 9, 14] as const,
+  damages: [14, 14, 22] as const,
   selfPush: 0.4,
   thirdStun: 0.25,
 } as const;
@@ -32,7 +32,7 @@ export const HOOK_SHOVE = {
   dashDist: 4.5,
   dashTime: 0.35,
   hitPush: 12,
-  damage: 12,
+  damage: 22,
   keepSpeed: 0.7,
 } as const;
 
@@ -56,7 +56,7 @@ export const HOOK_ULT = {
   chargeAccel: 12,
   chargeSpeedCap: 16,
   turnDegPerSec: 90,
-  damage: 36,
+  damage: 56,
   stallAbortSec: 0.25,
 } as const;
 

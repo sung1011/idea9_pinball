@@ -43,7 +43,7 @@ export function createHpHud(host: HTMLElement): HpHud {
   const fineTune = document.createElement('div');
   fineTune.className = 'hpHudFineTune';
   fineTune.textContent = '弱拧';
-  const hintText = '碰撞：枪尖戳中才掉血，6×相对速度 cap28；成功掉血后 1.5s CD；身子蹭只弹开';
+  const hintText = '碰撞：枪尖按各自有效冲刺速结算（常驻cap22/主动撞cap34），动量占优压制对方反戳；1.5s CD';
   const log = document.createElement('div');
   log.className = 'hpHudLog';
   log.textContent = hintText;

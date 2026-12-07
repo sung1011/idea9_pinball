@@ -182,6 +182,8 @@ export type BallOverlap = {
   approaching: boolean;
   relVx: number;
   relVy: number;
+  netForwardA: number;
+  netForwardB: number;
 };
 
 /** 等质量弹性分离；伤害 / 枪尖门闩 / 普攻 CD / 弹开由 collisionDamage 在接触后结算。虚晃中不碰。 */
@@ -215,6 +217,8 @@ export function resolveBallBall(a: BallBody, b: BallBody): BallOverlap | null {
   const vnB = b.vx * nx + b.vy * ny;
   const rel = vnB - vnA;
   const approaching = rel <= 0;
+  const netForwardA = approaching ? Math.max(0, vnA - Math.max(0, vnB)) : 0;
+  const netForwardB = approaching ? Math.max(0, -vnB - Math.max(0, -vnA)) : 0;
 
   const overlap = minDist - dist;
   const aLeader = a.hookBrakeConvoyRemain > 0 && b.hookBrakeConvoyLeaderId === a.id;
@@ -234,7 +238,7 @@ export function resolveBallBall(a: BallBody, b: BallBody): BallOverlap | null {
       b.x += nx * overlap * 0.5;
       b.y += ny * overlap * 0.5;
     }
-    return { nx, ny, relSpeed, approaching: false, relVx, relVy };
+    return { nx, ny, relSpeed, approaching: false, relVx, relVy, netForwardA: 0, netForwardB: 0 };
   }
   const aLocked = a.pinLocked && a.pinRemain > 0;
   const bLocked = b.pinLocked && b.pinRemain > 0;
@@ -252,7 +256,7 @@ export function resolveBallBall(a: BallBody, b: BallBody): BallOverlap | null {
   }
 
   if (rel > 0) {
-    return { nx, ny, relSpeed, approaching, relVx, relVy };
+    return { nx, ny, relSpeed, approaching, relVx, relVy, netForwardA, netForwardB };
   }
   if (aLocked && !bLocked) {
     const vn = b.vx * nx + b.vy * ny;
@@ -276,5 +280,5 @@ export function resolveBallBall(a: BallBody, b: BallBody): BallOverlap | null {
     b.vx -= rel * nx;
     b.vy -= rel * ny;
   }
-  return { nx, ny, relSpeed, approaching, relVx, relVy };
+  return { nx, ny, relSpeed, approaching, relVx, relVy, netForwardA, netForwardB };
 }
