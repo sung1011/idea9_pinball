@@ -23,6 +23,8 @@ import {
   SPEAR_TIP_RADIUS,
 } from './constants';
 
+export type HitAttackKind = 'basic' | 'skill';
+
 export type CollisionHit = {
   victimId: number;
   sourceId: number;
@@ -32,11 +34,22 @@ export type CollisionHit = {
   knockback: number;
   relSpeed: number;
   threshold: number;
+  /** 伤害来源分类：枪尖普攻为 basic，英雄技能/持续灼烧/反伤/环境为 skill */
+  hitKind?: HitAttackKind;
   /** 地裂矛阵等环境伤害：击破不计任何一方击杀 */
   environment?: boolean;
   /** 必杀直伤：不给施法者回充能量 */
   noUltCredit?: boolean;
 };
+
+export function resolveHitAttackKind(
+  hit: Pick<CollisionHit, 'hitKind' | 'relSpeed' | 'environment'>,
+): HitAttackKind {
+  if (hit.hitKind === 'basic' || hit.hitKind === 'skill') {
+    return hit.hitKind;
+  }
+  return !hit.environment && hit.relSpeed > 0 ? 'basic' : 'skill';
+}
 
 const EPS = 1e-8;
 
@@ -162,6 +175,7 @@ function hitVictim(
     knockback: kb,
     relSpeed,
     threshold: 0,
+    hitKind: 'basic',
   };
 }
 

@@ -50,6 +50,7 @@ export function applySkillDamage(
     knockback: 0,
     relSpeed: 0,
     threshold: 0,
+    hitKind: 'skill',
     noUltCredit: opts.noUltCredit || undefined,
   };
 }

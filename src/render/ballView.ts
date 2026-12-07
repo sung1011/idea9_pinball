@@ -20,6 +20,7 @@ import {
   type HookRiderRunArt,
 } from './hookRiderRunArt';
 import { drawHeroLanceShaft, drawHeroRiderGear, drawHeroWeaponHead } from './heroGear';
+import { createSpeedFxState, resetSpeedFxState, syncBallSpeedFx } from './speedFx';
 
 export type BallViewSyncOpts = {
   charging?: boolean;
@@ -497,8 +498,6 @@ function drawBountyCrown(g: Graphics, cx: number, cy: number, streak: number): v
   }
 }
 
-const TRAIL_MAX = 10;
-
 function drawSelfMarkTriangle(g: Graphics, tipX: number, tipY: number): void {
   const baseY = tipY - SELF_MARK.height;
   g.moveTo(tipX, tipY);
@@ -522,45 +521,6 @@ function drawSelfMarkTriangle(g: Graphics, tipX: number, tipY: number): void {
 /** 本人血条上方金色倒三角。画在独立层，不进冲锋残影、不随朝向旋转。 */
 export function drawSelfMark(g: Graphics, bob = 0): void {
   drawSelfMarkTriangle(g, 0, selfMarkTipY(bob));
-}
-
-/** 冲锋残影：队色拖线 + 淡圆影 + 少量金尘。全英雄共用，不改成钩刺特效。 */
-function drawChargeFx(
-  g: Graphics,
-  next: BallBody,
-  trail: readonly { x: number; y: number }[],
-): void {
-  const speed = Math.hypot(next.vx, next.vy);
-  const { x: fx, y: fy } = unit(speed > 1e-6 ? next.vx : next.facingX, speed > 1e-6 ? next.vy : next.facingY);
-  const px = -fy;
-  const py = fx;
-
-  for (let i = 1; i <= 5; i += 1) {
-    const start = (0.18 + i * 0.16) * SKIN;
-    const end = start + 0.38 * SKIN;
-    const sway = (i % 2 === 0 ? 0.07 : -0.07) * SKIN;
-    g.moveTo(-fx * start + px * sway, -fy * start + py * sway);
-    g.lineTo(-fx * end + px * sway * 1.15, -fy * end + py * sway * 1.15);
-    g.stroke({
-      color: next.color,
-      width: (0.11 - i * 0.012) * SKIN,
-      alpha: 0.5 * (1 - i / 6),
-      cap: 'round',
-    });
-  }
-
-  for (let i = 1; i < trail.length; i += 1) {
-    const alpha = 0.22 * (1 - i / TRAIL_MAX);
-    g.circle(trail[i].x - next.x, trail[i].y - next.y, BALL_RADIUS * (0.82 - i * 0.04));
-    g.fill({ color: next.color, alpha });
-  }
-
-  for (let i = 1; i <= 4; i += 1) {
-    const d = 0.34 * i * SKIN;
-    const sway = (i % 2 === 0 ? 0.12 : -0.12) * SKIN;
-    g.circle(-fx * d + px * sway, -fy * d + py * sway, (0.055 + 0.02 * (5 - i)) * SKIN);
-    g.fill({ color: SPEAR_GOLD, alpha: 0.32 * (1 - i / 5) });
-  }
 }
 
 function makeHookRiderSprites(
@@ -726,7 +686,7 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
     root.addChild(rider.spear);
   }
   root.addChild(weaponHead, hpBar, slotLabel, spear);
-  const trail: Array<{ x: number; y: number }> = [];
+  const speedState = createSpeedFxState();
   let marked = !!init.selfMark;
   let showRun = init.showRun !== false && !!runRig;
   let hideChrome = init.hideChrome === true;
@@ -745,7 +705,7 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
     root.visible = next.inPlay;
     root.position.set(next.x, next.y);
     if (!next.inPlay) {
-      trail.length = 0;
+      resetSpeedFxState(speedState);
       fx.clear();
       riderGear.clear();
       riderGear.visible = false;
@@ -769,19 +729,10 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
       return;
     }
 
-    if (opts.charging) {
-      trail.unshift({ x: next.x, y: next.y });
-      if (trail.length > TRAIL_MAX) {
-        trail.length = TRAIL_MAX;
-      }
-    } else {
-      trail.length = 0;
-    }
-
-    fx.clear();
-    if (opts.charging) {
-      drawChargeFx(fx, next, trail);
-    }
+    syncBallSpeedFx(fx, speedState, next, {
+      charging: opts.charging,
+      dt: opts.runDt,
+    });
 
     mark.clear();
     mark.rotation = 0;

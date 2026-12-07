@@ -393,6 +393,7 @@ export function tickBurn(ball: BallBody, dt: number, source: BallBody | undefine
         knockback: 0,
         relSpeed: 0,
         threshold: 0,
+        hitKind: 'skill',
       };
     }
   }

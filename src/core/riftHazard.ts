@@ -73,6 +73,7 @@ function burstHits(balls: readonly BallBody[], cx: number, cy: number, now: numb
       knockback: kb,
       relSpeed: 0,
       threshold: 0,
+      hitKind: 'skill',
       environment: true,
     });
   }

@@ -58,6 +58,7 @@ import { verifyArcSkillFx } from './core/verifyArcSkillFx';
 import { verifyWellSkillFx } from './core/verifyWellSkillFx';
 import { verifyMirrorSkillFx } from './core/verifyMirrorSkillFx';
 import { verifyHeroAppearances } from './core/verifyHeroAppearances';
+import { verifyCombatVfx } from './core/verifyCombatVfx';
 import { creditUltCombat } from './core/ultEnergy';
 import { type HeroId } from './heroes/heroIds';
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
@@ -87,6 +88,7 @@ import { createArcSkillFxView } from './render/arcSkillFxView';
 import { createWellSkillFxView } from './render/wellSkillFxView';
 import { createMirrorSkillFxView } from './render/mirrorSkillFxView';
 import { createCombatFloatView } from './render/combatFloatView';
+import { createCombatHitFxView } from './render/combatHitFx';
 import { createVisibleLockGate, createWorldViewSession, shiftWorldViewLayout } from './render/worldViewLock';
 import { applyWorldTransform, type WorldTransform } from './render/worldTransform';
 import { createCombatStatsPanel } from './ui/combatStatsPanel';
@@ -147,6 +149,7 @@ async function boot(): Promise<void> {
   verifyHookBrakeConvoy();
   verifyMatchFieldReset();
   verifyHoofDust();
+  verifyCombatVfx();
   document.documentElement.dataset.verifyBoot = 'ok';
 
   const host = document.querySelector<HTMLDivElement>('#app');
@@ -236,6 +239,8 @@ async function boot(): Promise<void> {
   world.addChild(mirrorSkillFx.over);
   const aimPreview = createAimPreview();
   world.addChild(aimPreview.root);
+  const combatHitFx = createCombatHitFxView();
+  world.addChild(combatHitFx.root);
   const combatFloats = createCombatFloatView();
   world.addChild(combatFloats.root);
   app.stage.addChild(world);
@@ -379,6 +384,7 @@ async function boot(): Promise<void> {
     }
     rollOpeningBots();
     resetMatchFieldFx();
+    combatHitFx.clear();
     combatFloats.clear();
     hoofDust.clear();
     hookSkillFx.clear();
@@ -569,9 +575,12 @@ async function boot(): Promise<void> {
     combatStats.applyHits(frameHits);
     combatStats.applyHits(extraHits);
     combatStats.applyHeals(step.heals);
-    creditUltCombat(balls, [...frameHits, ...extraHits], step.heals);
+    const allHits = [...frameHits, ...extraHits];
+    creditUltCombat(balls, allHits, step.heals);
+    combatHitFx.spawnFromHits(allHits, balls);
+    combatHitFx.tick(dt);
     combatFloats.spawn([
-      ...floatsFromHits([...frameHits, ...extraHits], balls),
+      ...floatsFromHits(allHits, balls),
       ...takeHealFloats([...step.heals, ...potionHeals]),
       ...floatsFromShield([...takeShieldAbsorbs(), ...takeHookShieldGrants()]),
     ]);
