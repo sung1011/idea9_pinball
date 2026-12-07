@@ -1,9 +1,11 @@
 import { ARC_GRAZE, ARC_MARK } from '../heroes/arcKit';
+import { spawnArcBurst } from './arcSkillFx';
 import type { CollisionHit } from './collisionDamage';
 import type { BallBody } from './ballBody';
 import { outgoingDamageMul } from './ballBody';
 import { applyHpLoss } from './hpLoss';
 import { applySkillDamage } from './skillHits';
+import { unitVec } from './skillQuery';
 
 /** 刀刃荼毒：下次枪尖普攻成功掉血后加 6，然后清毒。未成功戳中不消耗。 */
 export function consumeBladeVenom(source: BallBody, victim: BallBody): number {
@@ -12,6 +14,16 @@ export function consumeBladeVenom(source: BallBody, victim: BallBody): number {
   }
   source.grazeRemain = 0;
   source.grazeLocks.length = 0;
+  spawnArcBurst({
+    kind: 'grazeSlash',
+    ownerId: source.id,
+    x0: source.x,
+    y0: source.y,
+    x1: victim.x,
+    y1: victim.y,
+    remain: 0.36,
+    life: 0.36,
+  });
   return applyHpLoss(victim, ARC_GRAZE.extra * outgoingDamageMul(source));
 }
 
@@ -27,6 +39,17 @@ export function tryEchoMark(
   const hit = applySkillDamage(victim, source, ARC_MARK.extra);
   victim.echoMarkRemain = 0;
   victim.echoMarkSourceId = -1;
+  const dir = unitVec(victim.x - source.x, victim.y - source.y) ?? { x: 1, y: 0 };
+  spawnArcBurst({
+    kind: 'echoDetonate',
+    ownerId: source.id,
+    x: victim.x,
+    y: victim.y,
+    dirX: dir.x,
+    dirY: dir.y,
+    remain: 0.48,
+    life: 0.48,
+  });
   return hit;
 }
 

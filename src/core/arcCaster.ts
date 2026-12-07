@@ -13,11 +13,12 @@ import {
 } from '../heroes/arcKit';
 import { RING_TRAP } from '../heroes/ringKit';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
+import { clearArcActiveFx, setArcActiveFx, spawnArcBurst, spawnPhaseEcho } from './arcSkillFx';
 import type { SkillCaster, SkillCds, WindupInfo } from './skillCaster';
 import { pickFanEnemy, pickNearestEnemy, unitVec } from './skillQuery';
 import { setFacingFrom } from './skillStub';
 import { convoyBlocksSkillRelease } from './hookBrakeConvoy';
-import { isInEnemyTrap } from './trapZones';
+import { flashEnemyTrapBlock, isInEnemyTrap } from './trapZones';
 import { resolveArenaObstacles } from './wallBounce';
 
 const TIME_EPS = 1e-7;
@@ -71,6 +72,11 @@ export function createArcCaster(): SkillCaster {
   const cds = emptyCds();
   let effect: Effect | null = null;
   let phaseRemain = 0;
+  let ownerId = -1;
+
+  const bindOwner = (ball: BallBody): void => {
+    ownerId = ball.id;
+  };
 
   const startCd = (slot: SkillSlot): void => {
     cds[slot - 1] = arcSkillCd(slot);
@@ -80,12 +86,21 @@ export function createArcCaster(): SkillCaster {
     cds[slot - 1] = ARC_SIDESTEP.failCd;
     aimingSlot = 0;
     effect = null;
+    if (ownerId >= 0) {
+      clearArcActiveFx(ownerId);
+    }
   };
 
-  const punishDisplace = (slot: SkillSlot): void => {
+  const punishDisplace = (slot: SkillSlot, ball?: BallBody): void => {
     cds[slot - 1] = RING_TRAP.punishCd;
     aimingSlot = 0;
     effect = null;
+    if (ownerId >= 0) {
+      clearArcActiveFx(ownerId);
+    }
+    if (ball) {
+      flashEnemyTrapBlock(ball);
+    }
   };
 
   const blockedByTrap = (ball: BallBody, slot: SkillSlot): boolean => {
@@ -100,6 +115,8 @@ export function createArcCaster(): SkillCaster {
   };
 
   const resolveSidestep = (ball: BallBody, target: BallBody): void => {
+    const startX = ball.x;
+    const startY = ball.y;
     const behind = behindEnemyPos(
       target.x,
       target.y,
@@ -117,10 +134,30 @@ export function createArcCaster(): SkillCaster {
     ball.vx = behind.faceX * keep;
     ball.vy = behind.faceY * keep;
     resolveArenaObstacles(ball);
+    spawnArcBurst({
+      kind: 'sidestepBlink',
+      ownerId: ball.id,
+      x0: startX,
+      y0: startY,
+      x1: ball.x,
+      y1: ball.y,
+      faceX: behind.faceX,
+      faceY: behind.faceY,
+      remain: 0.42,
+      life: 0.42,
+    });
   };
 
   const resolveGraze = (ball: BallBody): void => {
     ball.grazeRemain = Math.max(ball.grazeRemain, ARC_GRAZE.duration);
+    spawnArcBurst({
+      kind: 'grazeArm',
+      ownerId: ball.id,
+      x: ball.x,
+      y: ball.y,
+      remain: 0.32,
+      life: 0.32,
+    });
   };
 
   const resolveMark = (ball: BallBody, roster: readonly BallBody[]): void => {
@@ -129,11 +166,23 @@ export function createArcCaster(): SkillCaster {
       return;
     }
     applyEchoMark(picked.target, ARC_MARK.duration, ball.id);
+    spawnArcBurst({
+      kind: 'markCast',
+      ownerId: ball.id,
+      x0: ball.x,
+      y0: ball.y,
+      x1: picked.target.x,
+      y1: picked.target.y,
+      remain: 0.38,
+      life: 0.38,
+    });
   };
 
   const startPhase = (ball: BallBody): void => {
     phaseRemain = ARC_PHASE.duration;
     ball.phaseRemain = phaseRemain;
+    const dir = unitVec(ball.facingX, ball.facingY) ?? { x: 1, y: 0 };
+    spawnPhaseEcho(ball.id, ball.x, ball.y, dir.x, dir.y);
   };
 
   const finishWindup = (
@@ -145,7 +194,7 @@ export function createArcCaster(): SkillCaster {
     roster: readonly BallBody[],
   ): CollisionHit[] => {
     if (blockedByTrap(ball, slot)) {
-      punishDisplace(slot);
+      punishDisplace(slot, ball);
       return [];
     }
     if (slot === 1) {
@@ -183,7 +232,7 @@ export function createArcCaster(): SkillCaster {
       return;
     }
     if (blockedByTrap(ball, slot)) {
-      punishDisplace(slot);
+      punishDisplace(slot, ball);
       return;
     }
     const aim = aimOf(ball, sample);
@@ -214,9 +263,21 @@ export function createArcCaster(): SkillCaster {
       aimY: ball.facingY,
       targetId,
     };
+    setArcActiveFx(ball.id, {
+      kind: 'windup',
+      ballId: ball.id,
+      team: ball.team,
+      slot,
+      remain: delay,
+      total: delay,
+      aimX: ball.facingX,
+      aimY: ball.facingY,
+      targetId,
+    });
   };
 
   const handleInput = (ball: BallBody, sample: ActionSample, roster: readonly BallBody[] = []): void => {
+    bindOwner(ball);
     if (consumeAimBreak(ball)) {
       aimingSlot = 0;
     }
@@ -251,6 +312,17 @@ export function createArcCaster(): SkillCaster {
       const speed = Math.hypot(ball.vx, ball.vy);
       if (speed + 1e-9 >= ARC_PHASE.minSpeed) {
         ball.activeRamRemain = Math.max(ball.activeRamRemain, ARC_PHASE.ramWindow);
+        const dir = unitVec(ball.vx, ball.vy) ?? { x: ball.facingX, y: ball.facingY };
+        spawnArcBurst({
+          kind: 'phaseExitRam',
+          ownerId: ball.id,
+          x: ball.x,
+          y: ball.y,
+          dirX: dir.x,
+          dirY: dir.y,
+          remain: 0.36,
+          life: 0.36,
+        });
       }
       return;
     }
@@ -259,6 +331,7 @@ export function createArcCaster(): SkillCaster {
 
   const tick = (ball: BallBody, dt: number, roster: readonly BallBody[]): CollisionHit[] => {
     const step = Math.max(0, dt);
+    bindOwner(ball);
     if (consumeAimBreak(ball)) {
       aimingSlot = 0;
     }
@@ -271,6 +344,7 @@ export function createArcCaster(): SkillCaster {
     if (!ball.inPlay) {
       aimingSlot = 0;
       effect = null;
+      clearArcActiveFx(ball.id);
       clearPhase(ball);
       return [];
     }
@@ -281,7 +355,20 @@ export function createArcCaster(): SkillCaster {
       if (effect.remain <= TIME_EPS) {
         const { slot, aimX, aimY, targetId } = effect;
         effect = null;
+        clearArcActiveFx(ball.id);
         hits.push(...finishWindup(ball, slot, aimX, aimY, targetId, roster));
+      } else {
+        setArcActiveFx(ball.id, {
+          kind: 'windup',
+          ballId: ball.id,
+          team: ball.team,
+          slot: effect.slot,
+          remain: effect.remain,
+          total: arcWindup(effect.slot),
+          aimX: effect.aimX,
+          aimY: effect.aimY,
+          targetId: effect.targetId,
+        });
       }
     }
 
@@ -293,8 +380,10 @@ export function createArcCaster(): SkillCaster {
   };
 
   const afterPhysics = (ball: BallBody): CollisionHit[] => {
+    bindOwner(ball);
     if (!ball.inPlay) {
       effect = null;
+      clearArcActiveFx(ball.id);
       clearPhase(ball);
       return [];
     }
@@ -316,6 +405,9 @@ export function createArcCaster(): SkillCaster {
       cds[3] = 0;
       effect = null;
       phaseRemain = 0;
+      if (ownerId >= 0) {
+        clearArcActiveFx(ownerId);
+      }
     },
     getAimingSlot: () => aimingSlot,
     getCds: () => [cds[0], cds[1], cds[2], cds[3]],

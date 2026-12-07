@@ -1,3 +1,4 @@
+import { resetArcSkillFx } from './arcSkillFx';
 import { resetBoomFlashes } from './boomFlashes';
 import { resetChainEqualize } from './chainEqualize';
 import { resetChainSkillFx } from './chainSkillFx';
@@ -26,6 +27,7 @@ export function resetMatchFieldFx(): void {
   resetHookSkillFx();
   resetRingSkillFx();
   resetNailSkillFx();
+  resetArcSkillFx();
   takeShieldAbsorbs();
   takeHookShieldGrants();
   resetCombatFloatAcc();

@@ -426,12 +426,73 @@ export function createAimPreview(): AimPreview {
     }
     if (arc) {
       const shape = arcAimShape(slot);
+      const dir = aimDirOf(player, sample);
+      const px = -dir.y;
+      const py = dir.x;
+      const arcSky = 0x7dd3fc;
+      const arcGold = 0xf0c94a;
+
+      if (slot === 1 && shape?.kind === 'cone') {
+        // 1·侧闪：40°×6格搜敌扇 + 绕背曲弧闪电导引线
+        drawCone(root, dir.x, dir.y, shape.halfRad, shape.radius, arcSky, alpha);
+        root.moveTo(0, 0);
+        root.quadraticCurveTo(
+          dir.x * (shape.radius * 0.5) + px * 0.95,
+          dir.y * (shape.radius * 0.5) + py * 0.95,
+          dir.x * (shape.radius * 0.88),
+          dir.y * (shape.radius * 0.88),
+        );
+        root.stroke({ color: 0xffffff, width: 0.052, cap: 'round', alpha: 0.82 });
+        drawAimArrow(root, dir.x, dir.y, arcGold, 2.5);
+        return;
+      }
+
+      if (slot === 2) {
+        // 2·掠刃：两侧双新月风镰刃轮廓 + 枪尖电芒箭
+        const ang = Math.atan2(dir.y, dir.x);
+        for (const side of [-1, 1] as const) {
+          const a0 = Math.min(ang + side * 0.45, ang + side * 2.1);
+          const a1 = Math.max(ang + side * 0.45, ang + side * 2.1);
+          openArc(root, 0, 0, BALL_RADIUS * 1.26, a0, a1);
+        }
+        root.stroke({ color: arcSky, width: 0.075, cap: 'round', alpha: 0.84 });
+        drawAimArrow(root, dir.x, dir.y, arcGold, 2.4);
+        return;
+      }
+
+      if (slot === 3 && shape?.kind === 'circle') {
+        // 3·回印：5格搜敌圆 + 四芒金青十字雷印准星
+        drawCircle(root, 0, 0, shape.radius, arcSky, alpha);
+        for (let i = 0; i < 4; i += 1) {
+          const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+          root.moveTo(Math.cos(a) * (shape.radius * 0.84), Math.sin(a) * (shape.radius * 0.84));
+          root.lineTo(Math.cos(a) * (shape.radius * 1.04), Math.sin(a) * (shape.radius * 1.04));
+        }
+        root.stroke({ color: arcGold, width: 0.06, cap: 'round', alpha: 0.85 });
+        return;
+      }
+
+      if (slot === 4) {
+        // 4·虚影：灵体穿行三阶幻影环 + 双翼流线导引箭
+        for (const step of [1, 2]) {
+          root.circle(-dir.x * step * 0.65, -dir.y * step * 0.65, BALL_RADIUS * (0.86 - step * 0.14));
+          root.stroke({ color: 0x5eead4, width: 0.048, alpha: 0.72 - step * 0.16 });
+        }
+        for (const side of [-0.42, 0.42]) {
+          root.moveTo(px * side, py * side);
+          root.lineTo(dir.x * 2.4 + px * side * 0.5, dir.y * 2.4 + py * side * 0.5);
+        }
+        root.stroke({ color: 0x5eead4, width: 0.048, cap: 'round', alpha: 0.75 });
+        drawAimArrow(root, dir.x, dir.y, arcSky, 2.75);
+        return;
+      }
+
       if (shape?.kind === 'circle') {
         drawCircle(root, shape.offsetX, shape.offsetY, shape.radius, color, alpha);
       } else if (shape?.kind === 'cone') {
         drawCone(root, fx, fy, shape.halfRad, shape.radius, color, alpha);
       }
-      drawAimArrow(root, fx, fy, color, slot === 1 ? 2.2 : ARROW_LEN);
+      drawAimArrow(root, fx, fy, color, ARROW_LEN);
       return;
     }
     if (well) {
