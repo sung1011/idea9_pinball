@@ -76,6 +76,17 @@ function drawBespokeRiderAccents(g: Graphics, ball: BallBody, fade: number): voi
   const hand = HERO_RIDER_SPECS[ball.hero].rightHandWorld;
 
   switch (ball.hero) {
+    case 'hook': {
+      // 左手弧形纹章盾金锚钩微芒 + 右手铁手套握枪金箍
+      g.circle(-0.5, -0.02, 0.032);
+      g.fill({ color: 0xfff1a8, alpha: 0.9 * fade });
+
+      g.circle(hand.x, hand.y, 0.058);
+      g.fill({ color: 0xd9a520, alpha: fade });
+      g.stroke({ color: OUTLINE_DARK, width: 0.024, alpha: 0.94 * fade });
+      break;
+    }
+
     case 'ring': {
       // 左手悬浮黄铜罗盘中心司南磁针微光 + 右手导磁握环
       const cx = -0.49;
@@ -161,10 +172,10 @@ function drawBespokeRiderAccents(g: Graphics, ball: BallBody, fade: number): voi
 
 /**
  * 绘制骑手随动层的七英雄专属盾牌、头冠与肩背披挂。
- * 当六位新英雄已加载专属手绘骑手贴图时，切换为轻量高光点缀，绝不遮挡手绘银辫/兜帽/猎帽/罗盘/短刀。
+ * 当全七英雄专属手绘骑手贴图已加载时，统一走轻量高光点缀与握环，绝不遮挡手绘盔羽、发辫、猎帽与副手兵器。
  */
 export function drawHeroRiderGear(g: Graphics, ball: BallBody, fade: number): void {
-  if (ball.hero !== 'hook' && getHeroRiderPack(ball.hero)) {
+  if (getHeroRiderPack(ball.hero)) {
     drawBespokeRiderAccents(g, ball, fade);
     return;
   }
@@ -419,7 +430,7 @@ function handAnchors(ball: BallBody): {
   guardFrontX: number;
   guardFrontY: number;
 } {
-  if (ball.hero !== 'hook' && getHeroRiderPack(ball.hero)) {
+  if (getHeroRiderPack(ball.hero)) {
     const h = HERO_RIDER_SPECS[ball.hero].rightHandWorld;
     // 从真实枪尖 (0, -2.24) 反向穿过骑手右手 (h.x, h.y) 延伸至枪尾配重
     const ux = -h.x;
@@ -537,7 +548,6 @@ export function drawHeroLanceShaft(g: Graphics, ball: BallBody, fade: number, re
       // 钉壳：黑钢重型螺旋破甲钻枪（铆钉圆筒护手座 + 七道螺旋切削钢棱直贯 -2.24 枪尖）
       const tipX = 0;
       const tipY = -SPEAR_TIP_DIST;
-      // 后握把与配重铁球
       g.moveTo(buttX, buttY);
       g.lineTo(guardFrontX, guardFrontY);
       g.stroke({ color: IRON_DARK, width: 0.145, cap: 'round', alpha: 0.96 * fade });
@@ -548,7 +558,6 @@ export function drawHeroLanceShaft(g: Graphics, ball: BallBody, fade: number, re
       g.fill({ color: 0x565e68, alpha: fade });
       g.stroke({ color: IRON_DARK, width: 0.028, alpha: fade });
 
-      // 铆钉重铁圆筒钻座（vamplate）
       const cw = 0.175;
       g.moveTo(guardBackX + nx * cw, guardBackY + ny * cw);
       g.lineTo(guardFrontX + nx * (cw * 0.88), guardFrontY + ny * (cw * 0.88));
@@ -561,7 +570,6 @@ export function drawHeroLanceShaft(g: Graphics, ball: BallBody, fade: number, re
       g.circle(guardBackX - nx * 0.09, guardBackY - ny * 0.09, 0.022);
       g.fill({ color: 0xe0a958, alpha: fade });
 
-      // 长圆锥钻体主轮廓（从 guardFront 直抵 -2.24 矛尖）
       const baseW = 0.142;
       g.moveTo(guardFrontX + nx * baseW, guardFrontY + ny * baseW);
       g.lineTo(tipX, tipY);
@@ -569,7 +577,6 @@ export function drawHeroLanceShaft(g: Graphics, ball: BallBody, fade: number, re
       g.closePath();
       g.fill({ color: 0x565e68, alpha: fade });
 
-      // 左阳面冷钢受光半锥
       g.moveTo(guardFrontX - nx * (baseW * 0.92), guardFrontY - ny * (baseW * 0.92));
       g.lineTo(tipX, tipY);
       g.lineTo(guardFrontX, guardFrontY);
@@ -582,7 +589,6 @@ export function drawHeroLanceShaft(g: Graphics, ball: BallBody, fade: number, re
       g.closePath();
       g.stroke({ color: IRON_DARK, width: 0.032, join: 'round', alpha: 0.96 * fade });
 
-      // 7 道螺旋破甲钻槽斜线
       const turns = 7;
       for (let i = 0; i < turns; i += 1) {
         const t0 = (i + 0.12) / (turns + 0.4);
@@ -607,7 +613,6 @@ export function drawHeroLanceShaft(g: Graphics, ball: BallBody, fade: number, re
       // 闪弧：乌钢长戟杆直贯矛头套筒（-1.94）+ 戟颈阵营燕尾飘带
       const neckArcX = 0;
       const neckArcY = -1.94;
-      // 飘逸阵营燕尾戟缨（随阵营切换绯红/宝蓝）
       g.moveTo(0.03, -1.62);
       g.quadraticCurveTo(0.32, -1.5, 0.42, -1.26);
       g.lineTo(0.31, -1.28);
@@ -647,7 +652,6 @@ export function drawHeroLanceShaft(g: Graphics, ball: BallBody, fade: number, re
       g.lineTo(neckX, neckY);
       g.stroke({ color: 0x704523, width: 0.076, cap: 'round', alpha: fade });
 
-      // 矛颈密集 5 圈粗麻绳套结
       for (const t of [0.64, 0.71, 0.78, 0.85, 0.92]) {
         const cx = guardFrontX + (neckX - guardFrontX) * t;
         const cy = guardFrontY + (neckY - guardFrontY) * t;
@@ -677,7 +681,6 @@ export function drawHeroLanceShaft(g: Graphics, ball: BallBody, fade: number, re
       g.lineTo(hiltEndX, hiltEndY);
       g.stroke({ color: 0xdbe9f6, width: 0.072, cap: 'round', alpha: fade });
 
-      // 尾端冰晶菱坠
       g.moveTo(buttX, buttY - 0.07);
       g.lineTo(buttX + 0.07, buttY + 0.02);
       g.lineTo(buttX, buttY + 0.11);
@@ -686,7 +689,6 @@ export function drawHeroLanceShaft(g: Graphics, ball: BallBody, fade: number, re
       g.fill({ color: 0x9cd6ff, alpha: fade });
       g.stroke({ color: 0x2b4663, width: 0.026, alpha: fade });
 
-      // 内部支撑剑芯连接至 -1.84（保证单测 lanceShaft bounds > 0.8 且与长剑刃无缝重叠）
       g.moveTo(hiltEndX, hiltEndY);
       g.lineTo(neckX, neckY);
       g.stroke({ color: 0x9cd6ff, width: 0.05, cap: 'round', alpha: 0.85 * fade });
@@ -694,9 +696,9 @@ export function drawHeroLanceShaft(g: Graphics, ball: BallBody, fade: number, re
     }
 
     default: {
-      // 钩刺：经典鎏金锦缎重骑枪杆
-      const w0 = 0.09;
-      const w1 = 0.038;
+      // 钩刺：经典鎏金阵营锦缎重骑枪杆
+      const w0 = 0.092;
+      const w1 = 0.042;
       g.moveTo(buttX, buttY);
       g.lineTo(guardBackX, guardBackY);
       g.stroke({ color: OUTLINE_DARK, width: 0.135, cap: 'round', alpha: 0.95 * fade });
@@ -717,22 +719,22 @@ export function drawHeroLanceShaft(g: Graphics, ball: BallBody, fade: number, re
       g.lineTo(guardFrontX - nx * w0, guardFrontY - ny * w0);
       g.closePath();
       g.fill({ color: 0xd9a520, alpha: fade });
-      g.stroke({ color: OUTLINE_DARK, width: 0.032, join: 'round', alpha: 0.92 * fade });
+      g.stroke({ color: OUTLINE_DARK, width: 0.032, join: 'round', alpha: 0.94 * fade });
 
       for (const t of [0.22, 0.48, 0.74]) {
         const cx = guardFrontX + (neckX - guardFrontX) * t;
         const cy = guardFrontY + (neckY - guardFrontY) * t;
-        const w = w0 * (1 - t * 0.5);
+        const w = w0 * (1 - t * 0.45);
         g.moveTo(cx - nx * w, cy - ny * w);
         g.lineTo(cx + nx * w, cy + ny * w);
-        g.stroke({ color: team.main, width: 0.055, cap: 'butt', alpha: 0.9 * fade });
+        g.stroke({ color: team.main, width: 0.056, cap: 'butt', alpha: 0.92 * fade });
       }
 
       g.moveTo(guardFrontX + nx * 0.024, guardFrontY + ny * 0.024);
       g.lineTo(neckX + nx * 0.01, neckY + ny * 0.01);
-      g.stroke({ color: 0xfff1a8, width: 0.028, cap: 'round', alpha: (ready ? 0.94 : 0.45) * fade });
+      g.stroke({ color: 0xfff1a8, width: 0.028, cap: 'round', alpha: (ready ? 0.95 : 0.48) * fade });
 
-      const vw = 0.145;
+      const vw = 0.15;
       g.moveTo(guardBackX + nx * vw, guardBackY + ny * vw);
       g.lineTo(guardFrontX + nx * (vw * 0.52), guardFrontY + ny * (vw * 0.52));
       g.lineTo(guardFrontX - nx * (vw * 0.52), guardFrontY - ny * (vw * 0.52));
@@ -752,18 +754,50 @@ export function drawHeroWeaponHead(g: Graphics, ball: BallBody, fade: number): v
 
   switch (ball.hero) {
     case 'hook': {
-      // 钩刺：右侧标志性鎏金弯钩倒刺
-      g.moveTo(0.03, -2.06);
-      g.quadraticCurveTo(0.21, -1.96, 0.19, -1.74);
-      g.lineTo(0.11, -1.82);
-      g.quadraticCurveTo(0.11, -1.92, 0.02, -1.95);
+      // 钩刺：手绘描边风格双切面鎏金破甲矛头 + 外侧标志性弯钩倒刺（直抵 -2.24，彻底取代旧模糊位图枪尖）
+      // 矛颈精钢箍环
+      g.roundRect(-0.058, -1.84, 0.116, 0.09, 0.024);
+      g.fill({ color: 0xc9d3de, alpha: fade });
+      g.stroke({ color: OUTLINE_DARK, width: 0.026, alpha: 0.95 * fade });
+
+      // 外侧标志性大弯钩倒刺
+      g.moveTo(0.02, -2.1);
+      g.quadraticCurveTo(0.24, -1.98, 0.21, -1.7);
+      g.lineTo(0.11, -1.79);
+      g.quadraticCurveTo(0.12, -1.91, 0.02, -1.95);
       g.closePath();
       g.fill({ color: 0xd9a520, alpha: fade });
-      g.stroke({ color: OUTLINE_DARK, width: 0.028, join: 'round', alpha: 0.95 * fade });
+      g.stroke({ color: OUTLINE_DARK, width: 0.028, join: 'round', alpha: 0.96 * fade });
 
-      g.moveTo(0.04, -2.03);
-      g.quadraticCurveTo(0.16, -1.95, 0.16, -1.8);
-      g.stroke({ color: 0xfff1a8, width: 0.018, cap: 'round', alpha: 0.9 * fade });
+      g.moveTo(0.04, -2.06);
+      g.quadraticCurveTo(0.18, -1.96, 0.17, -1.77);
+      g.stroke({ color: 0xfff1a8, width: 0.018, cap: 'round', alpha: 0.92 * fade });
+
+      // 左阳面耀金主矛刃
+      g.moveTo(0, tipY);
+      g.lineTo(-0.088, -1.83);
+      g.lineTo(0, -1.77);
+      g.closePath();
+      g.fill({ color: 0xffe680, alpha: fade });
+
+      // 右阴面沉金主矛刃
+      g.moveTo(0, tipY);
+      g.lineTo(0.088, -1.83);
+      g.lineTo(0, -1.77);
+      g.closePath();
+      g.fill({ color: 0xd9a520, alpha: fade });
+
+      // 深墨描边与亮金中脊
+      g.moveTo(0, tipY);
+      g.lineTo(-0.088, -1.83);
+      g.lineTo(0, -1.77);
+      g.lineTo(0.088, -1.83);
+      g.closePath();
+      g.stroke({ color: OUTLINE_DARK, width: 0.028, join: 'round', alpha: 0.96 * fade });
+
+      g.moveTo(0, tipY + 0.04);
+      g.lineTo(0, -1.8);
+      g.stroke({ color: 0xfff8c8, width: 0.02, cap: 'round', alpha: 0.95 * fade });
       break;
     }
 

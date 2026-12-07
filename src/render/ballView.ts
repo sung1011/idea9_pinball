@@ -5,8 +5,8 @@ import { BALL_RADIUS, SPEAR_TIP_DIST } from '../core/constants';
 import { getHookRiderArt, HOOK_RIDER, hookRiderBodyTexture, hookRiderRotation } from './hookRiderArt';
 import {
   getHeroRiderPack,
-  HERO_RIDER_SPECS,
-  heroRiderJointLocal,
+  heroRiderSpecJointLocal,
+  LEGACY_HOOK_SPEC,
   type HeroRiderSpec,
 } from './heroRiderArt';
 import {
@@ -532,7 +532,7 @@ function makeHookRiderSprites(
   if (!pack && !art) {
     return null;
   }
-  const spec = pack ? pack.spec : HERO_RIDER_SPECS.hook;
+  const spec = pack ? pack.spec : LEGACY_HOOK_SPEC;
   const horseTex = pack
     ? team === 'red'
       ? pack.staticBodyRed
@@ -577,7 +577,7 @@ function bindRunLayerGeometry(layer: RunLayer, spec: HeroRiderSpec, joint: { x: 
   layer.sprite.width = spec.bodyWorldW;
   layer.sprite.height = spec.bodyWorldH;
   layer.sprite.anchor.set(joint.x / spec.bodyTexW, joint.y / spec.bodyTexH);
-  const pos = heroRiderJointLocal(spec.hero, joint.x, joint.y);
+  const pos = heroRiderSpecJointLocal(spec, joint.x, joint.y);
   layer.baseX = pos.x;
   layer.baseY = pos.y;
   layer.sprite.position.set(pos.x, pos.y);
@@ -669,7 +669,7 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
   const hpBar = new Graphics();
   const spear = new Graphics();
   const initPack = getHeroRiderPack(ball.hero);
-  const initSpec = initPack ? initPack.spec : HERO_RIDER_SPECS.hook;
+  const initSpec = initPack ? initPack.spec : LEGACY_HOOK_SPEC;
   const rider = makeHookRiderSprites(ball.hero, ball.team);
   const initRunArt = initPack ? initPack.run : getHookRiderRunArt();
   const runRig = initRunArt ? makeRunRig(initRunArt, initSpec, ball.team) : null;
@@ -766,7 +766,7 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
     }
     if (rider) {
       const activePack = getHeroRiderPack(next.hero);
-      const activeSpec = activePack ? activePack.spec : HERO_RIDER_SPECS.hook;
+      const activeSpec = activePack ? activePack.spec : LEGACY_HOOK_SPEC;
       const activeRunArt = activePack ? activePack.run : getHookRiderRunArt();
       const fade = next.invincibleRemain > 0 || next.phaseRemain > 0 ? 0.72 : 1;
       const rot = hookRiderRotation(dir.x, dir.y);

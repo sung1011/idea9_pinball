@@ -141,7 +141,7 @@ export function hoofDustEmitOrigins(
   const head = hoofDustHeading(ball);
   const rot = hookRiderRotation(head.x, head.y);
   const hero = ball.hero;
-  const useHeroSpec = Boolean(hero && hero !== 'hook' && getHeroRiderArts());
+  const useHeroSpec = Boolean(hero && getHeroRiderArts());
   const joints = useHeroSpec && hero ? HERO_RIDER_SPECS[hero].joints : HOOK_RIDER_RUN_JOINTS;
   const hl = useHeroSpec && hero ? heroRiderJointLocal(hero, joints.hl.x, joints.hl.y) : hookRiderJointLocal(joints.hl.x, joints.hl.y);
   const hr = useHeroSpec && hero ? heroRiderJointLocal(hero, joints.hr.x, joints.hr.y) : hookRiderJointLocal(joints.hr.x, joints.hr.y);

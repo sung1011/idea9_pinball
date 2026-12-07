@@ -129,6 +129,7 @@ export function verifyHeroAppearances(): void {
   for (const hero of HERO_IDS as readonly HeroId[]) {
     const pack = getHeroRiderPack(hero);
     assert(!!pack && !!pack.run, `七英雄形象：${hero} 分层贴图包应就绪`);
+    assert(pack!.spec.bodyTexW === 160 && pack!.spec.bodyTexH === 256, `七英雄形象：${hero} 应统一采用 160×256 手绘分层画幅`);
     assert(pack!.run!.rider !== pack!.run!.riderRed, `七英雄形象：${hero} 红蓝骑手贴图必须区分`);
     bodyTextures.add(pack!.run!.body);
     riderBlueTextures.add(pack!.run!.rider);

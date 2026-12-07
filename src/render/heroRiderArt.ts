@@ -1,8 +1,8 @@
 import { Assets, Texture } from 'pixi.js';
-import type { HeroId } from '../heroes/heroIds';
-import { getHookRiderArt, HOOK_RIDER, hookRiderArtUrl } from './hookRiderArt';
+import { HERO_IDS, type HeroId } from '../heroes/heroIds';
+import { HOOK_RIDER, hookRiderArtUrl } from './hookRiderArt';
 import { DEFAULT_GAIT_TUNING, type HeroGaitTuning } from './hookRiderRun';
-import { getHookRiderRunArt, HOOK_RIDER_RUN_JOINTS, type HookRiderRunArt } from './hookRiderRunArt';
+import { HOOK_RIDER_RUN_JOINTS, type HookRiderRunArt } from './hookRiderRunArt';
 
 export type HeroMountKind =
   | 'warhorse'
@@ -32,10 +32,18 @@ export type HeroRiderJoints = {
 
 export type HeroRiderSpec = {
   hero: HeroId;
+  filePrefix: string;
   mountKind: HeroMountKind;
   riderGender: 'male' | 'female';
   buildClass: HeroBuildClass;
-  offhandKind: 'roundShield' | 'floatingCompass' | 'emeraldHexShield' | 'spikedTowerShield' | 'reverseDagger' | 'coiledRope' | 'crystalMirrorShield';
+  offhandKind:
+    | 'roundShield'
+    | 'floatingCompass'
+    | 'emeraldHexShield'
+    | 'spikedTowerShield'
+    | 'reverseDagger'
+    | 'coiledRope'
+    | 'crystalMirrorShield';
   bodyTexW: number;
   bodyTexH: number;
   bodyWorldW: number;
@@ -56,26 +64,63 @@ const BESPOKE_WORLD_W = (BESPOKE_TEX_W / BESPOKE_TEX_H) * BESPOKE_WORLD_H;
 const BESPOKE_ANCHOR_X = 0.5;
 const BESPOKE_ANCHOR_Y = 124 / BESPOKE_TEX_H;
 
+/** 旧版 89×256 回退规格（仅用于 bespokeHeroArts 未加载前的早期单测 stub 回退） */
+export const LEGACY_HOOK_SPEC: HeroRiderSpec = {
+  hero: 'hook',
+  filePrefix: 'hook',
+  mountKind: 'warhorse',
+  riderGender: 'male',
+  buildClass: 'balanced',
+  offhandKind: 'roundShield',
+  bodyTexW: HOOK_RIDER.bodyTexW,
+  bodyTexH: HOOK_RIDER.bodyTexH,
+  bodyWorldW: HOOK_RIDER.bodyWorldW,
+  bodyWorldH: HOOK_RIDER.bodyWorldH,
+  bodyAnchorX: HOOK_RIDER.bodyAnchorX,
+  bodyAnchorY: HOOK_RIDER.bodyAnchorY,
+  hasSeparateRedBody: true,
+  rightHandWorld: { x: 0.37, y: -0.14 },
+  joints: HOOK_RIDER_RUN_JOINTS,
+  gait: DEFAULT_GAIT_TUNING,
+};
+
 export const HERO_RIDER_SPECS: Record<HeroId, HeroRiderSpec> = {
   hook: {
     hero: 'hook',
+    filePrefix: 'hookV2',
     mountKind: 'warhorse',
     riderGender: 'male',
     buildClass: 'balanced',
     offhandKind: 'roundShield',
-    bodyTexW: HOOK_RIDER.bodyTexW,
-    bodyTexH: HOOK_RIDER.bodyTexH,
-    bodyWorldW: HOOK_RIDER.bodyWorldW,
-    bodyWorldH: HOOK_RIDER.bodyWorldH,
-    bodyAnchorX: HOOK_RIDER.bodyAnchorX,
-    bodyAnchorY: HOOK_RIDER.bodyAnchorY,
+    bodyTexW: BESPOKE_TEX_W,
+    bodyTexH: BESPOKE_TEX_H,
+    bodyWorldW: BESPOKE_WORLD_W,
+    bodyWorldH: BESPOKE_WORLD_H,
+    bodyAnchorX: BESPOKE_ANCHOR_X,
+    bodyAnchorY: BESPOKE_ANCHOR_Y,
     hasSeparateRedBody: true,
-    rightHandWorld: { x: 0.37, y: -0.14 },
-    joints: HOOK_RIDER_RUN_JOINTS,
-    gait: DEFAULT_GAIT_TUNING,
+    rightHandWorld: { x: 0.49, y: -0.211 },
+    joints: {
+      tail: { x: 80, y: 200 },
+      fl: { x: 65, y: 90 },
+      fr: { x: 95, y: 90 },
+      hl: { x: 64, y: 176 },
+      hr: { x: 96, y: 176 },
+    },
+    gait: {
+      freqMul: 1.04,
+      extendMul: 1.06,
+      outwardMul: 1.0,
+      legRotMul: 1.02,
+      bodyBobMul: 1.0,
+      riderBobMul: 0.94,
+      riderRotMul: 0.92,
+      tailRotMul: 1.12,
+    },
   },
   ring: {
     hero: 'ring',
+    filePrefix: 'ring',
     mountKind: 'astralStag',
     riderGender: 'female',
     buildClass: 'slender',
@@ -108,6 +153,7 @@ export const HERO_RIDER_SPECS: Record<HeroId, HeroRiderSpec> = {
   },
   chain: {
     hero: 'chain',
+    filePrefix: 'chain',
     mountKind: 'royalGryphon',
     riderGender: 'female',
     buildClass: 'winged',
@@ -140,6 +186,7 @@ export const HERO_RIDER_SPECS: Record<HeroId, HeroRiderSpec> = {
   },
   nail: {
     hero: 'nail',
+    filePrefix: 'nail',
     mountKind: 'armoredBoar',
     riderGender: 'male',
     buildClass: 'heavyTank',
@@ -172,6 +219,7 @@ export const HERO_RIDER_SPECS: Record<HeroId, HeroRiderSpec> = {
   },
   arc: {
     hero: 'arc',
+    filePrefix: 'arc',
     mountKind: 'nightPanther',
     riderGender: 'female',
     buildClass: 'sleekAgile',
@@ -204,6 +252,7 @@ export const HERO_RIDER_SPECS: Record<HeroId, HeroRiderSpec> = {
   },
   well: {
     hero: 'well',
+    filePrefix: 'well',
     mountKind: 'highlandRam',
     riderGender: 'male',
     buildClass: 'ruggedFront',
@@ -236,6 +285,7 @@ export const HERO_RIDER_SPECS: Record<HeroId, HeroRiderSpec> = {
   },
   mirror: {
     hero: 'mirror',
+    filePrefix: 'mirror',
     mountKind: 'crystalUnicorn',
     riderGender: 'female',
     buildClass: 'facetedNoble',
@@ -276,7 +326,7 @@ export type HeroRiderPack = {
   run: HookRiderRunArt | null;
 };
 
-export type HeroRiderArtMap = Partial<Record<Exclude<HeroId, 'hook'>, HeroRiderPack>>;
+export type HeroRiderArtMap = Partial<Record<HeroId, HeroRiderPack>>;
 
 let bespokeHeroArts: HeroRiderArtMap | null = null;
 
@@ -288,53 +338,43 @@ export function setHeroRiderArts(arts: HeroRiderArtMap | null): void {
   bespokeHeroArts = arts;
 }
 
-export function heroRiderJointLocal(hero: HeroId, tx: number, ty: number): { x: number; y: number } {
-  const spec = HERO_RIDER_SPECS[hero] ?? HERO_RIDER_SPECS.hook;
+export function heroRiderSpecJointLocal(spec: HeroRiderSpec, tx: number, ty: number): { x: number; y: number } {
   return {
     x: (tx / spec.bodyTexW - spec.bodyAnchorX) * spec.bodyWorldW,
     y: (ty / spec.bodyTexH - spec.bodyAnchorY) * spec.bodyWorldH,
   };
 }
 
+export function heroRiderJointLocal(hero: HeroId, tx: number, ty: number): { x: number; y: number } {
+  const spec = HERO_RIDER_SPECS[hero] ?? HERO_RIDER_SPECS.hook;
+  return heroRiderSpecJointLocal(spec, tx, ty);
+}
+
 /**
- * 获取指定英雄的俯视形象贴图包。
- * 当 bespokeHeroArts 尚未加载（如早期单测注入 stub）时返回 null，由 ballView 自动回退至 hookRiderArt。
+ * 获取指定英雄的俯视形象贴图包（全七英雄均采用统一手绘描边 160×256 七层规范）。
+ * 当 bespokeHeroArts 尚未加载（如早期单测注入 stub）时返回 null，由 ballView 自动回退至旧版 hookRiderArt。
  */
 export function getHeroRiderPack(hero: HeroId): HeroRiderPack | null {
   if (!bespokeHeroArts) {
     return null;
   }
-  if (hero === 'hook') {
-    const base = getHookRiderArt();
-    if (!base) {
-      return null;
-    }
-    return {
-      spec: HERO_RIDER_SPECS.hook,
-      staticBody: base.body,
-      staticBodyRed: base.bodyRed,
-      spear: base.spear,
-      run: getHookRiderRunArt(),
-    };
-  }
   return bespokeHeroArts[hero] ?? null;
 }
 
-const BESPOKE_HERO_IDS: readonly Exclude<HeroId, 'hook'>[] = ['ring', 'chain', 'nail', 'arc', 'well', 'mirror'];
-
-async function loadSingleBespokePack(hero: Exclude<HeroId, 'hook'>, clearSpear: Texture): Promise<HeroRiderPack> {
+async function loadSingleBespokePack(hero: HeroId, clearSpear: Texture): Promise<HeroRiderPack> {
   const spec = HERO_RIDER_SPECS[hero];
-  const staticUrl = hookRiderArtUrl(`${hero}-body.webp`);
-  const staticRedUrl = hookRiderArtUrl(`${hero}-body-red.webp`);
-  const runBodyUrl = hookRiderArtUrl(`${hero}RunBody.webp`);
-  const runBodyRedUrl = spec.hasSeparateRedBody ? hookRiderArtUrl(`${hero}RunBodyRed.webp`) : runBodyUrl;
-  const runRiderUrl = hookRiderArtUrl(`${hero}RunRider.webp`);
-  const runRiderRedUrl = hookRiderArtUrl(`${hero}RunRiderRed.webp`);
-  const runTailUrl = hookRiderArtUrl(`${hero}RunTail.webp`);
-  const runFlUrl = hookRiderArtUrl(`${hero}RunLegFl.webp`);
-  const runFrUrl = hookRiderArtUrl(`${hero}RunLegFr.webp`);
-  const runHlUrl = hookRiderArtUrl(`${hero}RunLegHl.webp`);
-  const runHrUrl = hookRiderArtUrl(`${hero}RunLegHr.webp`);
+  const pfx = spec.filePrefix;
+  const staticUrl = hookRiderArtUrl(`${pfx}-body.webp`);
+  const staticRedUrl = hookRiderArtUrl(`${pfx}-body-red.webp`);
+  const runBodyUrl = hookRiderArtUrl(`${pfx}RunBody.webp`);
+  const runBodyRedUrl = spec.hasSeparateRedBody ? hookRiderArtUrl(`${pfx}RunBodyRed.webp`) : runBodyUrl;
+  const runRiderUrl = hookRiderArtUrl(`${pfx}RunRider.webp`);
+  const runRiderRedUrl = hookRiderArtUrl(`${pfx}RunRiderRed.webp`);
+  const runTailUrl = hookRiderArtUrl(`${pfx}RunTail.webp`);
+  const runFlUrl = hookRiderArtUrl(`${pfx}RunLegFl.webp`);
+  const runFrUrl = hookRiderArtUrl(`${pfx}RunLegFr.webp`);
+  const runHlUrl = hookRiderArtUrl(`${pfx}RunLegHl.webp`);
+  const runHrUrl = hookRiderArtUrl(`${pfx}RunLegHr.webp`);
 
   const loaded = await Promise.all([
     Assets.load<Texture>(staticUrl),
@@ -371,7 +411,7 @@ export async function loadHeroRiderArts(): Promise<HeroRiderArtMap | null> {
       throw new Error('missing hero-spear-clear.webp');
     }
     const entries = await Promise.all(
-      BESPOKE_HERO_IDS.map(async (hero) => [hero, await loadSingleBespokePack(hero, clearSpear)] as const),
+      HERO_IDS.map(async (hero) => [hero, await loadSingleBespokePack(hero, clearSpear)] as const),
     );
     const map: HeroRiderArtMap = {};
     for (const [hero, pack] of entries) {
