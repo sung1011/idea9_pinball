@@ -507,6 +507,77 @@ export function createAimPreview(): AimPreview {
         windup?.markY,
         stake,
       );
+      const wellHemp = 0xf5d48e;
+      const wellFlame = 0xf97316;
+
+      if (slot === 1 && shape?.kind === 'circle') {
+        // 1·索爆：自身盘绳爆圈 + 索桩双心共鸣盘绳爆圈与连接导引绳
+        drawCircle(root, 0, 0, shape.radius, wellFlame, alpha);
+        for (let i = 0; i < 12; i += 1) {
+          const a = (i / 12) * Math.PI * 2;
+          openArc(root, 0, 0, shape.radius * 0.94, a, a + 0.34);
+        }
+        root.stroke({ color: wellHemp, width: 0.055, cap: 'round', alpha: 0.85 });
+
+        if (stake) {
+          const sx = stake.x - player.x;
+          const sy = stake.y - player.y;
+          drawCircle(root, sx, sy, WELL_BLAST.radius, wellFlame, alpha);
+          for (let i = 0; i < 6; i += 1) {
+            const t0 = i / 6;
+            const t1 = t0 + 0.1;
+            root.moveTo(sx * t0, sy * t0);
+            root.lineTo(sx * t1, sy * t1);
+          }
+          root.stroke({ color: wellHemp, width: 0.06, cap: 'round', alpha: 0.86 });
+        }
+        return;
+      }
+
+      if (slot === 2 && shape?.kind === 'circle') {
+        // 2·易位：5.5格套索索敌圆 + 双旋向滑轮绳弧指示
+        drawCircle(root, 0, 0, shape.radius, color, alpha);
+        openArc(root, 0, 0, BALL_RADIUS * 1.32, -0.8, 1.35);
+        openArc(root, 0, 0, BALL_RADIUS * 1.32, Math.PI - 0.8, Math.PI + 1.35);
+        root.stroke({ color: wellHemp, width: 0.06, cap: 'round', alpha: 0.86 });
+        return;
+      }
+
+      if (slot === 3 && shape?.kind === 'circle') {
+        // 3·索桩：虚线抛投导引绳 + 木桩铁箍落点准星
+        const dist = Math.hypot(shape.offsetX, shape.offsetY);
+        if (dist > 0.35) {
+          for (let i = 0; i < 6; i += 1) {
+            const t0 = i / 6;
+            const t1 = t0 + 0.1;
+            root.moveTo(shape.offsetX * t0, shape.offsetY * t0);
+            root.lineTo(shape.offsetX * t1, shape.offsetY * t1);
+          }
+          root.stroke({ color: wellHemp, width: 0.052, cap: 'round', alpha: 0.78 });
+        }
+        drawCircle(root, shape.offsetX, shape.offsetY, shape.radius, color, alpha + 0.1);
+        root.circle(shape.offsetX, shape.offsetY, shape.radius * 0.42);
+        root.stroke({ color: wellHemp, width: 0.048, alpha: 0.88 });
+        return;
+      }
+
+      if (slot === 4 && shape?.kind === 'band') {
+        // 4·回索：1.0格宽琥珀绊索走廊 + 中轴紧绷金麻线 + 桩端锁定圈
+        const x0 = shape.x0 - player.x;
+        const y0 = shape.y0 - player.y;
+        const x1 = shape.x1 - player.x;
+        const y1 = shape.y1 - player.y;
+        root.moveTo(x0, y0);
+        root.lineTo(x1, y1);
+        root.stroke({ color, width: shape.halfWidth * 2, cap: 'round', alpha: alpha + 0.08 });
+        root.moveTo(x0, y0);
+        root.lineTo(x1, y1);
+        root.stroke({ color: wellHemp, width: 0.075, cap: 'round', alpha: 0.92 });
+        root.circle(x1, y1, 0.55);
+        root.stroke({ color: 0xfacc15, width: 0.06, alpha: 0.9 });
+        return;
+      }
+
       if (shape?.kind === 'circle') {
         drawCircle(root, shape.offsetX, shape.offsetY, shape.radius, color, alpha);
       } else if (shape?.kind === 'band') {
@@ -514,10 +585,7 @@ export function createAimPreview(): AimPreview {
         root.lineTo(shape.x1 - player.x, shape.y1 - player.y);
         root.stroke({ color, width: shape.halfWidth * 2, cap: 'round', alpha: alpha + 0.12 });
       }
-      if (slot === 1 && stake) {
-        drawCircle(root, stake.x - player.x, stake.y - player.y, WELL_BLAST.radius, color, alpha);
-      }
-      drawAimArrow(root, fx, fy, color, slot === 1 ? 2.2 : ARROW_LEN);
+      drawAimArrow(root, fx, fy, color, ARROW_LEN);
       return;
     }
     if (mirror) {

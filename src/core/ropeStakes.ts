@@ -1,6 +1,7 @@
 import { openActiveRam, type BallBody, type TeamId } from './ballBody';
 import { WELL_STAKE } from '../heroes/wellKit';
 import { bounceAlongInwardNormal } from './wallBounce';
+import { spawnStakeBounce } from './wellSkillFx';
 
 export type RopeStake = {
   ownerId: number;
@@ -94,9 +95,11 @@ export function resolveStakeHit(ball: BallBody, stake: RopeStake): boolean {
   ball.x = stake.x + nx * minDist;
   ball.y = stake.y + ny * minDist;
   bounceAlongInwardNormal(ball, nx, ny);
-  if (isStakeAlly(ball, stake)) {
+  const ally = isStakeAlly(ball, stake);
+  if (ally) {
     openActiveRam(ball);
   }
+  spawnStakeBounce(stake.ownerId, stake.x, stake.y, nx, ny, ally);
   return true;
 }
 
