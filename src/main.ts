@@ -57,6 +57,7 @@ import { verifyNailSkillFx } from './core/verifyNailSkillFx';
 import { verifyArcSkillFx } from './core/verifyArcSkillFx';
 import { verifyWellSkillFx } from './core/verifyWellSkillFx';
 import { verifyMirrorSkillFx } from './core/verifyMirrorSkillFx';
+import { verifyHeroAppearances } from './core/verifyHeroAppearances';
 import { creditUltCombat } from './core/ultEnergy';
 import { type HeroId } from './heroes/heroIds';
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
@@ -75,6 +76,7 @@ import { createTouchPad } from './input/touchPad';
 import { createAimPreview } from './render/aimPreview';
 import { createArenaView } from './render/arenaView';
 import { createBallView } from './render/ballView';
+import { loadHeroRiderArts } from './render/heroRiderArt';
 import { loadHookRiderArt } from './render/hookRiderArt';
 import { loadHookRiderRunArt } from './render/hookRiderRunArt';
 import { createHookSkillFxView } from './render/hookSkillFxView';
@@ -165,6 +167,9 @@ async function boot(): Promise<void> {
   await loadHookRiderArt();
   await loadHookRiderRunArt();
   verifyHookRiderRun();
+  await loadHeroRiderArts();
+  verifyHeroAppearances();
+  document.documentElement.dataset.verifyHeroAppearances = 'ok';
   resetMatchFieldFx();
 
   const world = new Container();

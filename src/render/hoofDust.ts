@@ -2,6 +2,7 @@ import { Container, Graphics } from 'pixi.js';
 import type { BallBody } from '../core/ballBody';
 import { BALL_RADIUS, FLOOR_SPEED, REST_SPEED, SPEED_CAP } from '../core/constants';
 import { hookRiderRotation } from './hookRiderArt';
+import { getHeroRiderArts, HERO_RIDER_SPECS, heroRiderJointLocal } from './heroRiderArt';
 import { hookRiderJointLocal, HOOK_RIDER_RUN_JOINTS } from './hookRiderRunArt';
 
 const HP_CLEAR_Y = -0.74 * (BALL_RADIUS / 0.5) + 0.1 * (BALL_RADIUS / 0.5);
@@ -131,14 +132,19 @@ function rotateLocal(lx: number, ly: number, rot: number): { x: number; y: numbe
 }
 
 /** 后左/后右蹄在世界坐标，贴地、在马头反向。 */
-export function hoofDustEmitOrigins(ball: Pick<BallBody, 'x' | 'y' | 'facingX' | 'facingY' | 'hasAim' | 'aimX' | 'aimY'>): readonly [
+export function hoofDustEmitOrigins(
+  ball: Pick<BallBody, 'x' | 'y' | 'facingX' | 'facingY' | 'hasAim' | 'aimX' | 'aimY'> & { hero?: BallBody['hero'] },
+): readonly [
   { x: number; y: number },
   { x: number; y: number },
 ] {
   const head = hoofDustHeading(ball);
   const rot = hookRiderRotation(head.x, head.y);
-  const hl = hookRiderJointLocal(HOOK_RIDER_RUN_JOINTS.hl.x, HOOK_RIDER_RUN_JOINTS.hl.y);
-  const hr = hookRiderJointLocal(HOOK_RIDER_RUN_JOINTS.hr.x, HOOK_RIDER_RUN_JOINTS.hr.y);
+  const hero = ball.hero;
+  const useHeroSpec = Boolean(hero && hero !== 'hook' && getHeroRiderArts());
+  const joints = useHeroSpec && hero ? HERO_RIDER_SPECS[hero].joints : HOOK_RIDER_RUN_JOINTS;
+  const hl = useHeroSpec && hero ? heroRiderJointLocal(hero, joints.hl.x, joints.hl.y) : hookRiderJointLocal(joints.hl.x, joints.hl.y);
+  const hr = useHeroSpec && hero ? heroRiderJointLocal(hero, joints.hr.x, joints.hr.y) : hookRiderJointLocal(joints.hr.x, joints.hr.y);
   const a = rotateLocal(hl.x, hl.y, rot);
   const b = rotateLocal(hr.x, hr.y, rot);
   return [

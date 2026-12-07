@@ -4,6 +4,12 @@ import { spearCdFill } from '../core/collisionDamage';
 import { BALL_RADIUS, SPEAR_TIP_DIST } from '../core/constants';
 import { getHookRiderArt, HOOK_RIDER, hookRiderBodyTexture, hookRiderRotation } from './hookRiderArt';
 import {
+  getHeroRiderPack,
+  HERO_RIDER_SPECS,
+  heroRiderJointLocal,
+  type HeroRiderSpec,
+} from './heroRiderArt';
+import {
   createHookRiderRunState,
   hookRiderRunIdentity,
   stepHookRiderGait,
@@ -11,8 +17,6 @@ import {
 } from './hookRiderRun';
 import {
   getHookRiderRunArt,
-  hookRiderJointLocal,
-  HOOK_RIDER_RUN_JOINTS,
   type HookRiderRunArt,
 } from './hookRiderRunArt';
 import { drawHeroLanceShaft, drawHeroRiderGear, drawHeroWeaponHead } from './heroGear';
@@ -519,18 +523,30 @@ function drawChargeFx(
   }
 }
 
-function makeHookRiderSprites(team?: BallBody['team']): { horse: Sprite; spear: Sprite } | null {
+function makeHookRiderSprites(
+  hero: BallBody['hero'],
+  team?: BallBody['team'],
+): { horse: Sprite; spear: Sprite } | null {
+  const pack = getHeroRiderPack(hero);
   const art = getHookRiderArt();
-  if (!art) {
+  if (!pack && !art) {
     return null;
   }
-  const horse = new Sprite(hookRiderBodyTexture(team) ?? art.body);
-  horse.anchor.set(HOOK_RIDER.bodyAnchorX, HOOK_RIDER.bodyAnchorY);
-  horse.width = HOOK_RIDER.bodyWorldW;
-  horse.height = HOOK_RIDER.bodyWorldH;
+  const spec = pack ? pack.spec : HERO_RIDER_SPECS.hook;
+  const horseTex = pack
+    ? team === 'red'
+      ? pack.staticBodyRed
+      : pack.staticBody
+    : (hookRiderBodyTexture(team) ?? art!.body);
+  const spearTex = pack ? pack.spear : art!.spear;
+
+  const horse = new Sprite(horseTex);
+  horse.anchor.set(spec.bodyAnchorX, spec.bodyAnchorY);
+  horse.width = spec.bodyWorldW;
+  horse.height = spec.bodyWorldH;
   horse.eventMode = 'none';
   horse.visible = false;
-  const spearSpr = new Sprite(art.spear);
+  const spearSpr = new Sprite(spearTex);
   spearSpr.anchor.set(HOOK_RIDER.spearAnchorX, HOOK_RIDER.spearAnchorY);
   spearSpr.width = HOOK_RIDER.spearWorldW;
   spearSpr.height = HOOK_RIDER.spearWorldH;
@@ -547,6 +563,7 @@ type RunLayer = {
 
 type RunRig = {
   root: Container;
+  spec: HeroRiderSpec;
   body: Sprite;
   rider: Sprite;
   tail: RunLayer;
@@ -556,40 +573,65 @@ type RunRig = {
   hr: RunLayer;
 };
 
-function makeRunLayer(texture: Texture, joint: { x: number; y: number }): RunLayer {
-  const sprite = new Sprite(texture);
-  sprite.width = HOOK_RIDER.bodyWorldW;
-  sprite.height = HOOK_RIDER.bodyWorldH;
-  sprite.anchor.set(joint.x / HOOK_RIDER.bodyTexW, joint.y / HOOK_RIDER.bodyTexH);
-  const pos = hookRiderJointLocal(joint.x, joint.y);
-  sprite.position.set(pos.x, pos.y);
-  sprite.eventMode = 'none';
-  return { sprite, baseX: pos.x, baseY: pos.y };
+function bindRunLayerGeometry(layer: RunLayer, spec: HeroRiderSpec, joint: { x: number; y: number }): void {
+  layer.sprite.width = spec.bodyWorldW;
+  layer.sprite.height = spec.bodyWorldH;
+  layer.sprite.anchor.set(joint.x / spec.bodyTexW, joint.y / spec.bodyTexH);
+  const pos = heroRiderJointLocal(spec.hero, joint.x, joint.y);
+  layer.baseX = pos.x;
+  layer.baseY = pos.y;
+  layer.sprite.position.set(pos.x, pos.y);
 }
 
-function makeRunBodySprite(texture: Texture): Sprite {
+function makeRunLayer(texture: Texture, spec: HeroRiderSpec, joint: { x: number; y: number }): RunLayer {
   const sprite = new Sprite(texture);
-  sprite.anchor.set(HOOK_RIDER.bodyAnchorX, HOOK_RIDER.bodyAnchorY);
-  sprite.width = HOOK_RIDER.bodyWorldW;
-  sprite.height = HOOK_RIDER.bodyWorldH;
+  sprite.eventMode = 'none';
+  const layer: RunLayer = { sprite, baseX: 0, baseY: 0 };
+  bindRunLayerGeometry(layer, spec, joint);
+  return layer;
+}
+
+function bindRunBodyGeometry(sprite: Sprite, spec: HeroRiderSpec): void {
+  sprite.anchor.set(spec.bodyAnchorX, spec.bodyAnchorY);
+  sprite.width = spec.bodyWorldW;
+  sprite.height = spec.bodyWorldH;
+}
+
+function makeRunBodySprite(texture: Texture, spec: HeroRiderSpec): Sprite {
+  const sprite = new Sprite(texture);
+  bindRunBodyGeometry(sprite, spec);
   sprite.eventMode = 'none';
   return sprite;
 }
 
-function makeRunRig(art: HookRiderRunArt, team?: BallBody['team']): RunRig {
+function rebindRunRigGeometry(rig: RunRig, spec: HeroRiderSpec): void {
+  if (rig.spec === spec) {
+    return;
+  }
+  rig.spec = spec;
+  bindRunBodyGeometry(rig.body, spec);
+  bindRunBodyGeometry(rig.rider, spec);
+  bindRunLayerGeometry(rig.tail, spec, spec.joints.tail);
+  bindRunLayerGeometry(rig.fl, spec, spec.joints.fl);
+  bindRunLayerGeometry(rig.fr, spec, spec.joints.fr);
+  bindRunLayerGeometry(rig.hl, spec, spec.joints.hl);
+  bindRunLayerGeometry(rig.hr, spec, spec.joints.hr);
+}
+
+function makeRunRig(art: HookRiderRunArt, spec: HeroRiderSpec, team?: BallBody['team']): RunRig {
   const red = team === 'red';
   const root = new Container();
-  const hl = makeRunLayer(art.hl, HOOK_RIDER_RUN_JOINTS.hl);
-  const hr = makeRunLayer(art.hr, HOOK_RIDER_RUN_JOINTS.hr);
-  const fl = makeRunLayer(art.fl, HOOK_RIDER_RUN_JOINTS.fl);
-  const fr = makeRunLayer(art.fr, HOOK_RIDER_RUN_JOINTS.fr);
-  const body = makeRunBodySprite(red ? art.bodyRed : art.body);
-  const tail = makeRunLayer(art.tail, HOOK_RIDER_RUN_JOINTS.tail);
-  const rider = makeRunBodySprite(red ? art.riderRed : art.rider);
+  const hl = makeRunLayer(art.hl, spec, spec.joints.hl);
+  const hr = makeRunLayer(art.hr, spec, spec.joints.hr);
+  const fl = makeRunLayer(art.fl, spec, spec.joints.fl);
+  const fr = makeRunLayer(art.fr, spec, spec.joints.fr);
+  const body = makeRunBodySprite(red ? art.bodyRed : art.body, spec);
+  const tail = makeRunLayer(art.tail, spec, spec.joints.tail);
+  const rider = makeRunBodySprite(red ? art.riderRed : art.rider, spec);
   root.addChild(hl.sprite, hr.sprite, fl.sprite, fr.sprite, body, tail.sprite, rider);
   root.eventMode = 'none';
   root.visible = false;
-  return { root, body, rider, tail, fl, fr, hl, hr };
+  return { root, spec, body, rider, tail, fl, fr, hl, hr };
 }
 
 function applyRunPose(rig: RunRig, pose: HookRiderGaitPose): void {
@@ -626,9 +668,11 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
   const slotLabel = makeSlotLabel(ball.teamSlot);
   const hpBar = new Graphics();
   const spear = new Graphics();
-  const rider = makeHookRiderSprites(ball.team);
-  const runArt = getHookRiderRunArt();
-  const runRig = runArt ? makeRunRig(runArt, ball.team) : null;
+  const initPack = getHeroRiderPack(ball.hero);
+  const initSpec = initPack ? initPack.spec : HERO_RIDER_SPECS.hook;
+  const rider = makeHookRiderSprites(ball.hero, ball.team);
+  const initRunArt = initPack ? initPack.run : getHookRiderRunArt();
+  const runRig = initRunArt ? makeRunRig(initRunArt, initSpec, ball.team) : null;
   const runState = createHookRiderRunState();
   root.addChild(mark, fx);
   if (rider) {
@@ -721,13 +765,29 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
       syncSlotLabel(slotLabel, next);
     }
     if (rider) {
+      const activePack = getHeroRiderPack(next.hero);
+      const activeSpec = activePack ? activePack.spec : HERO_RIDER_SPECS.hook;
+      const activeRunArt = activePack ? activePack.run : getHookRiderRunArt();
       const fade = next.invincibleRemain > 0 || next.phaseRemain > 0 ? 0.72 : 1;
       const rot = hookRiderRotation(dir.x, dir.y);
-      const bodyTex = hookRiderBodyTexture(next.team);
+      const bodyTex = activePack
+        ? next.team === 'red'
+          ? activePack.staticBodyRed
+          : activePack.staticBody
+        : hookRiderBodyTexture(next.team);
       if (bodyTex && rider.horse.texture !== bodyTex) {
         rider.horse.texture = bodyTex;
       }
-      const useRun = showRun && !!runRig && !!runArt;
+      rider.horse.anchor.set(activeSpec.bodyAnchorX, activeSpec.bodyAnchorY);
+      rider.horse.width = activeSpec.bodyWorldW;
+      rider.horse.height = activeSpec.bodyWorldH;
+
+      const spearTex = activePack ? activePack.spear : getHookRiderArt()?.spear;
+      if (spearTex && rider.spear.texture !== spearTex) {
+        rider.spear.texture = spearTex;
+      }
+
+      const useRun = showRun && !!runRig && !!activeRunArt;
       rider.horse.visible = !useRun;
       rider.spear.visible = true;
       rider.horse.alpha = fade;
@@ -737,15 +797,31 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
       rider.spear.position.set(dir.x * SPEAR_TIP_DIST, dir.y * SPEAR_TIP_DIST);
 
       let pose = hookRiderRunIdentity();
-      if (runRig && runArt) {
+      if (runRig && activeRunArt) {
+        rebindRunRigGeometry(runRig, activeSpec);
         const red = next.team === 'red';
-        const runBody = red ? runArt.bodyRed : runArt.body;
-        const runRider = red ? runArt.riderRed : runArt.rider;
+        const runBody = red ? activeRunArt.bodyRed : activeRunArt.body;
+        const runRider = red ? activeRunArt.riderRed : activeRunArt.rider;
         if (runRig.body.texture !== runBody) {
           runRig.body.texture = runBody;
         }
         if (runRig.rider.texture !== runRider) {
           runRig.rider.texture = runRider;
+        }
+        if (runRig.tail.sprite.texture !== activeRunArt.tail) {
+          runRig.tail.sprite.texture = activeRunArt.tail;
+        }
+        if (runRig.fl.sprite.texture !== activeRunArt.fl) {
+          runRig.fl.sprite.texture = activeRunArt.fl;
+        }
+        if (runRig.fr.sprite.texture !== activeRunArt.fr) {
+          runRig.fr.sprite.texture = activeRunArt.fr;
+        }
+        if (runRig.hl.sprite.texture !== activeRunArt.hl) {
+          runRig.hl.sprite.texture = activeRunArt.hl;
+        }
+        if (runRig.hr.sprite.texture !== activeRunArt.hr) {
+          runRig.hr.sprite.texture = activeRunArt.hr;
         }
         runRig.root.visible = useRun;
         runRig.root.rotation = rot;
@@ -758,6 +834,7 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
                 facingX: dir.x,
                 facingY: dir.y,
                 dt: opts.runDt ?? 0,
+                tuning: activeSpec.gait,
               })
             : hookRiderRunIdentity();
         if (useRun) {

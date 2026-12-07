@@ -27,12 +27,35 @@ export type HookRiderGaitPose = {
   hr: HookRiderLegPose;
 };
 
+export type HeroGaitTuning = {
+  freqMul: number;
+  extendMul: number;
+  outwardMul: number;
+  legRotMul: number;
+  bodyBobMul: number;
+  riderBobMul: number;
+  riderRotMul: number;
+  tailRotMul: number;
+};
+
+export const DEFAULT_GAIT_TUNING: HeroGaitTuning = {
+  freqMul: 1,
+  extendMul: 1,
+  outwardMul: 1,
+  legRotMul: 1,
+  bodyBobMul: 1,
+  riderBobMul: 1,
+  riderRotMul: 1,
+  tailRotMul: 1,
+};
+
 export type HookRiderRunInput = {
   vx: number;
   vy: number;
   facingX: number;
   facingY: number;
   dt: number;
+  tuning?: HeroGaitTuning;
 };
 
 const TAU = Math.PI * 2;
@@ -93,12 +116,12 @@ function wave(phase: number, offset: number): number {
   return Math.sin((phase + offset) * TAU);
 }
 
-function stride(amp: number, waveVal: number, side: number): HookRiderLegPose {
+function stride(amp: number, waveVal: number, side: number, t: HeroGaitTuning): HookRiderLegPose {
   const lift = 0.5 * (1 + waveVal);
   return {
-    dx: side * OUTWARD * amp * lift,
-    dy: EXTEND * amp * waveVal,
-    rot: LEG_ROT * amp * waveVal * -side,
+    dx: side * OUTWARD * t.outwardMul * amp * lift,
+    dy: EXTEND * t.extendMul * amp * waveVal,
+    rot: LEG_ROT * t.legRotMul * amp * waveVal * -side,
   };
 }
 
@@ -107,6 +130,7 @@ function stride(amp: number, waveVal: number, side: number): HookRiderLegPose {
  * 侧滑/后滑减弱幅度，朝向仍用瞄准/facing，不把马头拧去追速度。
  */
 export function stepHookRiderGait(state: HookRiderRunState, input: HookRiderRunInput): HookRiderGaitPose {
+  const t = input.tuning ?? DEFAULT_GAIT_TUNING;
   const dt = Number.isFinite(input.dt) ? Math.max(0, input.dt) : 0;
   const speed = Math.hypot(input.vx, input.vy);
   const facing = unit(input.facingX, input.facingY);
@@ -121,7 +145,7 @@ export function stepHookRiderGait(state: HookRiderRunState, input: HookRiderRunI
   if (state.amp < 1e-4) {
     state.amp = 0;
   }
-  const freq = state.amp <= 0 ? 0 : 1.05 + 2.35 * clamp01(speed / SPEED_CAP);
+  const freq = state.amp <= 0 ? 0 : (1.05 + 2.35 * clamp01(speed / SPEED_CAP)) * t.freqMul;
   const reverse = along < -0.12 && speed > REST_SPEED;
   if (freq > 0 && dt > 0) {
     state.phase += freq * dt * (reverse ? -1 : 1);
@@ -140,27 +164,27 @@ export function stepHookRiderGait(state: HookRiderRunState, input: HookRiderRunI
   const sFl = wave(state.phase, PHASE_FL);
   const sFr = wave(state.phase, PHASE_FR);
   const amp = state.amp;
-  const bob = -BODY_BOB * amp * Math.sin(state.phase * TAU + 0.35);
+  const bob = -BODY_BOB * t.bodyBobMul * amp * Math.sin(state.phase * TAU + 0.35);
   return {
     amp,
     freq,
     sideFade,
     reverse,
     bodyY: bob,
-    riderY: -RIDER_BOB * amp * Math.sin(state.phase * TAU + 0.22),
-    riderRot: RIDER_ROT * amp * Math.sin(state.phase * TAU),
-    tailRot: TAIL_ROT * amp * (0.65 * Math.sin(state.phase * TAU + 0.5) + 0.35 * (sHl - sHr)),
-    hl: stride(amp, sHl, -1),
-    hr: stride(amp, sHr, 1),
+    riderY: -RIDER_BOB * t.riderBobMul * amp * Math.sin(state.phase * TAU + 0.22),
+    riderRot: RIDER_ROT * t.riderRotMul * amp * Math.sin(state.phase * TAU),
+    tailRot: TAIL_ROT * t.tailRotMul * amp * (0.65 * Math.sin(state.phase * TAU + 0.5) + 0.35 * (sHl - sHr)),
+    hl: stride(amp, sHl, -1, t),
+    hr: stride(amp, sHr, 1, t),
     fl: {
-      dx: -OUTWARD * amp * 0.5 * (1 + sFl),
-      dy: -EXTEND * amp * 0.5 * (1 + sFl),
-      rot: -LEG_ROT * amp * sFl,
+      dx: -OUTWARD * t.outwardMul * amp * 0.5 * (1 + sFl),
+      dy: -EXTEND * t.extendMul * amp * 0.5 * (1 + sFl),
+      rot: -LEG_ROT * t.legRotMul * amp * sFl,
     },
     fr: {
-      dx: OUTWARD * amp * 0.5 * (1 + sFr),
-      dy: -EXTEND * amp * 0.5 * (1 + sFr),
-      rot: LEG_ROT * amp * sFr,
+      dx: OUTWARD * t.outwardMul * amp * 0.5 * (1 + sFr),
+      dy: -EXTEND * t.extendMul * amp * 0.5 * (1 + sFr),
+      rot: LEG_ROT * t.legRotMul * amp * sFr,
     },
   };
 }
