@@ -20,6 +20,7 @@ import { pickFanEnemies, unitVec } from './skillQuery';
 import type { SkillCaster, SkillCds, WindupInfo } from './skillCaster';
 import { setFacingFrom } from './skillStub';
 import { placeMagnetWell } from './magnetWells';
+import { tryWavePoloBall } from './poloBall';
 import { convoyBlocksSkillRelease } from './hookBrakeConvoy';
 import { canSpendUlt, spendUltEnergy } from './ultEnergy';
 import {
@@ -209,6 +210,7 @@ export function createRingCaster(): SkillCaster {
       item.target.vy = dir.y * RING_WAVE.knockback;
       item.target.allowOverCap = true;
     }
+    tryWavePoloBall(ball, dir.x, dir.y, halfRad, RING_WAVE.range);
     spawnRingBurst({
       kind: 'repulseWave',
       ownerId: ball.id,

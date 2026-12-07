@@ -46,6 +46,7 @@ import { beginHookBrakeConvoy, convoyBlocksSkillRelease, isValidTechEnemy } from
 import { grantHookShoveShield } from './hookShield';
 import { clearHookActiveFx, setHookActiveFx, spawnHookBurst } from './hookSkillFx';
 import { HOOK_PULL_TECH } from './hookTech';
+import { tryHookPoloBall } from './poloBall';
 import { copyCombatTechs, EMPTY_COMBAT_TECHS, type CombatTechSnapshot } from './techIds';
 
 const EPS = 1e-8;
@@ -421,6 +422,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     const target = lockedPullTarget(ball, roster, lockId);
     if (!target) {
       cds[0] = Math.min(cds[0], HOOK_PULL.missCd);
+      tryHookPoloBall(ball, fallbackDir.x, fallbackDir.y, HOOK_PULL.range);
       spawnHookBurst({
         kind: 'hookMiss',
         ownerId: ball.id,

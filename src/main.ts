@@ -1,9 +1,13 @@
 import { Application, Container } from 'pixi.js';
 import { takeShieldAbsorbs } from './core/hpLoss';
-import { isControlPointMode, isEightKill, type MatchModeId } from './core/matchMode';
+import { isControlPointMode, isEightKill, isRoyalPoloMode, type MatchModeId } from './core/matchMode';
 import { loadLastModeId, saveLastModeId } from './core/lastModeId';
 import { createMatchRoster, createMatchSession, pickMatchRosterKits } from './core/matchSession';
-import { setArenaPillarsEnabled, setEightKillPostsEnabled } from './core/wallBounce';
+import {
+  setArenaPillarsEnabled,
+  setEightKillPostsEnabled,
+  setRoyalPoloPostsEnabled,
+} from './core/wallBounce';
 import type { BallBody } from './core/ballBody';
 import { stepPhysics } from './core/physicsStep';
 import { createSimpleBot } from './core/simpleBot';
@@ -12,6 +16,7 @@ import { verifyM3 } from './core/verifyM3';
 import { verifyM35 } from './core/verifyM35';
 import { verifyM4 } from './core/verifyM4';
 import { verifyEightKill } from './core/verifyEightKill';
+import { verifyRoyalPolo } from './core/verifyRoyalPolo';
 import { verifyM5 } from './core/verifyM5';
 import { verifyChain } from './core/verifyChain';
 import { verifyArc } from './core/verifyArc';
@@ -77,6 +82,7 @@ import { createTouchPad } from './input/touchPad';
 import { createAimPreview } from './render/aimPreview';
 import { createArenaView } from './render/arenaView';
 import { createBallView } from './render/ballView';
+import { createPoloView } from './render/poloView';
 import { loadHeroRiderArts } from './render/heroRiderArt';
 import { loadHookRiderArt } from './render/hookRiderArt';
 import { loadHookRiderRunArt } from './render/hookRiderRunArt';
@@ -109,6 +115,7 @@ async function boot(): Promise<void> {
   verifyM35();
   verifyM4();
   verifyEightKill();
+  verifyRoyalPolo();
   verifyM5();
   verifyRing();
   verifyRingUlt();
@@ -177,7 +184,9 @@ async function boot(): Promise<void> {
 
   const world = new Container();
   const arena = createArenaView();
+  const poloView = createPoloView();
   world.addChild(arena.root);
+  world.addChild(poloView.under);
 
   const techStore = createTechStore();
   let combatTechs: CombatTechSnapshot = EMPTY_COMBAT_TECHS;
@@ -204,10 +213,13 @@ async function boot(): Promise<void> {
   const applyWorldRules = (mode: MatchModeId): void => {
     setArenaPillarsEnabled(isControlPointMode(mode));
     setEightKillPostsEnabled(isEightKill(mode));
+    setRoyalPoloPostsEnabled(isRoyalPoloMode(mode));
     arena.syncMode(mode);
+    poloView.syncMode(mode);
   };
   applyWorldRules(matchMode);
   const match = createMatchSession(balls, { mode: matchMode });
+  poloView.sync(match.snapshot().poloBall ?? null, match.snapshot().poloBurst ?? null);
   const hoofDust = createHoofDustView();
   world.addChild(hoofDust.root);
   const hookSkillFx = createHookSkillFxView();
@@ -224,6 +236,7 @@ async function boot(): Promise<void> {
   world.addChild(arcSkillFx.under);
   world.addChild(wellSkillFx.under);
   world.addChild(mirrorSkillFx.under);
+  world.addChild(poloView.over);
   const views = balls.map((ball) => createBallView(ball, { selfMark: ball.id === player.id }));
   for (const view of views) {
     world.addChild(view.root);
@@ -388,10 +401,12 @@ async function boot(): Promise<void> {
     combatFloats.clear();
     hoofDust.clear();
     hookSkillFx.clear();
+    poloView.clear();
     combatStats.reset();
     combatStatsPanel.sync(balls, player.id);
     match.setPractice(practice);
     match.reset();
+    poloView.sync(match.snapshot().poloBall ?? null, match.snapshot().poloBurst ?? null);
     control.reset();
     bus.reset();
     touchPad.releaseStick();
@@ -552,6 +567,7 @@ async function boot(): Promise<void> {
         ...ai.tick(dt, balls, snap.phase, snap.openingChargeRemain, isControlPointMode(matchMode), {
           potion: snap.potion,
           potionWarn: snap.potionWarn,
+          poloBall: snap.poloBall,
         }),
       );
     }
@@ -619,6 +635,8 @@ async function boot(): Promise<void> {
     arena.syncHold(next.midpoint, next.midpointAfterglow);
     arena.syncStalls(next.stalls);
     arena.syncMode(next.mode);
+    poloView.syncMode(next.mode);
+    poloView.sync(next.poloBall ?? null, next.poloBurst ?? null, dt);
     touchPad.sync({
       aimingSlot,
       skillCds,

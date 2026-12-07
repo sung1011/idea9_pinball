@@ -264,3 +264,27 @@ export const RIFT_WARN_SEC = 2;
 export const RIFT_DAMAGE = 36;
 export const RIFT_STUN_SEC = 0.6;
 export const RIFT_BURST_VISUAL_SEC = 0.28;
+
+/** 皇家马球：先攻入 3 球获胜（2 球赛点），正赛 180 秒，平局进黄金入球加时 */
+export const POLO_GOAL_LIMIT = 3;
+export const POLO_MATCH_POINT = 2;
+export const POLO_PLAY_SEC = 180;
+export const POLO_BALL_RADIUS = 0.86;
+export const POLO_BALL_FRICTION = 0.48;
+export const POLO_BALL_SPEED_CAP = 14.5;
+export const POLO_SPEAR_SHOT_BASE = 11.4;
+export const POLO_SPEAR_SHOT_MAX = 13.8;
+export const POLO_SPEAR_SHOT_CD = 0.36;
+export const POLO_GOAL_HALF_HEIGHT = 3.2;
+export const POLO_GOAL_Y_MIN = MAP_HEIGHT / 2 - POLO_GOAL_HALF_HEIGHT;
+export const POLO_GOAL_Y_MAX = MAP_HEIGHT / 2 + POLO_GOAL_HALF_HEIGHT;
+export const POLO_POST_RADIUS = 0.46;
+export const POLO_POST_X_INSET = 0.32;
+export const POLO_GOAL_RESET_SEC = 1.3;
+
+export const POLO_GOAL_POSTS = [
+  { x: POLO_POST_X_INSET, y: POLO_GOAL_Y_MIN },
+  { x: POLO_POST_X_INSET, y: POLO_GOAL_Y_MAX },
+  { x: MAP_WIDTH - POLO_POST_X_INSET, y: POLO_GOAL_Y_MIN },
+  { x: MAP_WIDTH - POLO_POST_X_INSET, y: POLO_GOAL_Y_MAX },
+] as const;

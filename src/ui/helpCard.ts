@@ -1,4 +1,4 @@
-import { DEFAULT_MATCH_MODE, isEightKill, type MatchModeId } from '../core/matchMode';
+import { DEFAULT_MATCH_MODE, isEightKill, isRoyalPoloMode, type MatchModeId } from '../core/matchMode';
 import type { HeroId } from '../heroes/heroIds';
 
 export type HelpCard = {
@@ -22,14 +22,20 @@ export const HELP_SHARED_LINES = [
 
 export const HELP_EIGHT_KILL_LINE = '八杀：先到 8 杀获胜，时间到比杀数。';
 export const HELP_CONTROL_POINT_LINE = '击破和占圈获得积分，先到 100 分获胜，时间到比分。';
+export const HELP_ROYAL_POLO_LINE = '皇家马球：撞击或枪尖抽射战球攻入敌门，先入 3 球获胜。';
 
 export function helpLines(mode: MatchModeId): readonly [string, string, string, string, string] {
+  const modeLine = isEightKill(mode)
+    ? HELP_EIGHT_KILL_LINE
+    : isRoyalPoloMode(mode)
+      ? HELP_ROYAL_POLO_LINE
+      : HELP_CONTROL_POINT_LINE;
   return [
     HELP_SHARED_LINES[0],
     HELP_SHARED_LINES[1],
     HELP_SHARED_LINES[2],
     HELP_SHARED_LINES[3],
-    isEightKill(mode) ? HELP_EIGHT_KILL_LINE : HELP_CONTROL_POINT_LINE,
+    modeLine,
   ];
 }
 

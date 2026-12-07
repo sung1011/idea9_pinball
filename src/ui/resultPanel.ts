@@ -132,6 +132,9 @@ export function createResultPanel(host: HTMLElement, onRestart: () => void): Res
     scores.appendChild(head);
     if (snap.mode === 'eightKill') {
       addScoreRow(scores, '击杀', snap.redKills, snap.blueKills, true);
+    } else if (snap.mode === 'royalPolo') {
+      addScoreRow(scores, '进球', snap.redGoals ?? 0, snap.blueGoals ?? 0, true);
+      addScoreRow(scores, '击杀', snap.redKills, snap.blueKills);
     } else {
       addScoreRow(scores, '总分', snap.redScore, snap.blueScore, true);
       addScoreRow(scores, '击破', snap.redBreakScore, snap.blueBreakScore);

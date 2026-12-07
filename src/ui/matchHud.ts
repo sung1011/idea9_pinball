@@ -1,6 +1,6 @@
 import type { MatchSnapshot } from '../core/matchSession';
 import type { BallBody } from '../core/ballBody';
-import { isEightKill } from '../core/matchMode';
+import { isEightKill, isRoyalPoloMode } from '../core/matchMode';
 
 export type MatchHud = {
   sync: (snap: MatchSnapshot, balls: readonly BallBody[], selfId?: number) => void;
@@ -34,7 +34,7 @@ function formatClock(snap: MatchSnapshot): string {
     return snap.practice ? '练习 结束' : '结束';
   }
   if (snap.phase === 'overtime' && snap.suddenDeath) {
-    return '下次击破';
+    return isRoyalPoloMode(snap.mode) ? '黄金入球' : '下次击破';
   }
   const total = Math.max(0, Math.ceil(snap.timeLeft));
   const m = Math.floor(total / 60);
@@ -97,14 +97,23 @@ export function createMatchHud(host: HTMLElement): MatchHud {
 
   return {
     sync(snap, balls, selfId) {
-      const redVal = isEightKill(snap.mode) ? snap.redKills : snap.redScore;
-      const blueVal = isEightKill(snap.mode) ? snap.blueKills : snap.blueScore;
+      const redVal = isEightKill(snap.mode)
+        ? snap.redKills
+        : isRoyalPoloMode(snap.mode)
+          ? (snap.redGoals ?? 0)
+          : snap.redScore;
+      const blueVal = isEightKill(snap.mode)
+        ? snap.blueKills
+        : isRoyalPoloMode(snap.mode)
+          ? (snap.blueGoals ?? 0)
+          : snap.blueScore;
       red.value.textContent = String(redVal);
       blue.value.textContent = String(blueVal);
       clock.textContent = formatClock(snap);
       clock.classList.toggle('isOvertime', snap.phase === 'overtime');
       clock.classList.toggle('isResult', snap.phase === 'result');
-      cluster.dataset.hold = isEightKill(snap.mode) ? 'none' : snap.midpoint;
+      cluster.dataset.hold =
+        isEightKill(snap.mode) || isRoyalPoloMode(snap.mode) ? 'none' : snap.midpoint;
       cluster.dataset.mode = snap.mode;
       cluster.classList.toggle('isMatchPoint', !!snap.matchPoint);
 
@@ -117,6 +126,7 @@ export function createMatchHud(host: HTMLElement): MatchHud {
       const charging = snap.openingChargeRemain > 0;
       const tip = snap.events.find(
         (event) =>
+          event.kind === 'goal' ||
           event.kind === 'knockout' ||
           event.kind === 'assist' ||
           event.kind === 'potion' ||

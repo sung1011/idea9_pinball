@@ -116,8 +116,19 @@ function pair() {
 /** 八杀模式：击杀计数、24s 中轴圣杯神符（4s 预告）、马术折返圆桩、连杀金冠悬赏与 7 杀赛点。 */
 export function verifyEightKill(): void {
   assert(DEFAULT_MATCH_MODE === 'eightKill', '八杀：缺省模式应为八杀');
-  assert(MATCH_MODE_LABEL.eightKill === '八杀' && MATCH_MODE_LABEL.controlPoint === '占点', '八杀：下拉文案应为八杀/占点');
-  assert(isMatchModeId('eightKill') && isMatchModeId('controlPoint') && !isMatchModeId('other'), '八杀：模式 id 校验正常');
+  assert(
+    MATCH_MODE_LABEL.eightKill === '八杀' &&
+      MATCH_MODE_LABEL.controlPoint === '占点' &&
+      MATCH_MODE_LABEL.royalPolo === '皇家马球',
+    '八杀：下拉文案应为八杀/占点/皇家马球',
+  );
+  assert(
+    isMatchModeId('eightKill') &&
+      isMatchModeId('controlPoint') &&
+      isMatchModeId('royalPolo') &&
+      !isMatchModeId('other'),
+    '八杀：模式 id 校验正常',
+  );
   assert(EIGHT_KILL_LIMIT === 8 && EIGHT_KILL_MATCH_POINT === 7, '八杀：先到 8 杀、7 杀赛点');
   assert(POTION_FIRST_SEC === 10 && POTION_INTERVAL_SEC === 24 && POTION_WARN_SEC === 4, '八杀：圣杯神符正式开战 10s 起每 24s（提前 4s 预告）');
   assert(BOUNTY_STREAK_MIN === 2 && BOUNTY_SHUTDOWN_ULT === 40 && BOUNTY_SHUTDOWN_SPEED_SEC === 2.5, '八杀：连杀悬赏阈值2/终结+40能+2.5s加速');
@@ -570,10 +581,13 @@ export function verifyEightKill(): void {
   if (!modePick) {
     throw new Error('八杀：设置常规页应有玩法下拉');
   }
-  assert(MATCH_MODE_IDS.join('/') === 'eightKill/controlPoint', '八杀：玩法顺序应为八杀/占点');
   assert(
-    [...modePick.options].map((opt) => opt.textContent).join('/') === '八杀/占点',
-    '八杀：玩法文案应为八杀/占点',
+    MATCH_MODE_IDS.join('/') === 'eightKill/controlPoint/royalPolo',
+    '八杀：玩法顺序应为八杀/占点/皇家马球',
+  );
+  assert(
+    [...modePick.options].map((opt) => opt.textContent).join('/') === '八杀/占点/皇家马球',
+    '八杀：玩法文案应为八杀/占点/皇家马球',
   );
   assert(modePick.value === 'eightKill', '八杀：玩法缺省应为八杀');
   modePick.value = 'controlPoint';

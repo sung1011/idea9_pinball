@@ -25,15 +25,19 @@ import {
   MIDPOINT_SCORE_PER_SEC,
   MIDPOINT_TICK_SEC,
   OPENING_CHARGE_SEC,
+  POLO_GOAL_LIMIT,
+  POLO_MATCH_POINT,
+  POLO_PLAY_SEC,
   POTION_SPEED_CAP,
   RED_SPAWNS,
   RESPAWN_SEC,
   SPAWN_INVINCIBLE_SEC,
   SPEED_CAP,
 } from './constants';
-import { DEFAULT_MATCH_MODE, isEightKill, type MatchModeId } from './matchMode';
+import { DEFAULT_MATCH_MODE, isEightKill, isRoyalPoloMode, type MatchModeId } from './matchMode';
 import type { HealPulse } from './combatFloat';
 import { snapChargeFacing } from './openingCharge';
+import { createPoloField, type PoloBallSnapshot, type PoloGoalBurst } from './poloBall';
 import { createPotionField, POTION_KIND_LABEL, type PotionPickup, type PotionWarning } from './potionField';
 import { createRiftHazard, type RiftSnapshot } from './riftHazard';
 import { stallsForBalls, type StallFence } from './stallFences';
@@ -55,7 +59,7 @@ export type MatchConfig = {
 };
 
 export type MatchEvent = {
-  kind: 'knockout' | 'assist' | 'midpoint' | 'phase' | 'score' | 'potion';
+  kind: 'knockout' | 'assist' | 'midpoint' | 'phase' | 'score' | 'potion' | 'goal';
   text: string;
   team?: TeamId;
   points?: number;
@@ -70,6 +74,8 @@ export type MatchSnapshot = {
   blueScore: number;
   redKills: number;
   blueKills: number;
+  redGoals?: number;
+  blueGoals?: number;
   redBreakScore: number;
   blueBreakScore: number;
   redHoldScore: number;
@@ -88,6 +94,8 @@ export type MatchSnapshot = {
   skillsLocked: boolean;
   potion: PotionPickup | null;
   potionWarn?: PotionWarning | null;
+  poloBall?: PoloBallSnapshot | null;
+  poloBurst?: PoloGoalBurst | null;
   rift: RiftSnapshot | null;
   matchId: string;
   practice: boolean;
@@ -280,24 +288,28 @@ function resetBall(ball: BallBody, openingInvincible: number, roster: readonly B
 
 export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) {
   const countdownSec = config.countdownSec ?? MATCH_COUNTDOWN_SEC;
-  const playSec = config.playSec ?? MATCH_PLAY_SEC;
   const overtimeSec = config.overtimeSec ?? MATCH_OVERTIME_SEC;
   const scoreLimit = config.scoreLimit ?? MATCH_SCORE_LIMIT;
   const clockScale = config.clockScale ?? DEBUG_CLOCK_SCALE;
   let mode: MatchModeId = config.mode ?? DEFAULT_MATCH_MODE;
+  const playSecOf = (): number =>
+    config.playSec ?? (isRoyalPoloMode(mode) ? POLO_PLAY_SEC : MATCH_PLAY_SEC);
   let practice = !!config.practice;
   let matchId = allocMatchId();
   const rng = config.random ?? Math.random;
   const potions = createPotionField(rng);
   const rift = createRiftHazard(rng);
+  const polo = createPoloField();
 
   let phase: MatchPhase = countdownSec > 0 ? 'countdown' : 'playing';
-  let timeLeft = countdownSec > 0 ? countdownSec : playSec;
+  let timeLeft = countdownSec > 0 ? countdownSec : playSecOf();
   let suddenDeath = false;
   let redScore = 0;
   let blueScore = 0;
   let redKills = 0;
   let blueKills = 0;
+  let redGoals = 0;
+  let blueGoals = 0;
   let redBreakScore = 0;
   let blueBreakScore = 0;
   let redHoldScore = 0;
@@ -362,7 +374,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   const teamOf = (ball: BallBody | undefined): TeamId | null => ball?.team ?? null;
 
   const tryFinishByScore = (): boolean => {
-    if (isEightKill(mode) || suddenDeath) {
+    if (isEightKill(mode) || isRoyalPoloMode(mode) || suddenDeath) {
       return false;
     }
     if (redScore === blueScore) {
@@ -373,6 +385,24 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     }
     finish(redScore > blueScore ? 'red' : 'blue', '先到分');
     return true;
+  };
+
+  const tryFinishByGoals = (): boolean => {
+    if (!isRoyalPoloMode(mode)) {
+      return false;
+    }
+    if (redGoals === blueGoals) {
+      return false;
+    }
+    if (phase === 'overtime') {
+      finish(redGoals > blueGoals ? 'red' : 'blue', '黄金入球');
+      return true;
+    }
+    if (phase === 'playing' && Math.max(redGoals, blueGoals) >= POLO_GOAL_LIMIT) {
+      finish(redGoals > blueGoals ? 'red' : 'blue', '先入3球');
+      return true;
+    }
+    return false;
   };
 
   const tryFinishByKills = (): boolean => {
@@ -452,8 +482,16 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   };
 
   const finishByTime = (): void => {
-    const redVal = isEightKill(mode) ? redKills : redScore;
-    const blueVal = isEightKill(mode) ? blueKills : blueScore;
+    const redVal = isEightKill(mode)
+      ? redKills
+      : isRoyalPoloMode(mode)
+        ? redGoals
+        : redScore;
+    const blueVal = isEightKill(mode)
+      ? blueKills
+      : isRoyalPoloMode(mode)
+        ? blueGoals
+        : blueScore;
     if (redVal > blueVal) {
       finish('red', phase === 'overtime' ? '加时' : '时间到');
       return;
@@ -589,6 +627,20 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         return;
       }
       tryFinishByKills();
+      return;
+    }
+
+    if (isRoyalPoloMode(mode)) {
+      if (killerTeam === 'red') {
+        redKills += 1;
+      } else {
+        blueKills += 1;
+      }
+      pushEvent({
+        kind: 'knockout',
+        team: killerTeam,
+        text: `${source.label}击破${victim.label}（5s以多打少）`,
+      });
       return;
     }
 
@@ -744,7 +796,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   };
 
   const tickMidpoint = (dt: number): void => {
-    if (isEightKill(mode)) {
+    if (isEightKill(mode) || isRoyalPoloMode(mode)) {
       hold = 'none';
       midpointAfterglow = false;
       midpointAcc = 0;
@@ -813,7 +865,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
 
   const enterPlaying = (): void => {
     phase = 'playing';
-    timeLeft = playSec;
+    timeLeft = playSecOf();
     suddenDeath = false;
     beginCharge();
   };
@@ -833,7 +885,11 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     midpointAcc = 0;
     pushEvent({
       kind: 'phase',
-      text: isEightKill(mode) ? '加时 30 秒 · 先超前 1 杀' : '加时 30 秒 · 只计领地分',
+      text: isEightKill(mode)
+        ? '加时 30 秒 · 先超前 1 杀'
+        : isRoyalPoloMode(mode)
+          ? '加时 30 秒 · 黄金入球'
+          : '加时 30 秒 · 只计领地分',
     });
   };
 
@@ -841,7 +897,10 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     suddenDeath = true;
     timeLeft = 0;
     midpointAcc = 0;
-    pushEvent({ kind: 'phase', text: '加时再平 · 下次击破方胜' });
+    pushEvent({
+      kind: 'phase',
+      text: isRoyalPoloMode(mode) ? '黄金入球 · 下一球定胜负' : '加时再平 · 下次击破方胜',
+    });
   };
 
   const tickPhase = (dt: number): void => {
@@ -868,6 +927,14 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         enterOvertime();
         return;
       }
+      if (isRoyalPoloMode(mode)) {
+        if (redGoals !== blueGoals) {
+          finishByTime();
+          return;
+        }
+        enterOvertime();
+        return;
+      }
       if (redScore !== blueScore) {
         finishByTime();
         return;
@@ -884,6 +951,14 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         finishByHp();
         return;
       }
+      if (isRoyalPoloMode(mode)) {
+        if (redGoals !== blueGoals) {
+          finishByTime();
+          return;
+        }
+        enterSuddenDeath();
+        return;
+      }
       if (redScore !== blueScore) {
         finishByTime();
         return;
@@ -896,18 +971,22 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     matchId = allocMatchId();
     clearHookBleeds();
     phase = countdownSec > 0 ? 'countdown' : 'playing';
-    timeLeft = countdownSec > 0 ? countdownSec : playSec;
+    timeLeft = countdownSec > 0 ? countdownSec : playSecOf();
     suddenDeath = false;
     redScore = 0;
     blueScore = 0;
     redKills = 0;
     blueKills = 0;
+    redGoals = 0;
+    blueGoals = 0;
     redBreakScore = 0;
     blueBreakScore = 0;
     redHoldScore = 0;
     blueHoldScore = 0;
     potions.reset();
     rift.reset();
+    polo.reset();
+    polo.step(0, balls, isRoyalPoloMode(mode));
     elapsedSec = 0;
     finishReason = '';
     openingChargeRemain = 0;
@@ -947,6 +1026,33 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       processKnockouts(hits);
       tickRespawns(clockDt);
       tickMidpoint(clockDt);
+
+      const poloOn = isRoyalPoloMode(mode);
+      if (poloOn) {
+        const poloDt =
+          phase === 'playing' || phase === 'overtime'
+            ? Math.max(0, dt) * (clockScale > 0 ? 1 : 0)
+            : 0;
+        const goal = polo.step(poloDt, balls, true);
+        if (goal) {
+          if (goal.scoringTeam === 'red') {
+            redGoals += 1;
+          } else {
+            blueGoals += 1;
+          }
+          const shotTag = goal.ownGoal ? '乌龙入网' : goal.powerShot ? '重枪破门' : '破门';
+          pushEvent({
+            kind: 'goal',
+            team: goal.scoringTeam,
+            points: 1,
+            text: `${goal.scorerLabel}${shotTag}！红 ${redGoals} : ${blueGoals} 蓝`,
+          });
+          tryFinishByGoals();
+        }
+      } else {
+        polo.step(0, balls, false);
+      }
+
       const fieldOn =
         isEightKill(mode) && (phase === 'playing' || phase === 'overtime');
       const riftOn = fieldOn && EIGHT_KILL_RIFT_ENABLED;
@@ -983,6 +1089,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       return recent.slice(0, Math.max(0, recent.length - before));
     },
     skipOpening,
+    poloField: () => polo,
     takePotionHeals(): HealPulse[] {
       const out = potionHeals.slice();
       potionHeals.length = 0;
@@ -1007,6 +1114,11 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         isEightKill(mode) &&
         phase === 'playing' &&
         (redKills >= EIGHT_KILL_MATCH_POINT || blueKills >= EIGHT_KILL_MATCH_POINT);
+      const isPoloMp =
+        isRoyalPoloMode(mode) &&
+        ((phase === 'playing' &&
+          (redGoals >= POLO_MATCH_POINT || blueGoals >= POLO_MATCH_POINT)) ||
+          phase === 'overtime');
       return {
         phase,
         timeLeft,
@@ -1016,6 +1128,8 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         blueScore,
         redKills,
         blueKills,
+        redGoals,
+        blueGoals,
         redBreakScore,
         blueBreakScore,
         redHoldScore,
@@ -1024,7 +1138,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         finishReason,
         midpoint: hold,
         midpointAfterglow,
-        matchPoint: isEightMp,
+        matchPoint: isEightMp || isPoloMp,
         winner,
         events: [...recent],
         respawns: { ...respawns },
@@ -1034,6 +1148,8 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         skillsLocked: phase === 'countdown' || openingChargeRemain > 0,
         potion: potions.snapshot(),
         potionWarn: potions.warningSnapshot(),
+        poloBall: polo.snapshot(),
+        poloBurst: polo.burstSnapshot(),
         rift: rift.snapshot(),
         matchId,
         practice,
@@ -1041,6 +1157,28 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     },
     debugAddScore(team: TeamId, points: number): void {
       if (phase === 'result') {
+        return;
+      }
+      if (isRoyalPoloMode(mode)) {
+        if (points < 0) {
+          const current = team === 'red' ? redGoals : blueGoals;
+          points = Math.max(points, -current);
+        }
+        if (points === 0) {
+          return;
+        }
+        if (team === 'red') {
+          redGoals += points;
+        } else {
+          blueGoals += points;
+        }
+        pushEvent({
+          kind: 'goal',
+          team,
+          points,
+          text: `调试 ${team === 'red' ? '红' : '蓝'} ${points > 0 ? '+' : ''}${points}球`,
+        });
+        tryFinishByGoals();
         return;
       }
       if (isEightKill(mode)) {

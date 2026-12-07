@@ -28,6 +28,7 @@ import { clearUltEnergy, tickUltEnergy } from './ultEnergy';
 export type SimpleBotTickContext = {
   potion?: { x: number; y: number } | null;
   potionWarn?: { x: number; y: number; remain: number } | null;
+  poloBall?: { inPlay: boolean; x: number; y: number; vx: number; vy: number } | null;
 };
 
 export type SimpleBot = {
@@ -370,6 +371,47 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
         }
       }
 
+      const polo = ctx?.poloBall && ctx.poloBall.inPlay ? ctx.poloBall : null;
+      if (polo) {
+        const attackRight = bot.team !== 'blue';
+        const enemyGoalX = attackRight ? MAP_WIDTH : 0;
+        const ownGoalX = attackRight ? 0 : MAP_WIDTH;
+        const goalCenterY = MAP_HEIGHT / 2;
+        const gDx = enemyGoalX - polo.x;
+        const gDy = goalCenterY - polo.y;
+        const gLen = Math.hypot(gDx, gDy) || 1;
+        const gx = gDx / gLen;
+        const gy = gDy / gLen;
+
+        // 2 号位在战球处于中后场时兼顾门前协防解围；1 号位积极绕到球后对准敌门抽射
+        const ownDanger = attackRight ? polo.x < 11.5 : polo.x > MAP_WIDTH - 11.5;
+        let tx: number;
+        let ty: number;
+        if (bot.teamSlot === 2 && ownDanger) {
+          tx = (ownGoalX + polo.x * 2) / 3;
+          ty = (goalCenterY + polo.y * 2) / 3;
+        } else {
+          const behindX = polo.x - gx * 1.65;
+          const behindY = Math.max(1.8, Math.min(MAP_HEIGHT - 1.8, polo.y - gy * 1.65));
+          const distToBall = Math.hypot(polo.x - bot.x, polo.y - bot.y);
+          const onAttackSide = (polo.x - bot.x) * gx + (polo.y - bot.y) * gy > 0.35;
+          if (distToBall < 3.6 && onAttackSide) {
+            // 已处于球后方射门线：直接以 2.24 枪尖刺穿战球轰向敌门
+            tx = polo.x + gx * 1.4;
+            ty = polo.y + gy * 1.4;
+          } else {
+            tx = behindX;
+            ty = behindY;
+          }
+        }
+        const pdx = tx - bot.x;
+        const pdy = ty - bot.y;
+        const plen = Math.hypot(pdx, pdy);
+        if (plen > 1e-6) {
+          aimX = pdx / plen;
+          aimY = pdy / plen;
+        }
+      }
       bot.aimX = aimX;
       bot.aimY = aimY;
       bot.hasAim = true;

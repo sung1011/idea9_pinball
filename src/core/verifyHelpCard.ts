@@ -4,6 +4,7 @@ import {
   createHelpCard,
   HELP_CONTROL_POINT_LINE,
   HELP_EIGHT_KILL_LINE,
+  HELP_ROYAL_POLO_LINE,
   HELP_SHARED_LINES,
   helpLines,
 } from '../ui/helpCard';
@@ -106,6 +107,13 @@ export function verifyHelpCard(): void {
   assert(point.slice(0, 4).join('|') === HELP_SHARED_LINES.join('|'), '说明卡：切占点前四条不变');
   assert(point[4] === HELP_CONTROL_POINT_LINE, '说明卡：占点末条应逐字');
   assert(!point.join('').includes('先到 8 杀'), '说明卡：占点不应残留八杀末条');
+
+  help.setMode('royalPolo');
+  const polo = bodyLines(host);
+  assert(polo.length === 5 && polo[4] === HELP_ROYAL_POLO_LINE, '说明卡：皇家马球末条应逐字且仍为 5 条');
+  for (const stale of STALE) {
+    assert(!polo.join('').includes(stale), `说明卡：皇家马球不应含禁词「${stale}」`);
+  }
 
   help.setMode('eightKill');
   const back = bodyLines(host);

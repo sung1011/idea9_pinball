@@ -9,6 +9,8 @@ import {
   MAP_WIDTH,
   PILLAR_HEIGHT,
   PILLAR_WIDTH,
+  POLO_GOAL_POSTS,
+  POLO_POST_RADIUS,
   RIGHT_JOUST_POST,
   RIGHT_PILLAR,
   WALL_RESTITUTION,
@@ -187,6 +189,7 @@ export function resolveRoundPostWall(
 
 let pillarsEnabled = true;
 let joustPostsEnabled = false;
+let poloPostsEnabled = false;
 
 export function setArenaPillarsEnabled(on: boolean): void {
   pillarsEnabled = on;
@@ -204,6 +207,14 @@ export function eightKillPostsEnabled(): boolean {
   return joustPostsEnabled;
 }
 
+export function setRoyalPoloPostsEnabled(on: boolean): void {
+  poloPostsEnabled = on;
+}
+
+export function royalPoloPostsEnabled(): boolean {
+  return poloPostsEnabled;
+}
+
 export function resolveArenaObstacles(ball: BallBody): boolean {
   let hit = resolveArenaWall(ball);
   if (pillarsEnabled) {
@@ -215,6 +226,13 @@ export function resolveArenaObstacles(ball: BallBody): boolean {
     const leftPost = resolveRoundPostWall(ball, LEFT_JOUST_POST, EIGHT_KILL_POST_RADIUS);
     const rightPost = resolveRoundPostWall(ball, RIGHT_JOUST_POST, EIGHT_KILL_POST_RADIUS);
     hit = hit || leftPost || rightPost;
+  }
+  if (poloPostsEnabled) {
+    for (const post of POLO_GOAL_POSTS) {
+      if (resolveRoundPostWall(ball, post, POLO_POST_RADIUS)) {
+        hit = true;
+      }
+    }
   }
   return hit;
 }
