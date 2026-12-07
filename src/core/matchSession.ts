@@ -1,15 +1,20 @@
 import { clearKitAuras, clearPotionBuffs, createBallBody, grantInvincible, type BallBody, type TeamId } from './ballBody';
 import { breakHookBrakeConvoyFor } from './hookBrakeConvoy';
-import { clearUltEnergy } from './ultEnergy';
+import { clearUltEnergy, ULT_ENERGY_MAX } from './ultEnergy';
 import { pickRandomHero, type HeroId } from '../heroes/heroIds';
 import type { CollisionHit } from './collisionDamage';
 import {
   ASSIST_SCORE,
   ASSIST_WINDOW_SEC,
   BLUE_SPAWNS,
+  BOUNTY_SHUTDOWN_SPEED_SEC,
+  BOUNTY_SHUTDOWN_ULT,
+  BOUNTY_STREAK_MIN,
+  CONTROL_AFTERGLOW_SEC,
   CONTROL_POINT,
   DEBUG_CLOCK_SCALE,
   EIGHT_KILL_LIMIT,
+  EIGHT_KILL_MATCH_POINT,
   EIGHT_KILL_RIFT_ENABLED,
   facingTowardControl,
   KNOCKOUT_SCORE,
@@ -20,14 +25,16 @@ import {
   MIDPOINT_SCORE_PER_SEC,
   MIDPOINT_TICK_SEC,
   OPENING_CHARGE_SEC,
+  POTION_SPEED_CAP,
   RED_SPAWNS,
   RESPAWN_SEC,
   SPAWN_INVINCIBLE_SEC,
+  SPEED_CAP,
 } from './constants';
 import { DEFAULT_MATCH_MODE, isEightKill, type MatchModeId } from './matchMode';
 import type { HealPulse } from './combatFloat';
 import { snapChargeFacing } from './openingCharge';
-import { createPotionField, POTION_KIND_LABEL, type PotionPickup } from './potionField';
+import { createPotionField, POTION_KIND_LABEL, type PotionPickup, type PotionWarning } from './potionField';
 import { createRiftHazard, type RiftSnapshot } from './riftHazard';
 import { stallsForBalls, type StallFence } from './stallFences';
 import { clearHookBleeds } from './hookBleed';
@@ -70,6 +77,8 @@ export type MatchSnapshot = {
   elapsedSec: number;
   finishReason: string;
   midpoint: MidpointHold;
+  midpointAfterglow?: boolean;
+  matchPoint?: boolean;
   winner: MatchWinner;
   events: MatchEvent[];
   respawns: Record<number, number>;
@@ -78,6 +87,7 @@ export type MatchSnapshot = {
   openingChargeRemain: number;
   skillsLocked: boolean;
   potion: PotionPickup | null;
+  potionWarn?: PotionWarning | null;
   rift: RiftSnapshot | null;
   matchId: string;
   practice: boolean;
@@ -257,6 +267,7 @@ function resetBall(ball: BallBody, openingInvincible: number, roster: readonly B
   ball.allowOverCap = false;
   ball.suppressCombat = false;
   ball.hasAim = false;
+  ball.killStreak = 0;
   clearKitAuras(ball);
   clearPotionBuffs(ball);
   clearUltEnergy(ball);
@@ -294,10 +305,12 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   let elapsedSec = 0;
   let finishReason = '';
   let hold: MidpointHold = 'none';
+  let midpointAfterglow = false;
   let winner: MatchWinner = null;
   let now = 0;
   let midpointAcc = 0;
   const respawns: Record<number, number> = {};
+  const afterglows: Record<number, number> = {};
   const marks: DamageMark[] = [];
   const recent: MatchEvent[] = [];
   const potionHeals: HealPulse[] = [];
@@ -452,6 +465,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
 
   const parkOut = (ball: BallBody): void => {
     breakHookBrakeConvoyFor(ball, balls);
+    delete afterglows[ball.id];
     ball.inPlay = false;
     ball.hp = 0;
     ball.vx = 0;
@@ -464,6 +478,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     ball.allowOverCap = false;
     ball.suppressCombat = false;
     ball.hasAim = false;
+    ball.killStreak = 0;
     clearKitAuras(ball);
     clearPotionBuffs(ball);
     respawns[ball.id] = RESPAWN_SEC;
@@ -472,6 +487,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   const respawnBall = (ball: BallBody): void => {
     breakHookBrakeConvoyFor(ball, balls);
     delete respawns[ball.id];
+    delete afterglows[ball.id];
     ball.x = ball.spawnX;
     ball.y = ball.spawnY;
     ball.vx = 0;
@@ -511,11 +527,26 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     return best ? (balls.find((ball) => ball.id === best.sourceId) ?? null) : null;
   };
 
+  const grantShutdownBounty = (killer: BallBody): void => {
+    if (!killer.inPlay) {
+      return;
+    }
+    killer.ultEnergy = Math.min(ULT_ENERGY_MAX, killer.ultEnergy + BOUNTY_SHUTDOWN_ULT);
+    const freshSpeed = killer.potionSpeedRemain <= 0;
+    killer.potionSpeedRemain = Math.max(killer.potionSpeedRemain, BOUNTY_SHUTDOWN_SPEED_SEC);
+    if (freshSpeed) {
+      const scale = POTION_SPEED_CAP / SPEED_CAP;
+      killer.vx *= scale;
+      killer.vy *= scale;
+    }
+  };
+
   const resolveKnockout = (victim: BallBody, source: BallBody | null, seen: Set<number>): void => {
     if (!victim.inPlay || victim.hp > 0 || seen.has(victim.id)) {
       return;
     }
     seen.add(victim.id);
+    const victimStreak = victim.killStreak;
     parkOut(victim);
     if (!source) {
       pushEvent({ kind: 'knockout', text: `${victim.label}被击破` });
@@ -528,17 +559,31 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       return;
     }
 
+    source.killStreak += 1;
+
     if (isEightKill(mode)) {
       if (killerTeam === 'red') {
         redKills += 1;
       } else {
         blueKills += 1;
       }
-      pushEvent({
-        kind: 'knockout',
-        team: killerTeam,
-        text: `${source.label}击破${victim.label} · ${killerTeam === 'red' ? '红' : '蓝'} ${killerTeam === 'red' ? redKills : blueKills}杀`,
-      });
+      const teamKills = killerTeam === 'red' ? redKills : blueKills;
+      const teamLabel = killerTeam === 'red' ? '红' : '蓝';
+      if (victimStreak >= BOUNTY_STREAK_MIN) {
+        grantShutdownBounty(source);
+        pushEvent({
+          kind: 'knockout',
+          team: killerTeam,
+          text: `${source.label}终结${victim.label} · 悬赏+${BOUNTY_SHUTDOWN_ULT}能 · ${teamLabel} ${teamKills}杀`,
+        });
+      } else {
+        const streakTag = source.killStreak >= BOUNTY_STREAK_MIN ? `(${source.killStreak}连杀)` : '';
+        pushEvent({
+          kind: 'knockout',
+          team: killerTeam,
+          text: `${source.label}击破${victim.label}${streakTag} · ${teamLabel} ${teamKills}杀`,
+        });
+      }
       if (phase === 'overtime') {
         tryFinishOtKill();
         return;
@@ -565,7 +610,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         text: `${source.label}击破${victim.label} +${KNOCKOUT_SCORE}`,
       });
       const assist = findAssistSource(marks, victim.id, source.id, killerTeam, now, balls);
-      if (assist && assist.team === killerTeam) {
+      if (assist && assist.team === killerTeam && ASSIST_SCORE > 0) {
         addScore(killerTeam, ASSIST_SCORE, {
           kind: 'assist',
           team: killerTeam,
@@ -639,40 +684,120 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     }
   };
 
+  const refreshPhysicalAfterglows = (): { physRed: number; physBlue: number } => {
+    const physRed = countTeamInPoint(balls, 'red');
+    const physBlue = countTeamInPoint(balls, 'blue');
+    for (const ball of balls) {
+      if (!ball.inPlay || !ball.team) {
+        delete afterglows[ball.id];
+        continue;
+      }
+      const foeInCircle = ball.team === 'red' ? physBlue > 0 : physRed > 0;
+      if (inControlPoint(ball)) {
+        afterglows[ball.id] = CONTROL_AFTERGLOW_SEC;
+      } else if (foeInCircle) {
+        delete afterglows[ball.id];
+      }
+    }
+    return { physRed, physBlue };
+  };
+
+  const countEffectivePresence = (minOutsideRemain = 1e-9): { effRed: number; effBlue: number } => {
+    let effRed = 0;
+    let effBlue = 0;
+    for (const ball of balls) {
+      if (!ball.inPlay || !ball.team) {
+        continue;
+      }
+      const warm = inControlPoint(ball) || (afterglows[ball.id] ?? 0) >= minOutsideRemain;
+      if (!warm) {
+        continue;
+      }
+      if (ball.team === 'red') {
+        effRed += 1;
+      } else {
+        effBlue += 1;
+      }
+    }
+    return { effRed, effBlue };
+  };
+
+  const decayOutsideAfterglows = (stepDt: number): void => {
+    if (stepDt <= 0) {
+      return;
+    }
+    for (const ball of balls) {
+      if (!ball.inPlay || !ball.team || inControlPoint(ball)) {
+        continue;
+      }
+      const prev = afterglows[ball.id] ?? 0;
+      if (prev <= 0) {
+        continue;
+      }
+      const next = prev - stepDt;
+      if (next > 1e-9) {
+        afterglows[ball.id] = next;
+      } else {
+        delete afterglows[ball.id];
+      }
+    }
+  };
+
   const tickMidpoint = (dt: number): void => {
     if (isEightKill(mode)) {
       hold = 'none';
+      midpointAfterglow = false;
       midpointAcc = 0;
+      for (const key of Object.keys(afterglows)) {
+        delete afterglows[Number(key)];
+      }
       return;
     }
-    const redN = countTeamInPoint(balls, 'red');
-    const blueN = countTeamInPoint(balls, 'blue');
-    hold = midpointHold(redN, blueN);
-
+    const { physRed, physBlue } = refreshPhysicalAfterglows();
     const scoring = phase === 'playing' || (phase === 'overtime' && !suddenDeath);
     if (!scoring) {
+      decayOutsideAfterglows(dt);
+      const { effRed, effBlue } = countEffectivePresence();
+      hold = midpointHold(effRed, effBlue);
+      midpointAfterglow =
+        (hold === 'red' && physRed === 0) || (hold === 'blue' && physBlue === 0);
       midpointAcc = 0;
       return;
     }
-    midpointAcc += dt;
-    while (midpointAcc >= MIDPOINT_TICK_SEC) {
-      midpointAcc -= MIDPOINT_TICK_SEC;
-      const redNow = countTeamInPoint(balls, 'red');
-      const blueNow = countTeamInPoint(balls, 'blue');
-      hold = midpointHold(redNow, blueNow);
-      if (hold === 'none') {
-        continue;
-      }
-      addScore(hold, MIDPOINT_SCORE_PER_SEC, {
-        kind: 'midpoint',
-        team: hold,
-        points: MIDPOINT_SCORE_PER_SEC,
-        text: `领地 ${hold === 'red' ? '红' : '蓝'} +${MIDPOINT_SCORE_PER_SEC}`,
-      });
-      if (tryFinishByScore()) {
-        return;
+
+    let remDt = Math.max(0, dt);
+    while (remDt > 1e-9) {
+      const need = MIDPOINT_TICK_SEC - midpointAcc;
+      if (remDt + 1e-9 >= need) {
+        const { effRed, effBlue } = countEffectivePresence(Math.max(1e-9, need - 1e-6));
+        const tickHold = midpointHold(effRed, effBlue);
+        decayOutsideAfterglows(need);
+        midpointAcc = 0;
+        remDt = Math.max(0, remDt - need);
+        hold = tickHold;
+        if (tickHold !== 'none') {
+          addScore(tickHold, MIDPOINT_SCORE_PER_SEC, {
+            kind: 'midpoint',
+            team: tickHold,
+            points: MIDPOINT_SCORE_PER_SEC,
+            text: `领地 ${tickHold === 'red' ? '红' : '蓝'} +${MIDPOINT_SCORE_PER_SEC}`,
+          });
+          if (tryFinishByScore()) {
+            midpointAfterglow = false;
+            return;
+          }
+        }
+      } else {
+        decayOutsideAfterglows(remDt);
+        midpointAcc += remDt;
+        remDt = 0;
       }
     }
+
+    const { effRed, effBlue } = countEffectivePresence();
+    hold = midpointHold(effRed, effBlue);
+    midpointAfterglow =
+      (hold === 'red' && physRed === 0) || (hold === 'blue' && physBlue === 0);
   };
 
   const beginCharge = (): void => {
@@ -787,6 +912,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     finishReason = '';
     openingChargeRemain = 0;
     hold = 'none';
+    midpointAfterglow = false;
     winner = null;
     now = 0;
     midpointAcc = 0;
@@ -796,6 +922,9 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     extraHits.length = 0;
     for (const key of Object.keys(respawns)) {
       delete respawns[Number(key)];
+    }
+    for (const key of Object.keys(afterglows)) {
+      delete afterglows[Number(key)];
     }
     for (const ball of balls) {
       resetBall(ball, openingInvincible, balls);
@@ -874,6 +1003,10 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       applyReset();
     },
     snapshot(): MatchSnapshot {
+      const isEightMp =
+        isEightKill(mode) &&
+        phase === 'playing' &&
+        (redKills >= EIGHT_KILL_MATCH_POINT || blueKills >= EIGHT_KILL_MATCH_POINT);
       return {
         phase,
         timeLeft,
@@ -890,6 +1023,8 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         elapsedSec,
         finishReason,
         midpoint: hold,
+        midpointAfterglow,
+        matchPoint: isEightMp,
         winner,
         events: [...recent],
         respawns: { ...respawns },
@@ -898,6 +1033,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         openingChargeRemain,
         skillsLocked: phase === 'countdown' || openingChargeRemain > 0,
         potion: potions.snapshot(),
+        potionWarn: potions.warningSnapshot(),
         rift: rift.snapshot(),
         matchId,
         practice,

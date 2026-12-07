@@ -154,7 +154,7 @@ export function verifyRingUlt(): void {
   assert(FRICTION === Math.log(SPEED_CAP / 0.4) / 2, '沉磁井：不得改全局摩擦');
   assert(SPEED_CAP === 8 && FLOOR_SPEED === 2.5, '沉磁井：不得改全局速度上限/保底');
   assert(EIGHT_KILL_RIFT_ENABLED === false, '沉磁井：八杀环境圈仍关闭');
-  assert(POTION_FIRST_SEC === 10 && POTION_INTERVAL_SEC === 45, '沉磁井：药剂 10s 首刷 / 45s 间隔不得回退');
+  assert(POTION_FIRST_SEC === 10 && POTION_INTERVAL_SEC === 24, '沉磁井：圣杯神符 10s 首刷 / 24s 间隔不得回退');
   assert(ultShort('ring') === '沉磁' && ultName('ring') === '沉磁井', '沉磁井：对外暂名');
   assert(ultTip('ring').includes('3') && ultTip('ring').includes('4'), '沉磁井：长按提示应含 3 秒与半径 4');
   assert(HOOK_ULT.damage === 56 && HOOK_SHOVE.damage === 22, '沉磁井：钩刺必杀/盾冲数值回归');

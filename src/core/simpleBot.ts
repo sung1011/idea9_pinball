@@ -25,6 +25,11 @@ import { applyOpeningCharge } from './openingCharge';
 import { applyFloorSpeed, applySteerToward } from './skillStub';
 import { clearUltEnergy, tickUltEnergy } from './ultEnergy';
 
+export type SimpleBotTickContext = {
+  potion?: { x: number; y: number } | null;
+  potionWarn?: { x: number; y: number; remain: number } | null;
+};
+
 export type SimpleBot = {
   tick: (
     dt: number,
@@ -32,6 +37,7 @@ export type SimpleBot = {
     phase: MatchPhase,
     chargeRemain?: number,
     seekMid?: boolean,
+    ctx?: SimpleBotTickContext,
   ) => CollisionHit[];
   afterPhysics: (dt: number, roster: readonly BallBody[], wallHit: boolean) => CollisionHit[];
   reset: () => void;
@@ -316,7 +322,7 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
   let wait = nextWait(random) * 0.35;
 
   return {
-    tick(dt, roster, phase, chargeRemain = 0, seekMid = true) {
+    tick(dt, roster, phase, chargeRemain = 0, seekMid = true, ctx) {
       tickUltEnergy(bot, dt);
       if (!bot.inPlay || phase === 'result') {
         bot.hasAim = false;
@@ -339,13 +345,28 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
         aimX = approach.x / aimLen;
         aimY = approach.y / aimLen;
       }
-      if (enemy) {
+      if (enemy && (!seekMid || approach.enemyD < approach.midD || approach.midD < 2.2)) {
         const toEx = enemy.x - bot.x;
         const toEy = enemy.y - bot.y;
         const elen = Math.hypot(toEx, toEy);
         if (elen > 1e-6) {
           aimX = toEx / elen;
           aimY = toEy / elen;
+        }
+      }
+      const rune =
+        ctx?.potion ?? (ctx?.potionWarn && ctx.potionWarn.remain <= 2.8 ? ctx.potionWarn : null);
+      if (rune) {
+        const rdx = rune.x - bot.x;
+        const rdy = rune.y - bot.y;
+        const rlen = Math.hypot(rdx, rdy);
+        const wantRune =
+          rlen > 1e-6 &&
+          ((bot.hp < bot.maxHp * 0.72 && rlen < 15) ||
+            rlen < Math.min(9.5, approach.enemyD * 1.15));
+        if (wantRune) {
+          aimX = rdx / rlen;
+          aimY = rdy / rlen;
         }
       }
 

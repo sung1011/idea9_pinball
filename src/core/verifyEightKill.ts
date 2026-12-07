@@ -3,9 +3,15 @@ import { applySkillDamage } from './skillHits';
 import { createBallBody } from './ballBody';
 import { collisionDamage, type CollisionHit } from './collisionDamage';
 import {
+  BOUNTY_SHUTDOWN_SPEED_SEC,
+  BOUNTY_SHUTDOWN_ULT,
+  BOUNTY_STREAK_MIN,
   EIGHT_KILL_LIMIT,
+  EIGHT_KILL_MATCH_POINT,
+  EIGHT_KILL_POST_RADIUS,
   EIGHT_KILL_RIFT_ENABLED,
   HARD_CC_DIMINISH_WINDOW,
+  LEFT_JOUST_POST,
   LEFT_PILLAR,
   MAP_HEIGHT,
   MAP_WIDTH,
@@ -18,6 +24,8 @@ import {
   POTION_RADIUS,
   POTION_SHIELD,
   POTION_SPEED_CAP,
+  POTION_WARN_SEC,
+  RIGHT_JOUST_POST,
   RIFT_DAMAGE,
   RIFT_FIRST_SEC,
   RIFT_INTERVAL_SEC,
@@ -30,13 +38,19 @@ import {
 import { LAST_MODE_STORAGE_KEY, loadLastModeId, saveLastModeId } from './lastModeId';
 import { DEFAULT_MATCH_MODE, isMatchModeId, MATCH_MODE_IDS, MATCH_MODE_LABEL, type MatchModeId } from './matchMode';
 import { createMatchSession } from './matchSession';
-import { applyPotionToBall, createPotionField, potionCorners } from './potionField';
+import { applyPotionToBall, createPotionField, potionCorners, potionFocalSpots } from './potionField';
 import { createRiftHazard } from './riftHazard';
 import type { AppVersions } from '../ui/appVersion';
 import { createMatchHud } from '../ui/matchHud';
 import { createHelpCard } from '../ui/helpCard';
 import { createSettingsPanel } from '../ui/settingsPanel';
-import { arenaPillarsEnabled, resolveArenaObstacles, setArenaPillarsEnabled } from './wallBounce';
+import {
+  arenaPillarsEnabled,
+  eightKillPostsEnabled,
+  resolveArenaObstacles,
+  setArenaPillarsEnabled,
+  setEightKillPostsEnabled,
+} from './wallBounce';
 
 function assert(cond: boolean, message: string): void {
   if (!cond) {
@@ -99,32 +113,28 @@ function pair() {
   return [red, blue] as const;
 }
 
-/** 八杀模式：击杀计数、药水第 10 秒首刷、无随机环境伤害圈、无领地/矮柱。 */
+/** 八杀模式：击杀计数、24s 中轴圣杯神符（4s 预告）、马术折返圆桩、连杀金冠悬赏与 7 杀赛点。 */
 export function verifyEightKill(): void {
   assert(DEFAULT_MATCH_MODE === 'eightKill', '八杀：缺省模式应为八杀');
   assert(MATCH_MODE_LABEL.eightKill === '八杀' && MATCH_MODE_LABEL.controlPoint === '占点', '八杀：下拉文案应为八杀/占点');
-  assert(isMatchModeId('eightKill') && isMatchModeId('controlPoint') && !isMatchModeId('other'), '八杀：模式 id 应只认两个');
-  assert(EIGHT_KILL_LIMIT === 8, '八杀：先到 8 杀');
-  assert(POTION_FIRST_SEC === 10 && POTION_INTERVAL_SEC === 45, '八杀：药水正式开战 10s 起每 45s');
+  assert(isMatchModeId('eightKill') && isMatchModeId('controlPoint') && !isMatchModeId('other'), '八杀：模式 id 校验正常');
+  assert(EIGHT_KILL_LIMIT === 8 && EIGHT_KILL_MATCH_POINT === 7, '八杀：先到 8 杀、7 杀赛点');
+  assert(POTION_FIRST_SEC === 10 && POTION_INTERVAL_SEC === 24 && POTION_WARN_SEC === 4, '八杀：圣杯神符正式开战 10s 起每 24s（提前 4s 预告）');
+  assert(BOUNTY_STREAK_MIN === 2 && BOUNTY_SHUTDOWN_ULT === 40 && BOUNTY_SHUTDOWN_SPEED_SEC === 2.5, '八杀：连杀悬赏阈值2/终结+40能+2.5s加速');
+  assert(EIGHT_KILL_POST_RADIUS === 0.75, '八杀：马术折返圆桩半径应为 0.75');
   assert(EIGHT_KILL_RIFT_ENABLED === false, '八杀：随机环境伤害圈应关闭');
   assert(RIFT_FIRST_SEC === 12 && RIFT_INTERVAL_SEC === 18 && RIFT_WARN_SEC === 2, '地裂模块：时序常量保留但不启用');
   assert(RIFT_RADIUS === 3.2 && RIFT_DAMAGE === 36 && RIFT_STUN_SEC === 0.6, '地裂模块：半径/伤/硬直常量保留');
-  assert(POTION_INSET === 3 && POTION_RADIUS === 0.45, '八杀：药水内缩 3、体积可读');
+  assert(POTION_INSET === 3 && POTION_RADIUS === 0.45, '八杀：药水体积可读');
   assert(HARD_CC_DIMINISH_WINDOW === 1.5, '八杀：硬控 1.5s 衰减窗不动');
 
   const corners = potionCorners();
-  assert(corners.length === 4, '八杀：药水四角');
+  assert(corners.length === 4, '八杀：旧四角常量兼容保留');
+  const focals = potionFocalSpots();
+  assert(focals.length === 4, '八杀：中轴与两翼 4 处焦点刷点');
   assert(
-    corners.every(
-      (c) => Math.abs(c.x - POTION_INSET) < 1e-6 || Math.abs(c.x - (MAP_WIDTH - POTION_INSET)) < 1e-6,
-    ),
-    '八杀：药水应贴左右内缩 3',
-  );
-  assert(
-    corners.every(
-      (c) => Math.abs(c.y - POTION_INSET) < 1e-6 || Math.abs(c.y - (MAP_HEIGHT - POTION_INSET)) < 1e-6,
-    ),
-    '八杀：药水应贴上下内缩 3',
+    focals.every((s) => s.x > MAP_WIDTH * 0.25 && s.x < MAP_WIDTH * 0.75 && s.y > 2.5 && s.y < MAP_HEIGHT - 2.5),
+    '八杀：焦点圣杯刷点应位于中场腹地，不再缩在四角死区',
   );
 
   let prevMode: string | null = null;
@@ -230,29 +240,36 @@ export function verifyEightKill(): void {
     return (v * 0.31) % 1;
   });
   const dummy = createBallBody({ x: 1, y: 1, color: 0xe24a4a, team: 'red' });
+  potions.tick([dummy], POTION_FIRST_SEC - POTION_WARN_SEC - 0.5, true);
+  assert(potions.warningSnapshot() === null && potions.snapshot() === null, '八杀：6s 前不应出预告');
+  potions.tick([dummy], POTION_FIRST_SEC - 1.5, true);
+  const warn0 = potions.warningSnapshot();
+  assert(!!warn0 && Math.abs(warn0.remain - 1.5) < 1e-6, '八杀：刷前 4s 内应出现精确倒计时地面预告');
   potions.tick([dummy], POTION_FIRST_SEC - 0.01, true);
   assert(potions.snapshot() === null, '八杀：开战 10s 前不应出药水');
   potions.tick([dummy], POTION_FIRST_SEC, true);
   const first = potions.snapshot();
-  assert(!!first, '八杀：正式开战 10s 应出药水');
+  assert(!!first && potions.warningSnapshot() === null, '八杀：正式开战 10s 应按预告位刷出圣杯神符并收起预告');
+  assert(first!.x === warn0!.x && first!.y === warn0!.y && first!.kind === warn0!.kind, '八杀：实际刷出点位与种类须与预告一致');
   potions.tick([dummy], POTION_FIRST_SEC + POTION_INTERVAL_SEC - 0.01, true);
   assert(
     potions.snapshot()?.kind === first!.kind &&
       potions.snapshot()?.x === first!.x &&
       potions.snapshot()?.y === first!.y,
-    '八杀：未到 45s 间隔不应换瓶',
+    '八杀：未到 24s 间隔不应换瓶',
   );
   potions.tick([dummy], POTION_FIRST_SEC + POTION_INTERVAL_SEC, true);
   const second = potions.snapshot();
-  assert(!!second, '八杀：45s 后应刷新药水');
+  assert(!!second, '八杀：24s 后应刷新圣杯神符');
   assert(
     second!.kind !== first!.kind || second!.x !== first!.x || second!.y !== first!.y,
-    '八杀：刷新应换角或换种类',
+    '八杀：刷新应换点或换种类',
   );
 
+  const spot0 = focals[0];
   const picker = createBallBody({
-    x: POTION_INSET,
-    y: POTION_INSET,
+    x: spot0.x,
+    y: spot0.y,
     color: 0xe24a4a,
     team: 'red',
     hp: 100,
@@ -260,7 +277,7 @@ export function verifyEightKill(): void {
   const field = createPotionField(() => 0);
   field.tick([], POTION_FIRST_SEC, true);
   const grabbed = field.tick([picker], POTION_FIRST_SEC, true);
-  assert(grabbed.length === 1, '八杀：身体重叠应捡到药水');
+  assert(grabbed.length === 1, '八杀：身体重叠应捡到圣杯神符');
   assert(field.snapshot() === null, '八杀：捡走后场上应无药');
 
   const dmgBall = createBallBody({ x: 4, y: 4, color: 0xe24a4a, team: 'red' });
@@ -467,14 +484,61 @@ export function verifyEightKill(): void {
   assert(dim.stunRemain < firstStun * 0.6 && dim.stunRemain > 0.2, '地裂模块：1.5s 内二次地裂硬直应减半');
 
   const prevPillars = arenaPillarsEnabled();
+  const prevPosts = eightKillPostsEnabled();
   try {
     setArenaPillarsEnabled(false);
+    setEightKillPostsEnabled(true);
     const ghost = createBallBody({ x: LEFT_PILLAR.x, y: LEFT_PILLAR.y, color: 0xe24a4a, vx: 4 });
     const blocked = resolveArenaObstacles(ghost);
-    assert(!blocked || Math.abs(ghost.x - LEFT_PILLAR.x) < 0.2, '八杀：关柱后中柱不应把人弹开');
+    assert(!blocked || Math.abs(ghost.x - LEFT_PILLAR.x) < 0.2, '八杀：关矮柱后占点矮柱不应把人弹开');
+
+    const jouster = createBallBody({
+      x: LEFT_JOUST_POST.x - EIGHT_KILL_POST_RADIUS - 0.6,
+      y: LEFT_JOUST_POST.y,
+      color: 0xe24a4a,
+      vx: 6,
+      vy: 0,
+    });
+    const hitPost = resolveArenaObstacles(jouster);
+    assert(hitPost && jouster.vx < -5.5, '八杀：马术折返圆桩应提供弹性反弹');
+    const jousterR = createBallBody({
+      x: RIGHT_JOUST_POST.x + EIGHT_KILL_POST_RADIUS + 0.6,
+      y: RIGHT_JOUST_POST.y,
+      color: 0x3d7cf0,
+      vx: -6,
+      vy: 0,
+    });
+    assert(resolveArenaObstacles(jousterR) && jousterR.vx > 5.5, '八杀：右下对称马术折返圆桩应正常反弹');
   } finally {
     setArenaPillarsEnabled(prevPillars);
+    setEightKillPostsEnabled(prevPosts);
   }
+
+  // 连杀金冠悬赏（≥2 连杀顶冠，被终结奖 +40 必杀能量与 2.5s 加速）与 7 杀赛点警示
+  const [bRed, bBlue] = pair();
+  const bountyMatch = createMatchSession([bRed, bBlue], { countdownSec: 0, playSec: 120 });
+  bRed.invincibleRemain = 0;
+  bBlue.invincibleRemain = 0;
+  bRed.hp = 0;
+  bountyMatch.tick(0, [hit(bRed, bBlue)]);
+  assert(bBlue.killStreak === 1, '八杀：首杀连杀数应为 1');
+  bountyMatch.debugForceRespawn();
+  bRed.invincibleRemain = 0;
+  bRed.hp = 0;
+  bountyMatch.tick(0, [hit(bRed, bBlue)]);
+  assert(bBlue.killStreak === 2, '八杀：连续击破 2 人应进入金冠悬赏态');
+  bountyMatch.debugForceRespawn();
+  bRed.invincibleRemain = 0;
+  bRed.ultEnergy = 15;
+  bRed.vx = 4;
+  bRed.vy = 0;
+  bBlue.hp = 0;
+  bountyMatch.tick(0, [hit(bBlue, bRed)]);
+  assert(bBlue.killStreak === 0, '八杀：被终结后死者连杀归零');
+  assert(Math.abs(bRed.ultEnergy - (15 + BOUNTY_SHUTDOWN_ULT)) < 1e-6, '八杀：终结金冠悬赏应立得 +40 必杀能量');
+  assert(bRed.potionSpeedRemain >= BOUNTY_SHUTDOWN_SPEED_SEC - 1e-6 && bRed.vx > 4.8, '八杀：终结悬赏应获 2.5s 加速爆发');
+  bountyMatch.debugAddScore('red', 6);
+  assert(bountyMatch.snapshot().redKills === 7 && bountyMatch.snapshot().matchPoint === true, '八杀：7 杀应激活赛点标志');
 
   const host = document.createElement('div');
   const hud = createMatchHud(host);

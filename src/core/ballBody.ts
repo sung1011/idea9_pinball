@@ -134,6 +134,8 @@ export type BallBody = {
   ultEnergy: number;
   /** 未换成能量的有效伤害+治疗余量 */
   ultCombatCredit: number;
+  /** 当前存活期内连续击破数（阵亡或重开归零；≥2 头顶金冠悬赏） */
+  killStreak: number;
 };
 
 export function createBallBody(init: {
@@ -231,6 +233,7 @@ export function createBallBody(init: {
     hookBrakeConvoyFollowDist: 0,
     ultEnergy: 0,
     ultCombatCredit: 0,
+    killStreak: 0,
   };
 }
 

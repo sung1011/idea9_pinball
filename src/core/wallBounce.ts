@@ -2,11 +2,14 @@ import type { BallBody } from './ballBody';
 import {
   ARENA_CORNER_RADIUS,
   BALL_RADIUS,
+  EIGHT_KILL_POST_RADIUS,
+  LEFT_JOUST_POST,
   LEFT_PILLAR,
   MAP_HEIGHT,
   MAP_WIDTH,
   PILLAR_HEIGHT,
   PILLAR_WIDTH,
+  RIGHT_JOUST_POST,
   RIGHT_PILLAR,
   WALL_RESTITUTION,
 } from './constants';
@@ -54,11 +57,12 @@ export function bounceAlongInwardNormal(ball: BallBody, nx: number, ny: number):
  * 内缩后角半径 = 场地角半径 − 球半径。
  */
 export function resolveArenaWall(ball: BallBody): boolean {
-  const minX = BALL_RADIUS;
-  const maxX = MAP_WIDTH - BALL_RADIUS;
-  const minY = BALL_RADIUS;
-  const maxY = MAP_HEIGHT - BALL_RADIUS;
-  const cornerR = Math.max(0, ARENA_CORNER_RADIUS - BALL_RADIUS);
+  const r = ball.radius || BALL_RADIUS;
+  const minX = r;
+  const maxX = MAP_WIDTH - r;
+  const minY = r;
+  const maxY = MAP_HEIGHT - r;
+  const cornerR = Math.max(0, ARENA_CORNER_RADIUS - r);
   const leftC = minX + cornerR;
   const rightC = maxX - cornerR;
   const topC = minY + cornerR;
@@ -130,10 +134,10 @@ export function resolvePillarWall(
   const halfLen = (PILLAR_WIDTH - PILLAR_HEIGHT) / 2;
   const closestX = Math.min(pillar.x + halfLen, Math.max(pillar.x - halfLen, ball.x));
   const closestY = pillar.y;
-  let dx = ball.x - closestX;
-  let dy = ball.y - closestY;
-  let dist = hypot2(dx, dy);
-  const minDist = BALL_RADIUS + PILLAR_HEIGHT / 2;
+  const dx = ball.x - closestX;
+  const dy = ball.y - closestY;
+  const dist = hypot2(dx, dy);
+  const minDist = (ball.radius || BALL_RADIUS) + PILLAR_HEIGHT / 2;
 
   if (dist >= minDist) {
     return false;
@@ -144,7 +148,6 @@ export function resolvePillarWall(
   if (dist < EPS) {
     nx = ball.x >= pillar.x ? 1 : -1;
     ny = 0;
-    dist = 0;
   } else {
     nx = dx / dist;
     ny = dy / dist;
@@ -155,7 +158,35 @@ export function resolvePillarWall(
   return bounceAlongInwardNormal(ball, nx, ny);
 }
 
+/** 圆形立桩弹性碰撞（八杀马术折返圆桩 / 球门铁立柱复用），兼容磁环壁行与撞后 0.3s 强拧。 */
+export function resolveRoundPostWall(
+  ball: BallBody,
+  post: { readonly x: number; readonly y: number },
+  postRadius = EIGHT_KILL_POST_RADIUS,
+): boolean {
+  const dx = ball.x - post.x;
+  const dy = ball.y - post.y;
+  const dist = hypot2(dx, dy);
+  const minDist = (ball.radius || BALL_RADIUS) + postRadius;
+  if (dist >= minDist) {
+    return false;
+  }
+  let nx: number;
+  let ny: number;
+  if (dist < EPS) {
+    nx = ball.x >= post.x ? 1 : -1;
+    ny = 0;
+  } else {
+    nx = dx / dist;
+    ny = dy / dist;
+  }
+  ball.x = post.x + nx * minDist;
+  ball.y = post.y + ny * minDist;
+  return bounceAlongInwardNormal(ball, nx, ny);
+}
+
 let pillarsEnabled = true;
+let joustPostsEnabled = false;
 
 export function setArenaPillarsEnabled(on: boolean): void {
   pillarsEnabled = on;
@@ -165,14 +196,27 @@ export function arenaPillarsEnabled(): boolean {
   return pillarsEnabled;
 }
 
+export function setEightKillPostsEnabled(on: boolean): void {
+  joustPostsEnabled = on;
+}
+
+export function eightKillPostsEnabled(): boolean {
+  return joustPostsEnabled;
+}
+
 export function resolveArenaObstacles(ball: BallBody): boolean {
-  const wall = resolveArenaWall(ball);
-  if (!pillarsEnabled) {
-    return wall;
+  let hit = resolveArenaWall(ball);
+  if (pillarsEnabled) {
+    const left = resolvePillarWall(ball, LEFT_PILLAR);
+    const right = resolvePillarWall(ball, RIGHT_PILLAR);
+    hit = hit || left || right;
   }
-  const left = resolvePillarWall(ball, LEFT_PILLAR);
-  const right = resolvePillarWall(ball, RIGHT_PILLAR);
-  return wall || left || right;
+  if (joustPostsEnabled) {
+    const leftPost = resolveRoundPostWall(ball, LEFT_JOUST_POST, EIGHT_KILL_POST_RADIUS);
+    const rightPost = resolveRoundPostWall(ball, RIGHT_JOUST_POST, EIGHT_KILL_POST_RADIUS);
+    hit = hit || leftPost || rightPost;
+  }
+  return hit;
 }
 
 export type BallOverlap = {

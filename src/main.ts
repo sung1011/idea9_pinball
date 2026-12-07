@@ -1,9 +1,9 @@
 import { Application, Container } from 'pixi.js';
 import { takeShieldAbsorbs } from './core/hpLoss';
-import { isControlPointMode, type MatchModeId } from './core/matchMode';
+import { isControlPointMode, isEightKill, type MatchModeId } from './core/matchMode';
 import { loadLastModeId, saveLastModeId } from './core/lastModeId';
 import { createMatchRoster, createMatchSession, pickMatchRosterKits } from './core/matchSession';
-import { setArenaPillarsEnabled } from './core/wallBounce';
+import { setArenaPillarsEnabled, setEightKillPostsEnabled } from './core/wallBounce';
 import type { BallBody } from './core/ballBody';
 import { stepPhysics } from './core/physicsStep';
 import { createSimpleBot } from './core/simpleBot';
@@ -200,6 +200,7 @@ async function boot(): Promise<void> {
   let matchMode = loadLastModeId();
   const applyWorldRules = (mode: MatchModeId): void => {
     setArenaPillarsEnabled(isControlPointMode(mode));
+    setEightKillPostsEnabled(isEightKill(mode));
     arena.syncMode(mode);
   };
   applyWorldRules(matchMode);
@@ -542,7 +543,10 @@ async function boot(): Promise<void> {
     }
     for (const { ai } of botHandles) {
       skillHits.push(
-        ...ai.tick(dt, balls, snap.phase, snap.openingChargeRemain, isControlPointMode(matchMode)),
+        ...ai.tick(dt, balls, snap.phase, snap.openingChargeRemain, isControlPointMode(matchMode), {
+          potion: snap.potion,
+          potionWarn: snap.potionWarn,
+        }),
       );
     }
     const step = stepPhysics(balls, dt, { stalls: snap.stallsOn ? snap.stalls : [] });
@@ -603,7 +607,7 @@ async function boot(): Promise<void> {
     const aimHint = control.getAimHint();
     matchHud.sync(next, balls, player.id);
     resultPanel.sync(next, lastTechReward);
-    arena.syncHold(next.midpoint);
+    arena.syncHold(next.midpoint, next.midpointAfterglow);
     arena.syncStalls(next.stalls);
     arena.syncMode(next.mode);
     touchPad.sync({
@@ -615,7 +619,7 @@ async function boot(): Promise<void> {
       energy: player.ultEnergy,
       stickEnabled: player.inPlay && next.phase !== 'result',
     });
-    fields.sync(balls, { potion: next.potion, rift: next.rift });
+    fields.sync(balls, { potion: next.potion, potionWarn: next.potionWarn, rift: next.rift });
     hookSkillFx.sync(balls, dt);
     ringSkillFx.sync(balls, dt);
     chainSkillFx.sync(balls, dt);

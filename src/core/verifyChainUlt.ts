@@ -161,7 +161,7 @@ export function verifyChainUlt(): void {
   assert(CHAIN_HEAL.dps === 10 && CHAIN_SHIELD.duration === 3 && CHAIN_TOW.knockback === 10, '均血：链生四技能数值回归');
   assert(CHAIN_SCRAMBLE.range === 5 && CHAIN_SCRAMBLE.duration === 3, '均血：扰锋数值回归');
   assert(EIGHT_KILL_RIFT_ENABLED === false, '均血：八杀环境圈仍关闭');
-  assert(POTION_FIRST_SEC === 10 && POTION_INTERVAL_SEC === 45, '均血：药剂 10s 首刷 / 45s 间隔不得回退');
+  assert(POTION_FIRST_SEC === 10 && POTION_INTERVAL_SEC === 24, '均血：圣杯神符 10s 首刷 / 24s 间隔不得回退');
   assert(BALL_RADIUS === 1 && SPEAR_TIP_DIST === 2.24, '均血：碰撞半径/枪尖距不得改');
 
   const cancelC = createSkillCaster('chain');

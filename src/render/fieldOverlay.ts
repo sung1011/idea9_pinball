@@ -2,10 +2,10 @@ import { Container, Graphics, Text } from 'pixi.js';
 import type { BallBody } from '../core/ballBody';
 import { listBoomFlashes, type BoomFlash } from '../core/boomFlashes';
 import { listEqualizeFlashes, type EqualizeFlash } from '../core/chainEqualize';
-import { POTION_RADIUS } from '../core/constants';
+import { POTION_RADIUS, POTION_WARN_SEC } from '../core/constants';
 import { listMagnetWells, type MagnetWell } from '../core/magnetWells';
 import { listMirrorWalls, type MirrorWall } from '../core/mirrorWalls';
-import { POTION_KIND_COLOR, type PotionPickup } from '../core/potionField';
+import { POTION_KIND_COLOR, type PotionPickup, type PotionWarning } from '../core/potionField';
 import type { RiftSnapshot } from '../core/riftHazard';
 import { listStakes, type RopeStake } from '../core/ropeStakes';
 import { listTrapZones, type TrapZone } from '../core/trapZones';
@@ -15,6 +15,7 @@ import { WELL_STAKE } from '../heroes/wellKit';
 
 export type FieldOverlayExtras = {
   potion?: PotionPickup | null;
+  potionWarn?: PotionWarning | null;
   rift?: RiftSnapshot | null;
 };
 
@@ -35,11 +36,65 @@ const BRONZE_MID = 0xb58438;
 const BRONZE_HI = 0xf2d184;
 const WELL_MAG = 0x4f7cff;
 const WELL_COUNT_SCALE = 0.03;
+const RUNE_COUNT_SCALE = 0.022;
 
-/** 炼金圆肚药剂瓶：木塞、黄铜瓶颈箍、半月液面与玻璃弧形反光 */
+/** 圣杯神符 4.0s 地面预告刻阵：按即将刷出的神符色发光收缩，提示双方提前抢位 */
+function paintPotionWarning(g: Graphics, warn: PotionWarning): void {
+  const color = POTION_KIND_COLOR[warn.kind];
+  const progress = Math.max(0, Math.min(1, 1 - warn.remain / Math.max(POTION_WARN_SEC, 1e-6)));
+  const outerR = 0.96;
+  const ringR = outerR * (1 - 0.56 * progress);
+
+  g.circle(warn.x, warn.y, outerR);
+  g.fill({ color, alpha: 0.12 + 0.14 * progress });
+  g.circle(warn.x, warn.y, outerR);
+  g.stroke({ color: BRONZE_DARK, width: 0.08, alpha: 0.76 });
+  g.circle(warn.x, warn.y, outerR);
+  g.stroke({ color: GOLD, width: 0.048, alpha: 0.88 });
+
+  // 向圆心收缩的充能环
+  g.circle(warn.x, warn.y, ringR);
+  g.stroke({ color, width: 0.06, alpha: 0.92 });
+
+  // 四向圣杯菱纹刻度
+  for (let i = 0; i < 4; i += 1) {
+    const a = (i * Math.PI) / 2 + progress * 0.8;
+    const cx = warn.x + Math.cos(a) * outerR;
+    const cy = warn.y + Math.sin(a) * outerR;
+    g.circle(cx, cy, 0.085);
+    g.fill({ color: BRONZE_HI, alpha: 0.92 });
+    g.stroke({ color: BRONZE_DARK, width: 0.028 });
+  }
+}
+
+function makePotionCountdown(warn: PotionWarning): Text {
+  const label = new Text({
+    text: warn.remain.toFixed(1),
+    style: {
+      fontFamily: 'ui-rounded, ui-sans-serif, system-ui, sans-serif',
+      fontSize: 42,
+      fontWeight: '800',
+      fill: 0xfff8e7,
+      stroke: { color: 0x26170c, width: 6, join: 'round' },
+    },
+  });
+  label.anchor.set(0.5);
+  label.scale.set(RUNE_COUNT_SCALE);
+  label.position.set(warn.x, warn.y);
+  label.eventMode = 'none';
+  return label;
+}
+
+/** 皇家圣杯神符药剂瓶：鎏金法阵托盘 + 木塞、黄铜瓶颈箍、半月液面与玻璃弧形反光 */
 function paintPotion(g: Graphics, potion: PotionPickup): void {
   const color = POTION_KIND_COLOR[potion.kind];
   const r = POTION_RADIUS;
+
+  // 圣杯金辉底环
+  g.circle(potion.x, potion.y, r * 1.48);
+  g.fill({ color, alpha: 0.18 });
+  g.circle(potion.x, potion.y, r * 1.44);
+  g.stroke({ color: GOLD, width: 0.048, alpha: 0.85 });
 
   // 落地椭圆软阴影
   g.ellipse(potion.x + r * 0.08, potion.y + r * 0.18, r * 0.96, r * 0.72);
@@ -402,6 +457,12 @@ export function createFieldOverlay(): FieldOverlay {
     }
     if (extras.rift) {
       paintRift(gfx, extras.rift);
+    }
+    if (extras.potionWarn) {
+      paintPotionWarning(gfx, extras.potionWarn);
+      if (!extras.potion || Math.hypot(extras.potion.x - extras.potionWarn.x, extras.potion.y - extras.potionWarn.y) > 0.2) {
+        labels.addChild(makePotionCountdown(extras.potionWarn));
+      }
     }
     if (extras.potion) {
       paintPotion(gfx, extras.potion);

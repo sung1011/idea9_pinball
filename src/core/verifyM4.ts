@@ -3,6 +3,7 @@ import type { CollisionHit } from './collisionDamage';
 import {
   ASSIST_SCORE,
   BALL_RADIUS,
+  CONTROL_AFTERGLOW_SEC,
   CONTROL_POINT,
   FLOOR_SPEED,
   KNOCKOUT_SCORE,
@@ -25,6 +26,7 @@ import {
   SPAWN_X_INSET,
   SPEED_CAP,
   STALL_DEPTH,
+  WEAK_STEER_RAD_PER_SEC,
 } from './constants';
 import { applyOpeningCharge, chargeSpeedAt } from './openingCharge';
 import { isHeroId } from '../heroes/heroIds';
@@ -67,7 +69,7 @@ function assert(cond: boolean, message: string): void {
   }
 }
 
-/** 一局规则：击破/助攻、回场无敌、领地、加时与下次击破。 */
+/** 一局规则：击破/助攻、回场无敌、领地（3.6 格巡航半径 + 2s 掠阵余温）、加时与下次击破。 */
 export function verifyM4(): void {
   assert(IPHONE_LANDSCAPE_LOGICAL_WIDTH === 956 && IPHONE_LANDSCAPE_LOGICAL_HEIGHT === 440, 'M4：应对齐 iPhone 18 Pro Max 横屏逻辑 956×440');
   assert(IPHONE_LANDSCAPE_PHYSICAL_WIDTH === 2868 && IPHONE_LANDSCAPE_PHYSICAL_HEIGHT === 1320, 'M4：应对齐 iPhone 18 Pro Max 横屏物理 2868×1320');
@@ -79,7 +81,10 @@ export function verifyM4(): void {
   assert(MAP_HEIGHT === 20, 'M4：地图高度应为 20');
   assert(MAP_WIDTH === (20 * 956) / 440, 'M4：地图宽度应为 20×956/440');
   assert(BALL_RADIUS === 1, 'M4：玩家半径应为 1');
-  assert(CONTROL_POINT.radius === 2.5, 'M4：领地半径应为 2.5');
+  assert(CONTROL_POINT.radius === 3.6, 'M4：领地半径应为 3.6（大于最小盘旋半径 3.18）');
+  assert(CONTROL_POINT.radius > FLOOR_SPEED / WEAK_STEER_RAD_PER_SEC, 'M4：领地半径须大于保底速最小转弯半径');
+  assert(CONTROL_AFTERGLOW_SEC === 2, 'M4：掠阵余温应为 2.0s');
+  assert(KNOCKOUT_SCORE === 6 && ASSIST_SCORE === 0 && MIDPOINT_SCORE_PER_SEC === 3, 'M4：占点积分权重应回归领地核心（击破6/助攻0/占圈每秒3）');
   assert(
     Math.abs(CONTROL_POINT.x - MAP_WIDTH / 2) < 1e-9 && CONTROL_POINT.y === MAP_HEIGHT / 2,
     'M4：领地应在地图中心',
@@ -269,6 +274,60 @@ export function verifyM4(): void {
   midBlue.y = CONTROL_POINT.y;
   midMatch.tick(1, []);
   assert(midMatch.snapshot().redScore === MIDPOINT_SCORE_PER_SEC, 'M4：人数相等领地不得分');
+
+  // 掠阵余温（2.0s）：红穿掠出圈后无敌方在圈时仍保持 2.0s 控圈跳分；敌方实际入圈立即吹灭余温
+  const glowRed = createBallBody({
+    x: CONTROL_POINT.x,
+    y: CONTROL_POINT.y,
+    color: 0xe24a4a,
+    label: '红掠',
+    team: 'red',
+  });
+  const glowBlue = createBallBody({
+    x: 2,
+    y: 2,
+    color: 0x3d7cf0,
+    label: '蓝远',
+    team: 'blue',
+  });
+  const glowMatch = pointMatch([glowRed, glowBlue], { countdownSec: 0, playSec: 40 });
+  glowRed.invincibleRemain = 0;
+  glowBlue.invincibleRemain = 0;
+  glowMatch.tick(1, []);
+  assert(glowMatch.snapshot().redScore === MIDPOINT_SCORE_PER_SEC, 'M4：穿圈第 1 秒正常得分');
+  assert(glowMatch.snapshot().midpointAfterglow === false, 'M4：人在圈内不属于纯余温态');
+  glowRed.x = 3;
+  glowRed.y = 3;
+  glowMatch.tick(1, []);
+  assert(
+    glowMatch.snapshot().redScore === MIDPOINT_SCORE_PER_SEC * 2 &&
+      glowMatch.snapshot().midpoint === 'red' &&
+      glowMatch.snapshot().midpointAfterglow === true,
+    'M4：出圈第 1 秒应靠掠阵余温继续跳分并标余温态',
+  );
+  glowMatch.tick(1, []);
+  assert(glowMatch.snapshot().redScore === MIDPOINT_SCORE_PER_SEC * 3, 'M4：出圈满 2.0s 应吃满第 2 跳余温分');
+  glowMatch.tick(1, []);
+  assert(
+    glowMatch.snapshot().redScore === MIDPOINT_SCORE_PER_SEC * 3 &&
+      glowMatch.snapshot().midpoint === 'none' &&
+      glowMatch.snapshot().midpointAfterglow === false,
+    'M4：超过 2.0s 余温消散后不再空跳分',
+  );
+  // 再次掠圈后敌方入圈：立即吹灭红方圈外余温并改归蓝方
+  glowRed.x = CONTROL_POINT.x;
+  glowRed.y = CONTROL_POINT.y;
+  glowMatch.tick(0.2, []);
+  glowRed.x = 3;
+  glowRed.y = 3;
+  glowBlue.x = CONTROL_POINT.x;
+  glowBlue.y = CONTROL_POINT.y;
+  glowMatch.tick(1, []);
+  assert(
+    glowMatch.snapshot().midpoint === 'blue' &&
+      glowMatch.snapshot().blueScore === MIDPOINT_SCORE_PER_SEC,
+    'M4：敌方实际入圈应立刻吹灭圈外掠阵余温并夺点',
+  );
 
   const deadRed = createBallBody({
     x: CONTROL_POINT.x,

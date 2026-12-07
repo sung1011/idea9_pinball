@@ -17,12 +17,15 @@ export const BALL_RADIUS = 1.0;
 /** 圆角矩形场地的角半径（格） */
 export const ARENA_CORNER_RADIUS = 1.5;
 
-/** 领地：圆心在地图中心，半径 2.5 格 */
+/** 领地：圆心在地图中心，半径 3.6 格（大于保底速最小盘旋半径 3.18 格，支持圈内巡航） */
 export const CONTROL_POINT = {
   x: MAP_WIDTH / 2,
   y: MAP_HEIGHT / 2,
-  radius: 2.5,
+  radius: 3.6,
 } as const;
+
+/** 占点掠阵余温（秒）：高速穿掠出圈后，若无敌方实际入圈抵消，仍保留 2.0s 占领权重 */
+export const CONTROL_AFTERGLOW_SEC = 2;
 
 /**
  * 矮柱尺寸：设计锁「1×2 格」，俯视长轴水平，与示意扁椭圆一致。
@@ -40,6 +43,19 @@ export const LEFT_PILLAR = {
 export const RIGHT_PILLAR = {
   x: MAP_WIDTH * 0.75,
   y: MAP_HEIGHT / 2,
+} as const;
+
+/** 八杀马术折返圆桩：斜对角对称布置，让开中央主冲锋航道与出生栏 */
+export const EIGHT_KILL_POST_RADIUS = 0.75;
+
+export const LEFT_JOUST_POST = {
+  x: MAP_WIDTH * 0.34,
+  y: MAP_HEIGHT * 0.28,
+} as const;
+
+export const RIGHT_JOUST_POST = {
+  x: MAP_WIDTH * 0.66,
+  y: MAP_HEIGHT * 0.72,
 } as const;
 
 /** 基础移速上限（格/秒） */
@@ -159,8 +175,8 @@ export const STALL_Y_PAD = ARENA_CORNER_RADIUS;
 /** 先到此分立即结束 */
 export const MATCH_SCORE_LIMIT = 100;
 
-export const KNOCKOUT_SCORE = 15;
-export const ASSIST_SCORE = 5;
+export const KNOCKOUT_SCORE = 6;
+export const ASSIST_SCORE = 0;
 export const ASSIST_WINDOW_SEC = 3;
 
 /** 击破离场后回场等待（秒） */
@@ -168,8 +184,8 @@ export const RESPAWN_SEC = 5;
 /** 回场无敌（秒）；开局无敌并入冲锋段，不另叠 */
 export const SPAWN_INVINCIBLE_SEC = 2;
 
-/** 领地每秒结算：人数严格更多一方 */
-export const MIDPOINT_SCORE_PER_SEC = 2;
+/** 领地每秒结算：占领权重严格更多一方 */
+export const MIDPOINT_SCORE_PER_SEC = 3;
 export const MIDPOINT_TICK_SEC = 1;
 
 /** 调试：仅加速一局时钟（倒计时/回场/领地），物理仍按真实 dt。默认 1 */
@@ -213,13 +229,20 @@ export const BOT_INTERVAL_SEC = 1.5;
 export const BOT_INTERVAL_JITTER_SEC = 0.7;
 export const BOT_AIM_JITTER_RAD = 0.5;
 
-/** 八杀：先到此击杀数立即获胜 */
+/** 八杀：先到此击杀数立即获胜；7 杀进入赛点警示 */
 export const EIGHT_KILL_LIMIT = 8;
+export const EIGHT_KILL_MATCH_POINT = 7;
 
-/** 药水：正式开战（playing，不含开场倒计时）第 10s 首瓶，之后约每 45s 刷新；场上同时 1 瓶 */
+/** 八杀连杀金冠悬赏：连续击破 ≥2 顶金冠；终结金冠敌骑奖励 +40 必杀能量与 2.5s 加速 */
+export const BOUNTY_STREAK_MIN = 2;
+export const BOUNTY_SHUTDOWN_ULT = 40;
+export const BOUNTY_SHUTDOWN_SPEED_SEC = 2.5;
+
+/** 中轴圣杯神符：正式开战第 10s 首刷，之后每 24s 刷新，刷前 4s 地面法阵预告；场上同时 1 枚 */
 export const POTION_FIRST_SEC = 10;
-export const POTION_INTERVAL_SEC = 45;
-/** 四角距墙内缩（格），避开圆角死区 */
+export const POTION_INTERVAL_SEC = 24;
+export const POTION_WARN_SEC = 4;
+/** 旧四角距墙内缩常量保留兼容 */
 export const POTION_INSET = 3;
 export const POTION_RADIUS = 0.45;
 export const POTION_DAMAGE_SEC = 8;

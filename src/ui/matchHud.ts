@@ -106,6 +106,7 @@ export function createMatchHud(host: HTMLElement): MatchHud {
       clock.classList.toggle('isResult', snap.phase === 'result');
       cluster.dataset.hold = isEightKill(snap.mode) ? 'none' : snap.midpoint;
       cluster.dataset.mode = snap.mode;
+      cluster.classList.toggle('isMatchPoint', !!snap.matchPoint);
 
       const waiting = balls
         .filter((ball) => !ball.inPlay && ball.id !== selfId)

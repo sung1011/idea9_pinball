@@ -1,7 +1,7 @@
 import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import type { BallBody } from '../core/ballBody';
 import { spearCdFill } from '../core/collisionDamage';
-import { BALL_RADIUS, SPEAR_TIP_DIST } from '../core/constants';
+import { BALL_RADIUS, BOUNTY_STREAK_MIN, SPEAR_TIP_DIST } from '../core/constants';
 import { getHookRiderArt, HOOK_RIDER, hookRiderBodyTexture, hookRiderRotation } from './hookRiderArt';
 import {
   getHeroRiderPack,
@@ -455,6 +455,46 @@ function drawHpBar(g: Graphics, ball: BallBody): void {
 
   // 左侧阵营编号微盾章（盖在血条左端）
   drawTeamBadgeShield(g, BADGE_CX, BADGE_CY, ball.team);
+
+  // 右侧连杀金冠悬赏徽标（连续击破 ≥2 时点亮，不遮挡顶部本人倒三角）
+  if (ball.killStreak >= BOUNTY_STREAK_MIN) {
+    drawBountyCrown(g, HP_BAR_WIDTH / 2 + 0.12 * SKIN, BADGE_CY - 0.01 * SKIN, ball.killStreak);
+  }
+}
+
+function drawBountyCrown(g: Graphics, cx: number, cy: number, streak: number): void {
+  const hw = 0.125 * SKIN;
+  const hh = 0.105 * SKIN;
+  const gem = streak >= 4 ? 0xff3b5c : 0xe85a2a;
+
+  // 三尖皇家金冠主体 + 深墨木描边
+  g.moveTo(cx - hw * 0.86, cy + hh * 0.78);
+  g.lineTo(cx - hw, cy - hh * 0.48);
+  g.lineTo(cx - hw * 0.42, cy + hh * 0.08);
+  g.lineTo(cx, cy - hh * 0.92);
+  g.lineTo(cx + hw * 0.42, cy + hh * 0.08);
+  g.lineTo(cx + hw, cy - hh * 0.48);
+  g.lineTo(cx + hw * 0.86, cy + hh * 0.78);
+  g.closePath();
+  g.fill({ color: 0xffd24a });
+  g.stroke({ color: 0x2b1b10, width: 0.03 * SKIN, join: 'round' });
+
+  // 冠底镶带与中央红宝晶石
+  g.roundRect(cx - hw * 0.78, cy + hh * 0.34, hw * 1.56, hh * 0.32, 0.018 * SKIN);
+  g.fill({ color: 0xd49617 });
+  g.circle(cx, cy + hh * 0.24, 0.032 * SKIN);
+  g.fill({ color: gem });
+
+  // 三枚冠尖明珠
+  for (const [px, py] of [
+    [cx - hw, cy - hh * 0.54],
+    [cx, cy - hh * 0.98],
+    [cx + hw, cy - hh * 0.54],
+  ] as const) {
+    g.circle(px, py, 0.024 * SKIN);
+    g.fill({ color: 0xfff8e7 });
+    g.stroke({ color: 0x2b1b10, width: 0.016 * SKIN });
+  }
 }
 
 const TRAIL_MAX = 10;

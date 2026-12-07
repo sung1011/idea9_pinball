@@ -3,16 +3,20 @@ import {
   ARENA_CORNER_RADIUS,
   BLUE_SPAWNS,
   CONTROL_POINT,
+  EIGHT_KILL_POST_RADIUS,
+  LEFT_JOUST_POST,
   LEFT_PILLAR,
   MAP_HEIGHT,
   MAP_WIDTH,
   PILLAR_HEIGHT,
   PILLAR_WIDTH,
   RED_SPAWNS,
+  RIGHT_JOUST_POST,
   RIGHT_PILLAR,
 } from '../core/constants';
-import { isControlPointMode, type MatchModeId } from '../core/matchMode';
+import { isControlPointMode, isEightKill, type MatchModeId } from '../core/matchMode';
 import type { MidpointHold } from '../core/matchSession';
+import { potionFocalSpots } from '../core/potionField';
 import type { StallFence } from '../core/stallFences';
 
 const WOOD = 0xc4a574;
@@ -68,6 +72,72 @@ function drawPillar(cx: number, cy: number): Graphics {
   return pillar;
 }
 
+/** 八杀马术折返包铁圆桩：严格贴合 0.75 格圆形碰撞半径，锻铁防撞护圈 + 6 枚铁铆钉 + 橡木年轮与鎏金中栓。 */
+function drawRoundJoustPost(cx: number, cy: number, r = EIGHT_KILL_POST_RADIUS): Graphics {
+  const post = new Graphics();
+
+  // 斜向贴地软投影
+  post.ellipse(cx + 0.11, cy + 0.13, r * 1.08, r * 1.05);
+  post.fill({ color: 0x182610, alpha: 0.46 });
+
+  // 外层锻铁高弹防撞箍
+  post.circle(cx, cy, r);
+  post.fill({ color: 0x4b4640 });
+  post.stroke({ color: 0x221c17, width: 0.06 });
+
+  // 6 枚外缘锻铁铆钉
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+    post.circle(cx + Math.cos(a) * (r * 0.89), cy + Math.sin(a) * (r * 0.89), 0.048);
+    post.fill({ color: 0xb9b2a8 });
+    post.stroke({ color: 0x241e18, width: 0.02 });
+  }
+
+  // 厚橡木圆桩端面
+  post.circle(cx - 0.015, cy - 0.02, r * 0.78);
+  post.fill({ color: WOOD_MID });
+  post.stroke({ color: WOOD_DARK, width: 0.048 });
+
+  post.circle(cx - 0.025, cy - 0.03, r * 0.58);
+  post.fill({ color: 0xb7824c });
+  post.circle(cx - 0.025, cy - 0.03, r * 0.4);
+  post.stroke({ color: 0x8b5a2b, width: 0.028, alpha: 0.6 });
+
+  // 鎏金黄铜中心轴帽（提示马术折返支点）
+  post.circle(cx - 0.025, cy - 0.03, r * 0.22);
+  post.fill({ color: 0xd4a017 });
+  post.stroke({ color: 0x3a2410, width: 0.036 });
+  post.circle(cx - 0.06, cy - 0.065, r * 0.075);
+  post.fill({ color: 0xfff3c4, alpha: 0.9 });
+
+  return post;
+}
+
+/** 八杀四处中轴/两翼圣杯神符地面石刻底座（低调嵌草，标识刷符争夺点位）。 */
+function drawFocalRunePads(): Graphics {
+  const g = new Graphics();
+  const padR = 0.72;
+  for (const spot of potionFocalSpots()) {
+    g.circle(spot.x, spot.y + 0.03, padR + 0.05);
+    g.fill({ color: 0x233819, alpha: 0.28 });
+
+    g.circle(spot.x, spot.y, padR);
+    g.fill({ color: STONE_BASE, alpha: 0.44 });
+    g.stroke({ color: STONE_SHADOW, width: 0.045, alpha: 0.56 });
+
+    g.circle(spot.x, spot.y, padR * 0.64);
+    g.stroke({ color: STONE_LIGHT, width: 0.03, alpha: 0.5 });
+
+    for (let i = 0; i < 4; i += 1) {
+      const a = (i * Math.PI) / 2;
+      g.moveTo(spot.x + Math.cos(a) * (padR * 0.68), spot.y + Math.sin(a) * (padR * 0.68));
+      g.lineTo(spot.x + Math.cos(a) * (padR * 0.95), spot.y + Math.sin(a) * (padR * 0.95));
+      g.stroke({ color: 0xd4a017, width: 0.034, alpha: 0.48 });
+    }
+  }
+  return g;
+}
+
 function holdColor(hold: MidpointHold): number {
   if (hold === 'red') {
     return 0xe86a5a;
@@ -79,7 +149,7 @@ function holdColor(hold: MidpointHold): number {
 }
 
 function drawHelmetCrest(g: Graphics, cx: number, cy: number, accent: number, held: boolean): void {
-  const s = 1.32;
+  const s = 1.48;
   // 浮雕底层暗影偏置
   const offY = 0.05;
   g.moveTo(cx, cy - 0.72 * s + offY);
@@ -127,8 +197,8 @@ function drawHelmetCrest(g: Graphics, cx: number, cy: number, accent: number, he
   g.fill({ color: 0x3b352c, alpha: 0.78 });
 }
 
-/** 中央石砌纹章占点圆坛：保留 2.5 格判定半径，呈现浅浮雕石板环与归属光晕。 */
-function paintControl(g: Graphics, hold: MidpointHold): void {
+/** 中央石砌纹章占点圆坛：严格对齐 3.6 格判定半径，支持圈内巡航轨道刻环与 2.0s 掠阵余温金辉环。 */
+function paintControl(g: Graphics, hold: MidpointHold, afterglow = false): void {
   const color = holdColor(hold);
   const held = hold !== 'none';
   const cx = CONTROL_POINT.x;
@@ -137,20 +207,34 @@ function paintControl(g: Graphics, hold: MidpointHold): void {
   g.clear();
 
   // 坛底草坪压暗圈
-  g.circle(cx, cy + 0.06, r + 0.1);
+  g.circle(cx, cy + 0.06, r + 0.12);
   g.fill({ color: 0x223618, alpha: 0.34 });
+
+  // 掠阵余温激活态：坛外 12 段鎏金+队色余温环，清晰区分「人在圈内」与「穿掠余温控坛」
+  if (held && afterglow) {
+    g.circle(cx, cy, r + 0.18);
+    g.stroke({ color, width: 0.11, alpha: 0.38 });
+    const segs = 12;
+    for (let i = 0; i < segs; i += 1) {
+      const a0 = (i / segs) * Math.PI * 2 + 0.06;
+      const a1 = ((i + 0.62) / segs) * Math.PI * 2 + 0.06;
+      g.moveTo(cx + Math.cos(a0) * (r + 0.14), cy + Math.sin(a0) * (r + 0.14));
+      g.arc(cx, cy, r + 0.14, a0, a1);
+      g.stroke({ color: 0xf0c94a, width: 0.075, cap: 'round', alpha: 0.9 });
+    }
+  }
 
   // 石砌外环底盘
   g.circle(cx, cy, r);
   g.fill({ color: STONE_BASE, alpha: 0.82 });
-  g.stroke({ color: STONE_SHADOW, width: 0.07, alpha: 0.85 });
+  g.stroke({ color: STONE_SHADOW, width: 0.075, alpha: 0.85 });
 
-  // 石砖接缝刻线（8 等分）
-  for (let i = 0; i < 8; i += 1) {
-    const ang = (i * Math.PI) / 4 + Math.PI / 8;
+  // 石砖接缝刻线（12 等分，适配 3.6 格大圆周）
+  for (let i = 0; i < 12; i += 1) {
+    const ang = (i * Math.PI) / 6 + Math.PI / 12;
     const c = Math.cos(ang);
     const s = Math.sin(ang);
-    g.moveTo(cx + c * (r * 0.74), cy + s * (r * 0.74));
+    g.moveTo(cx + c * (r * 0.78), cy + s * (r * 0.78));
     g.lineTo(cx + c * (r - 0.04), cy + s * (r - 0.04));
     g.stroke({ color: STONE_SHADOW, width: 0.04, alpha: 0.52 });
   }
@@ -159,14 +243,14 @@ function paintControl(g: Graphics, hold: MidpointHold): void {
   g.circle(cx, cy, r - 0.08);
   g.stroke({ color: STONE_LIGHT, width: 0.045, alpha: 0.7 });
 
-  // 内层凹陷石盘 + 阵营归属染色
-  g.circle(cx, cy, r * 0.74);
-  g.fill({ color: held ? color : 0xbdb097, alpha: held ? 0.3 : 0.88 });
+  // 内层凹陷巡航石盘 + 阵营归属染色
+  g.circle(cx, cy, r * 0.78);
+  g.fill({ color: held ? color : 0xbdb097, alpha: held ? (afterglow ? 0.22 : 0.32) : 0.88 });
   g.stroke({ color: STONE_SHADOW, width: 0.055, alpha: 0.72 });
 
   // 判定外圈归属高亮环（与红/蓝/中立状态实时同步）
   g.circle(cx, cy, r);
-  g.stroke({ color, width: held ? 0.12 : 0.08, alpha: held ? 0.96 : 0.75 });
+  g.stroke({ color, width: held ? 0.13 : 0.08, alpha: held ? 0.96 : 0.75 });
 
   drawHelmetCrest(g, cx, cy, color, held);
 }
@@ -333,12 +417,12 @@ function paintStalls(g: Graphics, stalls: readonly StallFence[]): void {
 
 export type ArenaView = {
   root: Container;
-  syncHold: (hold: MidpointHold) => void;
+  syncHold: (hold: MidpointHold, afterglow?: boolean) => void;
   syncStalls: (stalls: readonly StallFence[]) => void;
   syncMode: (mode: MatchModeId) => void;
 };
 
-/** 俯视皇家比武场地：厚木石围栏 + 修剪草坪条纹与沙土轨迹 + 石雕领地纹章坛 + 立体包铁木桩。 */
+/** 俯视皇家比武场地：厚木石围栏 + 修剪草坪条纹与沙土轨迹 + 石雕领地纹章坛 + 立体包铁木桩与马术折返圆桩。 */
 export function createArenaView(): ArenaView {
   const root = new Container();
 
@@ -355,30 +439,38 @@ export function createArenaView(): ArenaView {
   clip.fill({ color: 0xffffff });
 
   const control = new Graphics();
-  paintControl(control, 'none');
+  paintControl(control, 'none', false);
+  const focalPads = drawFocalRunePads();
   const leftPillar = drawPillar(LEFT_PILLAR.x, LEFT_PILLAR.y);
   const rightPillar = drawPillar(RIGHT_PILLAR.x, RIGHT_PILLAR.y);
+  const leftJoustPost = drawRoundJoustPost(LEFT_JOUST_POST.x, LEFT_JOUST_POST.y);
+  const rightJoustPost = drawRoundJoustPost(RIGHT_JOUST_POST.x, RIGHT_JOUST_POST.y);
   const inner = new Container();
   inner.addChild(clip);
   inner.mask = clip;
   inner.addChild(drawTurfDetails());
+  inner.addChild(focalPads);
   inner.addChild(control);
   inner.addChild(leftPillar);
   inner.addChild(rightPillar);
+  inner.addChild(leftJoustPost);
+  inner.addChild(rightJoustPost);
   const stallGfx = new Graphics();
   inner.addChild(stallGfx);
   root.addChild(inner);
 
   let lastHold: MidpointHold = 'none';
+  let lastAfterglow = false;
   let controlOn = true;
 
-  const paintHold = (hold: MidpointHold): void => {
+  const paintHold = (hold: MidpointHold, afterglow = false): void => {
     lastHold = hold;
+    lastAfterglow = afterglow;
     if (!controlOn) {
       control.clear();
       return;
     }
-    paintControl(control, hold);
+    paintControl(control, hold, afterglow);
   };
 
   return {
@@ -387,9 +479,13 @@ export function createArenaView(): ArenaView {
     syncStalls: (stalls) => paintStalls(stallGfx, stalls),
     syncMode: (mode) => {
       controlOn = isControlPointMode(mode);
+      const eightOn = isEightKill(mode);
       leftPillar.visible = controlOn;
       rightPillar.visible = controlOn;
-      paintHold(lastHold);
+      focalPads.visible = eightOn;
+      leftJoustPost.visible = eightOn;
+      rightJoustPost.visible = eightOn;
+      paintHold(lastHold, lastAfterglow);
     },
   };
 }

@@ -176,6 +176,28 @@ canvas {
   box-shadow: inset 0 1px 0 var(--parchment-highlight), inset 0 0 0 2px var(--team-blue), var(--hud-shadow);
 }
 
+@keyframes matchPointPulse {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 1px 0 var(--parchment-highlight),
+      inset 0 0 0 2px var(--gold-spear),
+      0 0 12px rgba(240, 201, 74, 0.55),
+      var(--hud-shadow);
+  }
+  50% {
+    box-shadow:
+      inset 0 1px 0 var(--parchment-highlight),
+      inset 0 0 0 2px var(--team-red-highlight),
+      0 0 20px rgba(226, 74, 74, 0.72),
+      var(--hud-shadow);
+  }
+}
+
+.matchHudCluster.isMatchPoint {
+  animation: matchPointPulse 1.35s ease-in-out infinite;
+}
+
 .matchHudToast {
   position: absolute;
   top: calc(var(--hud-safe-top) + var(--hud-pad) + 34px);
