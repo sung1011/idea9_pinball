@@ -421,9 +421,9 @@ export function verifyHudLayout(): void {
   gmTab?.click();
   const gmGrant = host.querySelector<HTMLButtonElement>('[data-gm-grant="tech-plus-one"]');
   if (!gmGrant) {
-    throw new Error('HUD：GM 页应有科技点 +100');
+    throw new Error('HUD：GM 页应有训练点 +100');
   }
-  assert(gmGrant.textContent === '科技点 +100', 'HUD：GM 按钮文案应为科技点 +100');
+  assert(gmGrant.textContent === '训练点 +100', 'HUD：GM 按钮文案应为训练点 +100');
   const gmInit = host.querySelector<HTMLButtonElement>('[data-gm-reset="init"]');
   if (!gmInit) {
     throw new Error('HUD：GM 页应有初始化');
@@ -463,7 +463,7 @@ export function verifyHudLayout(): void {
   assert(!helpCopy.includes('GM H'), 'HUD：说明卡不应再写 GM H');
   assert(helpCopy.includes('骑士自动滑行') && helpCopy.includes('八杀：先到 8 杀获胜'), 'HUD：说明卡应为精简五条且缺省八杀');
   assert(!helpCopy.includes('练习可试用'), 'HUD：说明卡不应再写已删除的练习入口');
-  assert(!helpCopy.includes('顶右「科」'), 'HUD：说明卡不应再写科技细则');
+  assert(!helpCopy.includes('顶右「科」') && !helpCopy.includes('顶右「训」'), 'HUD：说明卡不应再写训练细则');
   assert(!settingsHint.includes('左上可换自己或队友'), 'HUD：常规页提示不应再写左上换队友');
   assert(settingsHint.includes('常规页「玩法」可切八杀 / 占点'), 'HUD：常规页提示应写玩法入口');
   assert(skillsDisplay === 'flex' && skillsDir === 'row', 'HUD：四键应一行横排');

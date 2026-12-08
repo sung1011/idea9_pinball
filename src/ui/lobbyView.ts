@@ -5,6 +5,9 @@ import {
   heroStandeeUrl,
   tournamentCrestUrl,
 } from '../heroes/heroAvatars';
+import { lobbySkillOverview } from '../heroes/kitLabels';
+import { skillIconUrl } from '../heroes/skillIcons';
+import type { SkillSlot } from '../input/actionTypes';
 import { heroTechSlots } from '../core/heroTechSlots';
 import { MATCH_MODE_IDS, MATCH_MODE_LABEL } from '../core/matchMode';
 import type { MetaStore } from '../core/metaSave';
@@ -211,6 +214,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
   let activeTab: LobbyTabId = 'play';
   let previewHero: HeroId = opts.getHero();
   let inspectHero: HeroId = opts.getHero();
+  let openSkillSlot: SkillSlot | null = null;
   let visible = false;
   let toastMsg = '';
   let toastTimer = 0;
@@ -231,6 +235,21 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
 
   root.append(topBeam, stageBody, bottomBeam, toastEl);
   host.appendChild(root);
+
+  root.addEventListener('click', (ev) => {
+    if (openSkillSlot === null) {
+      return;
+    }
+    const target = ev.target;
+    if (
+      target instanceof Element &&
+      (target.closest('.lobbySkillPopover') || target.closest('.lobbyHexBadge'))
+    ) {
+      return;
+    }
+    openSkillSlot = null;
+    render();
+  });
 
   const showToast = (msg: string): void => {
     toastMsg = msg;
@@ -289,6 +308,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     leftPlaque.append(helmShield, arenaCapsule, trophyCol);
     leftPlaque.addEventListener('click', (ev) => {
       ev.preventDefault();
+      openSkillSlot = null;
       activeTab = 'road';
       render();
     });
@@ -347,6 +367,9 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const unlocked = opts.meta.isHeroUnlocked(id);
     const m = milestoneForHero(id);
     const claimable = m ? opts.meta.isMilestoneReached(m.id) && !opts.meta.isMilestoneClaimed(m.id) : false;
+    if (previewHero !== id) {
+      openSkillSlot = null;
+    }
     previewHero = id;
     inspectHero = id;
     if (unlocked) {
@@ -386,7 +409,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
 
     const grid = el('div', 'lobbyPlayStage');
 
-    // ========== 左列：展开羊皮卷轴展台 + 英雄头像轮盘与六角科技徽章 ==========
+    // ========== 左列：展开羊皮卷轴展台 + 英雄头像轮盘与技能六角徽章 ==========
     const leftCol = el('section', 'lobbyLeftShowcase');
 
     const scroll = el('div', 'lobbyScroll');
@@ -432,7 +455,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     sheet.append(scrollHeader, standeeWrap);
     scroll.append(rollLeft, sheet, rollRight);
 
-    // 卷轴下方控制条：◀ [英雄专属圆形头像轮盘] | [六角技能科技徽章] ▶
+    // 卷轴下方控制条：◀ [英雄专属圆形头像轮盘] | [英雄五技能六角徽章（点击弹出技能与加强悬浮窗）] ▶
     const heroBar = el('div', 'lobbyHeroBar');
     const ordered = allHeroesRankOrder();
     const centerIdx = Math.max(0, ordered.indexOf(showHero));
@@ -505,46 +528,114 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
 
     const divider = el('span', 'lobbyBarDivider');
 
-    // 右侧六角形科技/技能徽章（忠实还原概念图的六角纹章 + 底部小锁头）
+    // 右侧六角形英雄五技能徽章（点击在原位弹出技能说明悬浮窗；若该技能已被训练加强，则一并展示加强说明）
+    const hexWrap = el('div', 'lobbyHexWrap');
     const hexRow = el('div', 'lobbyHexRow');
-    const slots = heroTechSlots(showHero);
-    for (const slot of slots) {
+    const techSlots = heroTechSlots(showHero);
+    const allSlots: readonly SkillSlot[] = [1, 2, 3, 4, 5];
+
+    for (const slotNum of allSlots) {
+      const overview = lobbySkillOverview(showHero, slotNum);
+      const techSlot = slotNum <= 4 ? techSlots[slotNum - 1] : undefined;
+      const isEnhanced =
+        techSlot?.kind === 'live' &&
+        opts.meta.isTechUnlocked(techSlot.techId) &&
+        opts.meta.isTechEnabled(techSlot.techId);
+      const iconUrl = slotNum === 5 ? skillIconUrl(showHero, 5) : (techSlot?.iconUrl ?? skillIconUrl(showHero, slotNum));
+
       const hexBtn = el('button', 'lobbyHexBadge');
       hexBtn.type = 'button';
+      hexBtn.dataset.lobbySkillSlot = String(slotNum);
+      hexBtn.setAttribute('aria-label', `${overview.name}${isEnhanced ? '（已加强）' : ''}`);
+      hexBtn.setAttribute('aria-expanded', openSkillSlot === slotNum ? 'true' : 'false');
+      hexBtn.classList.toggle('isLit', Boolean(isEnhanced));
+      hexBtn.classList.toggle('isUlt', slotNum === 5);
+      hexBtn.classList.toggle('isActive', openSkillSlot === slotNum);
+      hexBtn.title = isEnhanced ? `${overview.name}（已训练加强 · 点击查看说明）` : `${overview.name}（点击查看技能说明）`;
+
       const inner = el('span', 'lobbyHexInner');
-      inner.appendChild(makeImg(slot.iconUrl, 'lobbyHexImg', slot.name));
+      inner.appendChild(makeImg(iconUrl, 'lobbyHexImg', overview.name));
       hexBtn.appendChild(inner);
 
-      if (slot.kind === 'live') {
-        const unlocked = opts.meta.isTechUnlocked(slot.techId);
-        const enabled = opts.meta.isTechEnabled(slot.techId);
-        const m = milestoneForTech(slot.techId);
-        const claimable = m ? opts.meta.isMilestoneReached(m.id) && !opts.meta.isMilestoneClaimed(m.id) : false;
-        hexBtn.classList.toggle('isLit', enabled);
-        hexBtn.classList.toggle('isLocked', !unlocked);
-        hexBtn.classList.toggle('isClaimable', claimable);
-        hexBtn.title = unlocked
-          ? `${slot.name}（科技${enabled ? '已启用' : '已暂停'}）`
-          : `${slot.name}（${m?.trophies ?? 0}杯解锁科技）`;
-        if (!unlocked) {
-          const lock = el('span', 'lobbyHexLock');
-          lock.innerHTML = padlockSvg(12);
-          hexBtn.appendChild(lock);
-        }
-      } else {
-        hexBtn.title = `${slot.name}（点击查看技能与科技）`;
+      if (isEnhanced) {
+        const star = el('span', 'lobbyHexBoostStar', '★');
+        star.setAttribute('aria-hidden', 'true');
+        hexBtn.appendChild(star);
       }
 
       hexBtn.addEventListener('click', (ev) => {
         ev.preventDefault();
-        inspectHero = showHero;
-        activeTab = 'knights';
+        ev.stopPropagation();
+        openSkillSlot = openSkillSlot === slotNum ? null : slotNum;
         render();
       });
       hexRow.appendChild(hexBtn);
     }
+    hexWrap.appendChild(hexRow);
 
-    heroBar.append(prevBtn, avatarStrip, divider, hexRow, nextBtn);
+    if (openSkillSlot !== null) {
+      const activeOverview = lobbySkillOverview(showHero, openSkillSlot);
+      const activeTechSlot = openSkillSlot <= 4 ? techSlots[openSkillSlot - 1] : undefined;
+      const activeEnhanced =
+        activeTechSlot?.kind === 'live' &&
+        opts.meta.isTechUnlocked(activeTechSlot.techId) &&
+        opts.meta.isTechEnabled(activeTechSlot.techId);
+      const activeIconUrl =
+        openSkillSlot === 5
+          ? skillIconUrl(showHero, 5)
+          : (activeTechSlot?.iconUrl ?? skillIconUrl(showHero, openSkillSlot));
+
+      const pop = el('div', 'lobbySkillPopover');
+      pop.setAttribute('role', 'dialog');
+      pop.setAttribute('aria-label', `${activeOverview.name}技能说明`);
+      pop.dataset.skillSlot = String(openSkillSlot);
+      pop.dataset.enhanced = activeEnhanced ? '1' : '0';
+      pop.style.setProperty('--pop-arrow-index', String(5 - openSkillSlot));
+
+      const popHead = el('div', 'lobbySkillPopHead');
+      const iconFrame = el('span', 'lobbySkillPopIconFrame');
+      iconFrame.appendChild(makeImg(activeIconUrl, 'lobbySkillPopIcon', activeOverview.name));
+
+      const titleStack = el('div', 'lobbySkillPopTitleCol');
+      const nameRow = el('div', 'lobbySkillPopNameRow');
+      nameRow.append(
+        el('strong', 'lobbySkillPopName', activeOverview.name),
+        el('span', 'lobbySkillPopSlotTag', activeOverview.slotLabel),
+        el('span', 'lobbySkillPopMetaTag', activeOverview.metaTag),
+      );
+      titleStack.appendChild(nameRow);
+      if (activeEnhanced) {
+        titleStack.appendChild(el('span', 'lobbySkillPopBoostChip', '★ 训练已加强'));
+      }
+
+      const closePopBtn = el('button', 'lobbySkillPopClose', '×');
+      closePopBtn.type = 'button';
+      closePopBtn.setAttribute('aria-label', '关闭技能说明');
+      closePopBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openSkillSlot = null;
+        render();
+      });
+
+      popHead.append(iconFrame, titleStack, closePopBtn);
+      pop.appendChild(popHead);
+      pop.appendChild(el('p', 'lobbySkillPopDesc', activeOverview.desc));
+
+      if (activeEnhanced && activeTechSlot?.kind === 'live') {
+        const mile = milestoneForTech(activeTechSlot.techId);
+        const boostBox = el('div', 'lobbySkillPopBoost');
+        boostBox.append(
+          el('div', 'lobbySkillPopBoostTitle', `★ 加强说明 · ${mile?.title ?? activeTechSlot.name}`),
+          el('p', 'lobbySkillPopBoostText', activeTechSlot.effect),
+        );
+        pop.appendChild(boostBox);
+      }
+
+      hexWrap.appendChild(pop);
+    }
+
+    heroBar.append(prevBtn, avatarStrip, divider, hexWrap, nextBtn);
     leftCol.append(scroll, heroBar);
 
     // ========== 右列：垂挂纹章战旗 + 草地胶囊模式条 + 橡木金匾【开始匹配】 ==========
@@ -738,7 +829,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
           el(
             'span',
             'armoryTechSub',
-            unlocked ? (enabled ? '段位科技 · 已启用' : '段位科技 · 已暂停') : `${m?.trophies ?? 0} 荣耀杯解锁`,
+            unlocked ? (enabled ? '段位训练 · 已启用' : '段位训练 · 已暂停') : `${m?.trophies ?? 0} 荣耀杯解锁`,
           ),
         );
         let actionNode: HTMLElement;
@@ -772,7 +863,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         head.append(iconBox, titleCol, actionNode);
         card.append(head, el('p', 'armoryTechDesc', slot.effect));
       } else {
-        titleCol.appendChild(el('span', 'armoryTechSub', '核心战技 · 高段科技预留'));
+        titleCol.appendChild(el('span', 'armoryTechSub', '核心战技 · 高段训练预留'));
         head.append(iconBox, titleCol, el('span', 'armoryNeedTag', '预留'));
         card.append(
           head,
@@ -921,7 +1012,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       const arenaSub = el(
         'span',
         m.arenaBanner ? 'roadPlaqueArena isMajor' : 'roadPlaqueArena',
-        m.arenaBanner ?? (m.kind === 'hero' ? '新英雄解锁' : m.kind === 'tech' ? '段位科技' : '荣誉冠冕'),
+        m.arenaBanner ?? (m.kind === 'hero' ? '新英雄解锁' : m.kind === 'tech' ? '段位训练' : '荣誉冠冕'),
       );
       const squareIcon = makeRoadSquareIcon(m, claimed, reached);
 
@@ -980,7 +1071,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const claimCount = opts.meta.claimableMilestones().length;
     const tabs: readonly { id: LobbyTabId; label: string; badge?: number }[] = [
       { id: 'play', label: '匹配出战' },
-      { id: 'knights', label: '骑士与科技' },
+      { id: 'knights', label: '骑士与训练' },
       { id: 'road', label: '荣耀大道', badge: claimCount },
     ];
     navBar.replaceChildren();
@@ -995,6 +1086,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       }
       btn.addEventListener('click', (ev) => {
         ev.preventDefault();
+        openSkillSlot = null;
         activeTab = item.id;
         if (item.id === 'knights') {
           inspectHero = previewHero || opts.getHero();
@@ -1034,6 +1126,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       if (tab) {
         activeTab = tab;
       }
+      openSkillSlot = null;
       previewHero = opts.getHero();
       inspectHero = opts.getHero();
       visible = true;
@@ -1041,11 +1134,13 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       render();
     },
     hide() {
+      openSkillSlot = null;
       visible = false;
       root.classList.remove('isOn');
     },
     isVisible: () => visible,
     setTab(tab) {
+      openSkillSlot = null;
       activeTab = tab;
       if (visible) {
         render();

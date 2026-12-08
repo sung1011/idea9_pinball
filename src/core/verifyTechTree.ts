@@ -544,9 +544,9 @@ export function verifyTechTree(): void {
   const drillBtn = [...lockHost.querySelectorAll('button')].find(
     (btn) => btn.textContent === '练习' || btn.textContent === '结束练习',
   );
-  const techBtn = [...lockHost.querySelectorAll('button')].find((btn) => btn.textContent === '科技');
+  const techBtn = [...lockHost.querySelectorAll('button')].find((btn) => btn.textContent === '训练');
   const restartBtn = [...lockHost.querySelectorAll('button')].find((btn) => (btn.textContent ?? '').includes('重开本局'));
-  assert(!!techBtn, '科技：常规页应有科技入口');
+  assert(!!techBtn, '训练：常规页应有训练入口');
   assert(!drillBtn, '科技：常规页不应再有练习入口');
   assert(!restartBtn, '科技：常规页不应再有重开本局');
   lockSet.close();
@@ -642,9 +642,9 @@ export function verifyTechTree(): void {
     const hostBox = fit.getBoundingClientRect();
     assert(box.left + 1 >= hostBox.left && box.top + 1 >= hostBox.top, `${label}：科技面板不溢出左上`);
     assert(box.right <= hostBox.right + 1 && box.bottom <= hostBox.bottom + 1, `${label}：科技面板不溢出右下`);
-    assert(fab.getBoundingClientRect().right <= helpFab.getBoundingClientRect().left + 1, `${label}：科应在 ? 左侧`);
+    assert(fab.getBoundingClientRect().right <= helpFab.getBoundingClientRect().left + 1, `${label}：训应在 ? 左侧`);
     assert(helpFab.getBoundingClientRect().right <= gearFab.getBoundingClientRect().left + 1, `${label}：? 仍在齿轮左`);
-    assert((fit.textContent ?? '').includes('科技点 40'), `${label}：应显示余额`);
+    assert((fit.textContent ?? '').includes('训练点 40'), `${label}：应显示余额`);
     assert((fit.textContent ?? '').includes('消耗30点点亮'), `${label}：应有点亮文案`);
     assert(!(fit.textContent ?? '').includes('胜12'), `${label}：不应出现旧胜 12 文案`);
     assert(!fit.querySelector('.techEquip'), `${label}：无装备栏`);
@@ -674,7 +674,7 @@ export function verifyTechTree(): void {
     ringUnlock?.click();
     assert((fit.querySelector('.techDetail')?.textContent ?? '').includes('消耗'), `${label}：未解锁英雄仍可买英雄解锁`);
     settings.open();
-    assert(!panel.isOpen() || true, `${label}：设置与科技可并存关闭逻辑`);
+    assert(!panel.isOpen() || true, `${label}：设置与训练可并存关闭逻辑`);
     settings.close();
     panel.close();
     const fight = createTechPanel(fit, { store: storeUi, getPhase: () => 'playing' });
@@ -715,7 +715,7 @@ export function verifyTechTree(): void {
       },
       { granted: true, amount: 20, balance: 60, note: '胜利 +20' },
     );
-    assert((fit.textContent ?? '').includes('科技点 +20'), `${label}：结算应写奖励与余额`);
+    assert((fit.textContent ?? '').includes('训练点 +20'), `${label}：结算应写奖励与余额`);
     fit.remove();
   };
   assertUiFit(1920, 1080, '科技 UI：1920×1080');

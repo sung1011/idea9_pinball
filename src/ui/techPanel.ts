@@ -65,15 +65,15 @@ function appendSlotIcon(host: HTMLElement, slot: HeroTechSlot): void {
   host.appendChild(img);
 }
 
-/** 顶右「科」：羊皮纸科技树。局内只读，倒计时/结算可买，下场进场快照生效。 */
+/** 顶右「训」：羊皮纸训练面板。局内只读，倒计时/结算可配置，下场进场快照生效。 */
 export function createTechPanel(host: HTMLElement, opts: TechPanelOpts): TechPanel {
   let selected: DetailKind = { kind: 'hero', id: 'hook' };
   let lastFlash = '';
 
-  const fab = el('button', 'techFab', '科');
+  const fab = el('button', 'techFab', '训');
   fab.type = 'button';
   fab.setAttribute('data-touch-control', '');
-  fab.setAttribute('aria-label', '科技');
+  fab.setAttribute('aria-label', '训练');
   fab.setAttribute('aria-haspopup', 'dialog');
 
   const overlay = el('div', 'techOverlay');
@@ -85,11 +85,11 @@ export function createTechPanel(host: HTMLElement, opts: TechPanelOpts): TechPan
   panel.setAttribute('aria-labelledby', 'techTitle');
 
   const head = el('div', 'techHead');
-  const title = el('h2', 'techTitle', '科技');
+  const title = el('h2', 'techTitle', '训练');
   title.id = 'techTitle';
   const closeBtn = el('button', 'techClose', '×');
   closeBtn.type = 'button';
-  closeBtn.setAttribute('aria-label', '关闭科技');
+  closeBtn.setAttribute('aria-label', '关闭训练');
   head.append(title, closeBtn);
 
   const body = el('div', 'techBody');
@@ -128,11 +128,11 @@ export function createTechPanel(host: HTMLElement, opts: TechPanelOpts): TechPan
       const mState = meta.getState();
       const arena = meta.currentArena();
       body.appendChild(el('p', 'techBalance', `${arena.name} · ${mState.trophies} 荣耀杯`));
-      body.appendChild(el('p', 'techHint', '英雄与技能科技通过提升荣耀杯段位解锁，达到对应杯数即可直接领取；进度保存在本机。'));
+      body.appendChild(el('p', 'techHint', '英雄与技能训练通过提升荣耀杯段位解锁，达到对应杯数即可直接领取；进度保存在本机。'));
     } else {
-      const balance = el('p', 'techBalance', `科技点 ${state.points}`);
+      const balance = el('p', 'techBalance', `训练点 ${state.points}`);
       body.appendChild(balance);
-      body.appendChild(el('p', 'techHint', '进度仅保存在本机。清除浏览器数据会丢失科技点、英雄解锁与槽位。'));
+      body.appendChild(el('p', 'techHint', '进度仅保存在本机。清除浏览器数据会丢失训练点、英雄解锁与槽位。'));
     }
     if (status.message) {
       body.appendChild(el('p', 'techWarn', status.message));
@@ -147,12 +147,12 @@ export function createTechPanel(host: HTMLElement, opts: TechPanelOpts): TechPan
           'techHint',
           meta
             ? '练习模式可试用全部英雄，不结算荣耀杯。'
-            : '练习可试用全部英雄，不写入永久解锁，也不发科技点。点亮请结束练习后在战外购买。',
+            : '练习可试用全部英雄，不写入永久解锁，也不发训练点。点亮请结束练习后在战外购买。',
         ),
       );
     }
     if (!canBuyNow(phase)) {
-      body.appendChild(el('p', 'techWarn', '局内只读。科技解锁与开关下场进场生效，当前对局已锁定进场快照。'));
+      body.appendChild(el('p', 'techWarn', '局内只读。训练解锁与开关下场进场生效，当前对局已锁定进场快照。'));
     }
 
     const heroBox = el('section', 'techGroup');
@@ -277,7 +277,7 @@ export function createTechPanel(host: HTMLElement, opts: TechPanelOpts): TechPan
         const claimable = m ? meta.isMilestoneReached(m.id) && !meta.isMilestoneClaimed(m.id) : false;
         box.appendChild(el('h3', 'techDetailTitle', heroZh(sel.id)));
         if (sel.id === 'hook') {
-          box.appendChild(el('p', 'techHint', '钩刺为初始出战英雄，其四项技能科技随荣耀杯段位逐步解锁。'));
+          box.appendChild(el('p', 'techHint', '钩刺为初始出战英雄，其四项技能训练随荣耀杯段位逐步解锁。'));
           box.appendChild(el('p', 'techStatus', '已解锁'));
           return;
         }
@@ -320,8 +320,8 @@ export function createTechPanel(host: HTMLElement, opts: TechPanelOpts): TechPan
       }
       box.appendChild(el('h3', 'techDetailTitle', slot.name));
       if (slot.kind === 'todo') {
-        box.appendChild(el('p', 'techHint', '该英雄本体技能已完整可用，专属段位科技分支将在后续赛季开放。'));
-        box.appendChild(el('p', 'techStatus', '高段科技预留'));
+        box.appendChild(el('p', 'techHint', '该英雄本体技能已完整可用，专属段位训练分支将在后续赛季开放。'));
+        box.appendChild(el('p', 'techStatus', '高段训练预留'));
         return;
       }
       const m = milestoneForTech(slot.techId);
@@ -332,7 +332,7 @@ export function createTechPanel(host: HTMLElement, opts: TechPanelOpts): TechPan
       if (unlocked) {
         box.appendChild(el('p', 'techStatus', enabled ? '已解锁 · 当前启用' : '已解锁 · 当前暂停'));
         if (ctx.buyable) {
-          const btn = el('button', 'techBuy', enabled ? '暂停该科技' : '启用该科技');
+          const btn = el('button', 'techBuy', enabled ? '暂停该训练' : '启用该训练');
           btn.type = 'button';
           btn.setAttribute('data-touch-control', '');
           btn.addEventListener('click', (ev) => {
@@ -423,7 +423,7 @@ export function createTechPanel(host: HTMLElement, opts: TechPanelOpts): TechPan
     }
     box.appendChild(el('h3', 'techDetailTitle', slot.name));
     if (slot.kind === 'todo') {
-      box.appendChild(el('p', 'techHint', '该普通技能的科技强化尚未开放。不可购买、不可点亮、不扣资源。必杀不加入科技。'));
+      box.appendChild(el('p', 'techHint', '该普通技能的训练强化尚未开放。不可购买、不可点亮、不扣资源。必杀不加入训练。'));
       box.appendChild(el('p', 'techStatus', 'todo·待开发'));
       const btn = el('button', 'techBuy', 'todo');
       btn.type = 'button';

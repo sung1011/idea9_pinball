@@ -222,6 +222,55 @@ export function verifyMetaRank(): void {
     });
     lobby.show('play');
     assert(lobby.isVisible() && host.querySelectorAll('.lobbyModePill').length === 4, '大厅应展示 4 玩法胶囊');
+    assert(!(host.textContent ?? '').includes('科技'), '匹配出战页不应残留“科技”文案');
+    assert(
+      host.querySelector('[data-lobby-nav="knights"]')?.textContent?.includes('骑士与训练') ?? false,
+      '底栏第二分页应更名为骑士与训练',
+    );
+    assert(host.querySelectorAll('[data-lobby-skill-slot]').length === 5, '匹配出战页应展示当前英雄全部 5 个技能徽章');
+
+    // 点击已加强的一技「钩矛」：不跳转分页，原位弹出技能说明 + 加强说明
+    host.querySelector<HTMLButtonElement>('[data-lobby-skill-slot="1"]')?.click();
+    assert(lobby.getTab() === 'play', '点击英雄技能图标不得跳转到骑士与训练页');
+    const pop1 = host.querySelector<HTMLElement>('.lobbySkillPopover');
+    assert(pop1 !== null && pop1.dataset.skillSlot === '1', '点击一技应原位弹出该技能悬浮说明窗');
+    assert((pop1?.textContent ?? '').includes('钩矛') && (pop1?.textContent ?? '').includes('扇区'), '悬浮窗应展示基础技能说明');
+    const boost1 = host.querySelector<HTMLElement>('.lobbySkillPopBoost');
+    assert(
+      boost1 !== null && (boost1.textContent ?? '').includes('加强说明') && (boost1.textContent ?? '').includes('70%'),
+      '技能已被训练加强时应一并显示加强说明',
+    );
+
+    // 暂停该训练强化后，悬浮窗只保留基础技能说明，不再显示加强说明
+    meta.toggleTech('hookPull');
+    assert(
+      host.querySelector('.lobbySkillPopover') !== null && host.querySelector('.lobbySkillPopBoost') === null,
+      '训练强化暂停时悬浮窗不应显示加强说明',
+    );
+    meta.toggleTech('hookPull');
+    assert(host.querySelector('.lobbySkillPopBoost') !== null, '重新启用训练强化后悬浮窗应恢复加强说明');
+
+    // 点击未加强的二技「连刺」与第五键必杀「无畏冲锋」：只显示基础技能说明，不显示加强说明
+    host.querySelector<HTMLButtonElement>('[data-lobby-skill-slot="2"]')?.click();
+    assert(lobby.getTab() === 'play', '切换查看其他技能仍应停留在匹配出战页');
+    assert(
+      (host.querySelector('.lobbySkillPopover')?.textContent ?? '').includes('连刺') &&
+        host.querySelector('.lobbySkillPopBoost') === null,
+      '未加强技能悬浮窗不应显示加强说明块',
+    );
+    host.querySelector<HTMLButtonElement>('[data-lobby-skill-slot="5"]')?.click();
+    assert(
+      (host.querySelector('.lobbySkillPopover')?.textContent ?? '').includes('无畏冲锋') &&
+        host.querySelector('.lobbySkillPopBoost') === null,
+      '必杀技悬浮窗应显示必杀说明且无加强块',
+    );
+    // 再次点击同一技能图标或关闭按钮可收起悬浮窗
+    host.querySelector<HTMLButtonElement>('[data-lobby-skill-slot="5"]')?.click();
+    assert(host.querySelector('.lobbySkillPopover') === null, '再次点击同一技能图标应收起悬浮窗');
+    host.querySelector<HTMLButtonElement>('[data-lobby-skill-slot="1"]')?.click();
+    host.querySelector<HTMLButtonElement>('.lobbySkillPopClose')?.click();
+    assert(host.querySelector('.lobbySkillPopover') === null, '点击关闭按钮应收起技能悬浮窗');
+
     const centerAvatarSrc = host.querySelector<HTMLImageElement>('.lobbyAvatarOrb.isCenter img')?.src ?? '';
     assert(centerAvatarSrc.includes('heroAvatars/avatar-hook.webp'), '大厅选人轮盘应渲染专属英雄头像');
     const standeeSrc = host.querySelector<HTMLImageElement>('.lobbyStandeeImg')?.src ?? '';
@@ -231,8 +280,10 @@ export function verifyMetaRank(): void {
     lobby.setTab('road');
     assert(host.querySelectorAll('.roadNode').length === 13, '荣耀大道应渲染 13 个里程碑节点');
     assert(host.querySelector('.roadRailBar') !== null, '荣耀大道应包含底部连续鎏金进度轨');
+    assert(!(host.textContent ?? '').includes('科技'), '荣耀大道不应残留“科技”文案');
     lobby.setTab('knights');
-    assert(host.querySelectorAll('.lobbyRosterItem').length === 7, '骑士与科技应展示全部 7 英雄');
+    assert(host.querySelectorAll('.lobbyRosterItem').length === 7, '骑士与训练应展示全部 7 英雄');
+    assert(!(host.textContent ?? '').includes('科技'), '骑士与训练不应残留“科技”文案');
     const rosterImgSrc = host.querySelector<HTMLImageElement>('.armoryAvatarImg')?.src ?? '';
     assert(rosterImgSrc.includes('heroAvatars/avatar-'), '骑士名册应使用专属英雄头像而非技能图标');
     lobby.dispose();
@@ -271,10 +322,12 @@ export function verifyMetaRank(): void {
       store: createTechStore(memoryTechStorage()),
       meta,
     });
+    assert(host.querySelector('.techFab')?.textContent === '训', '顶右局内训练按钮应显示“训”');
     tp.open();
     assert(
-      (host.querySelector('.techBalance')?.textContent ?? '').includes('荣耀杯'),
-      '段位模式科技面板应展示当前段位与荣耀杯',
+      (host.querySelector('.techBalance')?.textContent ?? '').includes('荣耀杯') &&
+        !(host.querySelector('.techPanel')?.textContent ?? '').includes('科技'),
+      '段位模式训练面板应展示当前段位与荣耀杯且无旧“科技”字样',
     );
     tp.close();
   } finally {

@@ -2438,18 +2438,20 @@ canvas {
   filter: saturate(0.72) contrast(0.95);
 }
 
-/* 卷轴下方：英雄专属圆形头像轮盘 + 六角技能科技徽章 */
+/* 卷轴下方：英雄专属圆形头像轮盘 + 五技能六角徽章（点击原位弹出技能与加强说明悬浮窗） */
 .lobbyHeroBar {
+  position: relative;
+  z-index: 12;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 5px;
   width: 100%;
 }
 
 .lobbyTriArrow {
-  width: 24px;
-  height: 28px;
+  width: 22px;
+  height: 26px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -2482,13 +2484,13 @@ canvas {
 .lobbyAvatarCarousel {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 .lobbyAvatarOrb {
   position: relative;
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -2498,14 +2500,14 @@ canvas {
 }
 
 .lobbyAvatarOrb.isEdge {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   opacity: 0.9;
 }
 
 .lobbyAvatarOrb.isCenter {
-  width: 52px;
-  height: 52px;
+  width: 48px;
+  height: 48px;
   z-index: 2;
 }
 
@@ -2571,43 +2573,78 @@ canvas {
 
 .lobbyBarDivider {
   width: 2px;
-  height: 34px;
+  height: 32px;
   background: rgba(242, 224, 184, 0.45);
   box-shadow: 1px 0 0 rgba(20, 12, 5, 0.5);
-  margin: 0 2px;
+  margin: 0 1px;
   flex: none;
 }
 
-/* 六角形技能科技徽章（忠实还原概念设计图） */
+/* 六角形英雄五技能徽章 + 原位羊皮纸悬浮说明窗 */
+.lobbyHexWrap {
+  --hex-step: 37px;
+  --hex-half: 17px;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
 .lobbyHexRow {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 3px;
 }
 
 .lobbyHexBadge {
   position: relative;
-  width: 38px;
-  height: 42px;
-  padding: 3px;
+  width: 34px;
+  height: 38px;
+  padding: 2.5px;
   border: 0;
-  background: linear-gradient(180deg, #F5CA4E 0%, #B87B14 100%);
-  clip-path: polygon(50% 0%, 96% 24%, 96% 76%, 50% 100%, 4% 76%, 4% 24%);
+  background: transparent;
   cursor: pointer;
   flex: none;
-  filter: drop-shadow(0 2px 4px rgba(14, 18, 6, 0.6));
+  filter: drop-shadow(0 2px 4px rgba(14, 18, 6, 0.62));
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.lobbyHexBadge::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #E8C15A 0%, #9E6814 100%);
+  clip-path: polygon(50% 0%, 96% 24%, 96% 76%, 50% 100%, 4% 76%, 4% 24%);
+}
+
+.lobbyHexBadge.isUlt::before {
+  background: linear-gradient(180deg, #FFE684 0%, #DF8618 55%, #A63E12 100%);
 }
 
 .lobbyHexBadge.isLit {
-  background: linear-gradient(180deg, #FFF19A 0%, #E7A41E 100%);
-  filter: drop-shadow(0 0 6px rgba(255, 214, 78, 0.72));
+  filter: drop-shadow(0 0 6px rgba(255, 214, 78, 0.78));
 }
 
-.lobbyHexBadge.isLocked {
-  background: linear-gradient(180deg, #A99572 0%, #6E5B3E 100%);
+.lobbyHexBadge.isLit::before {
+  background: linear-gradient(180deg, #FFF3A1 0%, #E7A41E 100%);
+}
+
+.lobbyHexBadge:hover {
+  transform: translateY(-1.5px);
+}
+
+.lobbyHexBadge.isActive {
+  transform: translateY(-3px) scale(1.06);
+  filter: drop-shadow(0 0 9px rgba(255, 232, 120, 0.96));
+  z-index: 3;
+}
+
+.lobbyHexBadge.isActive::before {
+  background: linear-gradient(180deg, #FFF9C4 0%, #F5B82E 100%);
 }
 
 .lobbyHexInner {
+  position: relative;
+  z-index: 1;
   display: block;
   width: 100%;
   height: 100%;
@@ -2623,17 +2660,199 @@ canvas {
   display: block;
 }
 
-.lobbyHexBadge.isLocked:not(.isClaimable) .lobbyHexImg {
-  filter: saturate(0.55) brightness(0.78);
+.lobbyHexBoostStar {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  z-index: 2;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid #24150B;
+  background: linear-gradient(180deg, #FFF099 0%, #E6A117 100%);
+  color: #2A1606;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 11px;
+  text-align: center;
+  box-sizing: border-box;
+  pointer-events: none;
 }
 
-.lobbyHexLock {
+/* 匹配出战页：点击技能图标弹出的羊皮纸技能说明悬浮窗 */
+.lobbySkillPopover {
   position: absolute;
-  left: 50%;
-  bottom: 0;
-  transform: translateX(-50%);
-  display: inline-flex;
-  z-index: 2;
+  right: 0;
+  bottom: calc(100% + 12px);
+  width: min(332px, 78vw);
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 2.5px solid #24150B;
+  background: linear-gradient(180deg, #FBF2DC 0%, #EAD5AA 100%);
+  color: #2B1A0D;
+  box-shadow:
+    inset 0 2px 0 #FFFDF4,
+    inset 0 0 0 2px rgba(176, 134, 76, 0.3),
+    0 12px 24px rgba(10, 14, 5, 0.64);
+  box-sizing: border-box;
+  z-index: 40;
+  text-align: left;
+}
+
+.lobbySkillPopover::before {
+  content: '';
+  position: absolute;
+  bottom: -8px;
+  right: calc(var(--pop-arrow-index, 0) * var(--hex-step, 37px) + var(--hex-half, 17px) - 7px);
+  width: 12px;
+  height: 12px;
+  background: #EAD5AA;
+  border-right: 2.5px solid #24150B;
+  border-bottom: 2.5px solid #24150B;
+  transform: rotate(45deg);
+}
+
+.lobbySkillPopHead {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.lobbySkillPopIconFrame {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  border: 2px solid #24150B;
+  overflow: hidden;
+  flex: none;
+  background: #3B2314;
+  box-shadow: 0 2px 5px rgba(18, 12, 5, 0.35);
+}
+
+.lobbySkillPopover[data-enhanced="1"] .lobbySkillPopIconFrame {
+  box-shadow:
+    0 0 0 2px #F2B938,
+    0 2px 6px rgba(18, 12, 5, 0.4);
+}
+
+.lobbySkillPopIcon {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.lobbySkillPopTitleCol {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lobbySkillPopNameRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.lobbySkillPopName {
+  font-size: 15px;
+  font-weight: 900;
+  color: #26160A;
+  line-height: 1.15;
+}
+
+.lobbySkillPopSlotTag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(112, 74, 34, 0.48);
+  background: rgba(139, 90, 43, 0.14);
+  color: #563718;
+  font-size: 10.5px;
+  font-weight: 900;
+  line-height: 1.3;
+}
+
+.lobbySkillPopover[data-skill-slot="5"] .lobbySkillPopSlotTag {
+  border-color: #9C4114;
+  background: linear-gradient(180deg, #FFE48A 0%, #E79B22 100%);
+  color: #2B1506;
+}
+
+.lobbySkillPopMetaTag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(44, 28, 14, 0.1);
+  color: #634629;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.lobbySkillPopBoostChip {
+  align-self: flex-start;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid #B5790E;
+  background: linear-gradient(180deg, #FFF1A4 0%, #F0B934 100%);
+  color: #3A2005;
+  font-size: 10.5px;
+  font-weight: 900;
+  line-height: 1.3;
+}
+
+.lobbySkillPopClose {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid #6E4B26;
+  background: rgba(139, 90, 43, 0.14);
+  color: #3D2510;
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  flex: none;
+}
+
+.lobbySkillPopClose:hover {
+  background: rgba(139, 90, 43, 0.28);
+}
+
+.lobbySkillPopDesc {
+  margin: 7px 0 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.44;
+  color: #3A2412;
+}
+
+.lobbySkillPopBoost {
+  margin-top: 8px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1.5px solid #C48816;
+  background: linear-gradient(180deg, rgba(255, 238, 168, 0.78) 0%, rgba(243, 203, 98, 0.5) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 252, 232, 0.85);
+}
+
+.lobbySkillPopBoostTitle {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #784504;
+  line-height: 1.25;
+}
+
+.lobbySkillPopBoostText {
+  margin: 3px 0 0;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.42;
+  color: #382006;
 }
 
 /* ========== 右列：垂挂纹章战旗 + 草地玩法胶囊 + 橡木镶金【开始匹配】 ========== */
@@ -3875,6 +4094,38 @@ canvas {
   .lobbyAvatarOrb.isCenter {
     width: 60px;
     height: 60px;
+  }
+
+  .lobbyHexWrap {
+    --hex-step: 44px;
+    --hex-half: 20px;
+  }
+
+  .lobbyHexRow {
+    gap: 4px;
+  }
+
+  .lobbyHexBadge {
+    width: 40px;
+    height: 44px;
+    padding: 3px;
+  }
+
+  .lobbySkillPopover {
+    width: 368px;
+    padding: 12px 14px;
+  }
+
+  .lobbySkillPopName {
+    font-size: 16px;
+  }
+
+  .lobbySkillPopDesc {
+    font-size: 13px;
+  }
+
+  .lobbySkillPopBoostText {
+    font-size: 12.5px;
   }
 
   .lobbyOakBoard {

@@ -497,7 +497,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     },
     toggleTech(techId) {
       if (!HOOK_TECH_IDS.includes(techId)) {
-        return { ok: false, message: '未知科技' };
+        return { ok: false, message: '未知训练' };
       }
       if (!isTechUnlocked(techId)) {
         const m = milestoneForTech(techId);
@@ -512,7 +512,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         disabledTechs: nextDisabled,
       });
       return ok
-        ? { ok: true, message: disabled ? '已启用科技强化' : '已暂停该科技强化' }
+        ? { ok: true, message: disabled ? '已启用训练强化' : '已暂停该训练强化' }
         : { ok: false, message: statusMessage || '保存失败' };
     },
     combatTechSnapshot,
@@ -699,7 +699,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         equippedTitle: '传奇王座',
       });
       return ok
-        ? { ok: true, message: `已满段位（${maxCups} 荣耀杯，全英雄与科技已解锁）` }
+        ? { ok: true, message: `已满段位（${maxCups} 荣耀杯，全英雄与训练已解锁）` }
         : { ok: false, message: statusMessage || '保存失败' };
     },
     resetToNewSave() {

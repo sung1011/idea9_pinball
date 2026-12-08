@@ -160,7 +160,7 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     hero: 'hook',
     techId: 'hookPull',
     title: '远距钩矛',
-    subtitle: '钩刺一技科技强化',
+    subtitle: '钩刺一技训练强化',
     arenaIndex: 0,
   },
   {
@@ -179,7 +179,7 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     hero: 'hook',
     techId: 'hookStab',
     title: '连刺流血',
-    subtitle: '钩刺二技科技强化',
+    subtitle: '钩刺二技训练强化',
     arenaIndex: 1,
     arenaBanner: '橡木校场',
   },
@@ -199,7 +199,7 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     hero: 'hook',
     techId: 'hookShove',
     title: '盾冲护盾',
-    subtitle: '钩刺三技科技强化',
+    subtitle: '钩刺三技训练强化',
     arenaIndex: 1,
   },
   {
@@ -219,7 +219,7 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     hero: 'hook',
     techId: 'hookBrake',
     title: '蓄势携友',
-    subtitle: '钩刺四技科技强化',
+    subtitle: '钩刺四技训练强化',
     arenaIndex: 2,
   },
   {
@@ -490,7 +490,7 @@ export function describeMilestone(m: TrophyMilestone): string {
     return `解锁英雄「${heroZh(m.hero)}」`;
   }
   if (m.kind === 'tech') {
-    return `解锁科技「${m.title}」`;
+    return `解锁训练「${m.title}」`;
   }
   return `获得称号「${m.knightTitle ?? m.title}」`;
 }

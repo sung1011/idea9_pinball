@@ -267,7 +267,7 @@ export function verifyGm(): void {
 
   settings.close();
   tech.open();
-  assert((host.querySelector('.techBalance')?.textContent ?? '') === '科技点 302', 'GM：科技页应读到刷新后的余额');
+  assert((host.querySelector('.techBalance')?.textContent ?? '') === '训练点 302', 'GM：训练页应读到刷新后的余额');
   tech.close();
 
   const persisted = createTechStore(memoryTechStorage({ [TECH_SAVE_KEY]: JSON.stringify(uiStore.getState()) }));

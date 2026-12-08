@@ -258,14 +258,14 @@ export function createResultPanel(
       return;
     }
     if (snap.practice || tech?.practice) {
-      techLine.textContent = '练习不发科技点';
+      techLine.textContent = '练习不发训练点';
       return;
     }
     if (tech?.note) {
       const amount = tech.amount ?? 0;
       const balance = tech.balance;
       if (tech.granted && amount > 0 && balance != null) {
-        techLine.textContent = `科技点 +${amount} · 余额 ${balance}`;
+        techLine.textContent = `训练点 +${amount} · 余额 ${balance}`;
         return;
       }
       techLine.textContent = tech.note;

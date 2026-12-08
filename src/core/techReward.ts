@@ -27,7 +27,7 @@ export type MatchRewardPlan = {
 /** 沿现有结算胜负/平，不另造玩家排名。本地只有红1 领奖。 */
 export function planMatchTechReward(input: MatchRewardInput): MatchRewardPlan {
   if (input.practice) {
-    return { amount: 0, label: '', skip: true, reason: '练习不发科技点' };
+    return { amount: 0, label: '', skip: true, reason: '练习不发训练点' };
   }
   const team: TeamId = input.playerTeam ?? 'red';
   if (isEightKill(input.mode)) {

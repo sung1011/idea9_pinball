@@ -106,7 +106,7 @@ const MAX_POINTS = 1_000_000_000;
 export const TECH_START_POINTS = 100;
 /** GM 页每次实际点击入账量；按钮与漂字文案同步。 */
 export const GM_TECH_POINT_GRANT = 100;
-export const GM_TECH_GRANT_COPY = `科技点 +${GM_TECH_POINT_GRANT}`;
+export const GM_TECH_GRANT_COPY = `训练点 +${GM_TECH_POINT_GRANT}`;
 
 export function emptyTechSave(): TechSaveState {
   return {
@@ -247,7 +247,7 @@ function readRaw(storage: TechStorage, key: string): { ok: true; raw: string | n
   try {
     return { ok: true, raw: storage.getItem(key) };
   } catch {
-    return { ok: false, error: '科技存档无法读取，已保护原始记录。本次先按新档处理，不覆盖。' };
+    return { ok: false, error: '训练存档无法读取，已保护原始记录。本次先按新档处理，不覆盖。' };
   }
 }
 
@@ -294,7 +294,7 @@ export function createTechStore(storage: TechStorage = browserTechStorage(), key
       const parsed = parseTechSave(JSON.parse(raw) as unknown);
       if (!parsed) {
         writable = false;
-        message = '科技存档损坏，已保护原始记录。本次先按新档处理，不覆盖。';
+        message = '训练存档损坏，已保护原始记录。本次先按新档处理，不覆盖。';
         state = emptyTechSave();
         return;
       }
@@ -303,7 +303,7 @@ export function createTechStore(storage: TechStorage = browserTechStorage(), key
       state = parsed;
     } catch {
       writable = false;
-      message = '科技存档损坏，已保护原始记录。本次先按新档处理，不覆盖。';
+      message = '训练存档损坏，已保护原始记录。本次先按新档处理，不覆盖。';
       state = emptyTechSave();
     }
   };
@@ -411,7 +411,7 @@ export function createTechStore(storage: TechStorage = browserTechStorage(), key
       }
       const def = HOOK_TECH_DEFS.find((item) => item.id === id);
       if (!def) {
-        return fail('invalid', '非法科技');
+        return fail('invalid', '非法训练');
       }
       if (state.points < def.cost) {
         return fail('poor', `资源不足，需要 ${def.cost} 点`);
@@ -443,7 +443,7 @@ export function createTechStore(storage: TechStorage = browserTechStorage(), key
           amount: 0,
           balance: state.points,
           label: plan.label,
-          note: '本场已结算过科技点',
+          note: '本场已结算过训练点',
           duplicate: true,
         };
       }

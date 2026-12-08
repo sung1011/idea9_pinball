@@ -240,7 +240,7 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
       actions.onOpenHelp?.();
     });
     body.appendChild(helpBtn);
-    const techBtn = el('button', 'settingsWide', '科技');
+    const techBtn = el('button', 'settingsWide', '训练');
     techBtn.type = 'button';
     techBtn.addEventListener('click', (ev) => {
       ev.preventDefault();
@@ -252,7 +252,7 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
     addHint(body, '点地 / 鼠标只纠偏方向，不加油门。瞄准中触屏点空白即瞄向并释放，滑动只改朝向。右键 / Esc 取消瞄准。');
     addHint(
       body,
-      '本机固定 2v2。常规页「玩法」可切八杀 / 占点 / 皇家马球；英雄与技能科技通过排位荣耀杯段位解锁。进度保存在本机，设置 GM 页可调段位与初始化。',
+      '本机固定 2v2。常规页「玩法」可切八杀 / 占点 / 皇家马球；英雄与技能训练通过排位荣耀杯段位解锁。进度保存在本机，设置 GM 页可调段位与初始化。',
     );
   };
 
@@ -413,7 +413,7 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
       return;
     }
 
-    addHint(body, '将清空本机进度（段位、荣耀大道与科技点），恢复见习草场新档（仅钩刺解锁）。确定？取消不改任何存档。');
+    addHint(body, '将清空本机进度（段位、荣耀大道与训练点），恢复见习草场新档（仅钩刺解锁）。确定？取消不改任何存档。');
     const confirm = el('button', 'settingsWide', '确认初始化');
     confirm.type = 'button';
     confirm.setAttribute('data-touch-control', '');
