@@ -1,4 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
+import type { BallBody } from '../core/ballBody';
 import {
   ARENA_CORNER_RADIUS,
   BLUE_SPAWNS,
@@ -10,14 +11,22 @@ import {
   MAP_WIDTH,
   PILLAR_HEIGHT,
   PILLAR_WIDTH,
+  POLO_GOAL_Y_MAX,
+  POLO_GOAL_Y_MIN,
   RED_SPAWNS,
   RIGHT_JOUST_POST,
   RIGHT_PILLAR,
 } from '../core/constants';
-import { isControlPointMode, isEightKill, type MatchModeId } from '../core/matchMode';
+import { isControlPointMode, isEightKill, isRoyalPoloMode, type MatchModeId } from '../core/matchMode';
 import type { MidpointHold } from '../core/matchSession';
+import type { PoloBallSnapshot } from '../core/poloBall';
 import { potionFocalSpots } from '../core/potionField';
 import type { StallFence } from '../core/stallFences';
+import {
+  createGroundInteractView,
+  surfaceKindAt,
+  type GroundInteractStats,
+} from './groundInteract';
 
 const WOOD = 0xc4a574;
 const WOOD_MID = 0x8b5a2b;
@@ -25,12 +34,31 @@ const WOOD_DARK = 0x5c3a1a;
 const WOOD_DEEP = 0x2e1b0d;
 const WOOD_WASH = 0xd8c08a;
 const CREST = 0xf4f0e4;
-const TURF_A = 0x486c37;
-const TURF_B = 0x416331;
-const SAND_TRACK = 0xb89b66;
+
+// 八杀：红砂骑士比武场色板
+const SAND_BASE = 0xb5915b;
+const SAND_LIGHT = 0xc4a16a;
+const SAND_DARK = 0xa27e49;
+const SAND_RUT = 0x8d6938;
+
+// 占点：古堡石庭与苔草翼色板
+const MOSS_TURF_A = 0x3f692d;
+const MOSS_TURF_B = 0x355c25;
 const STONE_BASE = 0xcfc3ab;
 const STONE_LIGHT = 0xe9dfc9;
 const STONE_SHADOW = 0x7c725f;
+const FLAGSTONE_PALETTE = [0x989281, 0x8c8676, 0xa29c8b, 0x827d6e] as const;
+
+// 皇家马球：皇家翡翠鲜草球场色板
+const POLO_TURF_A = 0x4a7e31;
+const POLO_TURF_B = 0x3f7029;
+const ROYAL_RAIL = 0xe2dac6;
+const ROYAL_GOLD = 0xd4a63a;
+
+function hash01(seed: number): number {
+  const s = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+  return s - Math.floor(s);
+}
 
 /** 俯视立体包铁木桩：严格贴合 2×1 物理椭圆，增加斜投影、铁箍底座、木纹端面与中心铁铆钉。 */
 function drawPillar(cx: number, cy: number): Graphics {
@@ -38,31 +66,25 @@ function drawPillar(cx: number, cy: number): Graphics {
   const rx = PILLAR_WIDTH / 2;
   const ry = PILLAR_HEIGHT / 2;
 
-  // 斜向贴地软投影
   pillar.ellipse(cx + 0.12, cy + 0.13, rx * 1.05, ry * 1.12);
-  pillar.fill({ color: 0x182610, alpha: 0.44 });
+  pillar.fill({ color: 0x26241d, alpha: 0.42 });
 
-  // 底部包铁外箍
   pillar.ellipse(cx, cy, rx, ry);
   pillar.fill({ color: 0x4e4842 });
   pillar.stroke({ color: 0x26201a, width: 0.055 });
 
-  // 铁箍受光内圈
   pillar.ellipse(cx - 0.02, cy - 0.02, rx * 0.92, ry * 0.9);
   pillar.stroke({ color: 0x8a837a, width: 0.03, alpha: 0.65 });
 
-  // 橡木桩主体
   pillar.ellipse(cx, cy - 0.03, rx * 0.84, ry * 0.82);
   pillar.fill({ color: WOOD_MID });
   pillar.stroke({ color: WOOD_DARK, width: 0.045 });
 
-  // 顶部受光浅木端面与年轮圈
   pillar.ellipse(cx - 0.03, cy - 0.05, rx * 0.66, ry * 0.64);
   pillar.fill({ color: 0xb27e49 });
   pillar.ellipse(cx - 0.03, cy - 0.05, rx * 0.46, ry * 0.44);
   pillar.stroke({ color: 0x8d5d2e, width: 0.028, alpha: 0.55 });
 
-  // 顶部中央铸铁帽钉与高光点
   pillar.ellipse(cx - 0.03, cy - 0.05, rx * 0.21, ry * 0.24);
   pillar.fill({ color: 0x75706a });
   pillar.stroke({ color: 0x302b26, width: 0.035 });
@@ -72,20 +94,20 @@ function drawPillar(cx: number, cy: number): Graphics {
   return pillar;
 }
 
-/** 八杀马术折返包铁圆桩：严格贴合 0.75 格圆形碰撞半径，锻铁防撞护圈 + 6 枚铁铆钉 + 橡木年轮与鎏金中栓。 */
+/** 八杀马术折返包铁圆桩：严格贴合 0.75 格圆形碰撞半径，暖褐沙影 + 锻铁防撞护圈 + 橡木年轮与鎏金中栓。 */
 function drawRoundJoustPost(cx: number, cy: number, r = EIGHT_KILL_POST_RADIUS): Graphics {
   const post = new Graphics();
 
-  // 斜向贴地软投影
+  // 暖褐沙地软投影 + 绕桩踏深沙圈
+  post.circle(cx, cy, r * 1.48);
+  post.fill({ color: SAND_RUT, alpha: 0.26 });
   post.ellipse(cx + 0.11, cy + 0.13, r * 1.08, r * 1.05);
-  post.fill({ color: 0x182610, alpha: 0.46 });
+  post.fill({ color: 0x4a3418, alpha: 0.42 });
 
-  // 外层锻铁高弹防撞箍
   post.circle(cx, cy, r);
   post.fill({ color: 0x4b4640 });
   post.stroke({ color: 0x221c17, width: 0.06 });
 
-  // 6 枚外缘锻铁铆钉
   for (let i = 0; i < 6; i += 1) {
     const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
     post.circle(cx + Math.cos(a) * (r * 0.89), cy + Math.sin(a) * (r * 0.89), 0.048);
@@ -93,7 +115,6 @@ function drawRoundJoustPost(cx: number, cy: number, r = EIGHT_KILL_POST_RADIUS):
     post.stroke({ color: 0x241e18, width: 0.02 });
   }
 
-  // 厚橡木圆桩端面
   post.circle(cx - 0.015, cy - 0.02, r * 0.78);
   post.fill({ color: WOOD_MID });
   post.stroke({ color: WOOD_DARK, width: 0.048 });
@@ -103,7 +124,6 @@ function drawRoundJoustPost(cx: number, cy: number, r = EIGHT_KILL_POST_RADIUS):
   post.circle(cx - 0.025, cy - 0.03, r * 0.4);
   post.stroke({ color: 0x8b5a2b, width: 0.028, alpha: 0.6 });
 
-  // 鎏金黄铜中心轴帽（提示马术折返支点）
   post.circle(cx - 0.025, cy - 0.03, r * 0.22);
   post.fill({ color: 0xd4a017 });
   post.stroke({ color: 0x3a2410, width: 0.036 });
@@ -113,26 +133,26 @@ function drawRoundJoustPost(cx: number, cy: number, r = EIGHT_KILL_POST_RADIUS):
   return post;
 }
 
-/** 八杀四处中轴/两翼圣杯神符地面石刻底座（低调嵌草，标识刷符争夺点位）。 */
+/** 八杀四处中轴/两翼圣杯神符地面砂岩刻座（自然嵌入比武黄沙）。 */
 function drawFocalRunePads(): Graphics {
   const g = new Graphics();
   const padR = 0.72;
   for (const spot of potionFocalSpots()) {
-    g.circle(spot.x, spot.y + 0.03, padR + 0.05);
-    g.fill({ color: 0x233819, alpha: 0.28 });
+    g.circle(spot.x, spot.y + 0.04, padR + 0.06);
+    g.fill({ color: 0x5c411e, alpha: 0.3 });
 
     g.circle(spot.x, spot.y, padR);
-    g.fill({ color: STONE_BASE, alpha: 0.44 });
-    g.stroke({ color: STONE_SHADOW, width: 0.045, alpha: 0.56 });
+    g.fill({ color: 0xd7c8ab, alpha: 0.54 });
+    g.stroke({ color: 0x7a6549, width: 0.048, alpha: 0.62 });
 
     g.circle(spot.x, spot.y, padR * 0.64);
-    g.stroke({ color: STONE_LIGHT, width: 0.03, alpha: 0.5 });
+    g.stroke({ color: 0xf0e4c8, width: 0.032, alpha: 0.58 });
 
     for (let i = 0; i < 4; i += 1) {
       const a = (i * Math.PI) / 2;
       g.moveTo(spot.x + Math.cos(a) * (padR * 0.68), spot.y + Math.sin(a) * (padR * 0.68));
       g.lineTo(spot.x + Math.cos(a) * (padR * 0.95), spot.y + Math.sin(a) * (padR * 0.95));
-      g.stroke({ color: 0xd4a017, width: 0.034, alpha: 0.48 });
+      g.stroke({ color: 0xb98216, width: 0.038, alpha: 0.64 });
     }
   }
   return g;
@@ -150,7 +170,6 @@ function holdColor(hold: MidpointHold): number {
 
 function drawHelmetCrest(g: Graphics, cx: number, cy: number, accent: number, held: boolean): void {
   const s = 1.48;
-  // 浮雕底层暗影偏置
   const offY = 0.05;
   g.moveTo(cx, cy - 0.72 * s + offY);
   g.quadraticCurveTo(cx + 0.54 * s, cy - 0.4 * s + offY, cx + 0.44 * s, cy + 0.16 * s + offY);
@@ -160,7 +179,6 @@ function drawHelmetCrest(g: Graphics, cx: number, cy: number, accent: number, he
   g.closePath();
   g.fill({ color: STONE_SHADOW, alpha: 0.42 });
 
-  // 纹章外盾框
   g.moveTo(cx, cy - 0.72 * s);
   g.quadraticCurveTo(cx + 0.54 * s, cy - 0.4 * s, cx + 0.44 * s, cy + 0.16 * s);
   g.lineTo(cx, cy + 0.66 * s);
@@ -170,12 +188,10 @@ function drawHelmetCrest(g: Graphics, cx: number, cy: number, accent: number, he
   g.fill({ color: held ? accent : STONE_LIGHT, alpha: held ? 0.28 : 0.72 });
   g.stroke({ color: held ? accent : STONE_SHADOW, width: 0.065, alpha: 0.9 });
 
-  // 骑士桶盔主体浮雕
   g.ellipse(cx, cy - 0.12 * s, 0.28 * s, 0.32 * s);
   g.fill({ color: STONE_LIGHT, alpha: 0.95 });
   g.stroke({ color: STONE_SHADOW, width: 0.04, alpha: 0.75 });
 
-  // 护颊板
   g.moveTo(cx - 0.28 * s, cy - 0.04 * s);
   g.lineTo(cx - 0.22 * s, cy + 0.32 * s);
   g.lineTo(cx - 0.05 * s, cy + 0.42 * s);
@@ -190,7 +206,6 @@ function drawHelmetCrest(g: Graphics, cx: number, cy: number, accent: number, he
   g.closePath();
   g.fill({ color: STONE_LIGHT, alpha: 0.95 });
 
-  // 十字观察缝
   g.rect(cx - 0.04 * s, cy - 0.2 * s, 0.08 * s, 0.54 * s);
   g.fill({ color: 0x3b352c, alpha: 0.78 });
   g.rect(cx - 0.2 * s, cy - 0.06 * s, 0.4 * s, 0.07 * s);
@@ -206,11 +221,9 @@ function paintControl(g: Graphics, hold: MidpointHold, afterglow = false): void 
   const r = CONTROL_POINT.radius;
   g.clear();
 
-  // 坛底草坪压暗圈
-  g.circle(cx, cy + 0.06, r + 0.12);
-  g.fill({ color: 0x223618, alpha: 0.34 });
+  g.circle(cx, cy + 0.06, r + 0.14);
+  g.fill({ color: 0x333029, alpha: 0.36 });
 
-  // 掠阵余温激活态：坛外 12 段鎏金+队色余温环，清晰区分「人在圈内」与「穿掠余温控坛」
   if (held && afterglow) {
     g.circle(cx, cy, r + 0.18);
     g.stroke({ color, width: 0.11, alpha: 0.38 });
@@ -224,118 +237,430 @@ function paintControl(g: Graphics, hold: MidpointHold, afterglow = false): void 
     }
   }
 
-  // 石砌外环底盘
   g.circle(cx, cy, r);
-  g.fill({ color: STONE_BASE, alpha: 0.82 });
-  g.stroke({ color: STONE_SHADOW, width: 0.075, alpha: 0.85 });
+  g.fill({ color: STONE_BASE, alpha: 0.88 });
+  g.stroke({ color: STONE_SHADOW, width: 0.075, alpha: 0.88 });
 
-  // 石砖接缝刻线（12 等分，适配 3.6 格大圆周）
   for (let i = 0; i < 12; i += 1) {
     const ang = (i * Math.PI) / 6 + Math.PI / 12;
     const c = Math.cos(ang);
     const s = Math.sin(ang);
     g.moveTo(cx + c * (r * 0.78), cy + s * (r * 0.78));
     g.lineTo(cx + c * (r - 0.04), cy + s * (r - 0.04));
-    g.stroke({ color: STONE_SHADOW, width: 0.04, alpha: 0.52 });
+    g.stroke({ color: STONE_SHADOW, width: 0.04, alpha: 0.54 });
   }
 
-  // 外环高光内缘
   g.circle(cx, cy, r - 0.08);
-  g.stroke({ color: STONE_LIGHT, width: 0.045, alpha: 0.7 });
+  g.stroke({ color: STONE_LIGHT, width: 0.045, alpha: 0.74 });
 
-  // 内层凹陷巡航石盘 + 阵营归属染色
   g.circle(cx, cy, r * 0.78);
-  g.fill({ color: held ? color : 0xbdb097, alpha: held ? (afterglow ? 0.22 : 0.32) : 0.88 });
+  g.fill({ color: held ? color : 0xbdb097, alpha: held ? (afterglow ? 0.24 : 0.34) : 0.9 });
   g.stroke({ color: STONE_SHADOW, width: 0.055, alpha: 0.72 });
 
-  // 判定外圈归属高亮环（与红/蓝/中立状态实时同步）
   g.circle(cx, cy, r);
-  g.stroke({ color, width: held ? 0.13 : 0.08, alpha: held ? 0.96 : 0.75 });
+  g.stroke({ color, width: held ? 0.13 : 0.08, alpha: held ? 0.96 : 0.78 });
 
   drawHelmetCrest(g, cx, cy, color, held);
 }
 
-/** 修剪草坪条纹 + 出生道柔和草皮磨损带 + 中场白垩分界线 + 内侧立面木石围栏与投影 */
-function drawTurfDetails(): Graphics {
-  const turf = new Graphics();
-  const stripes = 16;
-  const stripeW = MAP_WIDTH / stripes;
-  for (let i = 0; i < stripes; i += 1) {
+/** 在指定草地区域铺设细腻静态草纹底层（短草绒与受光草尖），衬托上层动态互动草簇。 */
+function paintStaticGrassGrain(
+  g: Graphics,
+  mode: MatchModeId,
+  darkCol: number,
+  lightCol: number,
+  step = 1.25,
+): void {
+  const salt = mode === 'royalPolo' ? 101 : mode === 'controlPoint' ? 211 : 307;
+  let n = 0;
+  // 先画一批深绿草根绒，再画一批浅绿受光草尖（仅 2 次 stroke）
+  const darkPts: { x: number; y: number; h: number; lean: number }[] = [];
+  const lightPts: { x: number; y: number; h: number; lean: number }[] = [];
+  for (let gx = 0.55; gx < MAP_WIDTH - 0.45; gx += step) {
+    for (let gy = 0.55; gy < MAP_HEIGHT - 0.45; gy += step * 0.92) {
+      n += 1;
+      const seed = n * 29 + salt * 73;
+      const x = gx + (hash01(seed + 1) - 0.5) * step * 0.85;
+      const y = gy + (hash01(seed + 2) - 0.5) * step * 0.85;
+      if (surfaceKindAt(mode, x, y) !== 'grass') {
+        continue;
+      }
+      const h = 0.12 + hash01(seed + 3) * 0.09;
+      const lean = (hash01(seed + 4) - 0.5) * 0.09;
+      if (hash01(seed + 5) > 0.48) {
+        darkPts.push({ x, y, h, lean });
+      } else {
+        lightPts.push({ x, y, h, lean });
+      }
+    }
+  }
+  for (const p of darkPts) {
+    g.moveTo(p.x - 0.04, p.y);
+    g.lineTo(p.x - 0.05 + p.lean, p.y - p.h);
+    g.moveTo(p.x + 0.03, p.y + 0.01);
+    g.lineTo(p.x + 0.06 + p.lean, p.y - p.h * 0.86);
+  }
+  if (darkPts.length > 0) {
+    g.stroke({ color: darkCol, width: 0.042, cap: 'round', alpha: 0.34 });
+  }
+  for (const p of lightPts) {
+    g.moveTo(p.x, p.y);
+    g.lineTo(p.x + p.lean + 0.02, p.y - p.h * 1.05);
+  }
+  if (lightPts.length > 0) {
+    g.stroke({ color: lightCol, width: 0.036, cap: 'round', alpha: 0.3 });
+  }
+}
+
+/** 1) 八杀场地：红砂骑士比武场（暖金比武沙地 + 耙纹赛道 + 中心交枪纹章 + 四角野草丛 + 橡木铁箍彩旗栏）。 */
+function drawEightKillTerrain(): Graphics {
+  const g = new Graphics();
+  const cx = MAP_WIDTH / 2;
+  const cy = MAP_HEIGHT / 2;
+
+  // 暖黄比武细沙底色
+  g.rect(0, 0, MAP_WIDTH, MAP_HEIGHT);
+  g.fill({ color: SAND_BASE });
+
+  // 横向耙平沙带（柔和明暗交替）
+  const bands = 10;
+  const bandH = MAP_HEIGHT / bands;
+  for (let i = 0; i < bands; i += 1) {
     if (i % 2 === 1) {
-      turf.rect(i * stripeW, 0, stripeW, MAP_HEIGHT);
-      turf.fill({ color: TURF_B, alpha: 0.55 });
+      g.rect(0, i * bandH, MAP_WIDTH, bandH);
+      g.fill({ color: SAND_DARK, alpha: 0.34 });
     }
   }
 
-  // 四条出生冲锋道连续柔和浅沙磨损弧带（替代离散圆点）
-  const paintTrack = (sx: number, sy: number, dirX: 1 | -1, curveY: number): void => {
-    const x0 = sx + dirX * 0.6;
-    const y0 = sy;
-    const cx = sx + dirX * 3.8;
-    const cy = sy + curveY * 0.35;
-    const x1 = sx + dirX * 6.8;
-    const y1 = sy + curveY * 1.25;
-    turf.moveTo(x0, y0);
-    turf.quadraticCurveTo(cx, cy, x1, y1);
-    turf.stroke({ color: SAND_TRACK, width: 1.15, cap: 'round', alpha: 0.11 });
-    turf.moveTo(x0, y0);
-    turf.quadraticCurveTo(cx, cy, sx + dirX * 5.2, sy + curveY * 0.85);
-    turf.stroke({ color: 0xd4bc88, width: 0.52, cap: 'round', alpha: 0.09 });
+  // 环绕场地与双圆桩的踏实跑马椭圆环道
+  g.ellipse(cx, cy, MAP_WIDTH * 0.37, MAP_HEIGHT * 0.34);
+  g.stroke({ color: SAND_RUT, width: 1.85, alpha: 0.2 });
+  g.ellipse(cx, cy, MAP_WIDTH * 0.37, MAP_HEIGHT * 0.34);
+  g.stroke({ color: SAND_LIGHT, width: 0.45, alpha: 0.25 });
+
+  // 四条出生冲锋沙道压痕
+  const paintSandLane = (sx: number, sy: number, dirX: 1 | -1, curveY: number): void => {
+    g.moveTo(sx + dirX * 0.5, sy);
+    g.quadraticCurveTo(sx + dirX * 3.8, sy + curveY * 0.35, sx + dirX * 6.8, sy + curveY * 1.25);
+    g.stroke({ color: SAND_RUT, width: 1.1, cap: 'round', alpha: 0.16 });
   };
-  paintTrack(RED_SPAWNS[0].x, RED_SPAWNS[0].y, 1, 1);
-  paintTrack(RED_SPAWNS[1].x, RED_SPAWNS[1].y, 1, -1);
-  paintTrack(BLUE_SPAWNS[0].x, BLUE_SPAWNS[0].y, -1, 1);
-  paintTrack(BLUE_SPAWNS[1].x, BLUE_SPAWNS[1].y, -1, -1);
+  paintSandLane(RED_SPAWNS[0].x, RED_SPAWNS[0].y, 1, 1);
+  paintSandLane(RED_SPAWNS[1].x, RED_SPAWNS[1].y, 1, -1);
+  paintSandLane(BLUE_SPAWNS[0].x, BLUE_SPAWNS[0].y, -1, 1);
+  paintSandLane(BLUE_SPAWNS[1].x, BLUE_SPAWNS[1].y, -1, -1);
 
-  // 比武场中线（白垩草皮线 + 上下端小菱标）
-  turf.moveTo(MAP_WIDTH / 2, 0.38);
-  turf.lineTo(MAP_WIDTH / 2, MAP_HEIGHT - 0.38);
-  turf.stroke({ color: 0xeaf2dc, width: 0.06, alpha: 0.34 });
-
-  // 四周木石围栏投在草地边缘的内阴影圈 + 可见内缘橡木护栏（保证 956×440 满铺屏也能看见立体木框）
-  turf.roundRect(0.22, 0.22, MAP_WIDTH - 0.44, MAP_HEIGHT - 0.44, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
-  turf.stroke({ color: 0x1b2b12, width: 0.28, alpha: 0.42 });
-
-  turf.roundRect(0.1, 0.1, MAP_WIDTH - 0.2, MAP_HEIGHT - 0.2, Math.max(0.5, ARENA_CORNER_RADIUS - 0.1));
-  turf.stroke({ color: WOOD_MID, width: 0.22, alpha: 0.96 });
-
-  turf.roundRect(0.18, 0.18, MAP_WIDTH - 0.36, MAP_HEIGHT - 0.36, Math.max(0.45, ARENA_CORNER_RADIUS - 0.16));
-  turf.stroke({ color: 0xb88752, width: 0.045, alpha: 0.82 });
-
-  turf.roundRect(0.22, 0.22, MAP_WIDTH - 0.44, MAP_HEIGHT - 0.44, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
-  turf.stroke({ color: WOOD_DEEP, width: 0.04, alpha: 0.88 });
-
-  // 围栏石质加固铆墩（跨贴在可见边沿上）
-  const drawInwardBracket = (bx: number, by: number, bw: number, bh: number): void => {
-    turf.roundRect(bx - bw / 2, by - bh / 2, bw, bh, 0.06);
-    turf.fill({ color: 0x7d7466 });
-    turf.stroke({ color: 0x362f27, width: 0.035 });
-    turf.roundRect(bx - bw * 0.32, by - bh * 0.32, bw * 0.64, bh * 0.4, 0.03);
-    turf.fill({ color: 0xa89e8e, alpha: 0.65 });
-  };
-  for (const frac of [0.18, 0.36, 0.64, 0.82]) {
-    const x = MAP_WIDTH * frac;
-    drawInwardBracket(x, 0.12, 0.78, 0.28);
-    drawInwardBracket(x, MAP_HEIGHT - 0.12, 0.78, 0.28);
+  // 细碎沙砾与浅砂斑（增加颗粒质感）
+  for (let i = 0; i < 160; i += 1) {
+    const px = 1.2 + hash01(i * 19 + 3) * (MAP_WIDTH - 2.4);
+    const py = 1.2 + hash01(i * 23 + 7) * (MAP_HEIGHT - 2.4);
+    if (surfaceKindAt('eightKill', px, py) !== 'sand') {
+      continue;
+    }
+    const r = 0.05 + hash01(i * 31 + 11) * 0.09;
+    g.circle(px, py, r);
+    g.fill({ color: i % 2 === 0 ? SAND_LIGHT : SAND_RUT, alpha: 0.24 });
   }
 
-  return turf;
+  // 四角与上下护栏边沿自然生出的野草带（对应可踩伏交互野草）
+  const corners = [
+    [0, 0],
+    [MAP_WIDTH, 0],
+    [0, MAP_HEIGHT],
+    [MAP_WIDTH, MAP_HEIGHT],
+  ] as const;
+  for (const [kx, ky] of corners) {
+    g.circle(kx, ky, 4.9);
+    g.fill({ color: 0x3b6124, alpha: 0.55 });
+    g.circle(kx, ky, 4.45);
+    g.fill({ color: 0x4c7830, alpha: 0.85 });
+  }
+  for (const yEdge of [0.45, MAP_HEIGHT - 0.45]) {
+    g.ellipse(MAP_WIDTH * 0.24, yEdge, 6.2, 1.05);
+    g.fill({ color: 0x4c7830, alpha: 0.72 });
+    g.ellipse(MAP_WIDTH * 0.76, yEdge, 6.2, 1.05);
+    g.fill({ color: 0x4c7830, alpha: 0.72 });
+  }
+  paintStaticGrassGrain(g, 'eightKill', 0x2c4b1b, 0x76a244, 1.05);
+
+  // 中央决斗白垩双环与交错骑枪浅徽
+  g.moveTo(cx, 0.45);
+  g.lineTo(cx, MAP_HEIGHT - 0.45);
+  g.stroke({ color: 0xf4ead2, width: 0.06, alpha: 0.32 });
+
+  g.circle(cx, cy, 2.25);
+  g.stroke({ color: 0xf4ead2, width: 0.07, alpha: 0.34 });
+  g.circle(cx, cy, 1.76);
+  g.stroke({ color: 0xd4a017, width: 0.045, alpha: 0.34 });
+
+  for (const sign of [-1, 1] as const) {
+    g.moveTo(cx - 1.08 * sign, cy - 0.76);
+    g.lineTo(cx + 1.08 * sign, cy + 0.76);
+    g.stroke({ color: 0xf4ead2, width: 0.075, cap: 'round', alpha: 0.28 });
+  }
+  g.circle(cx, cy, 0.34);
+  g.fill({ color: 0xd4a017, alpha: 0.24 });
+
+  // 四周厚橡木比武栏内影与木框
+  g.roundRect(0.22, 0.22, MAP_WIDTH - 0.44, MAP_HEIGHT - 0.44, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
+  g.stroke({ color: 0x3b2610, width: 0.28, alpha: 0.38 });
+  g.roundRect(0.1, 0.1, MAP_WIDTH - 0.2, MAP_HEIGHT - 0.2, Math.max(0.5, ARENA_CORNER_RADIUS - 0.1));
+  g.stroke({ color: WOOD_MID, width: 0.22, alpha: 0.96 });
+  g.roundRect(0.18, 0.18, MAP_WIDTH - 0.36, MAP_HEIGHT - 0.36, Math.max(0.45, ARENA_CORNER_RADIUS - 0.16));
+  g.stroke({ color: 0xb88752, width: 0.045, alpha: 0.82 });
+  g.roundRect(0.22, 0.22, MAP_WIDTH - 0.44, MAP_HEIGHT - 0.44, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
+  g.stroke({ color: WOOD_DEEP, width: 0.04, alpha: 0.88 });
+
+  // 上下护栏挂红蓝比武小三角旗与铁箍墩
+  const fracs = [0.18, 0.36, 0.64, 0.82];
+  for (let i = 0; i < fracs.length; i += 1) {
+    const x = MAP_WIDTH * fracs[i];
+    const teamCol = i < 2 ? 0xc43c3c : 0x3a6fbf;
+    for (const top of [true, false]) {
+      const y = top ? 0.12 : MAP_HEIGHT - 0.12;
+      g.roundRect(x - 0.39, y - 0.14, 0.78, 0.28, 0.06);
+      g.fill({ color: 0x6f675b });
+      g.stroke({ color: 0x2e2822, width: 0.035 });
+      const dir = top ? 1 : -1;
+      g.moveTo(x - 0.22, y + dir * 0.12);
+      g.lineTo(x + 0.22, y + dir * 0.12);
+      g.lineTo(x, y + dir * 0.44);
+      g.closePath();
+      g.fill({ color: teamCol, alpha: 0.86 });
+    }
+  }
+
+  return g;
 }
 
-/** 比武场外扩厚木石底座（宽屏/扩窗留白区自然延伸木框） */
-function drawPerimeterWall(): Graphics {
+/** 2) 占点场地：古堡石庭与苍翠苔草翼（精准裁切错缝石灰岩石板广场与东西御道 + 城堡石垛围墙 + 南北茂密苔草坪）。 */
+function drawControlPointTerrain(): Container {
+  const root = new Container();
+  const base = new Graphics();
+  const cx = CONTROL_POINT.x;
+  const cy = CONTROL_POINT.y;
+
+  // 苍翠苔草翼底色
+  base.rect(0, 0, MAP_WIDTH, MAP_HEIGHT);
+  base.fill({ color: MOSS_TURF_A });
+
+  // 极柔和的苔草坡面日光斑块
+  for (let i = 0; i < 18; i += 1) {
+    const px = 1.5 + hash01(i * 43 + 5) * (MAP_WIDTH - 3.0);
+    const py = 1.0 + hash01(i * 53 + 9) * (MAP_HEIGHT - 2.0);
+    if (surfaceKindAt('controlPoint', px, py) !== 'grass') {
+      continue;
+    }
+    base.ellipse(px, py, 2.4 + hash01(i * 17) * 1.9, 1.4 + hash01(i * 29) * 1.1);
+    base.fill({ color: i % 2 === 0 ? MOSS_TURF_B : 0x4e7e36, alpha: 0.14 });
+  }
+  paintStaticGrassGrain(base, 'controlPoint', 0x224318, 0x679a41, 0.96);
+
+  // 石庭边缘在草皮上的柔和投影
+  base.roundRect(1.55, cy - 2.38, MAP_WIDTH - 3.1, 4.76, 0.7);
+  base.fill({ color: 0x1c3013, alpha: 0.34 });
+  base.ellipse(cx, cy + 0.1, 8.12, 6.22);
+  base.fill({ color: 0x1c3013, alpha: 0.36 });
+  root.addChild(base);
+
+  // 石庭与御道石板层（严格裁切于石庭椭圆 + 东西御道轮廓内，杜绝石砖棱角探出圆缘）
+  const stoneMask = new Graphics();
+  stoneMask.roundRect(1.7, cy - 2.25, MAP_WIDTH - 3.4, 4.5, 0.55);
+  stoneMask.ellipse(cx, cy, 7.9, 6.0);
+  stoneMask.fill({ color: 0xffffff });
+
+  const stones = new Graphics();
+  stones.roundRect(1.7, cy - 2.25, MAP_WIDTH - 3.4, 4.5, 0.55);
+  stones.fill({ color: 0x8e8979 });
+  stones.ellipse(cx, cy, 7.9, 6.0);
+  stones.fill({ color: 0x928c7c });
+
+  const tileW = 1.32;
+  const tileH = 0.94;
+  let row = 0;
+  for (let ty = 3.2; ty < MAP_HEIGHT - 3.2; ty += tileH) {
+    row += 1;
+    const xOffset = (row % 2) * (tileW * 0.5);
+    for (let tx = 1.2 - xOffset; tx < MAP_WIDTH - 1.2; tx += tileW) {
+      const midX = tx + tileW * 0.5;
+      const midY = ty + tileH * 0.5;
+      if (Math.hypot(midX - cx, midY - cy) < CONTROL_POINT.radius - 0.35) {
+        continue;
+      }
+      const inZone =
+        ((midX - cx) / 8.7) ** 2 + ((midY - cy) / 6.8) ** 2 <= 1 ||
+        (Math.abs(midY - cy) <= 2.8 && midX >= 1.2 && midX <= MAP_WIDTH - 1.2);
+      if (!inZone) {
+        continue;
+      }
+      const seed = Math.round(tx * 13 + ty * 37);
+      const col = FLAGSTONE_PALETTE[Math.abs(seed) % FLAGSTONE_PALETTE.length];
+      stones.roundRect(tx + 0.045, ty + 0.045, tileW - 0.09, tileH - 0.09, 0.08);
+      stones.fill({ color: col, alpha: 0.92 });
+      stones.stroke({ color: 0x565247, width: 0.042, alpha: 0.65 });
+
+      stones.moveTo(tx + 0.14, ty + 0.1);
+      stones.lineTo(tx + tileW - 0.18, ty + 0.1);
+      stones.stroke({ color: 0xc8c1af, width: 0.028, alpha: 0.44 });
+
+      if (hash01(seed + 19) > 0.72) {
+        stones.ellipse(tx + 0.06, ty + tileH * 0.52, 0.09, 0.16);
+        stones.fill({ color: 0x4b7732, alpha: 0.46 });
+      }
+    }
+  }
+
+  const stoneLayer = new Container();
+  stoneLayer.addChild(stoneMask, stones);
+  stoneLayer.mask = stoneMask;
+  root.addChild(stoneLayer);
+
+  // 石庭外缘雕刻石缘石、御道边线与城堡石垛围墙
+  const trim = new Graphics();
+  trim.roundRect(1.7, cy - 2.25, MAP_WIDTH - 3.4, 4.5, 0.55);
+  trim.stroke({ color: 0x5c574b, width: 0.14, alpha: 0.82 });
+  trim.ellipse(cx, cy, 7.9, 6.0);
+  trim.stroke({ color: 0x5c574b, width: 0.18, alpha: 0.88 });
+  trim.ellipse(cx, cy, 7.76, 5.86);
+  trim.stroke({ color: 0xc9c2b0, width: 0.055, alpha: 0.64 });
+
+  trim.moveTo(cx, 0.45);
+  trim.lineTo(cx, MAP_HEIGHT - 0.45);
+  trim.stroke({ color: 0xebe6d6, width: 0.055, alpha: 0.28 });
+
+  trim.roundRect(0.22, 0.22, MAP_WIDTH - 0.44, MAP_HEIGHT - 0.44, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
+  trim.stroke({ color: 0x1a2614, width: 0.3, alpha: 0.42 });
+  trim.roundRect(0.1, 0.1, MAP_WIDTH - 0.2, MAP_HEIGHT - 0.2, Math.max(0.5, ARENA_CORNER_RADIUS - 0.1));
+  trim.stroke({ color: 0x736e64, width: 0.24, alpha: 0.96 });
+  trim.roundRect(0.18, 0.18, MAP_WIDTH - 0.36, MAP_HEIGHT - 0.36, Math.max(0.45, ARENA_CORNER_RADIUS - 0.16));
+  trim.stroke({ color: 0xb2aba0, width: 0.05, alpha: 0.78 });
+  trim.roundRect(0.24, 0.24, MAP_WIDTH - 0.48, MAP_HEIGHT - 0.48, Math.max(0.4, ARENA_CORNER_RADIUS - 0.22));
+  trim.stroke({ color: 0x36332d, width: 0.042, alpha: 0.88 });
+
+  for (const frac of [0.14, 0.28, 0.42, 0.58, 0.72, 0.86]) {
+    const x = MAP_WIDTH * frac;
+    for (const y of [0.12, MAP_HEIGHT - 0.12]) {
+      trim.roundRect(x - 0.46, y - 0.15, 0.92, 0.3, 0.05);
+      trim.fill({ color: 0x8b867b });
+      trim.stroke({ color: 0x38342e, width: 0.038 });
+      trim.roundRect(x - 0.32, y - 0.09, 0.64, 0.12, 0.03);
+      trim.fill({ color: 0xc2bcb0, alpha: 0.62 });
+    }
+  }
+  root.addChild(trim);
+
+  return root;
+}
+
+/** 3) 皇家马球场地：皇家御苑翡翠草坪（鲜亮修剪草条 + 柔和日光斑 + 细密草绒 + 门前磨砂禁区 + 皇家白金护栏）。 */
+function drawRoyalPoloTerrain(): Graphics {
+  const g = new Graphics();
+  const cx = MAP_WIDTH / 2;
+  const cy = MAP_HEIGHT / 2;
+
+  g.rect(0, 0, MAP_WIDTH, MAP_HEIGHT);
+  g.fill({ color: POLO_TURF_A });
+
+  const stripes = 14;
+  const stripeW = MAP_WIDTH / stripes;
+  for (let i = 0; i < stripes; i += 1) {
+    if (i % 2 === 1) {
+      g.rect(i * stripeW, 0, stripeW, MAP_HEIGHT);
+      g.fill({ color: POLO_TURF_B, alpha: 0.56 });
+    }
+  }
+  const hStripes = 6;
+  const hBand = MAP_HEIGHT / hStripes;
+  for (let i = 0; i < hStripes; i += 1) {
+    if (i % 2 === 0) {
+      g.rect(0, i * hBand, MAP_WIDTH, hBand);
+      g.fill({ color: 0x62983f, alpha: 0.07 });
+    }
+  }
+
+  // 极柔和的日光与三叶草微斑（消除硬椭圆边缘，让草坪自然过渡）
+  for (let i = 0; i < 24; i += 1) {
+    const px = 2.0 + hash01(i * 37 + 13) * (MAP_WIDTH - 4.0);
+    const py = 1.4 + hash01(i * 41 + 17) * (MAP_HEIGHT - 2.8);
+    g.ellipse(px, py, 2.0 + hash01(i * 19) * 2.2, 1.2 + hash01(i * 23) * 1.4);
+    g.fill({ color: i % 2 === 0 ? 0x679d42 : 0x335e22, alpha: 0.075 });
+  }
+
+  // 更密实的静态草绒层，营造饱满鲜草地毯质感
+  paintStaticGrassGrain(g, 'royalPolo', 0x29511b, 0x76b047, 0.94);
+
+  // 左右球门前自然磨损的浅沙泥月牙区
+  for (const left of [true, false]) {
+    const gx = left ? 0.2 : MAP_WIDTH - 0.2;
+    g.ellipse(gx, cy, 1.28, (POLO_GOAL_Y_MAX - POLO_GOAL_Y_MIN) * 0.44);
+    g.fill({ color: 0x8f774d, alpha: 0.42 });
+    g.ellipse(gx, cy, 0.92, (POLO_GOAL_Y_MAX - POLO_GOAL_Y_MIN) * 0.34);
+    g.fill({ color: 0xa68c5c, alpha: 0.45 });
+  }
+
+  // 球场白垩边线与中线
+  g.roundRect(0.62, 0.62, MAP_WIDTH - 1.24, MAP_HEIGHT - 1.24, Math.max(0.5, ARENA_CORNER_RADIUS - 0.5));
+  g.stroke({ color: 0xeef5e1, width: 0.06, alpha: 0.32 });
+  g.moveTo(cx, 0.62);
+  g.lineTo(cx, MAP_HEIGHT - 0.62);
+  g.stroke({ color: 0xeef5e1, width: 0.065, alpha: 0.38 });
+
+  // 皇家白漆木护栏与鎏金边线
+  g.roundRect(0.22, 0.22, MAP_WIDTH - 0.44, MAP_HEIGHT - 0.44, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
+  g.stroke({ color: 0x182b10, width: 0.28, alpha: 0.4 });
+  g.roundRect(0.1, 0.1, MAP_WIDTH - 0.2, MAP_HEIGHT - 0.2, Math.max(0.5, ARENA_CORNER_RADIUS - 0.1));
+  g.stroke({ color: ROYAL_RAIL, width: 0.22, alpha: 0.96 });
+  g.roundRect(0.18, 0.18, MAP_WIDTH - 0.36, MAP_HEIGHT - 0.36, Math.max(0.45, ARENA_CORNER_RADIUS - 0.16));
+  g.stroke({ color: ROYAL_GOLD, width: 0.052, alpha: 0.88 });
+  g.roundRect(0.23, 0.23, MAP_WIDTH - 0.46, MAP_HEIGHT - 0.46, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
+  g.stroke({ color: 0x5c4829, width: 0.038, alpha: 0.82 });
+
+  for (const frac of [0.18, 0.36, 0.64, 0.82]) {
+    const x = MAP_WIDTH * frac;
+    for (const y of [0.12, MAP_HEIGHT - 0.12]) {
+      g.roundRect(x - 0.38, y - 0.14, 0.76, 0.28, 0.06);
+      g.fill({ color: ROYAL_GOLD });
+      g.stroke({ color: 0x5b4214, width: 0.035 });
+      g.roundRect(x - 0.24, y - 0.08, 0.48, 0.1, 0.03);
+      g.fill({ color: 0xfff3c2, alpha: 0.75 });
+    }
+  }
+
+  return g;
+}
+
+/** 模式专属外扩底座围栏（宽屏/扩窗留白区自然延伸） */
+function drawPerimeterWall(mode: MatchModeId): Graphics {
   const wall = new Graphics();
+
+  if (mode === 'controlPoint') {
+    wall.roundRect(-0.72, -0.72, MAP_WIDTH + 1.44, MAP_HEIGHT + 1.44, ARENA_CORNER_RADIUS + 0.62);
+    wall.fill({ color: 0x2c2a25 });
+    wall.roundRect(-0.52, -0.52, MAP_WIDTH + 1.04, MAP_HEIGHT + 1.04, ARENA_CORNER_RADIUS + 0.44);
+    wall.fill({ color: 0x625e55 });
+    wall.stroke({ color: 0x36332e, width: 0.08 });
+    wall.roundRect(-0.24, -0.24, MAP_WIDTH + 0.48, MAP_HEIGHT + 0.48, ARENA_CORNER_RADIUS + 0.2);
+    wall.stroke({ color: 0x9d978b, width: 0.1, alpha: 0.85 });
+    return wall;
+  }
+
+  if (mode === 'royalPolo') {
+    wall.roundRect(-0.72, -0.72, MAP_WIDTH + 1.44, MAP_HEIGHT + 1.44, ARENA_CORNER_RADIUS + 0.62);
+    wall.fill({ color: 0x3e3220 });
+    wall.roundRect(-0.52, -0.52, MAP_WIDTH + 1.04, MAP_HEIGHT + 1.04, ARENA_CORNER_RADIUS + 0.44);
+    wall.fill({ color: 0xc9be9f });
+    wall.stroke({ color: 0x5a4829, width: 0.08 });
+    wall.roundRect(-0.24, -0.24, MAP_WIDTH + 0.48, MAP_HEIGHT + 0.48, ARENA_CORNER_RADIUS + 0.2);
+    wall.stroke({ color: ROYAL_GOLD, width: 0.1, alpha: 0.88 });
+    return wall;
+  }
 
   wall.roundRect(-0.72, -0.72, MAP_WIDTH + 1.44, MAP_HEIGHT + 1.44, ARENA_CORNER_RADIUS + 0.62);
   wall.fill({ color: WOOD_DEEP });
-
   wall.roundRect(-0.52, -0.52, MAP_WIDTH + 1.04, MAP_HEIGHT + 1.04, ARENA_CORNER_RADIUS + 0.44);
   wall.fill({ color: WOOD_MID });
   wall.stroke({ color: 0x3b2210, width: 0.08 });
-
   wall.roundRect(-0.24, -0.24, MAP_WIDTH + 0.48, MAP_HEIGHT + 0.48, ARENA_CORNER_RADIUS + 0.2);
   wall.stroke({ color: 0xb68550, width: 0.1, alpha: 0.88 });
-
   return wall;
 }
 
@@ -420,24 +745,33 @@ export type ArenaView = {
   syncHold: (hold: MidpointHold, afterglow?: boolean) => void;
   syncStalls: (stalls: readonly StallFence[]) => void;
   syncMode: (mode: MatchModeId) => void;
+  syncInteract: (balls: readonly BallBody[], dt: number, poloBall?: PoloBallSnapshot | null) => void;
+  clearInteract: () => void;
+  getInteractStats: () => GroundInteractStats;
 };
 
-/** 俯视皇家比武场地：厚木石围栏 + 修剪草坪条纹与沙土轨迹 + 石雕领地纹章坛 + 立体包铁木桩与马术折返圆桩。 */
+/** 俯视差异化三玩法比武场地：八杀红砂比武场 / 占点古堡石庭苔草翼 / 马球皇家翡翠鲜草球场，内置动态伏草与蹄痕互动。 */
 export function createArenaView(): ArenaView {
   const root = new Container();
 
-  const outerWall = drawPerimeterWall();
-  root.addChild(outerWall);
-
-  const floor = new Graphics();
-  floor.roundRect(0, 0, MAP_WIDTH, MAP_HEIGHT, ARENA_CORNER_RADIUS);
-  floor.fill({ color: TURF_A });
-  root.addChild(floor);
+  const outerWalls: Record<MatchModeId, Graphics> = {
+    eightKill: drawPerimeterWall('eightKill'),
+    controlPoint: drawPerimeterWall('controlPoint'),
+    royalPolo: drawPerimeterWall('royalPolo'),
+  };
+  root.addChild(outerWalls.eightKill, outerWalls.controlPoint, outerWalls.royalPolo);
 
   const clip = new Graphics();
   clip.roundRect(0, 0, MAP_WIDTH, MAP_HEIGHT, ARENA_CORNER_RADIUS);
   clip.fill({ color: 0xffffff });
 
+  const terrains: Record<MatchModeId, Container> = {
+    eightKill: drawEightKillTerrain(),
+    controlPoint: drawControlPointTerrain(),
+    royalPolo: drawRoyalPoloTerrain(),
+  };
+
+  const groundInteract = createGroundInteractView('eightKill');
   const control = new Graphics();
   paintControl(control, 'none', false);
   const focalPads = drawFocalRunePads();
@@ -445,10 +779,12 @@ export function createArenaView(): ArenaView {
   const rightPillar = drawPillar(RIGHT_PILLAR.x, RIGHT_PILLAR.y);
   const leftJoustPost = drawRoundJoustPost(LEFT_JOUST_POST.x, LEFT_JOUST_POST.y);
   const rightJoustPost = drawRoundJoustPost(RIGHT_JOUST_POST.x, RIGHT_JOUST_POST.y);
+
   const inner = new Container();
   inner.addChild(clip);
   inner.mask = clip;
-  inner.addChild(drawTurfDetails());
+  inner.addChild(terrains.eightKill, terrains.controlPoint, terrains.royalPolo);
+  inner.addChild(groundInteract.root);
   inner.addChild(focalPads);
   inner.addChild(control);
   inner.addChild(leftPillar);
@@ -461,7 +797,8 @@ export function createArenaView(): ArenaView {
 
   let lastHold: MidpointHold = 'none';
   let lastAfterglow = false;
-  let controlOn = true;
+  let controlOn = false;
+  let activeMode: MatchModeId = 'eightKill';
 
   const paintHold = (hold: MidpointHold, afterglow = false): void => {
     lastHold = hold;
@@ -473,19 +810,44 @@ export function createArenaView(): ArenaView {
     paintControl(control, hold, afterglow);
   };
 
+  const applyMode = (mode: MatchModeId): void => {
+    activeMode = mode;
+    controlOn = isControlPointMode(mode);
+    const eightOn = isEightKill(mode);
+    const poloOn = isRoyalPoloMode(mode);
+
+    outerWalls.eightKill.visible = eightOn;
+    outerWalls.controlPoint.visible = controlOn;
+    outerWalls.royalPolo.visible = poloOn;
+
+    terrains.eightKill.visible = eightOn;
+    terrains.controlPoint.visible = controlOn;
+    terrains.royalPolo.visible = poloOn;
+
+    leftPillar.visible = controlOn;
+    rightPillar.visible = controlOn;
+    focalPads.visible = eightOn;
+    leftJoustPost.visible = eightOn;
+    rightJoustPost.visible = eightOn;
+
+    groundInteract.syncMode(mode);
+    paintHold(lastHold, lastAfterglow);
+  };
+
+  applyMode(activeMode);
+
   return {
     root,
     syncHold: paintHold,
     syncStalls: (stalls) => paintStalls(stallGfx, stalls),
     syncMode: (mode) => {
-      controlOn = isControlPointMode(mode);
-      const eightOn = isEightKill(mode);
-      leftPillar.visible = controlOn;
-      rightPillar.visible = controlOn;
-      focalPads.visible = eightOn;
-      leftJoustPost.visible = eightOn;
-      rightJoustPost.visible = eightOn;
-      paintHold(lastHold, lastAfterglow);
+      if (mode === activeMode) {
+        return;
+      }
+      applyMode(mode);
     },
+    syncInteract: (balls, dt, poloBall) => groundInteract.sync(balls, dt, poloBall),
+    clearInteract: () => groundInteract.clear(),
+    getInteractStats: () => groundInteract.stats(),
   };
 }

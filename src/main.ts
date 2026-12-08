@@ -67,6 +67,7 @@ import { verifyCombatVfx } from './core/verifyCombatVfx';
 import { verifyCombatOverhaul } from './core/verifyCombatOverhaul';
 import { createCombatAudio } from './audio/combatAudio';
 import { verifyMetaRank } from './core/verifyMetaRank';
+import { verifyArenaGround } from './core/verifyArenaGround';
 import { creditUltCombat } from './core/ultEnergy';
 import { type HeroId } from './heroes/heroIds';
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
@@ -167,6 +168,7 @@ async function boot(): Promise<void> {
   verifyCombatVfx();
   verifyCombatOverhaul();
   verifyMetaRank();
+  verifyArenaGround();
   document.documentElement.dataset.verifyBoot = 'ok';
 
   const host = document.querySelector<HTMLDivElement>('#app');
@@ -438,6 +440,7 @@ async function boot(): Promise<void> {
     combatFloats.clear();
     combatFeel.clear();
     hoofDust.clear();
+    arena.clearInteract();
     hookSkillFx.clear();
     poloView.clear();
     combatStats.reset();
@@ -704,6 +707,7 @@ async function boot(): Promise<void> {
       arena.syncHold(idleSnap.midpoint, idleSnap.midpointAfterglow);
       arena.syncStalls(idleSnap.stalls);
       arena.syncMode(idleSnap.mode);
+      arena.syncInteract(balls, Math.min(rawDt, 0.05), idleSnap.poloBall ?? null);
       poloView.syncMode(idleSnap.mode);
       poloView.sync(idleSnap.poloBall ?? null, idleSnap.poloBurst ?? null, 0);
       for (let i = 0; i < balls.length; i += 1) {
@@ -850,6 +854,7 @@ async function boot(): Promise<void> {
     arena.syncHold(next.midpoint, next.midpointAfterglow);
     arena.syncStalls(next.stalls);
     arena.syncMode(next.mode);
+    arena.syncInteract(balls, dt, next.poloBall ?? null);
     poloView.syncMode(next.mode);
     poloView.sync(next.poloBall ?? null, next.poloBurst ?? null, dt);
     touchPad.sync({
