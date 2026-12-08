@@ -1,3 +1,4 @@
+import { arenaCenter, arenaHeight, arenaWidth } from './arenaBounds';
 import { clearKitAuras, skillsBlocked, type BallBody } from './ballBody';
 import { isBrakeConvoyPassenger } from './hookBrakeConvoy';
 import type { CollisionHit } from './collisionDamage';
@@ -6,7 +7,6 @@ import {
   BOT_INTERVAL_JITTER_SEC,
   BOT_INTERVAL_SEC,
   BOUNTY_STREAK_MIN,
-  CONTROL_POINT,
   MAP_HEIGHT,
   MAP_WIDTH,
 } from './constants';
@@ -32,6 +32,7 @@ export type SimpleBotTickContext = {
   potion?: { x: number; y: number } | null;
   potionWarn?: { x: number; y: number; remain: number } | null;
   poloBall?: { inPlay: boolean; x: number; y: number; vx: number; vy: number } | null;
+  fireRing?: { cx: number; cy: number; radius: number; active: boolean } | null;
 };
 
 export type SimpleBot = {
@@ -82,7 +83,7 @@ function nearestAlly(bot: BallBody, roster: readonly BallBody[]): BallBody | nul
   return best;
 }
 
-/** 战术优先选敌：综合距离 + 残血斩杀倾向 + 连杀金冠高悬赏加权 */
+/** 战术优先选敌：综合距离 + 残血斩杀倾向 + 连杀金冠/高赏金星加权 */
 function pickPriorityEnemy(bot: BallBody, roster: readonly BallBody[]): BallBody | null {
   let best: BallBody | null = null;
   let bestScore = Number.POSITIVE_INFINITY;
@@ -93,8 +94,9 @@ function pickPriorityEnemy(bot: BallBody, roster: readonly BallBody[]): BallBody
     const d = Math.hypot(other.x - bot.x, other.y - bot.y);
     const hpRatio = other.maxHp > 0 ? other.hp / other.maxHp : 1;
     const executeBonus = hpRatio < 0.35 ? 3.2 : hpRatio < 0.6 ? 1.4 : 0;
-    const bountyBonus = other.killStreak >= BOUNTY_STREAK_MIN ? 2.6 : 0;
-    const score = d - executeBonus - bountyBonus;
+    const streakBonus = other.killStreak >= BOUNTY_STREAK_MIN ? 2.6 : 0;
+    const starBonus = other.bountyStars > 2 ? (other.bountyStars - 2) * 1.45 : 0;
+    const score = d - executeBonus - Math.max(streakBonus, starBonus);
     if (score < bestScore) {
       bestScore = score;
       best = other;
@@ -111,8 +113,8 @@ export function leadTargetPos(
   const dist = Math.hypot(enemy.x - bot.x, enemy.y - bot.y);
   const leadSec = clamp(dist / 13.5, 0, 0.34);
   return {
-    x: clamp(enemy.x + enemy.vx * leadSec, 1.5, MAP_WIDTH - 1.5),
-    y: clamp(enemy.y + enemy.vy * leadSec, 1.5, MAP_HEIGHT - 1.5),
+    x: clamp(enemy.x + enemy.vx * leadSec, 1.5, arenaWidth() - 1.5),
+    y: clamp(enemy.y + enemy.vy * leadSec, 1.5, arenaHeight() - 1.5),
   };
 }
 
@@ -157,8 +159,9 @@ function pickApproachAim(
   enemy: BallBody | null,
   seekMid: boolean,
 ): { x: number; y: number; enemyD: number; midD: number } {
-  const toMidX = CONTROL_POINT.x - bot.x;
-  const toMidY = CONTROL_POINT.y - bot.y;
+  const mid = arenaCenter();
+  const toMidX = mid.x - bot.x;
+  const toMidY = mid.y - bot.y;
   const midD = Math.hypot(toMidX, toMidY);
   const enemyD = enemy ? Math.hypot(enemy.x - bot.x, enemy.y - bot.y) : Number.POSITIVE_INFINITY;
   let aimX = toMidX;
@@ -174,7 +177,7 @@ function pickApproachAim(
 }
 
 function nearWall(bot: BallBody): boolean {
-  return bot.x < 2.2 || bot.x > MAP_WIDTH - 2.2 || bot.y < 2.2 || bot.y > MAP_HEIGHT - 2.2;
+  return bot.x < 2.2 || bot.x > arenaWidth() - 2.2 || bot.y < 2.2 || bot.y > arenaHeight() - 2.2;
 }
 
 function ultReady(bot: BallBody): boolean {
@@ -482,6 +485,15 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
         if (wantRune) {
           aimX = rdx / rlen;
           aimY = rdy / rlen;
+        }
+      }
+      if (ctx?.fireRing && ctx.fireRing.active) {
+        const fdx = ctx.fireRing.cx - bot.x;
+        const fdy = ctx.fireRing.cy - bot.y;
+        const fDist = Math.hypot(fdx, fdy);
+        if (fDist > Math.max(4, ctx.fireRing.radius - 2.6) && fDist > 1e-6) {
+          aimX = fdx / fDist;
+          aimY = fdy / fDist;
         }
       }
 

@@ -1,5 +1,13 @@
+import {
+  arenaCenter,
+  LARGE_MAP_HEIGHT,
+  LARGE_MAP_WIDTH,
+  setLargeArenaEnabled,
+} from './arenaBounds';
 import { clearKitAuras, clearPotionBuffs, createBallBody, grantInvincible, type BallBody, type TeamId } from './ballBody';
 import { breakHookBrakeConvoyFor } from './hookBrakeConvoy';
+import { applyHpLoss } from './hpLoss';
+import { ALL_TEAM_IDS, BOUNTY8_TEAM_IDS, FOUR_TEAM_IDS, TEAM_META } from './teamMeta';
 import { clearUltEnergy, ULT_ENERGY_MAX } from './ultEnergy';
 import { pickRandomHero, type HeroId } from '../heroes/heroIds';
 import type { CollisionHit } from './collisionDamage';
@@ -34,7 +42,15 @@ import {
   SPAWN_INVINCIBLE_SEC,
   SPEED_CAP,
 } from './constants';
-import { DEFAULT_MATCH_MODE, isEightKill, isRoyalPoloMode, type MatchModeId } from './matchMode';
+import {
+  DEFAULT_MATCH_MODE,
+  isBounty8Mode,
+  isEightKill,
+  isFourTeamsMode,
+  isLargeMapMode,
+  isRoyalPoloMode,
+  type MatchModeId,
+} from './matchMode';
 import type { HealPulse } from './combatFloat';
 import { snapChargeFacing } from './openingCharge';
 import { createPoloField, type PoloBallSnapshot, type PoloGoalBurst } from './poloBall';
@@ -43,9 +59,44 @@ import { createRiftHazard, type RiftSnapshot } from './riftHazard';
 import { stallsForBalls, type StallFence } from './stallFences';
 import { clearHookBleeds } from './hookBleed';
 
+/** 四军争霸（大地图 4 队 2v2v2v2）：先夺 12 分获胜，正赛 150s，带战鼓烈焰缩圈 */
+export const FOUR_TEAMS_SCORE_LIMIT = 12;
+export const FOUR_TEAMS_PLAY_SEC = 150;
+export const FIRE_RING_START_SEC = 24;
+export const FIRE_RING_END_SEC = 132;
+export const FIRE_RING_MAX_RADIUS = 46;
+export const FIRE_RING_MIN_RADIUS = 15.5;
+export const FIRE_RING_TICK_SEC = 0.5;
+export const FIRE_RING_TICK_DAMAGE = 7;
+
+/** 八骑赏金（大地图 8 骑各自为战）：每骑初始 2★ 悬赏，击破掠夺目标星值分并升自身星值，先满 20 分夺魁 */
+export const BOUNTY8_SCORE_LIMIT = 20;
+export const BOUNTY8_PLAY_SEC = 135;
+export const BOUNTY8_BASE_STARS = 2;
+export const BOUNTY8_MAX_STARS = 7;
+export const BOUNTY8_RELIC_POINTS = 3;
+
 export type MatchPhase = 'countdown' | 'playing' | 'overtime' | 'result';
 export type MidpointHold = 'red' | 'blue' | 'none';
 export type MatchWinner = TeamId | null;
+
+export type StandingEntry = {
+  team: TeamId;
+  label: string;
+  score: number;
+  kills: number;
+  bountyStars?: number;
+  isPlayerTeam: boolean;
+  rank: number;
+};
+
+export type FireRingSnapshot = {
+  cx: number;
+  cy: number;
+  radius: number;
+  maxRadius: number;
+  active: boolean;
+};
 
 export type MatchConfig = {
   countdownSec?: number;
@@ -110,6 +161,9 @@ export type MatchSnapshot = {
   poloBall?: PoloBallSnapshot | null;
   poloBurst?: PoloGoalBurst | null;
   rift: RiftSnapshot | null;
+  standings?: readonly StandingEntry[];
+  fireRing?: FireRingSnapshot | null;
+  playerRank?: number;
   matchId: string;
   practice: boolean;
 };
@@ -236,6 +290,112 @@ export function createMatchRoster(
   return [...reds, ...blues];
 }
 
+function facingTowardPoint(x: number, y: number, tx: number, ty: number): { x: number; y: number } {
+  const dx = tx - x;
+  const dy = ty - y;
+  const len = Math.hypot(dx, dy);
+  return len > 1e-6 ? { x: dx / len, y: dy / len } : { x: 1, y: 0 };
+}
+
+/**
+ * 按玩法生成出战阵容：
+ * - 经典 3 玩法：2v2 共 4 骑；
+ * - 四军争霸（fourTeams）：大地图四角 4 队 × 2 骑 = 8 骑（红1 为本机玩家，红2 为友军）；
+ * - 八骑赏金（bounty8）：大地图八门环列 8 名独立独狼骑手（红骑为本机玩家，每人初始 2★ 悬赏）。
+ */
+export function createRosterForMode(
+  mode: MatchModeId,
+  opts: { player?: HeroId; botHeroes?: readonly HeroId[] } = {},
+  random: () => number = Math.random,
+): BallBody[] {
+  const playerHero = opts.player ?? 'hook';
+  const botAt = (idx: number): HeroId => opts.botHeroes?.[idx] ?? pickRandomHero(random);
+  if (!isLargeMapMode(mode)) {
+    return createMatchRoster(
+      {
+        player: playerHero,
+        ally: botAt(0),
+        blue1: botAt(1),
+        blue2: botAt(2),
+      },
+      random,
+    );
+  }
+
+  const cx = LARGE_MAP_WIDTH * 0.5;
+  const cy = LARGE_MAP_HEIGHT * 0.5;
+
+  if (isFourTeamsMode(mode)) {
+    const cornerSpawns: Record<'red' | 'blue' | 'gold' | 'jade', readonly [{ x: number; y: number }, { x: number; y: number }]> = {
+      red: [
+        { x: 7.5, y: 8.5 },
+        { x: 11.4, y: 12.6 },
+      ],
+      gold: [
+        { x: LARGE_MAP_WIDTH - 7.5, y: 8.5 },
+        { x: LARGE_MAP_WIDTH - 11.4, y: 12.6 },
+      ],
+      jade: [
+        { x: 7.5, y: LARGE_MAP_HEIGHT - 8.5 },
+        { x: 11.4, y: LARGE_MAP_HEIGHT - 12.6 },
+      ],
+      blue: [
+        { x: LARGE_MAP_WIDTH - 7.5, y: LARGE_MAP_HEIGHT - 8.5 },
+        { x: LARGE_MAP_WIDTH - 11.4, y: LARGE_MAP_HEIGHT - 12.6 },
+      ],
+    };
+    const out: BallBody[] = [];
+    let botIdx = 0;
+    for (const team of FOUR_TEAM_IDS as readonly ('red' | 'blue' | 'gold' | 'jade')[]) {
+      const meta = TEAM_META[team];
+      const pair = cornerSpawns[team];
+      for (let slot = 0; slot < 2; slot += 1) {
+        const sp = pair[slot];
+        const face = facingTowardPoint(sp.x, sp.y, cx, cy);
+        const isSelf = team === 'red' && slot === 0;
+        out.push(
+          createRosterBall({
+            x: sp.x,
+            y: sp.y,
+            facingX: face.x,
+            facingY: face.y,
+            color: meta.main,
+            label: `${meta.short}${slot + 1}`,
+            team,
+            teamSlot: slot + 1,
+            hero: isSelf ? playerHero : botAt(botIdx++),
+            bountyStars: 0,
+          }),
+        );
+      }
+    }
+    return out;
+  }
+
+  // 八骑赏金（bounty8）：8 骑沿大地图椭圆八门环列，齐朝皇庭中心
+  const rx = 33.5;
+  const ry = 17.2;
+  return BOUNTY8_TEAM_IDS.map((team, idx) => {
+    const ang = Math.PI + idx * (Math.PI / 4);
+    const sx = cx + Math.cos(ang) * rx;
+    const sy = cy + Math.sin(ang) * ry;
+    const face = facingTowardPoint(sx, sy, cx, cy);
+    const meta = TEAM_META[team];
+    return createRosterBall({
+      x: sx,
+      y: sy,
+      facingX: face.x,
+      facingY: face.y,
+      color: meta.main,
+      label: `${meta.short}骑`,
+      team,
+      teamSlot: idx + 1,
+      hero: idx === 0 ? playerHero : botAt(idx - 1),
+      bountyStars: BOUNTY8_BASE_STARS,
+    });
+  });
+}
+
 function createRosterBall(init: {
   x: number;
   y: number;
@@ -246,6 +406,7 @@ function createRosterBall(init: {
   team: TeamId;
   teamSlot: number;
   hero?: HeroId;
+  bountyStars?: number;
 }): BallBody {
   return createBallBody({
     x: init.x,
@@ -259,6 +420,7 @@ function createRosterBall(init: {
     spawnX: init.x,
     spawnY: init.y,
     hero: init.hero,
+    bountyStars: init.bountyStars,
   });
 }
 
@@ -270,7 +432,7 @@ function allocMatchId(): string {
   return id;
 }
 
-function resetBall(ball: BallBody, openingInvincible: number, roster: readonly BallBody[]): void {
+function resetBall(ball: BallBody, openingInvincible: number, roster: readonly BallBody[], mode: MatchModeId): void {
   breakHookBrakeConvoyFor(ball, roster);
   ball.x = ball.spawnX;
   ball.y = ball.spawnY;
@@ -289,14 +451,24 @@ function resetBall(ball: BallBody, openingInvincible: number, roster: readonly B
   ball.suppressCombat = false;
   ball.hasAim = false;
   ball.killStreak = 0;
+  ball.bountyStars = isBounty8Mode(mode) ? BOUNTY8_BASE_STARS : 0;
   clearKitAuras(ball);
   clearPotionBuffs(ball);
   clearUltEnergy(ball);
-  const face = facingTowardControl(ball.x, ball.y);
-  ball.facingX = face.facingX;
-  ball.facingY = face.facingY;
-  ball.aimX = face.facingX;
-  ball.aimY = face.facingY;
+  if (isLargeMapMode(mode)) {
+    const c = arenaCenter();
+    const face = facingTowardPoint(ball.x, ball.y, c.x, c.y);
+    ball.facingX = face.x;
+    ball.facingY = face.y;
+    ball.aimX = face.x;
+    ball.aimY = face.y;
+  } else {
+    const face = facingTowardControl(ball.x, ball.y);
+    ball.facingX = face.facingX;
+    ball.facingY = face.facingY;
+    ball.aimX = face.facingX;
+    ball.aimY = face.facingY;
+  }
 }
 
 export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) {
@@ -305,8 +477,27 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   const scoreLimit = config.scoreLimit ?? MATCH_SCORE_LIMIT;
   const clockScale = config.clockScale ?? DEBUG_CLOCK_SCALE;
   let mode: MatchModeId = config.mode ?? DEFAULT_MATCH_MODE;
-  const playSecOf = (): number =>
-    config.playSec ?? (isRoyalPoloMode(mode) ? POLO_PLAY_SEC : MATCH_PLAY_SEC);
+  const playSecOf = (): number => {
+    if (config.playSec !== undefined) {
+      return config.playSec;
+    }
+    if (isRoyalPoloMode(mode)) {
+      return POLO_PLAY_SEC;
+    }
+    if (isFourTeamsMode(mode)) {
+      return FOUR_TEAMS_PLAY_SEC;
+    }
+    if (isBounty8Mode(mode)) {
+      return BOUNTY8_PLAY_SEC;
+    }
+    return MATCH_PLAY_SEC;
+  };
+  const multiScoreLimitOf = (): number => {
+    if (config.scoreLimit !== undefined) {
+      return config.scoreLimit;
+    }
+    return isFourTeamsMode(mode) ? FOUR_TEAMS_SCORE_LIMIT : BOUNTY8_SCORE_LIMIT;
+  };
   let practice = !!config.practice;
   let matchId = allocMatchId();
   const rng = config.random ?? Math.random;
@@ -327,6 +518,29 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   let blueBreakScore = 0;
   let redHoldScore = 0;
   let blueHoldScore = 0;
+  const teamScores: Record<TeamId, number> = {
+    red: 0,
+    blue: 0,
+    gold: 0,
+    jade: 0,
+    purple: 0,
+    orange: 0,
+    cyan: 0,
+    silver: 0,
+  };
+  const teamKills: Record<TeamId, number> = {
+    red: 0,
+    blue: 0,
+    gold: 0,
+    jade: 0,
+    purple: 0,
+    orange: 0,
+    cyan: 0,
+    silver: 0,
+  };
+  const origSpawns = new Map<number, { x: number; y: number }>();
+  let fireRingAcc = 0;
+  let fireRingAnnounced = false;
   let elapsedSec = 0;
   let finishReason = '';
   let hold: MidpointHold = 'none';
@@ -341,7 +555,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   const potionHeals: HealPulse[] = [];
   const extraHits: CollisionHit[] = [];
   const knockouts: KnockoutNotice[] = [];
-  const openingStalls = stallsForBalls(balls);
+  let openingStalls: StallFence[] = [];
   let openingChargeRemain = 0;
 
   const openingInvincible =
@@ -376,9 +590,10 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     if (points === 0) {
       return;
     }
+    teamScores[team] = Math.max(0, (teamScores[team] ?? 0) + points);
     if (team === 'red') {
       redScore += points;
-    } else {
+    } else if (team === 'blue') {
       blueScore += points;
     }
     addBreakdown(team, points, event.kind);
@@ -387,7 +602,142 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
 
   const teamOf = (ball: BallBody | undefined): TeamId | null => ball?.team ?? null;
 
+  const teamHp = (team: TeamId): number => {
+    let hp = 0;
+    for (const ball of balls) {
+      if (ball.team !== team) {
+        continue;
+      }
+      hp += ball.inPlay ? Math.max(0, ball.hp) : 0;
+    }
+    return hp;
+  };
+
+  const activeTeamsInMatch = (): TeamId[] => {
+    const seen = new Set<TeamId>();
+    const list: TeamId[] = [];
+    for (const ball of balls) {
+      if (ball.team && !seen.has(ball.team)) {
+        seen.add(ball.team);
+        list.push(ball.team);
+      }
+    }
+    if (list.length === 0) {
+      return isFourTeamsMode(mode)
+        ? [...FOUR_TEAM_IDS]
+        : isBounty8Mode(mode)
+          ? [...BOUNTY8_TEAM_IDS]
+          : ['red', 'blue'];
+    }
+    return list;
+  };
+
+  const computeStandings = (): StandingEntry[] => {
+    const teams = activeTeamsInMatch();
+    const entries = teams.map((team) => {
+      const member = balls.find((b) => b.team === team);
+      const label = isBounty8Mode(mode)
+        ? (member?.label ?? TEAM_META[team].armyName)
+        : isFourTeamsMode(mode)
+          ? TEAM_META[team].armyName
+          : `${TEAM_META[team].short}方`;
+      return {
+        team,
+        label,
+        score: teamScores[team] ?? 0,
+        kills: teamKills[team] ?? 0,
+        bountyStars: isBounty8Mode(mode) ? (member?.bountyStars || BOUNTY8_BASE_STARS) : undefined,
+        isPlayerTeam: team === 'red',
+        hp: teamHp(team),
+      };
+    });
+    entries.sort((a, b) => {
+      if (b.score !== a.score) {
+        return b.score - a.score;
+      }
+      if (b.kills !== a.kills) {
+        return b.kills - a.kills;
+      }
+      if (b.hp !== a.hp) {
+        return b.hp - a.hp;
+      }
+      return a.team === 'red' ? -1 : b.team === 'red' ? 1 : 0;
+    });
+    return entries.map((item, idx) => ({
+      team: item.team,
+      label: item.label,
+      score: item.score,
+      kills: item.kills,
+      bountyStars: item.bountyStars,
+      isPlayerTeam: item.isPlayerTeam,
+      rank: idx + 1,
+    }));
+  };
+
+  const computeFireRing = (): FireRingSnapshot | null => {
+    if (!isFourTeamsMode(mode)) {
+      return null;
+    }
+    const cx = LARGE_MAP_WIDTH * 0.5;
+    const cy = LARGE_MAP_HEIGHT * 0.5;
+    const active = (phase === 'playing' || phase === 'overtime') && elapsedSec >= FIRE_RING_START_SEC;
+    if (!active) {
+      return { cx, cy, radius: FIRE_RING_MAX_RADIUS, maxRadius: FIRE_RING_MAX_RADIUS, active: false };
+    }
+    const t = Math.max(0, Math.min(1, (elapsedSec - FIRE_RING_START_SEC) / (FIRE_RING_END_SEC - FIRE_RING_START_SEC)));
+    const radius = FIRE_RING_MAX_RADIUS - (FIRE_RING_MAX_RADIUS - FIRE_RING_MIN_RADIUS) * t;
+    return { cx, cy, radius, maxRadius: FIRE_RING_MAX_RADIUS, active: true };
+  };
+
+  const finish = (team: TeamId, reason: string): void => {
+    phase = 'result';
+    winner = team;
+    finishReason = reason;
+    timeLeft = 0;
+    suddenDeath = false;
+    for (const ball of balls) {
+      breakHookBrakeConvoyFor(ball, balls);
+      if (ball.inPlay) {
+        grantInvincible(ball, 60);
+      }
+    }
+    const who = isBounty8Mode(mode)
+      ? `${TEAM_META[team].short}骑夺魁`
+      : isFourTeamsMode(mode)
+        ? `${TEAM_META[team].armyName}胜`
+        : `${team === 'red' ? '红' : '蓝'}方胜`;
+    pushEvent({ kind: 'phase', text: `${who} · ${reason}`, team });
+  };
+
+  const tryFinishMultiMode = (): boolean => {
+    if (!isLargeMapMode(mode)) {
+      return false;
+    }
+    const board = computeStandings();
+    if (board.length < 2) {
+      return false;
+    }
+    const top = board[0];
+    const second = board[1];
+    if (suddenDeath) {
+      if (top.score > second.score) {
+        finish(top.team, '决胜击破夺魁');
+        return true;
+      }
+      return false;
+    }
+    const target = multiScoreLimitOf();
+    if (top.score >= target && top.score > second.score) {
+      finish(top.team, isBounty8Mode(mode) ? `先满${target}赏金` : `先满${target}分`);
+      return true;
+    }
+    return false;
+  };
+
   const tryFinishByScore = (): boolean => {
+    if (isLargeMapMode(mode)) {
+      return tryFinishMultiMode();
+    }
     if (isEightKill(mode) || isRoyalPoloMode(mode) || suddenDeath) {
       return false;
     }
@@ -444,18 +794,14 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     return true;
   };
 
-  const teamHp = (team: TeamId): number => {
-    let hp = 0;
-    for (const ball of balls) {
-      if (ball.team !== team) {
-        continue;
-      }
-      hp += ball.inPlay ? Math.max(0, ball.hp) : 0;
-    }
-    return hp;
-  };
-
   const finishByHp = (): void => {
+    if (isLargeMapMode(mode)) {
+      const board = computeStandings();
+      if (board.length >= 2 && (board[0].score > board[1].score || board[0].kills > board[1].kills || teamHp(board[0].team) > teamHp(board[1].team))) {
+        finish(board[0].team, '加时决胜');
+        return;
+      }
+    }
     const redHp = teamHp('red');
     const blueHp = teamHp('blue');
     if (redHp > blueHp) {
@@ -480,22 +826,14 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     pushEvent({ kind: 'phase', text: '平局 · 加时血量仍平' });
   };
 
-  const finish = (team: TeamId, reason: string): void => {
-    phase = 'result';
-    winner = team;
-    finishReason = reason;
-    timeLeft = 0;
-    suddenDeath = false;
-    for (const ball of balls) {
-      breakHookBrakeConvoyFor(ball, balls);
-      if (ball.inPlay) {
-        grantInvincible(ball, 60);
-      }
-    }
-    pushEvent({ kind: 'phase', text: `${team === 'red' ? '红' : '蓝'}方胜 · ${reason}`, team });
-  };
-
   const finishByTime = (): void => {
+    if (isLargeMapMode(mode)) {
+      const board = computeStandings();
+      if (board.length >= 2 && board[0].score > board[1].score) {
+        finish(board[0].team, phase === 'overtime' ? '加时夺魁' : '时间到夺魁');
+      }
+      return;
+    }
     const redVal = isEightKill(mode)
       ? redKills
       : isRoyalPoloMode(mode)
@@ -531,8 +869,28 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     ball.suppressCombat = false;
     ball.hasAim = false;
     ball.killStreak = 0;
+    if (isBounty8Mode(mode)) {
+      ball.bountyStars = BOUNTY8_BASE_STARS;
+    }
     clearKitAuras(ball);
     clearPotionBuffs(ball);
+    // 四军争霸火圈收缩后：将复活点向圈内安全缘动态内收，防止复活在烈焰中
+    const ring = computeFireRing();
+    const orig = origSpawns.get(ball.id);
+    if (orig) {
+      ball.spawnX = orig.x;
+      ball.spawnY = orig.y;
+    }
+    if (ring && ring.active) {
+      const dx = ball.spawnX - ring.cx;
+      const dy = ball.spawnY - ring.cy;
+      const dist = Math.hypot(dx, dy);
+      const safeR = Math.max(5.5, ring.radius - 3.6);
+      if (dist > safeR && dist > 1e-6) {
+        ball.spawnX = ring.cx + (dx / dist) * safeR;
+        ball.spawnY = ring.cy + (dy / dist) * safeR;
+      }
+    }
     respawns[ball.id] = RESPAWN_SEC;
   };
 
@@ -554,10 +912,18 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     ball.allowOverCap = false;
     ball.suppressCombat = false;
     ball.hasAim = false;
+    if (isBounty8Mode(mode)) {
+      ball.bountyStars = BOUNTY8_BASE_STARS;
+    }
     clearKitAuras(ball);
     clearPotionBuffs(ball);
     grantInvincible(ball, SPAWN_INVINCIBLE_SEC);
-    if (ball.team === 'blue') {
+    if (isLargeMapMode(mode)) {
+      const c = arenaCenter();
+      const face = facingTowardPoint(ball.x, ball.y, c.x, c.y);
+      ball.facingX = face.x;
+      ball.facingY = face.y;
+    } else if (ball.team === 'blue') {
       ball.facingX = -1;
       ball.facingY = 0;
     } else if (ball.team === 'red') {
@@ -599,9 +965,16 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     }
     seen.add(victim.id);
     const victimStreak = victim.killStreak;
+    const victimStars = Math.max(BOUNTY8_BASE_STARS, victim.bountyStars || BOUNTY8_BASE_STARS);
     const koX = victim.x;
     const koY = victim.y;
-    const bountyShutdown = Boolean(source && teamOf(source) && teamOf(victim) && teamOf(source) !== teamOf(victim) && victimStreak >= BOUNTY_STREAK_MIN);
+    const bountyShutdown = Boolean(
+      source &&
+        teamOf(source) &&
+        teamOf(victim) &&
+        teamOf(source) !== teamOf(victim) &&
+        (victimStreak >= BOUNTY_STREAK_MIN || (isBounty8Mode(mode) && victimStars >= 4)),
+    );
     parkOut(victim);
     if (!source) {
       knockouts.push({
@@ -615,7 +988,10 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         bountyShutdown: false,
         killerStreak: 0,
       });
-      pushEvent({ kind: 'knockout', text: `${victim.label}被击破` });
+      pushEvent({
+        kind: 'knockout',
+        text: isLargeMapMode(mode) ? `${victim.label}被战火吞没` : `${victim.label}被击破`,
+      });
       return;
     }
     const killerTeam = teamOf(source);
@@ -638,6 +1014,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     }
 
     source.killStreak += 1;
+    teamKills[killerTeam] = (teamKills[killerTeam] ?? 0) + 1;
     knockouts.push({
       victimId: victim.id,
       victimLabel: victim.label,
@@ -651,27 +1028,69 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       killerStreak: source.killStreak,
     });
 
+    if (isFourTeamsMode(mode)) {
+      const bonus = bountyShutdown ? 2 : 1;
+      if (bountyShutdown) {
+        grantShutdownBounty(source);
+      }
+      if (killerTeam === 'red') {
+        redKills += 1;
+      } else if (killerTeam === 'blue') {
+        blueKills += 1;
+      }
+      addScore(killerTeam, bonus, {
+        kind: 'knockout',
+        team: killerTeam,
+        points: bonus,
+        text: bountyShutdown
+          ? `${source.label}终结${victim.label} +${bonus}分（${TEAM_META[killerTeam].armyName} ${teamScores[killerTeam] + bonus}分）`
+          : `${source.label}击破${victim.label} +1分（${TEAM_META[killerTeam].armyName} ${teamScores[killerTeam] + 1}分）`,
+      });
+      tryFinishMultiMode();
+      return;
+    }
+
+    if (isBounty8Mode(mode)) {
+      if (bountyShutdown) {
+        grantShutdownBounty(source);
+      }
+      source.bountyStars = Math.min(BOUNTY8_MAX_STARS, Math.max(BOUNTY8_BASE_STARS, source.bountyStars || BOUNTY8_BASE_STARS) + 1);
+      if (killerTeam === 'red') {
+        redKills += 1;
+      } else if (killerTeam === 'blue') {
+        blueKills += 1;
+      }
+      addScore(killerTeam, victimStars, {
+        kind: 'knockout',
+        team: killerTeam,
+        points: victimStars,
+        text: `${source.label}猎杀${victim.label} 掠夺+${victimStars}★（总${teamScores[killerTeam] + victimStars}分 · 身价${source.bountyStars}★）`,
+      });
+      tryFinishMultiMode();
+      return;
+    }
+
     if (isEightKill(mode)) {
       if (killerTeam === 'red') {
         redKills += 1;
       } else {
         blueKills += 1;
       }
-      const teamKills = killerTeam === 'red' ? redKills : blueKills;
+      const teamKillsVal = killerTeam === 'red' ? redKills : blueKills;
       const teamLabel = killerTeam === 'red' ? '红' : '蓝';
       if (victimStreak >= BOUNTY_STREAK_MIN) {
         grantShutdownBounty(source);
         pushEvent({
           kind: 'knockout',
           team: killerTeam,
-          text: `${source.label}终结${victim.label} · 悬赏+${BOUNTY_SHUTDOWN_ULT}能 · ${teamLabel} ${teamKills}杀`,
+          text: `${source.label}终结${victim.label} · 悬赏+${BOUNTY_SHUTDOWN_ULT}能 · ${teamLabel} ${teamKillsVal}杀`,
         });
       } else {
         const streakTag = source.killStreak >= BOUNTY_STREAK_MIN ? `(${source.killStreak}连杀)` : '';
         pushEvent({
           kind: 'knockout',
           team: killerTeam,
-          text: `${source.label}击破${victim.label}${streakTag} · ${teamLabel} ${teamKills}杀`,
+          text: `${source.label}击破${victim.label}${streakTag} · ${teamLabel} ${teamKillsVal}杀`,
         });
       }
       if (phase === 'overtime') {
@@ -760,7 +1179,8 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         continue;
       }
       if (hit.environment) {
-        resolveKnockout(victim, null, seen);
+        const creditSource = isLargeMapMode(mode) ? latestMarkSource(victim.id) : null;
+        resolveKnockout(victim, creditSource, seen);
         continue;
       }
       const source = balls.find((ball) => ball.id === hit.sourceId);
@@ -772,6 +1192,51 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       }
       resolveKnockout(ball, latestMarkSource(ball.id), seen);
     }
+  };
+
+  const tickFireRing = (dt: number): CollisionHit[] => {
+    const ring = computeFireRing();
+    if (!ring || !ring.active || dt <= 0) {
+      fireRingAcc = 0;
+      return [];
+    }
+    if (!fireRingAnnounced) {
+      fireRingAnnounced = true;
+      pushEvent({ kind: 'phase', text: '战鼓烈焰收拢 · 速向皇庭中心集结！' });
+    }
+    fireRingAcc += dt;
+    if (fireRingAcc < FIRE_RING_TICK_SEC) {
+      return [];
+    }
+    const ticks = Math.floor(fireRingAcc / FIRE_RING_TICK_SEC);
+    fireRingAcc -= ticks * FIRE_RING_TICK_SEC;
+    const dmg = ticks * FIRE_RING_TICK_DAMAGE;
+    const out: CollisionHit[] = [];
+    for (const ball of balls) {
+      if (!ball.inPlay || ball.invincibleRemain > 0) {
+        continue;
+      }
+      const dist = Math.hypot(ball.x - ring.cx, ball.y - ring.cy);
+      if (dist <= ring.radius) {
+        continue;
+      }
+      const dealt = applyHpLoss(ball, dmg);
+      if (dealt > 0) {
+        out.push({
+          victimId: ball.id,
+          sourceId: -1,
+          victimLabel: ball.label,
+          sourceLabel: '烈焰战圈',
+          damage: dealt,
+          knockback: 0,
+          relSpeed: 0,
+          threshold: 0,
+          hitKind: 'skill',
+          environment: true,
+        });
+      }
+    }
+    return out;
   };
 
   const tickRespawns = (dt: number): void => {
@@ -848,7 +1313,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   };
 
   const tickMidpoint = (dt: number): void => {
-    if (isEightKill(mode) || isRoyalPoloMode(mode)) {
+    if (isEightKill(mode) || isRoyalPoloMode(mode) || isLargeMapMode(mode)) {
       hold = 'none';
       midpointAfterglow = false;
       midpointAcc = 0;
@@ -941,7 +1406,9 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         ? '加时 30 秒 · 先超前 1 杀'
         : isRoyalPoloMode(mode)
           ? '加时 30 秒 · 黄金入球'
-          : '加时 30 秒 · 只计领地分',
+          : isLargeMapMode(mode)
+            ? '加时 30 秒 · 榜首争锋'
+            : '加时 30 秒 · 只计领地分',
     });
   };
 
@@ -951,7 +1418,11 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     midpointAcc = 0;
     pushEvent({
       kind: 'phase',
-      text: isRoyalPoloMode(mode) ? '黄金入球 · 下一球定胜负' : '加时再平 · 下次击破方胜',
+      text: isRoyalPoloMode(mode)
+        ? '黄金入球 · 下一球定胜负'
+        : isLargeMapMode(mode)
+          ? '榜首并列 · 下一分夺魁'
+          : '加时再平 · 下次击破方胜',
     });
   };
 
@@ -971,6 +1442,15 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       return;
     }
     if (phase === 'playing') {
+      if (isLargeMapMode(mode)) {
+        const board = computeStandings();
+        if (board.length >= 2 && board[0].score > board[1].score) {
+          finishByTime();
+          return;
+        }
+        enterSuddenDeath();
+        return;
+      }
       if (isEightKill(mode)) {
         if (redKills !== blueKills) {
           finishByTime();
@@ -995,6 +1475,10 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       return;
     }
     if (phase === 'overtime') {
+      if (isLargeMapMode(mode)) {
+        finishByHp();
+        return;
+      }
       if (isEightKill(mode)) {
         if (redKills !== blueKills) {
           finishByTime();
@@ -1020,6 +1504,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   };
 
   const applyReset = (): void => {
+    setLargeArenaEnabled(isLargeMapMode(mode));
     matchId = allocMatchId();
     clearHookBleeds();
     phase = countdownSec > 0 ? 'countdown' : 'playing';
@@ -1035,6 +1520,22 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     blueBreakScore = 0;
     redHoldScore = 0;
     blueHoldScore = 0;
+    for (const t of ALL_TEAM_IDS) {
+      teamScores[t] = 0;
+      teamKills[t] = 0;
+    }
+    fireRingAcc = 0;
+    fireRingAnnounced = false;
+    for (const ball of balls) {
+      if (!origSpawns.has(ball.id)) {
+        origSpawns.set(ball.id, { x: ball.spawnX, y: ball.spawnY });
+      } else {
+        const orig = origSpawns.get(ball.id)!;
+        ball.spawnX = orig.x;
+        ball.spawnY = orig.y;
+      }
+    }
+    openingStalls = stallsForBalls(balls);
     potions.reset();
     rift.reset();
     polo.reset();
@@ -1058,7 +1559,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       delete afterglows[Number(key)];
     }
     for (const ball of balls) {
-      resetBall(ball, openingInvincible, balls);
+      resetBall(ball, openingInvincible, balls, mode);
     }
   };
 
@@ -1106,8 +1607,8 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       }
 
       const fieldOn =
-        isEightKill(mode) && (phase === 'playing' || phase === 'overtime');
-      const riftOn = fieldOn && EIGHT_KILL_RIFT_ENABLED;
+        (isEightKill(mode) || isLargeMapMode(mode)) && (phase === 'playing' || phase === 'overtime');
+      const riftOn = isEightKill(mode) && fieldOn && EIGHT_KILL_RIFT_ENABLED;
       if (fieldOn) {
         for (const grab of potions.tick(balls, elapsedSec, true)) {
           const label = POTION_KIND_LABEL[grab.kind];
@@ -1119,18 +1620,48 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
               y: grab.ball.y,
             });
           }
-          pushEvent({
-            kind: 'potion',
-            team: grab.ball.team,
-            text:
-              grab.kind === 'heal'
-                ? `${grab.ball.label}捡到${label} +${Math.round(grab.healed)}`
-                : `${grab.ball.label}捡到${label}`,
-          });
+          const grabTeam = grab.ball.team;
+          if (isBounty8Mode(mode) && grabTeam) {
+            grab.ball.bountyStars = Math.min(
+              BOUNTY8_MAX_STARS,
+              Math.max(BOUNTY8_BASE_STARS, grab.ball.bountyStars || BOUNTY8_BASE_STARS) + 1,
+            );
+            addScore(grabTeam, BOUNTY8_RELIC_POINTS, {
+              kind: 'potion',
+              team: grabTeam,
+              points: BOUNTY8_RELIC_POINTS,
+              text: `${grab.ball.label}夺得赏金圣物（${label}）+${BOUNTY8_RELIC_POINTS}分`,
+            });
+            tryFinishMultiMode();
+          } else if (isFourTeamsMode(mode) && grabTeam) {
+            addScore(grabTeam, 1, {
+              kind: 'potion',
+              team: grabTeam,
+              points: 1,
+              text: `${grab.ball.label}夺得皇庭圣物（${label}）+1分`,
+            });
+            tryFinishMultiMode();
+          } else {
+            pushEvent({
+              kind: 'potion',
+              team: grab.ball.team,
+              text:
+                grab.kind === 'heal'
+                  ? `${grab.ball.label}捡到${label} +${Math.round(grab.healed)}`
+                  : `${grab.ball.label}捡到${label}`,
+            });
+          }
         }
       } else {
         potions.tick(balls, elapsedSec, false);
       }
+
+      const fireHits = tickFireRing(clockDt);
+      if (fireHits.length > 0) {
+        extraHits.push(...fireHits);
+        processKnockouts(fireHits);
+      }
+
       const riftHits = rift.tick(clockDt, balls, elapsedSec, now, riftOn);
       extraHits.push(...riftHits);
       processKnockouts(riftHits);
@@ -1157,8 +1688,16 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       knockouts.length = 0;
       return out;
     },
+    replaceRoster(nextBalls: readonly BallBody[]): void {
+      origSpawns.clear();
+      balls.splice(0, balls.length, ...nextBalls);
+      for (const ball of balls) {
+        origSpawns.set(ball.id, { x: ball.spawnX, y: ball.spawnY });
+      }
+    },
     setMode(next: MatchModeId): void {
       mode = next;
+      setLargeArenaEnabled(isLargeMapMode(next));
     },
     setPractice(next: boolean): void {
       practice = !!next;
@@ -1176,6 +1715,13 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         ((phase === 'playing' &&
           (redGoals >= POLO_MATCH_POINT || blueGoals >= POLO_MATCH_POINT)) ||
           phase === 'overtime');
+      const board = computeStandings();
+      const topScore = board[0]?.score ?? 0;
+      const isMultiMp =
+        isLargeMapMode(mode) &&
+        phase === 'playing' &&
+        topScore >= multiScoreLimitOf() - (isBounty8Mode(mode) ? 3 : 2);
+      const selfEntry = board.find((s) => s.isPlayerTeam);
       return {
         phase,
         timeLeft,
@@ -1195,7 +1741,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         finishReason,
         midpoint: hold,
         midpointAfterglow,
-        matchPoint: isEightMp || isPoloMp,
+        matchPoint: isEightMp || isPoloMp || isMultiMp,
         winner,
         events: [...recent],
         respawns: { ...respawns },
@@ -1208,12 +1754,30 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         poloBall: polo.snapshot(),
         poloBurst: polo.burstSnapshot(),
         rift: rift.snapshot(),
+        standings: board,
+        fireRing: computeFireRing(),
+        playerRank: selfEntry?.rank ?? 1,
         matchId,
         practice,
       };
     },
     debugAddScore(team: TeamId, points: number): void {
       if (phase === 'result') {
+        return;
+      }
+      if (isLargeMapMode(mode)) {
+        const cur = teamScores[team] ?? 0;
+        const delta = points < 0 ? Math.max(points, -cur) : points;
+        if (delta === 0) {
+          return;
+        }
+        addScore(team, delta, {
+          kind: 'score',
+          team,
+          points: delta,
+          text: `调试 ${TEAM_META[team].short} ${delta > 0 ? '+' : ''}${delta}`,
+        });
+        tryFinishMultiMode();
         return;
       }
       if (isRoyalPoloMode(mode)) {

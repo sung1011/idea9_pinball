@@ -582,12 +582,12 @@ export function verifyEightKill(): void {
     throw new Error('八杀：设置常规页应有玩法下拉');
   }
   assert(
-    MATCH_MODE_IDS.join('/') === 'eightKill/controlPoint/royalPolo',
-    '八杀：玩法顺序应为八杀/占点/皇家马球',
+    MATCH_MODE_IDS.join('/') === 'eightKill/controlPoint/royalPolo/fourTeams/bounty8',
+    '八杀：玩法顺序应为八杀/占点/皇家马球/四军争霸/八骑赏金',
   );
   assert(
-    [...modePick.options].map((opt) => opt.textContent).join('/') === '八杀/占点/皇家马球',
-    '八杀：玩法文案应为八杀/占点/皇家马球',
+    [...modePick.options].map((opt) => opt.textContent).join('/') === '八杀/占点/皇家马球/四军争霸/八骑赏金',
+    '八杀：玩法文案应为八杀/占点/皇家马球/四军争霸/八骑赏金',
   );
   assert(modePick.value === 'eightKill', '八杀：玩法缺省应为八杀');
   modePick.value = 'controlPoint';

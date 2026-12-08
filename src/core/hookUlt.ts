@@ -1,6 +1,6 @@
+import { arenaHeight, arenaWidth } from './arenaBounds';
 import type { BallBody } from './ballBody';
 import { spearAimDir } from './collisionDamage';
-import { MAP_HEIGHT, MAP_WIDTH } from './constants';
 import { HOOK_ULT } from '../heroes/hookKit';
 import { spawnHookBurst } from './hookSkillFx';
 import { applySkillDamage } from './skillHits';
@@ -174,9 +174,9 @@ export function ultOutOfBounds(ball: BallBody): boolean {
     !Number.isFinite(ball.x) ||
     !Number.isFinite(ball.y) ||
     ball.x < -pad ||
-    ball.x > MAP_WIDTH + pad ||
+    ball.x > arenaWidth() + pad ||
     ball.y < -pad ||
-    ball.y > MAP_HEIGHT + pad
+    ball.y > arenaHeight() + pad
   );
 }
 

@@ -1,6 +1,13 @@
 import { heroZh, type HeroId } from '../heroes/heroIds';
 import { heroAvatarUrl } from '../heroes/heroAvatars';
-import { MATCH_MODE_IDS, MATCH_MODE_LABEL, type MatchModeId } from '../core/matchMode';
+import {
+  isBounty8Mode,
+  isFourTeamsMode,
+  MATCH_MODE_IDS,
+  MATCH_MODE_LABEL,
+  modeRiderCount,
+  type MatchModeId,
+} from '../core/matchMode';
 import { pickMatchRosterKits } from '../core/matchSession';
 import {
   arenaForTrophies,
@@ -8,12 +15,14 @@ import {
   type LobbyModeChoice,
   type MatchCardParticipant,
 } from '../core/rankSystem';
+import { FOUR_TEAM_IDS, teamMetaOf, type TeamId } from '../core/teamMeta';
 
 export type MatchPlan = {
   mode: MatchModeId;
   allyHero: HeroId;
   blue1Hero: HeroId;
   blue2Hero: HeroId;
+  botHeroes: HeroId[];
   roster: MatchCardParticipant[];
 };
 
@@ -49,9 +58,10 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-function makePortrait(hero: HeroId, team: 'red' | 'blue'): HTMLImageElement {
+function makePortrait(hero: HeroId, team: TeamId): HTMLImageElement {
   const img = document.createElement('img');
   img.className = `mmCardAvatar is-${team}`;
+  img.style.borderColor = teamMetaOf(team).css;
   img.alt = heroZh(hero);
   img.draggable = false;
   img.decoding = 'async';
@@ -74,9 +84,11 @@ const MODE_GOAL_TAG: Record<MatchModeId, string> = {
   eightKill: '先到 8 杀获胜',
   controlPoint: '领地积分先到 100',
   royalPolo: '战球先入 3 球获胜',
+  fourTeams: '大地图四军夺 12 分 · 烈焰缩圈',
+  bounty8: '大地图八骑猎 20 赏金 · 夺星争魁',
 };
 
-/** 匹配队列 + 2v2 战书对战卡浮层：先寻敌 1/4→4/4（可取消），随后展示双方阵容后入场。 */
+/** 匹配队列 + 战书对战卡浮层：支持经典 2v2（4 骑）与大地图四军/八骑（8 骑）。 */
 export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay {
   let active = false;
   let timers: number[] = [];
@@ -133,7 +145,13 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
     cb?.();
   };
 
-  const renderQueue = (arenaName: string, cups: number, modeLabel: string, count: number): void => {
+  const renderQueue = (
+    arenaName: string,
+    cups: number,
+    modeLabel: string,
+    count: number,
+    totalSlots: number,
+  ): void => {
     stage = 'queue';
     overlay.dataset.mmStage = 'queue';
     card.className = 'mmPanel isQueue';
@@ -143,12 +161,16 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
     const title = el('h2', 'mmTitle', '正在匹配旗鼓相当的骑士...');
     const sub = el('p', 'mmSub', `${arenaName} · ${cups} 荣耀杯 · ${modeLabel}`);
 
-    const slots = el('div', 'mmSlotRow');
-    for (let i = 1; i <= 4; i += 1) {
-      const pip = el('span', i <= count ? 'mmSlotPip isFilled' : 'mmSlotPip', i <= count ? '✓' : String(i));
+    const slots = el('div', totalSlots > 4 ? 'mmSlotRow isEight' : 'mmSlotRow');
+    for (let i = 1; i <= totalSlots; i += 1) {
+      const pip = el(
+        'span',
+        i <= count ? 'mmSlotPip isFilled' : 'mmSlotPip',
+        i <= count ? '✓' : String(i),
+      );
       slots.appendChild(pip);
     }
-    const counter = el('p', 'mmCounter', `已就绪 ${count} / 4`);
+    const counter = el('p', 'mmCounter', `已就绪 ${count} / ${totalSlots}`);
 
     const cancelBtn = el('button', 'mmCancelBtn', '取消匹配');
     cancelBtn.type = 'button';
@@ -161,14 +183,14 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
     card.append(seal, title, sub, slots, counter, cancelBtn);
   };
 
-  const makeTeamRow = (p: MatchCardParticipant): HTMLElement => {
+  const makeTeamRow = (p: MatchCardParticipant, extraTag?: string): HTMLElement => {
     const row = el('div', p.isPlayer ? 'mmKnightRow isSelf' : 'mmKnightRow');
     const portrait = makePortrait(p.hero, p.team);
     const info = el('div', 'mmKnightInfo');
-    info.append(
-      el('strong', 'mmKnightName', p.name),
-      el('span', 'mmKnightMeta', `${p.title} · ${heroZh(p.hero)} · ${p.trophies}杯`),
-    );
+    const metaStr = extraTag
+      ? `${heroZh(p.hero)} · ${p.trophies}杯 · ${extraTag}`
+      : `${p.title} · ${heroZh(p.hero)} · ${p.trophies}杯`;
+    info.append(el('strong', 'mmKnightName', p.name), el('span', 'mmKnightMeta', metaStr));
     row.append(portrait, info);
     return row;
   };
@@ -184,6 +206,35 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
       el('span', 'mmVersusArena', arenaName),
       el('strong', 'mmVersusMode', `${MATCH_MODE_LABEL[plan.mode]} · ${MODE_GOAL_TAG[plan.mode]}`),
     );
+
+    if (isFourTeamsMode(plan.mode)) {
+      const grid = el('div', 'mmVersusGrid isFourTeams');
+      for (const team of FOUR_TEAM_IDS) {
+        const meta = teamMetaOf(team);
+        const col = el('div', `mmTeamCol is-${team}`);
+        const badge = el('div', `mmTeamBadge is-${team}`, meta.armyName);
+        badge.style.background = meta.css;
+        badge.style.color = '#fff8ea';
+        col.appendChild(badge);
+        for (const p of plan.roster.filter((item) => item.team === team)) {
+          col.appendChild(makeTeamRow(p));
+        }
+        grid.appendChild(col);
+      }
+      const hint = el('p', 'mmVersusHint', '四方大营即将开闸 · 点击任意处立刻进场');
+      card.append(header, grid, hint);
+      return;
+    }
+
+    if (isBounty8Mode(plan.mode)) {
+      const grid = el('div', 'mmVersusGrid isBounty8');
+      for (const p of plan.roster) {
+        grid.appendChild(makeTeamRow(p, '悬赏 2★'));
+      }
+      const hint = el('p', 'mmVersusHint', '八门猎场即将开闸 · 点击任意处立刻进场');
+      card.append(header, grid, hint);
+      return;
+    }
 
     const grid = el('div', 'mmVersusGrid');
     const redCol = el('div', 'mmTeamCol isRed');
@@ -219,8 +270,10 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
       readyCb = opts.onReady;
 
       const mode = resolveMode(opts.modeChoice);
+      const totalSlots = modeRiderCount(mode);
       const kits = pickMatchRosterKits(opts.playerHero);
       const roster = generateMatchCardRoster({
+        mode,
         playerTrophies: opts.playerTrophies,
         playerTitle: opts.playerTitle,
         playerHero: opts.playerHero,
@@ -228,11 +281,13 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
         blue1Hero: kits.blue1,
         blue2Hero: kits.blue2,
       });
+      const botHeroes = roster.filter((r) => !r.isPlayer).map((r) => r.hero);
       readyPlan = {
         mode,
-        allyHero: kits.ally,
-        blue1Hero: kits.blue1,
-        blue2Hero: kits.blue2,
+        allyHero: botHeroes[0] ?? kits.ally,
+        blue1Hero: botHeroes[1] ?? kits.blue1,
+        blue2Hero: botHeroes[2] ?? kits.blue2,
+        botHeroes,
         roster,
       };
 
@@ -242,7 +297,7 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
       const versusMs = opts.versusMs ?? 1550;
 
       overlay.classList.add('isOn');
-      renderQueue(arena.name, opts.playerTrophies, modeLabel, 1);
+      renderQueue(arena.name, opts.playerTrophies, modeLabel, 1, totalSlots);
 
       if (queueMs <= 0 && versusMs <= 0) {
         finishToBattle();
@@ -251,17 +306,19 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
 
       const step1 = Math.max(80, Math.round(queueMs * 0.32));
       const step2 = Math.max(160, Math.round(queueMs * 0.66));
+      const mid1 = totalSlots > 4 ? 4 : 2;
+      const mid2 = totalSlots > 4 ? 7 : 3;
       timers.push(
         window.setTimeout(() => {
           if (active && stage === 'queue') {
-            renderQueue(arena.name, opts.playerTrophies, modeLabel, 2);
+            renderQueue(arena.name, opts.playerTrophies, modeLabel, mid1, totalSlots);
           }
         }, step1),
       );
       timers.push(
         window.setTimeout(() => {
           if (active && stage === 'queue') {
-            renderQueue(arena.name, opts.playerTrophies, modeLabel, 3);
+            renderQueue(arena.name, opts.playerTrophies, modeLabel, mid2, totalSlots);
           }
         }, step2),
       );

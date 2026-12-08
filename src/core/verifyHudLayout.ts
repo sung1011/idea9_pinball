@@ -404,8 +404,9 @@ export function verifyHudLayout(): void {
   }
   assert(modeLabel === '玩法', 'HUD：常规页选择标签应为玩法');
   assert(
-    [...modePick.options].map((opt) => opt.textContent).join('/') === '八杀/占点/皇家马球',
-    'HUD：玩法选项应为八杀/占点/皇家马球',
+    [...modePick.options].map((opt) => opt.textContent).join('/') ===
+      '八杀/占点/皇家马球/四军争霸/八骑赏金',
+    'HUD：玩法选项应为八杀/占点/皇家马球/四军争霸/八骑赏金',
   );
   assert(modePick.value === 'eightKill', 'HUD：玩法缺省应为八杀');
   assert(modePick.getAttribute('data-touch-control') === 'mode', 'HUD：玩法下拉应标 data-touch-control');

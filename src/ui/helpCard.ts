@@ -1,4 +1,11 @@
-import { DEFAULT_MATCH_MODE, isEightKill, isRoyalPoloMode, type MatchModeId } from '../core/matchMode';
+import {
+  DEFAULT_MATCH_MODE,
+  isBounty8Mode,
+  isEightKill,
+  isFourTeamsMode,
+  isRoyalPoloMode,
+  type MatchModeId,
+} from '../core/matchMode';
 import type { HeroId } from '../heroes/heroIds';
 
 export type HelpCard = {
@@ -23,13 +30,21 @@ export const HELP_SHARED_LINES = [
 export const HELP_EIGHT_KILL_LINE = '八杀：先到 8 杀获胜，时间到比杀数。';
 export const HELP_CONTROL_POINT_LINE = '击破和占圈获得积分，先到 100 分获胜，时间到比分。';
 export const HELP_ROYAL_POLO_LINE = '皇家马球：撞击或枪尖抽射战球攻入敌门，先入 3 球获胜。';
+export const HELP_FOUR_TEAMS_LINE =
+  '四军争霸：大地图 4 队混战（视角不缩放），战鼓烈焰缩圈，击破与圣物先夺 12 分获胜。';
+export const HELP_BOUNTY8_LINE =
+  '八骑赏金：大地图 8 骑各自为战，击破掠夺敌方头顶星级赏金并升星，先满 20 分夺魁（前 3 获胜）。';
 
 export function helpLines(mode: MatchModeId): readonly [string, string, string, string, string] {
   const modeLine = isEightKill(mode)
     ? HELP_EIGHT_KILL_LINE
     : isRoyalPoloMode(mode)
       ? HELP_ROYAL_POLO_LINE
-      : HELP_CONTROL_POINT_LINE;
+      : isFourTeamsMode(mode)
+        ? HELP_FOUR_TEAMS_LINE
+        : isBounty8Mode(mode)
+          ? HELP_BOUNTY8_LINE
+          : HELP_CONTROL_POINT_LINE;
   return [
     HELP_SHARED_LINES[0],
     HELP_SHARED_LINES[1],

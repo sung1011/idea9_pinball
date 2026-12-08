@@ -221,7 +221,7 @@ export function verifyMetaRank(): void {
       onOpenSettings: () => {},
     });
     lobby.show('play');
-    assert(lobby.isVisible() && host.querySelectorAll('.lobbyModePill').length === 4, '大厅应展示 4 玩法胶囊');
+    assert(lobby.isVisible() && host.querySelectorAll('.lobbyModePill').length === 6, '大厅应展示 6 玩法胶囊');
     assert(!(host.textContent ?? '').includes('科技'), '匹配出战页不应残留“科技”文案');
     assert(
       host.querySelector('[data-lobby-nav="knights"]')?.textContent?.includes('骑士与训练') ?? false,
@@ -270,7 +270,6 @@ export function verifyMetaRank(): void {
     host.querySelector<HTMLButtonElement>('[data-lobby-skill-slot="1"]')?.click();
     host.querySelector<HTMLButtonElement>('.lobbySkillPopClose')?.click();
     assert(host.querySelector('.lobbySkillPopover') === null, '点击关闭按钮应收起技能悬浮窗');
-
     const centerAvatarSrc = host.querySelector<HTMLImageElement>('.lobbyAvatarOrb.isCenter img')?.src ?? '';
     assert(centerAvatarSrc.includes('heroAvatars/avatar-hook.webp'), '大厅选人轮盘应渲染专属英雄头像');
     const standeeSrc = host.querySelector<HTMLImageElement>('.lobbyStandeeImg')?.src ?? '';

@@ -1,6 +1,8 @@
+import { isBounty8Mode, isFourTeamsMode, isLargeMapMode } from '../core/matchMode';
 import type { MatchSnapshot } from '../core/matchSession';
 import type { MetaMatchSettlement } from '../core/metaSave';
 import { CROWN_CHEST_TARGET } from '../core/rankSystem';
+import { teamMetaOf } from '../core/teamMeta';
 
 export type ResultTechInfo = {
   practice?: boolean;
@@ -142,6 +144,88 @@ export function createResultPanel(
   };
 
   const fill = (snap: MatchSnapshot): void => {
+    if (isLargeMapMode(snap.mode)) {
+      const standings = snap.standings ?? [];
+      const myEntry = standings.find((s) => s.isPlayerTeam);
+      const rank = snap.playerRank ?? myEntry?.rank ?? (snap.winner === 'red' ? 1 : 4);
+      const isWin = isFourTeamsMode(snap.mode) ? rank === 1 : rank <= 3;
+      const isPodium = isFourTeamsMode(snap.mode) ? rank <= 2 : rank <= 4;
+
+      if (isFourTeamsMode(snap.mode)) {
+        title.textContent = rank === 1 ? '夺魁胜利' : rank === 2 ? '次席完赛' : `第 ${rank} 名`;
+      } else {
+        title.textContent =
+          rank === 1 ? '赏金魁首' : rank <= 3 ? `第 ${rank} 名 · 登榜胜` : `第 ${rank} 名`;
+      }
+      title.classList.toggle('isWin', isWin || isPodium);
+      title.classList.toggle('isLose', !isWin && !isPodium);
+      card.classList.toggle('isWin', isWin || isPodium);
+      card.classList.toggle('isLose', !isWin && !isPodium);
+
+      const winnerLabel = snap.winner
+        ? isBounty8Mode(snap.mode)
+          ? `${teamMetaOf(snap.winner).armyName}夺魁`
+          : `${teamMetaOf(snap.winner).armyName}胜`
+        : '混战结束';
+      reason.textContent = snap.finishReason ? `${winnerLabel} · ${snap.finishReason}` : winnerLabel;
+
+      scores.replaceChildren();
+      const head = document.createElement('div');
+      head.className = 'resultPanelRow isHead';
+      const headName = document.createElement('span');
+      headName.textContent = isBounty8Mode(snap.mode) ? '名次 · 骑士' : '名次 · 军团';
+      const headScore = document.createElement('span');
+      headScore.className = 'resultPanelRed';
+      headScore.textContent = isBounty8Mode(snap.mode) ? '赏金' : '积分';
+      const headKills = document.createElement('span');
+      headKills.className = 'resultPanelBlue';
+      headKills.textContent = isBounty8Mode(snap.mode) ? '击破/星' : '击破';
+      head.append(headName, headScore, headKills);
+      scores.appendChild(head);
+
+      const shown =
+        standings.length <= 5
+          ? standings
+          : (() => {
+              const top4 = standings.slice(0, 4);
+              if (myEntry && !top4.some((s) => s.team === myEntry.team)) {
+                return [...top4, myEntry];
+              }
+              return standings.slice(0, 5);
+            })();
+
+      for (const item of shown) {
+        const row = document.createElement('div');
+        row.className = item.isPlayerTeam ? 'resultPanelRow isTotal isSelfRow' : 'resultPanelRow';
+        const nameEl = document.createElement('span');
+        nameEl.className = 'resultPanelLabel';
+        const dot = document.createElement('i');
+        dot.className = 'resultRankTeamDot';
+        dot.style.background = teamMetaOf(item.team).css;
+        const txt = document.createElement('span');
+        const suffix = item.isPlayerTeam ? ' (我)' : '';
+        txt.textContent = `#${item.rank} ${teamMetaOf(item.team).armyName}${suffix}`;
+        nameEl.append(dot, txt);
+
+        const scoreEl = document.createElement('span');
+        scoreEl.className = 'resultPanelRed';
+        scoreEl.textContent = String(item.score);
+
+        const killEl = document.createElement('span');
+        killEl.className = 'resultPanelBlue';
+        killEl.textContent =
+          isBounty8Mode(snap.mode) && item.bountyStars
+            ? `${item.kills} · ${item.bountyStars}★`
+            : String(item.kills);
+
+        row.append(nameEl, scoreEl, killEl);
+        scores.appendChild(row);
+      }
+
+      elapsed.textContent = `用时 ${formatElapsed(snap.elapsedSec)}`;
+      return;
+    }
+
     const win = snap.winner === 'red';
     title.textContent = win ? '胜利' : '失败';
     title.classList.toggle('isWin', win);

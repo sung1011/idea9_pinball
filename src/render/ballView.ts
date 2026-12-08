@@ -2,6 +2,7 @@ import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import type { BallBody } from '../core/ballBody';
 import { spearCdFill } from '../core/collisionDamage';
 import { BALL_RADIUS, BOUNTY_STREAK_MIN, SPEAR_TIP_DIST } from '../core/constants';
+import { teamMetaOf } from '../core/teamMeta';
 import { getHookRiderArt, HOOK_RIDER, hookRiderBodyTexture, hookRiderRotation } from './hookRiderArt';
 import {
   getHeroRiderPack,
@@ -384,8 +385,9 @@ const SPEAR_CD_FILL_WAIT = 0xd6bfa0;
 function drawTeamBadgeShield(g: Graphics, cx: number, cy: number, team: BallBody['team']): void {
   const hw = BADGE_HALF_W;
   const hh = BADGE_HALF_H;
-  const fill = team === 'red' ? 0xc43c3c : 0x3a6fbf;
-  const hi = team === 'red' ? 0xe86a5a : 0x6a9ae0;
+  const pal = teamMetaOf(team);
+  const fill = pal.main;
+  const hi = pal.hi;
 
   const traceShield = (scale: number): void => {
     const w = hw * scale;
@@ -410,6 +412,30 @@ function drawTeamBadgeShield(g: Graphics, cx: number, cy: number, team: BallBody
   // 顶部受光带
   g.roundRect(cx - hw * 0.72, cy - hh * 0.62, hw * 1.44, hh * 0.34, 0.02 * SKIN);
   g.fill({ color: hi, alpha: 0.45 });
+}
+
+function drawBountyStarPips(g: Graphics, leftX: number, cy: number, stars: number): void {
+  const count = Math.max(1, Math.min(7, Math.round(stars)));
+  const step = 0.105 * SKIN;
+  const rOuter = 0.056 * SKIN;
+  const rInner = 0.025 * SKIN;
+  for (let s = 0; s < count; s += 1) {
+    const cx = leftX + s * step;
+    for (let p = 0; p < 10; p += 1) {
+      const a = -Math.PI / 2 + (p * Math.PI) / 5;
+      const r = p % 2 === 0 ? rOuter : rInner;
+      const px = cx + Math.cos(a) * r;
+      const py = cy + Math.sin(a) * r;
+      if (p === 0) {
+        g.moveTo(px, py);
+      } else {
+        g.lineTo(px, py);
+      }
+    }
+    g.closePath();
+    g.fill({ color: count >= 4 ? 0xffdf5e : 0xf4c430 });
+    g.stroke({ color: 0x2b1b10, width: 0.018 * SKIN, join: 'round' });
+  }
 }
 
 function drawHpBar(g: Graphics, ball: BallBody): void {
@@ -461,9 +487,19 @@ function drawHpBar(g: Graphics, ball: BallBody): void {
   // 左侧阵营编号微盾章（盖在血条左端）
   drawTeamBadgeShield(g, BADGE_CX, BADGE_CY, ball.team);
 
-  // 右侧连杀金冠悬赏徽标（连续击破 ≥2 时点亮，不遮挡顶部本人倒三角）
-  if (ball.killStreak >= BOUNTY_STREAK_MIN) {
-    drawBountyCrown(g, HP_BAR_WIDTH / 2 + 0.12 * SKIN, BADGE_CY - 0.01 * SKIN, ball.killStreak);
+  // 八骑赏金实时头顶悬赏星列（血条下方右侧或上方）
+  if (ball.bountyStars > 0) {
+    drawBountyStarPips(g, -HP_BAR_WIDTH * 0.28, HP_BAR_Y - 0.09 * SKIN, ball.bountyStars);
+  }
+
+  // 右侧连杀/高赏金金冠悬赏徽标（连续击破 ≥2 或赏金 ≥4★ 时点亮，不遮挡顶部本人倒三角）
+  if (ball.killStreak >= BOUNTY_STREAK_MIN || ball.bountyStars >= 4) {
+    drawBountyCrown(
+      g,
+      HP_BAR_WIDTH / 2 + 0.12 * SKIN,
+      BADGE_CY - 0.01 * SKIN,
+      Math.max(ball.killStreak, ball.bountyStars - 1),
+    );
   }
 }
 
@@ -782,9 +818,11 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
         rider.spear.texture = spearTex;
       }
 
+      const teamTint = teamMetaOf(next.team).spriteTint;
       const useRun = showRun && !!runRig && !!activeRunArt;
       rider.horse.visible = !useRun;
       rider.spear.visible = true;
+      rider.horse.tint = teamTint;
       rider.horse.alpha = fade;
       rider.spear.alpha = fade;
       rider.horse.rotation = rot;
@@ -803,6 +841,8 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
         if (runRig.rider.texture !== runRider) {
           runRig.rider.texture = runRider;
         }
+        runRig.body.tint = teamTint;
+        runRig.rider.tint = teamTint;
         if (runRig.tail.sprite.texture !== activeRunArt.tail) {
           runRig.tail.sprite.texture = activeRunArt.tail;
         }

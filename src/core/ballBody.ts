@@ -11,10 +11,11 @@ import {
   SPEED_CAP,
 } from './constants';
 import { applyHpLoss } from './hpLoss';
+import type { TeamId } from './teamMeta';
+
+export type { TeamId } from './teamMeta';
 
 let nextBallId = 1;
-
-export type TeamId = 'red' | 'blue';
 
 export type BallBody = {
   id: number;
@@ -150,6 +151,8 @@ export type BallBody = {
   haunchSpring: number;
   /** 大角度掉头旋向锁定（防 ±180° 临界微抖左右摇摆） */
   turnCommitSign: -1 | 0 | 1;
+  /** 八骑赏金模式头顶实时悬赏星值（0 表示非赏金模式；赏金模式默认 2★ 起步，最高 7★） */
+  bountyStars: number;
 };
 
 export function createBallBody(init: {
@@ -167,6 +170,7 @@ export function createBallBody(init: {
   spawnX?: number;
   spawnY?: number;
   hero?: HeroId;
+  bountyStars?: number;
 }): BallBody {
   const id = nextBallId;
   nextBallId += 1;
@@ -255,6 +259,7 @@ export function createBallBody(init: {
     turnLean: 0,
     haunchSpring: 0,
     turnCommitSign: 0,
+    bountyStars: init.bountyStars ?? 0,
   };
 }
 

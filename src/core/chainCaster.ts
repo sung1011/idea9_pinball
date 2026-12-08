@@ -177,6 +177,9 @@ export function createChainCaster(): SkillCaster {
       applyHealHot(picked.target, CHAIN_HEAL.dps, CHAIN_HEAL.duration, ball.id);
     } else {
       applyBurn(picked.target, CHAIN_HEAL.dps, CHAIN_HEAL.duration, ball.id);
+      if (ball.bountyStars > 0) {
+        applyHealHot(ball, CHAIN_HEAL.dps * 0.55, CHAIN_HEAL.duration, ball.id);
+      }
     }
     spawnChainBurst({
       kind: 'healChainCast',

@@ -1,3 +1,10 @@
+import {
+  arenaHeight,
+  arenaWidth,
+  isLargeArenaEnabled,
+  LARGE_MAP_POST_RADIUS,
+  LARGE_MAP_POSTS,
+} from './arenaBounds';
 import { speedCapOf, type BallBody } from './ballBody';
 import {
   ARENA_CORNER_RADIUS,
@@ -5,8 +12,6 @@ import {
   EIGHT_KILL_POST_RADIUS,
   LEFT_JOUST_POST,
   LEFT_PILLAR,
-  MAP_HEIGHT,
-  MAP_WIDTH,
   PILLAR_HEIGHT,
   PILLAR_WIDTH,
   POLO_GOAL_POSTS,
@@ -80,11 +85,13 @@ export function bounceAlongInwardNormal(ball: BallBody, nx: number, ny: number):
  * 内缩后角半径 = 场地角半径 − 球半径。
  */
 export function resolveArenaWall(ball: BallBody): boolean {
+  const mapW = arenaWidth();
+  const mapH = arenaHeight();
   const r = ball.radius || BALL_RADIUS;
   const minX = r;
-  const maxX = MAP_WIDTH - r;
+  const maxX = mapW - r;
   const minY = r;
-  const maxY = MAP_HEIGHT - r;
+  const maxY = mapH - r;
   const cornerR = Math.max(0, ARENA_CORNER_RADIUS - r);
   const leftC = minX + cornerR;
   const rightC = maxX - cornerR;
@@ -251,6 +258,13 @@ export function resolveArenaObstacles(ball: BallBody): boolean {
   if (poloPostsEnabled) {
     for (const post of POLO_GOAL_POSTS) {
       if (resolveRoundPostWall(ball, post, POLO_POST_RADIUS)) {
+        hit = true;
+      }
+    }
+  }
+  if (isLargeArenaEnabled()) {
+    for (const post of LARGE_MAP_POSTS) {
+      if (resolveRoundPostWall(ball, post, LARGE_MAP_POST_RADIUS)) {
         hit = true;
       }
     }

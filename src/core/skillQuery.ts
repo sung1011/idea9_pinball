@@ -1,9 +1,8 @@
+import { arenaHeight, arenaWidth } from './arenaBounds';
 import type { BallBody } from './ballBody';
 import {
   ARENA_CORNER_RADIUS,
   LEFT_PILLAR,
-  MAP_HEIGHT,
-  MAP_WIDTH,
   PILLAR_HEIGHT,
   PILLAR_WIDTH,
   RIGHT_PILLAR,
@@ -46,17 +45,19 @@ export function inFan(
 }
 
 function pointInArena(x: number, y: number): boolean {
+  const mapW = arenaWidth();
+  const mapH = arenaHeight();
   const r = ARENA_CORNER_RADIUS;
-  if (x < 0 || x > MAP_WIDTH || y < 0 || y > MAP_HEIGHT) {
+  if (x < 0 || x > mapW || y < 0 || y > mapH) {
     return false;
   }
-  const inXMid = x >= r && x <= MAP_WIDTH - r;
-  const inYMid = y >= r && y <= MAP_HEIGHT - r;
+  const inXMid = x >= r && x <= mapW - r;
+  const inYMid = y >= r && y <= mapH - r;
   if (inXMid || inYMid) {
     return true;
   }
-  const cx = x < r ? r : MAP_WIDTH - r;
-  const cy = y < r ? r : MAP_HEIGHT - r;
+  const cx = x < r ? r : mapW - r;
+  const cy = y < r ? r : mapH - r;
   return Math.hypot(x - cx, y - cy) <= r + EPS;
 }
 

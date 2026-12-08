@@ -68,8 +68,9 @@ export type RecordMatchInput = {
   matchId: string;
   mode: MatchModeId;
   hero: HeroId;
-  winner: 'red' | 'blue' | 'draw' | null;
-  playerTeam: 'red' | 'blue';
+  winner: import('./teamMeta').TeamId | 'draw' | null;
+  playerTeam: import('./teamMeta').TeamId;
+  placement?: number;
   practice: boolean;
   scoreText: string;
 };
@@ -559,8 +560,13 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       };
     },
     recordMatch(input) {
-      const outcome: 'win' | 'loss' | 'draw' =
+      let outcome: 'win' | 'loss' | 'draw' =
         input.winner === input.playerTeam ? 'win' : input.winner === 'draw' || input.winner === null ? 'draw' : 'loss';
+      if (input.mode === 'fourTeams' && input.placement !== undefined) {
+        outcome = input.placement <= 1 ? 'win' : input.placement === 2 ? 'draw' : 'loss';
+      } else if (input.mode === 'bounty8' && input.placement !== undefined) {
+        outcome = input.placement <= 3 ? 'win' : input.placement === 4 ? 'draw' : 'loss';
+      }
       if (input.practice) {
         const fake = computeMatchTrophyDelta({
           trophies: state.trophies,

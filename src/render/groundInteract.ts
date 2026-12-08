@@ -98,6 +98,8 @@ const GRASS_BLADE_COLORS = {
   royalPolo: [0x264e19, 0x3f7829, 0x72b043] as const,
   controlPoint: [0x214417, 0x376626, 0x62993e] as const,
   eightKill: [0x31541e, 0x4b772e, 0x7ba846] as const,
+  fourTeams: [0x234619, 0x3b6d28, 0x6ba141] as const,
+  bounty8: [0x3b4d1b, 0x627c28, 0xa8a83e] as const,
 } as const;
 
 const GRASS_FLECK_COLORS = [0x4c8630, 0x6da642, 0x366423] as const;
@@ -113,10 +115,42 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
 
+function modeDimensions(mode: MatchModeId): { w: number; h: number } {
+  if (mode === 'fourTeams' || mode === 'bounty8') {
+    return { w: 84, h: 46 };
+  }
+  return { w: MAP_WIDTH, h: MAP_HEIGHT };
+}
+
 /** 判定场地某世界坐标的地表材质：草地 / 沙地 / 石庭（供静态场地渲染、交互草丛与自动化校验共用）。 */
 export function surfaceKindAt(mode: MatchModeId, x: number, y: number): GroundSurface {
-  const cx = MAP_WIDTH / 2;
-  const cy = MAP_HEIGHT / 2;
+  const dims = modeDimensions(mode);
+  const cx = dims.w / 2;
+  const cy = dims.h / 2;
+
+  if (mode === 'fourTeams') {
+    // 四方王座古战场：中央日冕石坛 + 十字石板驰道，四象限广袤苍翠高地草坪
+    if (Math.hypot(x - cx, y - cy) <= 7.8) {
+      return 'stone';
+    }
+    if (Math.abs(y - cy) <= 2.4 || Math.abs(x - cx) <= 2.5) {
+      return 'stone';
+    }
+    return 'grass';
+  }
+
+  if (mode === 'bounty8') {
+    // 金秋旷野赏金猎场：中央黄金祭坛 + 椭圆黄沙跑马环道，内外皆为金秋草原
+    const distCenter = Math.hypot((x - cx) / 7.2, (y - cy) / 5.4);
+    if (distCenter <= 1) {
+      return 'stone';
+    }
+    const ringR = Math.hypot((x - cx) / 26.5, (y - cy) / 13.8);
+    if (ringR >= 0.84 && ringR <= 1.14) {
+      return 'sand';
+    }
+    return 'grass';
+  }
 
   if (mode === 'royalPolo') {
     // 门前小片磨砂禁区草皮缺口，其余全为皇家鲜草坪
@@ -165,17 +199,31 @@ export function surfaceKindAt(mode: MatchModeId, x: number, y: number): GroundSu
   return 'sand';
 }
 
-function insideArenaInner(x: number, y: number, pad = 0.52): boolean {
-  if (x < pad || x > MAP_WIDTH - pad || y < pad || y > MAP_HEIGHT - pad) {
+function insideModeInner(mode: MatchModeId, x: number, y: number, pad = 0.52): boolean {
+  const { w, h } = modeDimensions(mode);
+  if (x < pad || x > w - pad || y < pad || y > h - pad) {
     return false;
   }
   const r = Math.max(0.2, ARENA_CORNER_RADIUS - pad);
-  const cx = clamp(x, pad + r, MAP_WIDTH - pad - r);
-  const cy = clamp(y, pad + r, MAP_HEIGHT - pad - r);
+  const cx = clamp(x, pad + r, w - pad - r);
+  const cy = clamp(y, pad + r, h - pad - r);
   return Math.hypot(x - cx, y - cy) <= r;
 }
 
 function overlapsObstacle(mode: MatchModeId, x: number, y: number): boolean {
+  if (mode === 'fourTeams' || mode === 'bounty8') {
+    for (const [px, py] of [
+      [26, 15],
+      [58, 15],
+      [26, 31],
+      [58, 31],
+    ] as const) {
+      if (Math.hypot(x - px, y - py) < 1.65) {
+        return true;
+      }
+    }
+    return false;
+  }
   if (mode === 'controlPoint') {
     if (Math.hypot(x - CONTROL_POINT.x, y - CONTROL_POINT.y) < CONTROL_POINT.radius + 0.35) {
       return true;
@@ -199,18 +247,21 @@ function overlapsObstacle(mode: MatchModeId, x: number, y: number): boolean {
 
 function buildTuftsForMode(mode: MatchModeId): GrassTuft[] {
   const tufts: GrassTuft[] = [];
-  const modeSalt = mode === 'royalPolo' ? 11 : mode === 'controlPoint' ? 29 : 53;
-  const stepX = mode === 'royalPolo' ? 1.56 : mode === 'controlPoint' ? 1.5 : 1.24;
-  const stepY = mode === 'royalPolo' ? 1.38 : mode === 'controlPoint' ? 1.32 : 1.12;
+  const { w, h } = modeDimensions(mode);
+  const isLarge = mode === 'fourTeams' || mode === 'bounty8';
+  const modeSalt =
+    mode === 'royalPolo' ? 11 : mode === 'controlPoint' ? 29 : mode === 'fourTeams' ? 71 : mode === 'bounty8' ? 89 : 53;
+  const stepX = isLarge ? 2.75 : mode === 'royalPolo' ? 1.56 : mode === 'controlPoint' ? 1.5 : 1.24;
+  const stepY = isLarge ? 2.45 : mode === 'royalPolo' ? 1.38 : mode === 'controlPoint' ? 1.32 : 1.12;
 
   let idx = 0;
-  for (let gx = 0.68; gx < MAP_WIDTH - 0.6; gx += stepX) {
-    for (let gy = 0.64; gy < MAP_HEIGHT - 0.58; gy += stepY) {
+  for (let gx = 0.68; gx < w - 0.6; gx += stepX) {
+    for (let gy = 0.64; gy < h - 0.58; gy += stepY) {
       idx += 1;
       const seed = idx * 31 + modeSalt * 197;
       const x = gx + (hash01(seed + 1) - 0.5) * stepX * 0.78;
       const y = gy + (hash01(seed + 2) - 0.5) * stepY * 0.78;
-      if (!insideArenaInner(x, y, 0.55) || overlapsObstacle(mode, x, y)) {
+      if (!insideModeInner(mode, x, y, 0.55) || overlapsObstacle(mode, x, y)) {
         continue;
       }
       if (surfaceKindAt(mode, x, y) !== 'grass') {
@@ -223,11 +274,18 @@ function buildTuftsForMode(mode: MatchModeId): GrassTuft[] {
         continue;
       }
 
-      const nearMargin =
-        y < 2.2 || y > MAP_HEIGHT - 2.2 || x < 2.4 || x > MAP_WIDTH - 2.4;
+      const nearMargin = y < 2.2 || y > h - 2.2 || x < 2.4 || x > w - 2.4;
       const flowerRoll = hash01(seed + 7);
       const flower: 0 | 1 | 2 =
-        nearMargin && flowerRoll > 0.78 ? (flowerRoll > 0.9 ? 2 : 1) : 0;
+        mode === 'bounty8'
+          ? flowerRoll > 0.76
+            ? 2
+            : 0
+          : nearMargin && flowerRoll > 0.78
+            ? flowerRoll > 0.9
+              ? 2
+              : 1
+            : 0;
 
       tufts.push({
         x,
@@ -255,7 +313,7 @@ function buildTuftsForMode(mode: MatchModeId): GrassTuft[] {
       const a = (i / rimCount) * Math.PI * 2 + 0.11;
       const x = CONTROL_POINT.x + Math.cos(a) * 8.12;
       const y = CONTROL_POINT.y + Math.sin(a) * 6.18;
-      if (!insideArenaInner(x, y, 0.55) || surfaceKindAt(mode, x, y) !== 'grass') {
+      if (!insideModeInner(mode, x, y, 0.55) || surfaceKindAt(mode, x, y) !== 'grass') {
         continue;
       }
       tufts.push({
@@ -329,6 +387,8 @@ export function createGroundInteractView(initialMode: MatchModeId = 'eightKill')
     eightKill: buildTuftsForMode('eightKill'),
     controlPoint: buildTuftsForMode('controlPoint'),
     royalPolo: buildTuftsForMode('royalPolo'),
+    fourTeams: buildTuftsForMode('fourTeams'),
+    bounty8: buildTuftsForMode('bounty8'),
   };
 
   let currentMode: MatchModeId = initialMode;
@@ -351,7 +411,7 @@ export function createGroundInteractView(initialMode: MatchModeId = 'eightKill')
     ang: number,
     speedNorm: number,
   ): void => {
-    if (!insideArenaInner(x, y, 0.38)) {
+    if (!insideModeInner(currentMode, x, y, 0.38)) {
       return;
     }
     const slot = tracks[trackCursor % TRACK_CAP];
@@ -376,7 +436,7 @@ export function createGroundInteractView(initialMode: MatchModeId = 'eightKill')
     mvy: number,
     boost = 1,
   ): void => {
-    if (!insideArenaInner(x, y, 0.35)) {
+    if (!insideModeInner(currentMode, x, y, 0.35)) {
       return;
     }
     stampSeq += 1;
@@ -606,8 +666,8 @@ export function createGroundInteractView(initialMode: MatchModeId = 'eightKill')
   };
 
   const clear = (): void => {
-    for (const mode of ['eightKill', 'controlPoint', 'royalPolo'] as const) {
-      for (const t of tuftsByMode[mode]) {
+    for (const list of Object.values(tuftsByMode)) {
+      for (const t of list) {
         t.bendX = 0;
         t.bendY = 0;
         t.bendVx = 0;

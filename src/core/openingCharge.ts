@@ -1,6 +1,6 @@
+import { arenaCenter } from './arenaBounds';
 import type { BallBody } from './ballBody';
 import {
-  CONTROL_POINT,
   OPENING_CHARGE_RAMP_SEC,
   OPENING_CHARGE_SEC,
   OPENING_CHARGE_SPEED,
@@ -11,10 +11,11 @@ import { applySteerToward, setFacingFrom } from './skillStub';
 
 const EPS = 1e-8;
 
-/** 冲锋瞄准：朝领地中心（红向右、蓝向左偏中）。 */
+/** 冲锋瞄准：朝当前地图中心冲锋。 */
 export function chargeAim(ball: BallBody): { x: number; y: number } {
-  const dx = CONTROL_POINT.x - ball.x;
-  const dy = CONTROL_POINT.y - ball.y;
+  const center = arenaCenter();
+  const dx = center.x - ball.x;
+  const dy = center.y - ball.y;
   const len = Math.hypot(dx, dy);
   if (len > EPS) {
     return { x: dx / len, y: dy / len };

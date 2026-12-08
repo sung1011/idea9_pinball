@@ -1,4 +1,10 @@
 import { Container, Graphics } from 'pixi.js';
+import {
+  LARGE_MAP_HEIGHT,
+  LARGE_MAP_POST_RADIUS,
+  LARGE_MAP_POSTS,
+  LARGE_MAP_WIDTH,
+} from '../core/arenaBounds';
 import type { BallBody } from '../core/ballBody';
 import {
   ARENA_CORNER_RADIUS,
@@ -17,11 +23,20 @@ import {
   RIGHT_JOUST_POST,
   RIGHT_PILLAR,
 } from '../core/constants';
-import { isControlPointMode, isEightKill, isRoyalPoloMode, type MatchModeId } from '../core/matchMode';
+import {
+  isBounty8Mode,
+  isControlPointMode,
+  isEightKill,
+  isFourTeamsMode,
+  isLargeMapMode,
+  isRoyalPoloMode,
+  type MatchModeId,
+} from '../core/matchMode';
 import type { MidpointHold } from '../core/matchSession';
 import type { PoloBallSnapshot } from '../core/poloBall';
-import { potionFocalSpots } from '../core/potionField';
+import { potionFocalSpots, potionLargeFocalSpots } from '../core/potionField';
 import type { StallFence } from '../core/stallFences';
+import { TEAM_META, teamMetaOf } from '../core/teamMeta';
 import {
   createGroundInteractView,
   surfaceKindAt,
@@ -133,11 +148,11 @@ function drawRoundJoustPost(cx: number, cy: number, r = EIGHT_KILL_POST_RADIUS):
   return post;
 }
 
-/** 八杀四处中轴/两翼圣杯神符地面砂岩刻座（自然嵌入比武黄沙）。 */
-function drawFocalRunePads(): Graphics {
+/** 中轴/两翼圣杯神符地面砂岩刻座（支持经典 4 处与大地图 9 处刷点）。 */
+function drawFocalRunePads(spots: readonly { x: number; y: number }[] = potionFocalSpots()): Graphics {
   const g = new Graphics();
   const padR = 0.72;
-  for (const spot of potionFocalSpots()) {
+  for (const spot of spots) {
     g.circle(spot.x, spot.y + 0.04, padR + 0.06);
     g.fill({ color: 0x5c411e, alpha: 0.3 });
 
@@ -271,26 +286,39 @@ function paintStaticGrassGrain(
   lightCol: number,
   step = 1.25,
 ): void {
-  const salt = mode === 'royalPolo' ? 101 : mode === 'controlPoint' ? 211 : 307;
+  const large = isLargeMapMode(mode);
+  const w = large ? LARGE_MAP_WIDTH : MAP_WIDTH;
+  const h = large ? LARGE_MAP_HEIGHT : MAP_HEIGHT;
+  const effStep = large ? Math.max(step, 2.35) : step;
+  const salt =
+    mode === 'royalPolo'
+      ? 101
+      : mode === 'controlPoint'
+        ? 211
+        : mode === 'fourTeams'
+          ? 409
+          : mode === 'bounty8'
+            ? 503
+            : 307;
   let n = 0;
   // 先画一批深绿草根绒，再画一批浅绿受光草尖（仅 2 次 stroke）
   const darkPts: { x: number; y: number; h: number; lean: number }[] = [];
   const lightPts: { x: number; y: number; h: number; lean: number }[] = [];
-  for (let gx = 0.55; gx < MAP_WIDTH - 0.45; gx += step) {
-    for (let gy = 0.55; gy < MAP_HEIGHT - 0.45; gy += step * 0.92) {
+  for (let gx = 0.55; gx < w - 0.45; gx += effStep) {
+    for (let gy = 0.55; gy < h - 0.45; gy += effStep * 0.92) {
       n += 1;
       const seed = n * 29 + salt * 73;
-      const x = gx + (hash01(seed + 1) - 0.5) * step * 0.85;
-      const y = gy + (hash01(seed + 2) - 0.5) * step * 0.85;
+      const x = gx + (hash01(seed + 1) - 0.5) * effStep * 0.85;
+      const y = gy + (hash01(seed + 2) - 0.5) * effStep * 0.85;
       if (surfaceKindAt(mode, x, y) !== 'grass') {
         continue;
       }
-      const h = 0.12 + hash01(seed + 3) * 0.09;
+      const bh = 0.12 + hash01(seed + 3) * 0.09;
       const lean = (hash01(seed + 4) - 0.5) * 0.09;
       if (hash01(seed + 5) > 0.48) {
-        darkPts.push({ x, y, h, lean });
+        darkPts.push({ x, y, h: bh, lean });
       } else {
-        lightPts.push({ x, y, h, lean });
+        lightPts.push({ x, y, h: bh, lean });
       }
     }
   }
@@ -628,39 +656,222 @@ function drawRoyalPoloTerrain(): Graphics {
   return g;
 }
 
+/** 4) 四军争霸大地图（84×46）：四方王座古战场（苍翠高地草坪 + 四角军团纹章营区 + 十字古石驰道 + 中央日冕王座石坛）。 */
+function drawFourTeamsTerrain(): Graphics {
+  const g = new Graphics();
+  const w = LARGE_MAP_WIDTH;
+  const h = LARGE_MAP_HEIGHT;
+  const cx = w / 2;
+  const cy = h / 2;
+
+  // 高地苍翠底草与宽幅剪草暗带
+  g.rect(0, 0, w, h);
+  g.fill({ color: 0x3b6829 });
+  const stripeW = 4.2;
+  for (let x = 0, idx = 0; x < w; x += stripeW, idx += 1) {
+    if (idx % 2 === 1) {
+      g.rect(x, 0, Math.min(stripeW, w - x), h);
+      g.fill({ color: 0x345d23, alpha: 0.72 });
+    }
+  }
+
+  // 四角军团营地石阶与纹章旗毯（左上赤焰 / 右上鎏金 / 左下翡翠 / 右下苍澜）
+  const camps: ReadonlyArray<{ x: number; y: number; color: number }> = [
+    { x: 0, y: 0, color: TEAM_META.red.main },
+    { x: w - 15.5, y: 0, color: TEAM_META.gold.main },
+    { x: 0, y: h - 13.5, color: TEAM_META.jade.main },
+    { x: w - 15.5, y: h - 13.5, color: TEAM_META.blue.main },
+  ];
+  for (const camp of camps) {
+    g.roundRect(camp.x + 0.55, camp.y + 0.55, 14.4, 12.4, 0.9);
+    g.fill({ color: camp.color, alpha: 0.16 });
+    g.stroke({ color: camp.color, width: 0.11, alpha: 0.55 });
+    g.roundRect(camp.x + 1.15, camp.y + 1.15, 13.2, 11.2, 0.65);
+    g.stroke({ color: ROYAL_GOLD, width: 0.05, alpha: 0.42 });
+  }
+
+  // 十字石板驰道（连通东西南北与中央王座石坛，供 1:1 镜头下快速定位方位）
+  g.rect(0.35, cy - 2.4, w - 0.7, 4.8);
+  g.fill({ color: 0x8f8979, alpha: 0.92 });
+  g.rect(cx - 2.5, 0.35, 5.0, h - 0.7);
+  g.fill({ color: 0x8f8979, alpha: 0.92 });
+
+  // 驰道石砖接缝与路肩金石边线
+  for (let x = 2.5; x < w - 2; x += 2.6) {
+    g.moveTo(x, cy - 2.32);
+    g.lineTo(x, cy + 2.32);
+  }
+  for (let y = 2.5; y < h - 2; y += 2.4) {
+    g.moveTo(cx - 2.42, y);
+    g.lineTo(cx + 2.42, y);
+  }
+  g.stroke({ color: 0x5c5649, width: 0.05, alpha: 0.52 });
+
+  g.moveTo(0.5, cy - 2.4);
+  g.lineTo(w - 0.5, cy - 2.4);
+  g.moveTo(0.5, cy + 2.4);
+  g.lineTo(w - 0.5, cy + 2.4);
+  g.moveTo(cx - 2.5, 0.5);
+  g.lineTo(cx - 2.5, h - 0.5);
+  g.moveTo(cx + 2.5, 0.5);
+  g.lineTo(cx + 2.5, h - 0.5);
+  g.stroke({ color: STONE_LIGHT, width: 0.08, alpha: 0.55 });
+
+  // 外围战略方位罗盘大虚环（辅助大地图无缩放镜头感知距中心远近）
+  g.circle(cx, cy, 18.5);
+  g.stroke({ color: 0xd9cfa8, width: 0.09, alpha: 0.22 });
+  g.circle(cx, cy, 30.5);
+  g.stroke({ color: 0xd9cfa8, width: 0.08, alpha: 0.16 });
+
+  // 中央日冕王座大石坛（半径 7.8 格）
+  g.circle(cx, cy, 7.95);
+  g.fill({ color: 0x302c23, alpha: 0.36 });
+  g.circle(cx, cy, 7.8);
+  g.fill({ color: 0x999281 });
+  g.stroke({ color: 0x5e584a, width: 0.14 });
+  g.circle(cx, cy, 6.2);
+  g.fill({ color: STONE_BASE, alpha: 0.88 });
+  g.stroke({ color: ROYAL_GOLD, width: 0.09, alpha: 0.72 });
+
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i * Math.PI) / 4;
+    g.moveTo(cx + Math.cos(a) * 2.4, cy + Math.sin(a) * 2.4);
+    g.lineTo(cx + Math.cos(a) * 7.45, cy + Math.sin(a) * 7.45);
+    g.stroke({ color: i % 2 === 0 ? ROYAL_GOLD : STONE_SHADOW, width: 0.08, alpha: 0.65 });
+  }
+  g.circle(cx, cy, 2.35);
+  g.fill({ color: 0x6f6654 });
+  g.stroke({ color: ROYAL_GOLD, width: 0.11, alpha: 0.88 });
+  drawHelmetCrest(g, cx, cy, ROYAL_GOLD, true);
+
+  // 高地静态草纹底层
+  paintStaticGrassGrain(g, 'fourTeams', 0x1d3a13, 0x6ea645, 2.35);
+
+  // 战堡石木混合内护栏
+  g.roundRect(0.16, 0.16, w - 0.32, h - 0.32, Math.max(0.45, ARENA_CORNER_RADIUS - 0.14));
+  g.stroke({ color: 0x4f4a40, width: 0.24, alpha: 0.94 });
+  g.roundRect(0.24, 0.24, w - 0.48, h - 0.48, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
+  g.stroke({ color: ROYAL_GOLD, width: 0.055, alpha: 0.72 });
+
+  return g;
+}
+
+/** 5) 八骑赏金大地图（84×46）：金秋旷野赏金猎场（暖金秋草旷野 + 椭圆黄沙跑马环道 + 中央黄金悬赏星坛 + 八门猎徽）。 */
+function drawBounty8Terrain(): Graphics {
+  const g = new Graphics();
+  const w = LARGE_MAP_WIDTH;
+  const h = LARGE_MAP_HEIGHT;
+  const cx = w / 2;
+  const cy = h / 2;
+
+  // 金秋草原基底与斜向暖阳草带
+  g.rect(0, 0, w, h);
+  g.fill({ color: 0x4e6425 });
+  const bandH = 3.85;
+  for (let y = 0, idx = 0; y < h; y += bandH, idx += 1) {
+    if (idx % 2 === 1) {
+      g.rect(0, y, w, Math.min(bandH, h - y));
+      g.fill({ color: 0x59702a, alpha: 0.62 });
+    }
+  }
+
+  // 椭圆黄沙跑马环道（与 surfaceKindAt ringR ∈ [0.84, 1.14] 精确吻合）
+  g.ellipse(cx, cy, 26.5 * 1.14, 13.8 * 1.14);
+  g.fill({ color: SAND_BASE, alpha: 0.94 });
+  g.stroke({ color: SAND_RUT, width: 0.14, alpha: 0.65 });
+
+  g.ellipse(cx, cy, 26.5 * 1.0, 13.8 * 1.0);
+  g.stroke({ color: SAND_LIGHT, width: 0.22, alpha: 0.55 });
+  g.ellipse(cx, cy, 26.5 * 0.96, 13.8 * 0.96);
+  g.stroke({ color: SAND_DARK, width: 0.08, alpha: 0.52 });
+
+  g.ellipse(cx, cy, 26.5 * 0.84, 13.8 * 0.84);
+  g.fill({ color: 0x516827 });
+  g.stroke({ color: SAND_RUT, width: 0.13, alpha: 0.62 });
+
+  // 四向猎场引导虚线（辅助 1:1 镜头判断猎场象限）
+  g.moveTo(cx, 1.4);
+  g.lineTo(cx, h - 1.4);
+  g.moveTo(1.4, cy);
+  g.lineTo(w - 1.4, cy);
+  g.stroke({ color: 0xe6d39a, width: 0.075, alpha: 0.2 });
+
+  // 中央黄金悬赏星坛（7.2 × 5.4 石座 + 六芒赏金星徽）
+  g.ellipse(cx, cy, 7.35, 5.55);
+  g.fill({ color: 0x2b2212, alpha: 0.38 });
+  g.ellipse(cx, cy, 7.2, 5.4);
+  g.fill({ color: 0xa6987c });
+  g.stroke({ color: 0x5d4a26, width: 0.14 });
+  g.ellipse(cx, cy, 5.6, 4.1);
+  g.fill({ color: 0xcfc1a1, alpha: 0.9 });
+  g.stroke({ color: ROYAL_GOLD, width: 0.1, alpha: 0.86 });
+
+  // 中央悬赏五角大金星
+  const starOuter = 2.55;
+  const starInner = 1.08;
+  for (let i = 0; i < 10; i += 1) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const r = i % 2 === 0 ? starOuter : starInner;
+    const px = cx + Math.cos(a) * r;
+    const py = cy + Math.sin(a) * r;
+    if (i === 0) {
+      g.moveTo(px, py);
+    } else {
+      g.lineTo(px, py);
+    }
+  }
+  g.closePath();
+  g.fill({ color: 0xe6b432, alpha: 0.82 });
+  g.stroke({ color: 0x6e4b0c, width: 0.09, alpha: 0.9 });
+
+  // 金秋旷野静态草纹底层
+  paintStaticGrassGrain(g, 'bounty8', 0x344615, 0xa8aa3e, 2.35);
+
+  // 赏金猎场黑胡桃铆金边栏
+  g.roundRect(0.16, 0.16, w - 0.32, h - 0.32, Math.max(0.45, ARENA_CORNER_RADIUS - 0.14));
+  g.stroke({ color: WOOD_DARK, width: 0.24, alpha: 0.95 });
+  g.roundRect(0.24, 0.24, w - 0.48, h - 0.48, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
+  g.stroke({ color: 0xf0c14b, width: 0.065, alpha: 0.84 });
+
+  return g;
+}
+
 /** 模式专属外扩底座围栏（宽屏/扩窗留白区自然延伸） */
 function drawPerimeterWall(mode: MatchModeId): Graphics {
   const wall = new Graphics();
+  const large = isLargeMapMode(mode);
+  const w = large ? LARGE_MAP_WIDTH : MAP_WIDTH;
+  const h = large ? LARGE_MAP_HEIGHT : MAP_HEIGHT;
 
-  if (mode === 'controlPoint') {
-    wall.roundRect(-0.72, -0.72, MAP_WIDTH + 1.44, MAP_HEIGHT + 1.44, ARENA_CORNER_RADIUS + 0.62);
+  if (mode === 'controlPoint' || mode === 'fourTeams') {
+    wall.roundRect(-0.72, -0.72, w + 1.44, h + 1.44, ARENA_CORNER_RADIUS + 0.62);
     wall.fill({ color: 0x2c2a25 });
-    wall.roundRect(-0.52, -0.52, MAP_WIDTH + 1.04, MAP_HEIGHT + 1.04, ARENA_CORNER_RADIUS + 0.44);
+    wall.roundRect(-0.52, -0.52, w + 1.04, h + 1.04, ARENA_CORNER_RADIUS + 0.44);
     wall.fill({ color: 0x625e55 });
     wall.stroke({ color: 0x36332e, width: 0.08 });
-    wall.roundRect(-0.24, -0.24, MAP_WIDTH + 0.48, MAP_HEIGHT + 0.48, ARENA_CORNER_RADIUS + 0.2);
-    wall.stroke({ color: 0x9d978b, width: 0.1, alpha: 0.85 });
+    wall.roundRect(-0.24, -0.24, w + 0.48, h + 0.48, ARENA_CORNER_RADIUS + 0.2);
+    wall.stroke({ color: mode === 'fourTeams' ? ROYAL_GOLD : 0x9d978b, width: 0.1, alpha: 0.85 });
     return wall;
   }
 
   if (mode === 'royalPolo') {
-    wall.roundRect(-0.72, -0.72, MAP_WIDTH + 1.44, MAP_HEIGHT + 1.44, ARENA_CORNER_RADIUS + 0.62);
+    wall.roundRect(-0.72, -0.72, w + 1.44, h + 1.44, ARENA_CORNER_RADIUS + 0.62);
     wall.fill({ color: 0x3e3220 });
-    wall.roundRect(-0.52, -0.52, MAP_WIDTH + 1.04, MAP_HEIGHT + 1.04, ARENA_CORNER_RADIUS + 0.44);
+    wall.roundRect(-0.52, -0.52, w + 1.04, h + 1.04, ARENA_CORNER_RADIUS + 0.44);
     wall.fill({ color: 0xc9be9f });
     wall.stroke({ color: 0x5a4829, width: 0.08 });
-    wall.roundRect(-0.24, -0.24, MAP_WIDTH + 0.48, MAP_HEIGHT + 0.48, ARENA_CORNER_RADIUS + 0.2);
+    wall.roundRect(-0.24, -0.24, w + 0.48, h + 0.48, ARENA_CORNER_RADIUS + 0.2);
     wall.stroke({ color: ROYAL_GOLD, width: 0.1, alpha: 0.88 });
     return wall;
   }
 
-  wall.roundRect(-0.72, -0.72, MAP_WIDTH + 1.44, MAP_HEIGHT + 1.44, ARENA_CORNER_RADIUS + 0.62);
+  wall.roundRect(-0.72, -0.72, w + 1.44, h + 1.44, ARENA_CORNER_RADIUS + 0.62);
   wall.fill({ color: WOOD_DEEP });
-  wall.roundRect(-0.52, -0.52, MAP_WIDTH + 1.04, MAP_HEIGHT + 1.04, ARENA_CORNER_RADIUS + 0.44);
-  wall.fill({ color: WOOD_MID });
+  wall.roundRect(-0.52, -0.52, w + 1.04, h + 1.04, ARENA_CORNER_RADIUS + 0.44);
+  wall.fill({ color: mode === 'bounty8' ? 0x6a431d : WOOD_MID });
   wall.stroke({ color: 0x3b2210, width: 0.08 });
-  wall.roundRect(-0.24, -0.24, MAP_WIDTH + 0.48, MAP_HEIGHT + 0.48, ARENA_CORNER_RADIUS + 0.2);
-  wall.stroke({ color: 0xb68550, width: 0.1, alpha: 0.88 });
+  wall.roundRect(-0.24, -0.24, w + 0.48, h + 0.48, ARENA_CORNER_RADIUS + 0.2);
+  wall.stroke({ color: mode === 'bounty8' ? ROYAL_GOLD : 0xb68550, width: 0.1, alpha: 0.88 });
   return wall;
 }
 
@@ -701,7 +912,12 @@ function paintBanner(g: Graphics, cx: number, top: number, team: number, openTow
 function paintStalls(g: Graphics, stalls: readonly StallFence[]): void {
   g.clear();
   for (const fence of stalls) {
-    const team = fence.team === 'red' ? 0xc43c3c : 0x3a6fbf;
+    const team =
+      fence.team === 'red'
+        ? 0xc43c3c
+        : fence.team === 'blue'
+          ? 0x3a6fbf
+          : teamMetaOf(fence.team).main;
     const w = fence.maxX - fence.minX;
     const h = fence.maxY - fence.minY;
     const midY = (fence.minY + fence.maxY) / 2;
@@ -751,13 +967,13 @@ export type ArenaView = {
 };
 
 /** 外围深橡木观礼台案板木缝与铜边：配合渲染器深橡木底色（0x1d130c），零全屏填充过绘，在 MacBook 16:10 / 超宽屏下自然承托整座比武沙盘。 */
-function drawOuterTableApron(): Graphics {
+function drawOuterTableApron(w = MAP_WIDTH, h = MAP_HEIGHT): Graphics {
   const apron = new Graphics();
   const minX = -18;
-  const totalW = MAP_WIDTH + 36;
+  const totalW = w + 36;
 
   // 仅在比武沙盘上下外侧绘制轻量横向橡木拼缝暗线与微高光，不整屏重复填充
-  for (const y of [-9.0, -7.2, -5.4, -3.6, -1.8, MAP_HEIGHT + 1.8, MAP_HEIGHT + 3.6, MAP_HEIGHT + 5.4, MAP_HEIGHT + 7.2, MAP_HEIGHT + 9.0]) {
+  for (const y of [-9.0, -7.2, -5.4, -3.6, -1.8, h + 1.8, h + 3.6, h + 5.4, h + 7.2, h + 9.0]) {
     apron.moveTo(minX, y);
     apron.lineTo(minX + totalW, y);
     apron.stroke({ color: 0x110904, width: 0.065, alpha: 0.72 });
@@ -767,26 +983,36 @@ function drawOuterTableApron(): Graphics {
   }
 
   // 比武沙盘外缘立体投射暗影圈与镶铜木框线
-  apron.roundRect(-1.05, -0.96, MAP_WIDTH + 2.1, MAP_HEIGHT + 2.08, ARENA_CORNER_RADIUS + 0.88);
+  apron.roundRect(-1.05, -0.96, w + 2.1, h + 2.08, ARENA_CORNER_RADIUS + 0.88);
   apron.stroke({ color: 0x0a0502, width: 0.42, alpha: 0.5 });
-  apron.roundRect(-0.92, -0.92, MAP_WIDTH + 1.84, MAP_HEIGHT + 1.84, ARENA_CORNER_RADIUS + 0.78);
+  apron.roundRect(-0.92, -0.92, w + 1.84, h + 1.84, ARENA_CORNER_RADIUS + 0.78);
   apron.stroke({ color: 0x6f4b25, width: 0.075, alpha: 0.58 });
 
   return apron;
 }
 
-/** 俯视差异化三玩法比武场地：八杀红砂比武场 / 占点古堡石庭苔草翼 / 马球皇家翡翠鲜草球场，内置动态伏草与蹄痕互动。 */
+/** 俯视差异化五玩法比武场地：八杀红砂 / 占点石庭 / 马球皇家草坪 / 四军争霸王座古战场 / 八骑赏金金秋旷野，内置动态伏草与蹄痕互动。 */
 export function createArenaView(): ArenaView {
   const root = new Container();
 
-  root.addChild(drawOuterTableApron());
+  const apronClassic = drawOuterTableApron(MAP_WIDTH, MAP_HEIGHT);
+  const apronLarge = drawOuterTableApron(LARGE_MAP_WIDTH, LARGE_MAP_HEIGHT);
+  root.addChild(apronClassic, apronLarge);
 
   const outerWalls: Record<MatchModeId, Graphics> = {
     eightKill: drawPerimeterWall('eightKill'),
     controlPoint: drawPerimeterWall('controlPoint'),
     royalPolo: drawPerimeterWall('royalPolo'),
+    fourTeams: drawPerimeterWall('fourTeams'),
+    bounty8: drawPerimeterWall('bounty8'),
   };
-  root.addChild(outerWalls.eightKill, outerWalls.controlPoint, outerWalls.royalPolo);
+  root.addChild(
+    outerWalls.eightKill,
+    outerWalls.controlPoint,
+    outerWalls.royalPolo,
+    outerWalls.fourTeams,
+    outerWalls.bounty8,
+  );
 
   const clip = new Graphics();
   clip.roundRect(0, 0, MAP_WIDTH, MAP_HEIGHT, ARENA_CORNER_RADIUS);
@@ -796,28 +1022,38 @@ export function createArenaView(): ArenaView {
     eightKill: drawEightKillTerrain(),
     controlPoint: drawControlPointTerrain(),
     royalPolo: drawRoyalPoloTerrain(),
+    fourTeams: drawFourTeamsTerrain(),
+    bounty8: drawBounty8Terrain(),
   };
 
   const groundInteract = createGroundInteractView('eightKill');
   const control = new Graphics();
   paintControl(control, 'none', false);
   const focalPads = drawFocalRunePads();
+  const largeFocalPads = drawFocalRunePads(potionLargeFocalSpots());
   const leftPillar = drawPillar(LEFT_PILLAR.x, LEFT_PILLAR.y);
   const rightPillar = drawPillar(RIGHT_PILLAR.x, RIGHT_PILLAR.y);
   const leftJoustPost = drawRoundJoustPost(LEFT_JOUST_POST.x, LEFT_JOUST_POST.y);
   const rightJoustPost = drawRoundJoustPost(RIGHT_JOUST_POST.x, RIGHT_JOUST_POST.y);
+  const largePosts = new Container();
+  for (const p of LARGE_MAP_POSTS) {
+    largePosts.addChild(drawRoundJoustPost(p.x, p.y, LARGE_MAP_POST_RADIUS));
+  }
 
   const inner = new Container();
   inner.addChild(clip);
   inner.mask = clip;
-  inner.addChild(terrains.eightKill, terrains.controlPoint, terrains.royalPolo);
+  inner.addChild(
+    terrains.eightKill,
+    terrains.controlPoint,
+    terrains.royalPolo,
+    terrains.fourTeams,
+    terrains.bounty8,
+  );
   inner.addChild(groundInteract.root);
-  inner.addChild(focalPads);
+  inner.addChild(focalPads, largeFocalPads);
   inner.addChild(control);
-  inner.addChild(leftPillar);
-  inner.addChild(rightPillar);
-  inner.addChild(leftJoustPost);
-  inner.addChild(rightJoustPost);
+  inner.addChild(leftPillar, rightPillar, leftJoustPost, rightJoustPost, largePosts);
   const stallGfx = new Graphics();
   inner.addChild(stallGfx);
   root.addChild(inner);
@@ -842,20 +1078,42 @@ export function createArenaView(): ArenaView {
     controlOn = isControlPointMode(mode);
     const eightOn = isEightKill(mode);
     const poloOn = isRoyalPoloMode(mode);
+    const fourOn = isFourTeamsMode(mode);
+    const bountyOn = isBounty8Mode(mode);
+    const large = isLargeMapMode(mode);
+
+    apronClassic.visible = !large;
+    apronLarge.visible = large;
+
+    clip.clear();
+    clip.roundRect(
+      0,
+      0,
+      large ? LARGE_MAP_WIDTH : MAP_WIDTH,
+      large ? LARGE_MAP_HEIGHT : MAP_HEIGHT,
+      ARENA_CORNER_RADIUS,
+    );
+    clip.fill({ color: 0xffffff });
 
     outerWalls.eightKill.visible = eightOn;
     outerWalls.controlPoint.visible = controlOn;
     outerWalls.royalPolo.visible = poloOn;
+    outerWalls.fourTeams.visible = fourOn;
+    outerWalls.bounty8.visible = bountyOn;
 
     terrains.eightKill.visible = eightOn;
     terrains.controlPoint.visible = controlOn;
     terrains.royalPolo.visible = poloOn;
+    terrains.fourTeams.visible = fourOn;
+    terrains.bounty8.visible = bountyOn;
 
     leftPillar.visible = controlOn;
     rightPillar.visible = controlOn;
     focalPads.visible = eightOn;
+    largeFocalPads.visible = large;
     leftJoustPost.visible = eightOn;
     rightJoustPost.visible = eightOn;
+    largePosts.visible = large;
 
     groundInteract.syncMode(mode);
     paintHold(lastHold, lastAfterglow);

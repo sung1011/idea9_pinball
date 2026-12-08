@@ -1,5 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
-import type { BallBody } from '../core/ballBody';
+import type { BallBody, TeamId } from '../core/ballBody';
 import {
   resolveHitAttackKind,
   spearAimDir,
@@ -7,6 +7,7 @@ import {
   type HitAttackKind,
 } from '../core/collisionDamage';
 import { BALL_RADIUS } from '../core/constants';
+import { teamMetaOf } from '../core/teamMeta';
 import type { HeroId } from '../heroes/heroIds';
 
 export type SkillHitPalette = {
@@ -99,7 +100,7 @@ type ImpactMote = {
 export type CombatHitFxView = {
   root: Container;
   spawnFromHits: (hits: readonly CollisionHit[], balls: readonly BallBody[]) => void;
-  spawnKnockouts: (notices: readonly { x: number; y: number; victimTeam?: 'red' | 'blue'; bountyShutdown?: boolean }[]) => void;
+  spawnKnockouts: (notices: readonly { x: number; y: number; victimTeam?: TeamId; bountyShutdown?: boolean }[]) => void;
   tick: (dt: number) => void;
   clear: () => void;
   liveCounts: () => { basic: number; skill: number; motes: number };
@@ -693,7 +694,7 @@ export function createCombatHitFxView(): CombatHitFxView {
   };
 
   const spawnKnockouts = (
-    notices: readonly { x: number; y: number; victimTeam?: 'red' | 'blue'; bountyShutdown?: boolean }[],
+    notices: readonly { x: number; y: number; victimTeam?: TeamId; bountyShutdown?: boolean }[],
   ): void => {
     if (notices.length === 0) {
       return;
@@ -711,7 +712,12 @@ export function createCombatHitFxView(): CombatHitFxView {
       b.age = 0;
       b.life = n.bountyShutdown ? 0.62 : 0.5;
       b.power = 1;
-      b.primary = n.victimTeam === 'red' ? 0xe24a4a : 0x3d7cf0;
+      b.primary =
+        n.victimTeam === 'red'
+          ? 0xe24a4a
+          : n.victimTeam === 'blue' || !n.victimTeam
+            ? 0x3d7cf0
+            : teamMetaOf(n.victimTeam).main;
       b.accent = n.bountyShutdown ? 0xffe066 : 0xfff3c4;
       b.deep = 0x26140a;
       b.seed = hash01(stamp * 47) * Math.PI * 2;

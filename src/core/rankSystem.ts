@@ -1,5 +1,6 @@
 import { HERO_IDS, heroZh, type HeroId } from '../heroes/heroIds';
-import type { MatchModeId } from './matchMode';
+import { isBounty8Mode, isFourTeamsMode, type MatchModeId } from './matchMode';
+import { BOUNTY8_TEAM_IDS, FOUR_TEAM_IDS, TEAM_META, type TeamId } from './teamMeta';
 import type { HookTechId } from './techIds';
 
 export type LobbyModeChoice = MatchModeId | 'random';
@@ -409,8 +410,8 @@ const RIVAL_NAMES: readonly string[] = [
 ];
 
 export type MatchCardParticipant = {
-  slot: 'player' | 'ally' | 'blue1' | 'blue2';
-  team: 'red' | 'blue';
+  slot: string;
+  team: TeamId;
   name: string;
   title: string;
   hero: HeroId;
@@ -419,19 +420,21 @@ export type MatchCardParticipant = {
 };
 
 export function generateMatchCardRoster(opts: {
+  mode?: MatchModeId;
   playerTrophies: number;
   playerTitle: string;
   playerHero: HeroId;
   allyHero: HeroId;
   blue1Hero: HeroId;
   blue2Hero: HeroId;
+  extraHeroes?: readonly HeroId[];
   random?: () => number;
 }): MatchCardParticipant[] {
   const rand = opts.random ?? Math.random;
   const pool = [...RIVAL_NAMES];
   const takeName = (): string => {
     const idx = Math.floor(rand() * pool.length);
-    return pool.splice(idx, 1)[0] ?? '皇家骑士';
+    return pool.splice(idx, 1)[0] ?? '皇家游骑';
   };
   const nearTrophies = (): number => {
     const jitter = Math.round((rand() * 2 - 1) * 38);
@@ -441,6 +444,88 @@ export function generateMatchCardRoster(opts: {
     const tier = arenaForTrophies(cups);
     return `${tier.shortName}骑士`;
   };
+  const pickHero = (idx: number): HeroId => {
+    if (opts.extraHeroes && opts.extraHeroes[idx]) {
+      return opts.extraHeroes[idx];
+    }
+    return HERO_IDS[Math.floor(rand() * HERO_IDS.length) % HERO_IDS.length];
+  };
+
+  if (opts.mode && isFourTeamsMode(opts.mode)) {
+    const out: MatchCardParticipant[] = [];
+    const botPool: HeroId[] = [
+      opts.allyHero,
+      opts.blue1Hero,
+      opts.blue2Hero,
+      pickHero(0),
+      pickHero(1),
+      pickHero(2),
+      pickHero(3),
+    ];
+    let botIdx = 0;
+    for (const team of FOUR_TEAM_IDS) {
+      for (let s = 1; s <= 2; s += 1) {
+        if (team === 'red' && s === 1) {
+          out.push({
+            slot: 'red1',
+            team: 'red',
+            name: '我方主骑',
+            title: opts.playerTitle || '见习骑士',
+            hero: opts.playerHero,
+            trophies: opts.playerTrophies,
+            isPlayer: true,
+          });
+        } else {
+          const cups = nearTrophies();
+          out.push({
+            slot: `${team}${s}`,
+            team,
+            name: takeName(),
+            title: titleFor(cups),
+            hero: botPool[botIdx++] ?? pickHero(botIdx),
+            trophies: cups,
+            isPlayer: false,
+          });
+        }
+      }
+    }
+    return out;
+  }
+
+  if (opts.mode && isBounty8Mode(opts.mode)) {
+    const botPool: HeroId[] = [
+      opts.allyHero,
+      opts.blue1Hero,
+      opts.blue2Hero,
+      pickHero(0),
+      pickHero(1),
+      pickHero(2),
+      pickHero(3),
+    ];
+    return BOUNTY8_TEAM_IDS.map((team, idx) => {
+      if (idx === 0) {
+        return {
+          slot: 'bounty1',
+          team,
+          name: '我方主骑',
+          title: opts.playerTitle || '见习骑士',
+          hero: opts.playerHero,
+          trophies: opts.playerTrophies,
+          isPlayer: true,
+        };
+      }
+      const cups = nearTrophies();
+      return {
+        slot: `bounty${idx + 1}`,
+        team,
+        name: `${TEAM_META[team].short}·${takeName().split('·').pop() ?? '游骑'}`,
+        title: titleFor(cups),
+        hero: botPool[idx - 1] ?? pickHero(idx),
+        trophies: cups,
+        isPlayer: false,
+      };
+    });
+  }
 
   const allyCups = nearTrophies();
   const b1Cups = nearTrophies();

@@ -1,14 +1,20 @@
 import { Application, Container } from 'pixi.js';
+import { setLargeArenaEnabled } from './core/arenaBounds';
 import { takeShieldAbsorbs } from './core/hpLoss';
-import { isControlPointMode, isEightKill, isRoyalPoloMode, type MatchModeId } from './core/matchMode';
+import {
+  isControlPointMode,
+  isEightKill,
+  isLargeMapMode,
+  isRoyalPoloMode,
+  type MatchModeId,
+} from './core/matchMode';
 import { loadLastModeId, saveLastModeId } from './core/lastModeId';
-import { createMatchRoster, createMatchSession, pickMatchRosterKits } from './core/matchSession';
+import { createMatchSession, createRosterForMode, pickMatchRosterKits } from './core/matchSession';
 import {
   setArenaPillarsEnabled,
   setEightKillPostsEnabled,
   setRoyalPoloPostsEnabled,
 } from './core/wallBounce';
-import type { BallBody } from './core/ballBody';
 import { stepPhysics } from './core/physicsStep';
 import { createSimpleBot } from './core/simpleBot';
 import { verifyM2 } from './core/verifyM2';
@@ -69,8 +75,9 @@ import { createCombatAudio } from './audio/combatAudio';
 import { verifyMetaRank } from './core/verifyMetaRank';
 import { verifyArenaGround } from './core/verifyArenaGround';
 import { verifyWarhorseGait } from './core/verifyWarhorseGait';
+import { verifyLargeMapModes } from './core/verifyLargeMapModes';
 import { creditUltCombat } from './core/ultEnergy';
-import { type HeroId } from './heroes/heroIds';
+import { pickRandomHero, type HeroId } from './heroes/heroIds';
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
 import { takeHookShieldGrants } from './core/hookShield';
 import { EMPTY_COMBAT_TECHS, type CombatTechSnapshot } from './core/techIds';
@@ -90,7 +97,8 @@ import { createPlayerControl } from './input/playerControl';
 import { createTouchPad } from './input/touchPad';
 import { createAimPreview } from './render/aimPreview';
 import { createArenaView } from './render/arenaView';
-import { createBallView } from './render/ballView';
+import { createBallView, type BallView } from './render/ballView';
+import { createBattleCamera } from './render/battleCamera';
 import { createPoloView } from './render/poloView';
 import { loadHeroRiderArts } from './render/heroRiderArt';
 import { loadHookRiderArt } from './render/hookRiderArt';
@@ -107,6 +115,7 @@ import { createCombatFloatView } from './render/combatFloatView';
 import { createCombatHitFxView } from './render/combatHitFx';
 import { createVisibleLockGate, createWorldViewSession, shiftWorldViewLayout } from './render/worldViewLock';
 import { applyWorldTransform, type WorldTransform } from './render/worldTransform';
+import { createBattleRadarHud } from './ui/battleRadarHud';
 import { createCombatStatsPanel } from './ui/combatStatsPanel';
 import { createHelpCard } from './ui/helpCard';
 import { createMatchHud } from './ui/matchHud';
@@ -171,6 +180,7 @@ async function boot(): Promise<void> {
   verifyMetaRank();
   verifyArenaGround();
   verifyWarhorseGait();
+  verifyLargeMapModes();
   document.documentElement.dataset.verifyBoot = 'ok';
 
   const host = document.querySelector<HTMLDivElement>('#app');
@@ -218,17 +228,10 @@ async function boot(): Promise<void> {
   };
   const wantedHero = loadLastHeroId();
   const startHero = metaStore.isHeroUnlocked(wantedHero) ? wantedHero : 'hook';
-  const balls = createMatchRoster({ player: startHero });
-  const player = balls.find((ball) => ball.team === 'red' && ball.teamSlot === 1) ?? balls[0];
-  const ally = balls.find((ball) => ball.team === 'red' && ball.teamSlot === 2) ?? null;
-  const botHandles = balls
-    .filter((ball) => ball !== player)
-    .map((ball) => ({
-      ball,
-      ai: createSimpleBot(ball, { rankTier: metaStore.currentArena().index }),
-    }));
   let matchMode = loadLastModeId();
+  let rosterMode: MatchModeId = matchMode;
   const applyWorldRules = (mode: MatchModeId): void => {
+    setLargeArenaEnabled(isLargeMapMode(mode));
     setArenaPillarsEnabled(isControlPointMode(mode));
     setEightKillPostsEnabled(isEightKill(mode));
     setRoyalPoloPostsEnabled(isRoyalPoloMode(mode));
@@ -236,6 +239,14 @@ async function boot(): Promise<void> {
     poloView.syncMode(mode);
   };
   applyWorldRules(matchMode);
+  const balls = createRosterForMode(matchMode, { player: startHero });
+  let player = balls.find((ball) => ball.team === 'red' && ball.teamSlot === 1) ?? balls[0];
+  let botHandles = balls
+    .filter((ball) => ball !== player)
+    .map((ball) => ({
+      ball,
+      ai: createSimpleBot(ball, { rankTier: metaStore.currentArena().index }),
+    }));
   const match = createMatchSession(balls, { mode: matchMode });
   poloView.sync(match.snapshot().poloBall ?? null, match.snapshot().poloBurst ?? null);
   const hoofDust = createHoofDustView();
@@ -255,9 +266,13 @@ async function boot(): Promise<void> {
   world.addChild(wellSkillFx.under);
   world.addChild(mirrorSkillFx.under);
   world.addChild(poloView.over);
-  const views = balls.map((ball) => createBallView(ball, { selfMark: ball.id === player.id }));
+  const ballsLayer = new Container();
+  world.addChild(ballsLayer);
+  let views: BallView[] = balls.map((ball) =>
+    createBallView(ball, { selfMark: ball.id === player.id }),
+  );
   for (const view of views) {
-    world.addChild(view.root);
+    ballsLayer.addChild(view.root);
   }
   const fields = createFieldOverlay();
   world.addChild(fields.root);
@@ -276,6 +291,7 @@ async function boot(): Promise<void> {
   world.addChild(combatFloats.root);
   const combatFeel = createCombatFeel();
   const combatAudio = createCombatAudio();
+  const battleCamera = createBattleCamera();
   app.stage.addChild(world);
 
   const standalone = isStandaloneDisplay();
@@ -292,6 +308,10 @@ async function boot(): Promise<void> {
       app.renderer.resize(frameW, frameH);
     }
   };
+
+  let transform!: WorldTransform;
+  let liveWorldTransform!: WorldTransform;
+  let refreshPcPointer = (): void => {};
 
   let inApplyLayout = false;
   let lastLayoutKey = '';
@@ -312,6 +332,7 @@ async function boot(): Promise<void> {
       const raw = enter ? worldView.enter(box.width, box.height, insets) : worldView.follow(box.width, box.height, insets);
       const layout = shiftWorldViewLayout(raw, box.x, box.y);
       transform = layout.transform;
+      liveWorldTransform = transform;
       const nowLocked = worldView.getLock() ? '1' : '0';
       lastLayoutKey = `${box.x.toFixed(1)},${box.y.toFixed(1)},${box.width.toFixed(1)},${box.height.toFixed(1)},${insets.top},${insets.right},${insets.bottom},${insets.left},${nowLocked}`;
       host.dataset.worldScale = String(layout.lock.scale);
@@ -320,12 +341,12 @@ async function boot(): Promise<void> {
       host.dataset.worldVisibleH = String(box.height);
       applyStageVars(host, layout.stage, box.width, box.height);
       applyWorldTransform(world, transform);
+      refreshPcPointer();
     } finally {
       inApplyLayout = false;
     }
   };
 
-  let transform!: WorldTransform;
   applyViewLayout(true);
 
   let settleRaf = 0;
@@ -377,9 +398,12 @@ async function boot(): Promise<void> {
   });
   bindPcInput({
     canvas: app.canvas,
-    getTransform: () => transform,
+    getTransform: () => liveWorldTransform,
     bus,
     getAimingSlot: () => control.getAimingSlot(),
+    onBindRefresh: (fn) => {
+      refreshPcPointer = fn;
+    },
   });
 
   type AppScene = 'lobby' | 'matching' | 'battle';
@@ -410,14 +434,6 @@ async function boot(): Promise<void> {
     syncHeroUi();
   };
 
-  const applyBotKit = (ball: BallBody | null | undefined, hero: HeroId): void => {
-    if (!ball || ball.hero === hero) {
-      return;
-    }
-    const handle = botHandles.find((item) => item.ball === ball);
-    handle?.ai.setHero(ball, hero);
-  };
-
   const syncBotsRankTier = (): void => {
     const tierIndex = metaStore.currentArena().index;
     for (const { ai } of botHandles) {
@@ -427,22 +443,58 @@ async function boot(): Promise<void> {
 
   const rollOpeningBots = (): void => {
     const kits = pickMatchRosterKits(player.hero);
-    applyBotKit(ally, kits.ally);
-    applyBotKit(
-      balls.find((ball) => ball.team === 'blue' && ball.teamSlot === 1),
-      kits.blue1,
-    );
-    applyBotKit(
-      balls.find((ball) => ball.team === 'blue' && ball.teamSlot === 2),
-      kits.blue2,
-    );
+    const preset: HeroId[] = [kits.ally, kits.blue1, kits.blue2];
+    botHandles.forEach(({ ball, ai }, idx) => {
+      const nextHero = preset[idx] ?? pickRandomHero();
+      if (ball.hero !== nextHero) {
+        ai.setHero(ball, nextHero);
+      }
+    });
   };
 
-  let applyMatchMode = (_mode: MatchModeId, _shouldRestart?: boolean): void => {};
+  const syncRosterForMode = (mode: MatchModeId, botHeroes?: readonly HeroId[]): void => {
+    setLargeArenaEnabled(isLargeMapMode(mode));
+    if (mode !== rosterMode || isLargeMapMode(mode) || isLargeMapMode(rosterMode)) {
+      const currentHero = player.hero;
+      const nextBalls = createRosterForMode(mode, { player: currentHero, botHeroes });
+      match.replaceRoster(nextBalls);
+      rosterMode = mode;
+      player = balls.find((ball) => ball.team === 'red' && ball.teamSlot === 1) ?? balls[0];
+      botHandles = balls
+        .filter((ball) => ball !== player)
+        .map((ball) => ({
+          ball,
+          ai: createSimpleBot(ball, { rankTier: metaStore.currentArena().index }),
+        }));
+      for (const v of views) {
+        v.root.destroy({ children: true });
+      }
+      views = balls.map((ball) => createBallView(ball, { selfMark: ball.id === player.id }));
+      for (const v of views) {
+        ballsLayer.addChild(v.root);
+      }
+      control.setHero(player, currentHero);
+    } else if (botHeroes && botHeroes.length > 0) {
+      botHandles.forEach(({ ball, ai }, idx) => {
+        const nextHero = botHeroes[idx];
+        if (nextHero && ball.hero !== nextHero) {
+          ai.setHero(ball, nextHero);
+        }
+      });
+    }
+  };
+
+  let applyMatchMode = (
+    _mode: MatchModeId,
+    _shouldRestart?: boolean,
+    _botHeroes?: readonly HeroId[],
+  ): void => {};
 
   const combatStats = createCombatStats();
   const combatStatsPanel = createCombatStatsPanel(host, combatStats);
   combatStatsPanel.sync(balls, player.id);
+
+  const battleRadarHud = createBattleRadarHud(host);
 
   let settingsSetHero: (hero: HeroId) => void = () => {};
   let settingsSetMode: (mode: MatchModeId) => void = () => {};
@@ -482,6 +534,17 @@ async function boot(): Promise<void> {
     for (const { ai } of botHandles) {
       ai.reset();
     }
+    battleCamera.reset({ x: player.x, y: player.y });
+    const cam0 = battleCamera.step({
+      mode: matchMode,
+      player,
+      balls,
+      baseTransform: transform,
+      dt: 0,
+    });
+    liveWorldTransform = appScene === 'battle' ? cam0.worldTransform : transform;
+    applyWorldTransform(world, liveWorldTransform);
+    refreshPcPointer();
     syncHeroUi();
   };
 
@@ -514,17 +577,19 @@ async function boot(): Promise<void> {
   let techIsOpen = (): boolean => false;
   const help = createHelpCard(host, { onOpen: () => { settingsClose(); techClose(); } });
   help.setMode(matchMode);
-  applyMatchMode = (mode: MatchModeId, shouldRestart = true): void => {
-    if (mode !== matchMode) {
-      matchMode = mode;
+  applyMatchMode = (mode: MatchModeId, shouldRestart = true, botHeroes?: readonly HeroId[]): void => {
+    const changed = mode !== matchMode;
+    matchMode = mode;
+    if (changed) {
       saveLastModeId(mode);
-      match.setMode(mode);
-      applyWorldRules(mode);
-      help.setMode(mode);
-      settingsSetMode(mode);
     }
+    applyWorldRules(mode);
+    match.setMode(mode);
+    syncRosterForMode(mode, botHeroes);
+    help.setMode(mode);
+    settingsSetMode(mode);
     if (shouldRestart) {
-      restart();
+      restart(!!botHeroes);
     }
   };
   syncHeroUi = () => {
@@ -630,16 +695,11 @@ async function boot(): Promise<void> {
 
   const enterBattleWithPlan = (plan: MatchPlan): void => {
     practice = false;
-    applyMatchMode(plan.mode, false);
-    applyBotKit(ally, plan.allyHero);
-    applyBotKit(
-      balls.find((ball) => ball.team === 'blue' && ball.teamSlot === 1),
-      plan.blue1Hero,
-    );
-    applyBotKit(
-      balls.find((ball) => ball.team === 'blue' && ball.teamSlot === 2),
-      plan.blue2Hero,
-    );
+    const plannedBots =
+      plan.botHeroes && plan.botHeroes.length > 0
+        ? plan.botHeroes
+        : [plan.allyHero, plan.blue1Hero, plan.blue2Hero];
+    applyMatchMode(plan.mode, false, plannedBots);
     lobby.hide();
     setAppScene('battle');
     restart(true);
@@ -730,7 +790,23 @@ async function boot(): Promise<void> {
   app.ticker.add((ticker) => {
     const rawDt = ticker.deltaMS / 1000;
     if (appScene !== 'battle') {
-      world.position.set(transform.offsetX, transform.offsetY);
+      liveWorldTransform = transform;
+      applyWorldTransform(world, transform);
+      battleRadarHud.sync(
+        match.snapshot(),
+        balls,
+        player,
+        {
+          camX: 0,
+          camY: 0,
+          viewMinX: 0,
+          viewMaxX: 0,
+          viewMinY: 0,
+          viewMaxY: 0,
+          worldTransform: transform,
+        },
+        false,
+      );
       arena.syncHold('none', false);
       arena.syncStalls([]);
       arena.syncMode('royalPolo');
@@ -748,10 +824,6 @@ async function boot(): Promise<void> {
       views[i].root.visible = true;
     }
     const { simDt, shakeX, shakeY } = combatFeel.tick(rawDt);
-    world.position.set(
-      transform.offsetX + shakeX * transform.scale,
-      transform.offsetY + shakeY * transform.scale,
-    );
     const dt = simDt;
     const snap = match.snapshot();
     if (snap.phase === 'playing' || snap.phase === 'overtime') {
@@ -775,6 +847,7 @@ async function boot(): Promise<void> {
             potion: snap.potion,
             potionWarn: snap.potionWarn,
             poloBall: snap.poloBall,
+            fireRing: snap.fireRing,
           }),
         );
       }
@@ -845,12 +918,26 @@ async function boot(): Promise<void> {
     combatHitFx.tick(rawDt);
     combatFloats.tick(rawDt);
     const next = match.snapshot();
+    const camSnap = battleCamera.step({
+      mode: next.mode,
+      player,
+      balls,
+      baseTransform: transform,
+      dt: rawDt,
+      shakeX,
+      shakeY,
+    });
+    liveWorldTransform = camSnap.worldTransform;
+    applyWorldTransform(world, liveWorldTransform);
+    refreshPcPointer();
+
     if (next.phase === 'playing' || next.phase === 'overtime') {
       freezeCombatTechs();
     }
     if (next.phase === 'result' && next.matchId && next.matchId !== settledMatchId) {
-      const scoreText =
-        next.mode === 'eightKill'
+      const scoreText = isLargeMapMode(next.mode)
+        ? `第${next.playerRank ?? 1}名 (${next.redScore}分)`
+        : next.mode === 'eightKill'
           ? `${next.redKills}:${next.blueKills}`
           : next.mode === 'royalPolo'
             ? `${next.redGoals ?? 0}:${next.blueGoals ?? 0}`
@@ -861,6 +948,7 @@ async function boot(): Promise<void> {
         hero: player.hero,
         winner: next.winner,
         playerTeam: 'red',
+        placement: next.playerRank,
         practice: next.practice,
         scoreText,
       });
@@ -878,6 +966,7 @@ async function boot(): Promise<void> {
     const windup = control.getWindup();
     const aimHint = control.getAimHint();
     matchHud.sync(next, balls, player.id);
+    battleRadarHud.sync(next, balls, player, camSnap, true);
     resultPanel.sync(next, lastTechReward);
     arena.syncHold(next.midpoint, next.midpointAfterglow);
     arena.syncStalls(next.stalls);
@@ -899,6 +988,7 @@ async function boot(): Promise<void> {
       potionWarn: next.potionWarn,
       rift: next.rift,
       respawns: next.respawns,
+      fireRing: next.fireRing,
     });
     hookSkillFx.sync(balls, dt);
     ringSkillFx.sync(balls, dt);

@@ -1,3 +1,4 @@
+import { isLargeArenaEnabled, LARGE_MAP_HEIGHT, LARGE_MAP_WIDTH } from './arenaBounds';
 import type { BallBody } from './ballBody';
 import {
   MAP_HEIGHT,
@@ -67,12 +68,32 @@ const FOCAL_SPOTS: ReadonlyArray<{ x: number; y: number }> = [
   { x: MAP_WIDTH * 0.65, y: MAP_HEIGHT / 2 },
 ];
 
+/** 大地图 9 处黄金圣物/赏金匣刷点：覆盖中央王座坛与八方战略交汇道 */
+const LARGE_FOCAL_SPOTS: ReadonlyArray<{ x: number; y: number }> = [
+  { x: LARGE_MAP_WIDTH * 0.5, y: LARGE_MAP_HEIGHT * 0.5 },
+  { x: LARGE_MAP_WIDTH * 0.5, y: 11 },
+  { x: LARGE_MAP_WIDTH * 0.5, y: LARGE_MAP_HEIGHT - 11 },
+  { x: 22, y: LARGE_MAP_HEIGHT * 0.5 },
+  { x: LARGE_MAP_WIDTH - 22, y: LARGE_MAP_HEIGHT * 0.5 },
+  { x: 34, y: 15 },
+  { x: LARGE_MAP_WIDTH - 34, y: 15 },
+  { x: 34, y: LARGE_MAP_HEIGHT - 15 },
+  { x: LARGE_MAP_WIDTH - 34, y: LARGE_MAP_HEIGHT - 15 },
+];
+
+const LARGE_POTION_FIRST_SEC = 10;
+const LARGE_POTION_INTERVAL_SEC = 13;
+
 export function potionCorners(): readonly { x: number; y: number }[] {
   return CORNERS;
 }
 
 export function potionFocalSpots(): readonly { x: number; y: number }[] {
   return FOCAL_SPOTS;
+}
+
+export function potionLargeFocalSpots(): readonly { x: number; y: number }[] {
+  return LARGE_FOCAL_SPOTS;
 }
 
 export function applyPotionToBall(ball: BallBody, kind: PotionKind): number {
@@ -103,11 +124,14 @@ export function applyPotionToBall(ball: BallBody, kind: PotionKind): number {
 export function createPotionField(random: () => number = Math.random) {
   let pickup: PotionPickup | null = null;
   let planned: PotionPickup | null = null;
-  let nextAt = POTION_FIRST_SEC;
+  const firstSec = (): number => (isLargeArenaEnabled() ? LARGE_POTION_FIRST_SEC : POTION_FIRST_SEC);
+  const intervalSec = (): number => (isLargeArenaEnabled() ? LARGE_POTION_INTERVAL_SEC : POTION_INTERVAL_SEC);
+  let nextAt = firstSec();
   let lastElapsed = 0;
 
   const rollPickup = (): PotionPickup => {
-    const spot = FOCAL_SPOTS[Math.floor(random() * FOCAL_SPOTS.length) % FOCAL_SPOTS.length];
+    const spots = isLargeArenaEnabled() ? LARGE_FOCAL_SPOTS : FOCAL_SPOTS;
+    const spot = spots[Math.floor(random() * spots.length) % spots.length];
     const kind = POTION_KINDS[Math.floor(random() * POTION_KINDS.length) % POTION_KINDS.length];
     return { kind, x: spot.x, y: spot.y };
   };
@@ -121,7 +145,7 @@ export function createPotionField(random: () => number = Math.random) {
     reset(): void {
       pickup = null;
       planned = null;
-      nextAt = POTION_FIRST_SEC;
+      nextAt = firstSec();
       lastElapsed = 0;
     },
     tick(balls: readonly BallBody[], elapsedSec: number, enabled: boolean): PotionGrab[] {
@@ -133,7 +157,7 @@ export function createPotionField(random: () => number = Math.random) {
       }
       while (elapsedSec + 1e-9 >= nextAt) {
         spawn();
-        nextAt += POTION_INTERVAL_SEC;
+        nextAt += intervalSec();
       }
       if (!planned && elapsedSec + 1e-9 >= nextAt - POTION_WARN_SEC) {
         planned = rollPickup();

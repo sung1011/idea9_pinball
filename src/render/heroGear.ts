@@ -62,11 +62,11 @@ export const HERO_VISUAL_THEMES: Record<HeroId, HeroVisualTheme> = {
 const OUTLINE_DARK = 0x26170d;
 const IRON_DARK = 0x2a2f36;
 
+import { teamMetaOf } from '../core/teamMeta';
+
 function teamPalette(team: BallBody['team']): { main: number; hi: number; deep: number } {
-  if (team === 'red') {
-    return { main: 0xc93b3b, hi: 0xf07568, deep: 0x7d1f1f };
-  }
-  return { main: 0x346cc4, hi: 0x72a8f8, deep: 0x1e3f78 };
+  const m = teamMetaOf(team);
+  return { main: m.main, hi: m.hi, deep: m.deep };
 }
 
 /**

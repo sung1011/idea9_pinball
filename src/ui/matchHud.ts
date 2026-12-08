@@ -1,6 +1,12 @@
 import type { MatchSnapshot } from '../core/matchSession';
 import type { BallBody } from '../core/ballBody';
-import { isEightKill, isRoyalPoloMode } from '../core/matchMode';
+import {
+  isBounty8Mode,
+  isEightKill,
+  isLargeMapMode,
+  isRoyalPoloMode,
+} from '../core/matchMode';
+import { teamMetaOf } from '../core/teamMeta';
 
 export type MatchHud = {
   sync: (snap: MatchSnapshot, balls: readonly BallBody[], selfId?: number) => void;
@@ -25,11 +31,20 @@ function formatClock(snap: MatchSnapshot): string {
     return snap.practice ? `练习 ${n}` : n;
   }
   if (snap.phase === 'result') {
-    if (snap.winner === 'red') {
-      return snap.practice ? '练习 红方胜' : '红方胜';
+    if (!isLargeMapMode(snap.mode)) {
+      if (snap.winner === 'red') {
+        return snap.practice ? '练习 红方胜' : '红方胜';
+      }
+      if (snap.winner === 'blue') {
+        return snap.practice ? '练习 蓝方胜' : '蓝方胜';
+      }
+      return snap.practice ? '练习 结束' : '结束';
     }
-    if (snap.winner === 'blue') {
-      return snap.practice ? '练习 蓝方胜' : '蓝方胜';
+    if (snap.winner) {
+      const tag = isBounty8Mode(snap.mode)
+        ? `${teamMetaOf(snap.winner).armyName}夺魁`
+        : `${teamMetaOf(snap.winner).armyName}胜`;
+      return snap.practice ? `练习 ${tag}` : tag;
     }
     return snap.practice ? '练习 结束' : '结束';
   }
@@ -68,7 +83,7 @@ function makeScoreSide(team: 'red' | 'blue'): { root: HTMLSpanElement; value: HT
   return { root, value };
 }
 
-/** 顶中比分胶囊贴窗顶。玩法选择在设置常规页。 */
+/** 顶中比分胶囊贴窗顶。大地图四军/八骑模式下在胶囊下方附紧凑实时积分榜条。 */
 export function createMatchHud(host: HTMLElement): MatchHud {
   const root = document.createElement('div');
   root.className = 'matchHud';
@@ -81,6 +96,9 @@ export function createMatchHud(host: HTMLElement): MatchHud {
   const blue = makeScoreSide('blue');
   cluster.append(red.root, makeSep(), clock, makeSep(), blue.root);
 
+  const standingsRow = document.createElement('div');
+  standingsRow.className = 'matchHudStandings';
+
   const toast = document.createElement('div');
   toast.className = 'matchHudToast';
 
@@ -92,33 +110,77 @@ export function createMatchHud(host: HTMLElement): MatchHud {
   openingHint.className = 'openingHudHint';
   opening.append(openingNum, openingHint);
 
-  root.append(cluster, toast);
+  root.append(cluster, standingsRow, toast);
   host.append(root, opening);
 
   return {
     sync(snap, balls, selfId) {
-      const redVal = isEightKill(snap.mode)
-        ? snap.redKills
-        : isRoyalPoloMode(snap.mode)
-          ? (snap.redGoals ?? 0)
-          : snap.redScore;
-      const blueVal = isEightKill(snap.mode)
-        ? snap.blueKills
-        : isRoyalPoloMode(snap.mode)
-          ? (snap.blueGoals ?? 0)
-          : snap.blueScore;
+      const large = isLargeMapMode(snap.mode);
+      let redVal: number;
+      let blueVal: number;
+      if (large && snap.standings && snap.standings.length > 0) {
+        const myEntry = snap.standings.find((s) => s.isPlayerTeam);
+        const topRival = snap.standings.find((s) => !s.isPlayerTeam);
+        redVal = myEntry ? myEntry.score : snap.redScore;
+        blueVal = topRival ? topRival.score : snap.blueScore;
+      } else {
+        redVal = isEightKill(snap.mode)
+          ? snap.redKills
+          : isRoyalPoloMode(snap.mode)
+            ? (snap.redGoals ?? 0)
+            : snap.redScore;
+        blueVal = isEightKill(snap.mode)
+          ? snap.blueKills
+          : isRoyalPoloMode(snap.mode)
+            ? (snap.blueGoals ?? 0)
+            : snap.blueScore;
+      }
       red.value.textContent = String(redVal);
       blue.value.textContent = String(blueVal);
       clock.textContent = formatClock(snap);
       clock.classList.toggle('isOvertime', snap.phase === 'overtime');
       clock.classList.toggle('isResult', snap.phase === 'result');
       cluster.dataset.hold =
-        isEightKill(snap.mode) || isRoyalPoloMode(snap.mode) ? 'none' : snap.midpoint;
+        large || isEightKill(snap.mode) || isRoyalPoloMode(snap.mode) ? 'none' : snap.midpoint;
       cluster.dataset.mode = snap.mode;
       cluster.classList.toggle('isMatchPoint', !!snap.matchPoint);
 
+      if (large && snap.standings && snap.standings.length > 0) {
+        standingsRow.classList.add('isOn');
+        const top4 = snap.standings.slice(0, 4);
+        const myEntry = snap.standings.find((s) => s.isPlayerTeam);
+        const shown =
+          myEntry && !top4.some((s) => s.team === myEntry.team)
+            ? [...top4.slice(0, 3), myEntry]
+            : top4;
+        standingsRow.replaceChildren();
+        for (const item of shown) {
+          const chip = document.createElement('span');
+          chip.className = item.isPlayerTeam ? 'matchHudRankChip isSelf' : 'matchHudRankChip';
+          const dot = document.createElement('i');
+          dot.className = 'matchHudRankDot';
+          dot.style.background = teamMetaOf(item.team).css;
+          const text = document.createElement('span');
+          const stars =
+            isBounty8Mode(snap.mode) && item.bountyStars ? ` · ${item.bountyStars}★` : '';
+          const name = isBounty8Mode(snap.mode)
+            ? item.isPlayerTeam
+              ? '我'
+              : teamMetaOf(item.team).short
+            : teamMetaOf(item.team).short;
+          text.textContent = `#${item.rank} ${name} ${item.score}${stars}`;
+          chip.append(dot, text);
+          standingsRow.appendChild(chip);
+        }
+      } else {
+        standingsRow.classList.remove('isOn');
+        if (standingsRow.childElementCount > 0) {
+          standingsRow.replaceChildren();
+        }
+      }
+
       const waiting = balls
-        .filter((ball) => !ball.inPlay && ball.id !== selfId)
+        .filter((ball) => !ball.inPlay && ball.id !== selfId && (!large || ball.team === 'red'))
         .map((ball) => {
           const left = snap.respawns[ball.id] ?? 0;
           return `${ball.label}回场 ${left.toFixed(1)}s`;

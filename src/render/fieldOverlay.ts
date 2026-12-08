@@ -5,9 +5,11 @@ import { listEqualizeFlashes, type EqualizeFlash } from '../core/chainEqualize';
 import { POTION_RADIUS, POTION_WARN_SEC } from '../core/constants';
 import { listMagnetWells, type MagnetWell } from '../core/magnetWells';
 import { listMirrorWalls, type MirrorWall } from '../core/mirrorWalls';
+import type { FireRingSnapshot } from '../core/matchSession';
 import { POTION_KIND_COLOR, type PotionPickup, type PotionWarning } from '../core/potionField';
 import type { RiftSnapshot } from '../core/riftHazard';
 import { listStakes, type RopeStake } from '../core/ropeStakes';
+import { teamMetaOf } from '../core/teamMeta';
 import { listTrapZones, type TrapZone } from '../core/trapZones';
 import { RING_FIELD } from '../heroes/ringKit';
 import { MIRROR_WALL } from '../heroes/mirrorKit';
@@ -18,6 +20,7 @@ export type FieldOverlayExtras = {
   potionWarn?: PotionWarning | null;
   rift?: RiftSnapshot | null;
   respawns?: Record<number, number>;
+  fireRing?: FireRingSnapshot | null;
 };
 
 export const RESPAWN_WARN_SEC = 1.4;
@@ -444,10 +447,55 @@ function paintEqualizeFlash(g: Graphics, flash: EqualizeFlash): void {
   }
 }
 
+function paintFireRing(g: Graphics, ring: FireRingSnapshot): void {
+  if (!ring.active) {
+    // 开战初段：外围淡淡的古铜预告战圈纹
+    g.circle(ring.cx, ring.cy, ring.radius);
+    g.stroke({ color: 0xb45309, width: 0.11, alpha: 0.26 });
+    return;
+  }
+  const pulse = 0.5 + 0.5 * Math.sin(Date.now() * 0.007);
+  // 圈外多层灼热余烬警示带
+  for (let i = 1; i <= 4; i += 1) {
+    const r = ring.radius + i * 2.2;
+    g.circle(ring.cx, ring.cy, r);
+    g.stroke({
+      color: i === 1 ? 0xf97316 : 0x991b1b,
+      width: 2.25,
+      alpha: Math.max(0.05, 0.22 - i * 0.04 + pulse * 0.04),
+    });
+  }
+  // 烈焰火线主环 + 32 簇跳动火舌齿纹
+  g.circle(ring.cx, ring.cy, ring.radius);
+  g.stroke({ color: 0x7f1d1d, width: 0.42, alpha: 0.72 });
+  g.circle(ring.cx, ring.cy, ring.radius);
+  g.stroke({ color: 0xfb923c, width: 0.18, alpha: 0.88 + pulse * 0.1 });
+  g.circle(ring.cx, ring.cy, ring.radius - 0.12);
+  g.stroke({ color: 0xfef08a, width: 0.07, alpha: 0.82 });
+
+  const tongues = 36;
+  const spin = Date.now() * 0.0007;
+  for (let i = 0; i < tongues; i += 1) {
+    const a = spin + (i / tongues) * Math.PI * 2;
+    const flick = 0.55 + 0.38 * Math.sin(Date.now() * 0.012 + i * 1.9);
+    const x0 = ring.cx + Math.cos(a - 0.045) * ring.radius;
+    const y0 = ring.cy + Math.sin(a - 0.045) * ring.radius;
+    const x1 = ring.cx + Math.cos(a) * (ring.radius + flick);
+    const y1 = ring.cy + Math.sin(a) * (ring.radius + flick);
+    const x2 = ring.cx + Math.cos(a + 0.045) * ring.radius;
+    const y2 = ring.cy + Math.sin(a + 0.045) * ring.radius;
+    g.moveTo(x0, y0);
+    g.lineTo(x1, y1);
+    g.lineTo(x2, y2);
+    g.closePath();
+    g.fill({ color: i % 2 === 0 ? 0xf97316 : 0xfacc15, alpha: 0.74 });
+  }
+}
+
 /** 磁场身周圈 + 困圈落点圈 + 沉磁井场地圈与倒计时 + 均血短暂结算圈。 */
 function paintRespawnWarning(g: Graphics, ball: BallBody, remain: number): void {
   const progress = Math.max(0, Math.min(1, 1 - remain / RESPAWN_WARN_SEC));
-  const teamCol = ball.team === 'red' ? 0xe24a4a : 0x3d7cf0;
+  const teamCol = teamMetaOf(ball.team).main;
   const outerR = ball.radius * (1.55 - 0.42 * progress);
   const innerR = ball.radius * (0.45 + 0.55 * progress);
 
@@ -480,6 +528,9 @@ export function createFieldOverlay(): FieldOverlay {
     gfx.clear();
     for (const child of labels.removeChildren()) {
       child.destroy();
+    }
+    if (extras.fireRing) {
+      paintFireRing(gfx, extras.fireRing);
     }
     if (extras.rift) {
       paintRift(gfx, extras.rift);
