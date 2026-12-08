@@ -29,7 +29,6 @@ import {
   isEightKill,
   isFourTeamsMode,
   isLargeMapMode,
-  isPveMode,
   isRoyalPoloMode,
   type MatchModeId,
 } from '../core/matchMode';
@@ -906,6 +905,95 @@ function drawPveCh1Terrain(): Graphics {
   return g;
 }
 
+/** 7) 英雄战役第二章大地图（84×46）：星磁迷阵（深青星苔原 + 司南罗盘青石星轨广场 + 东侧天枢观星圣坛）。 */
+function drawPveCh2Terrain(): Graphics {
+  const g = new Graphics();
+  const w = LARGE_MAP_WIDTH;
+  const h = LARGE_MAP_HEIGHT;
+  const cy = h / 2;
+  const gateX = 63.5;
+
+  // 深青星苔高地草基底
+  g.rect(0, 0, w, h);
+  g.fill({ color: 0x163134 });
+  const bandH = 4.2;
+  for (let y = 0, idx = 0; y < h; y += bandH, idx += 1) {
+    if (idx % 2 === 1) {
+      g.rect(0, y, gateX, Math.min(bandH, h - y));
+      g.fill({ color: 0x1c3d41, alpha: 0.56 });
+    }
+  }
+
+  // 外缘贴壁磁浮导流轨（提示【壁行】贴墙高速滑行轨道）
+  g.roundRect(0.9, 0.9, gateX - 1.5, h - 1.8, 1.8);
+  g.stroke({ color: 0x38d9a9, width: 0.16, alpha: 0.34 });
+
+  // 中轴青金石星轨驰道 + 中央司南星盘大罗盘
+  g.roundRect(1.4, cy - 6.8, gateX - 0.8, 13.6, 2.2);
+  g.fill({ color: 0x222d3d, alpha: 0.94 });
+  g.stroke({ color: 0x38d9a9, width: 0.12, alpha: 0.52 });
+
+  const dialX = 35.5;
+  g.circle(dialX, cy, 10.2);
+  g.fill({ color: 0x263347, alpha: 0.94 });
+  g.stroke({ color: 0xd9a441, width: 0.14, alpha: 0.72 });
+  g.circle(dialX, cy, 7.2);
+  g.stroke({ color: 0x38d9a9, width: 0.1, alpha: 0.55 });
+  for (let k = 0; k < 8; k += 1) {
+    const a = (k * Math.PI) / 4;
+    g.moveTo(dialX + Math.cos(a) * 4.2, cy + Math.sin(a) * 4.2);
+    g.lineTo(dialX + Math.cos(a) * 9.8, cy + Math.sin(a) * 9.8);
+    g.stroke({ color: 0xd9a441, width: 0.08, alpha: 0.42 });
+  }
+
+  // 四座司南导流柱基座与星磁连轨
+  const pylonSpots = [
+    [24.5, 8.8],
+    [46.5, 11.2],
+    [24.5, 37.2],
+    [46.5, 34.8],
+  ] as const;
+  for (const [px, py] of pylonSpots) {
+    g.moveTo(dialX, cy);
+    g.lineTo(px, py);
+    g.stroke({ color: 0x38d9a9, width: 0.11, alpha: 0.3 });
+    g.circle(px, py, 2.8);
+    g.fill({ color: 0x1e2c3d, alpha: 0.88 });
+    g.stroke({ color: 0x63e6be, width: 0.1, alpha: 0.62 });
+  }
+
+  // 东侧天枢观星圣坛（x = 63.5 .. 84）
+  g.rect(gateX - 0.3, 0, w - gateX + 0.3, h);
+  g.fill({ color: 0x1b2434 });
+  const tileW = 3.2;
+  const tileH = 2.6;
+  for (let row = 0, y = 0.6; y < h - 0.6; y += tileH, row += 1) {
+    const xStart = gateX + 0.4 + (row % 2 === 1 ? tileW * 0.5 : 0);
+    for (let x = xStart; x < w - 1.2; x += tileW) {
+      g.roundRect(x, y, Math.min(tileW - 0.14, w - 0.8 - x), tileH - 0.14, 0.14);
+      g.fill({ color: (row + Math.floor(x)) % 2 === 0 ? 0x243044 : 0x1f2a3c, alpha: 0.92 });
+    }
+  }
+
+  // 司南星兽天枢星盘主阵圈
+  const bx = 72.5;
+  g.circle(bx, cy, 6.8);
+  g.fill({ color: 0x131b2b, alpha: 0.68 });
+  g.stroke({ color: 0x38d9a9, width: 0.16, alpha: 0.82 });
+  g.circle(bx, cy, 5.1);
+  g.stroke({ color: ROYAL_GOLD, width: 0.1, alpha: 0.76 });
+
+  paintStaticGrassGrain(g, 'pveCh2', 0x0f2528, 0x389e95, 2.2);
+
+  // 星磁青铜石垣内沿
+  g.roundRect(0.16, 0.16, w - 0.32, h - 0.32, Math.max(0.45, ARENA_CORNER_RADIUS - 0.14));
+  g.stroke({ color: 0x1d2b3a, width: 0.26, alpha: 0.96 });
+  g.roundRect(0.24, 0.24, w - 0.48, h - 0.48, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
+  g.stroke({ color: 0x38d9a9, width: 0.065, alpha: 0.8 });
+
+  return g;
+}
+
 /** 模式专属外扩底座围栏（宽屏/扩窗留白区自然延伸） */
 function drawPerimeterWall(mode: MatchModeId): Graphics {
   const wall = new Graphics();
@@ -913,15 +1001,15 @@ function drawPerimeterWall(mode: MatchModeId): Graphics {
   const w = large ? LARGE_MAP_WIDTH : MAP_WIDTH;
   const h = large ? LARGE_MAP_HEIGHT : MAP_HEIGHT;
 
-  if (mode === 'controlPoint' || mode === 'fourTeams' || mode === 'pveCh1') {
+  if (mode === 'controlPoint' || mode === 'fourTeams' || mode === 'pveCh1' || mode === 'pveCh2') {
     wall.roundRect(-0.72, -0.72, w + 1.44, h + 1.44, ARENA_CORNER_RADIUS + 0.62);
-    wall.fill({ color: 0x2c2a25 });
+    wall.fill({ color: mode === 'pveCh2' ? 0x141e2b : 0x2c2a25 });
     wall.roundRect(-0.52, -0.52, w + 1.04, h + 1.04, ARENA_CORNER_RADIUS + 0.44);
-    wall.fill({ color: mode === 'pveCh1' ? 0x4b443c : 0x625e55 });
+    wall.fill({ color: mode === 'pveCh2' ? 0x26384d : mode === 'pveCh1' ? 0x4b443c : 0x625e55 });
     wall.stroke({ color: 0x36332e, width: 0.08 });
     wall.roundRect(-0.24, -0.24, w + 0.48, h + 0.48, ARENA_CORNER_RADIUS + 0.2);
     wall.stroke({
-      color: mode === 'fourTeams' || mode === 'pveCh1' ? ROYAL_GOLD : 0x9d978b,
+      color: mode === 'pveCh2' ? 0x38d9a9 : mode === 'fourTeams' || mode === 'pveCh1' ? ROYAL_GOLD : 0x9d978b,
       width: 0.1,
       alpha: 0.85,
     });
@@ -1080,6 +1168,7 @@ export function createArenaView(): ArenaView {
     fourTeams: drawPerimeterWall('fourTeams'),
     bounty8: drawPerimeterWall('bounty8'),
     pveCh1: drawPerimeterWall('pveCh1'),
+    pveCh2: drawPerimeterWall('pveCh2'),
   };
   root.addChild(
     outerWalls.eightKill,
@@ -1088,6 +1177,7 @@ export function createArenaView(): ArenaView {
     outerWalls.fourTeams,
     outerWalls.bounty8,
     outerWalls.pveCh1,
+    outerWalls.pveCh2,
   );
 
   const clip = new Graphics();
@@ -1101,6 +1191,7 @@ export function createArenaView(): ArenaView {
     fourTeams: drawFourTeamsTerrain(),
     bounty8: drawBounty8Terrain(),
     pveCh1: drawPveCh1Terrain(),
+    pveCh2: drawPveCh2Terrain(),
   };
 
   const groundInteract = createGroundInteractView('eightKill');
@@ -1127,6 +1218,7 @@ export function createArenaView(): ArenaView {
     terrains.fourTeams,
     terrains.bounty8,
     terrains.pveCh1,
+    terrains.pveCh2,
   );
   inner.addChild(groundInteract.root);
   inner.addChild(focalPads, largeFocalPads);
@@ -1158,7 +1250,8 @@ export function createArenaView(): ArenaView {
     const poloOn = isRoyalPoloMode(mode);
     const fourOn = isFourTeamsMode(mode);
     const bountyOn = isBounty8Mode(mode);
-    const pveOn = isPveMode(mode);
+    const ch1On = mode === 'pveCh1';
+    const ch2On = mode === 'pveCh2';
     const large = isLargeMapMode(mode);
 
     apronClassic.visible = !large;
@@ -1179,14 +1272,16 @@ export function createArenaView(): ArenaView {
     outerWalls.royalPolo.visible = poloOn;
     outerWalls.fourTeams.visible = fourOn;
     outerWalls.bounty8.visible = bountyOn;
-    outerWalls.pveCh1.visible = pveOn;
+    outerWalls.pveCh1.visible = ch1On;
+    outerWalls.pveCh2.visible = ch2On;
 
     terrains.eightKill.visible = eightOn;
     terrains.controlPoint.visible = controlOn;
     terrains.royalPolo.visible = poloOn;
     terrains.fourTeams.visible = fourOn;
     terrains.bounty8.visible = bountyOn;
-    terrains.pveCh1.visible = pveOn;
+    terrains.pveCh1.visible = ch1On;
+    terrains.pveCh2.visible = ch2On;
 
     leftPillar.visible = controlOn;
     rightPillar.visible = controlOn;

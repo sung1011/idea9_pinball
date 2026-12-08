@@ -100,22 +100,32 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
 
     ctx.clearRect(0, 0, MINIMAP_W, MINIMAP_H);
 
-    // 底图：四军高地绿茵 vs 赏金金秋猎场 vs 战役赤壁关隘
-    ctx.fillStyle = isPveMode(snap.mode)
-      ? '#2d3f1d'
-      : isBounty8Mode(snap.mode)
-        ? '#3b491e'
-        : '#28451e';
+    // 底图：四军高地绿茵 vs 赏金金秋猎场 vs 战役第一章赤壁关隘 / 第二章星磁迷阵
+    ctx.fillStyle =
+      snap.mode === 'pveCh2'
+        ? '#1a3036'
+        : isPveMode(snap.mode)
+          ? '#2d3f1d'
+          : isBounty8Mode(snap.mode)
+            ? '#3b491e'
+            : '#28451e';
     ctx.fillRect(0, 0, MINIMAP_W, MINIMAP_H);
 
     if (isPveMode(snap.mode)) {
       const gx = (snap.pve?.gateX ?? 63.5) * sx;
-      ctx.fillStyle = 'rgba(196, 166, 112, 0.45)';
-      ctx.fillRect(2, cy - 7.0 * sy, gx - 2, 14.0 * sy);
-      ctx.fillStyle = 'rgba(78, 74, 68, 0.72)';
-      ctx.fillRect(gx, 0, MINIMAP_W - gx, MINIMAP_H);
+      if (snap.mode === 'pveCh2') {
+        ctx.fillStyle = 'rgba(56, 217, 169, 0.22)';
+        ctx.fillRect(2, cy - 8.5 * sy, gx - 2, 17.0 * sy);
+        ctx.fillStyle = 'rgba(28, 42, 64, 0.78)';
+        ctx.fillRect(gx, 0, MINIMAP_W - gx, MINIMAP_H);
+      } else {
+        ctx.fillStyle = 'rgba(196, 166, 112, 0.45)';
+        ctx.fillRect(2, cy - 7.0 * sy, gx - 2, 14.0 * sy);
+        ctx.fillStyle = 'rgba(78, 74, 68, 0.72)';
+        ctx.fillRect(gx, 0, MINIMAP_W - gx, MINIMAP_H);
+      }
       if (snap.pve?.gateIntact) {
-        ctx.strokeStyle = '#ffb830';
+        ctx.strokeStyle = snap.mode === 'pveCh2' ? '#38d9a9' : '#ffb830';
         ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.moveTo(gx, 2);
@@ -210,11 +220,15 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
         ctx.fillStyle =
           b.pveRole === 'cart'
             ? '#ff922b'
-            : b.pveRole === 'boss'
-              ? '#ff4d4f'
-              : b.pveRole === 'scout'
-                ? '#ffd43b'
-                : '#e03131';
+            : b.pveRole === 'orb'
+              ? '#9775fa'
+              : b.pveRole === 'pylon'
+                ? '#38d9a9'
+                : b.pveRole === 'boss'
+                  ? '#ff4d4f'
+                  : b.pveRole === 'scout' || b.pveRole === 'shuttle'
+                    ? '#ffd43b'
+                    : '#e03131';
         ctx.fill();
         continue;
       }

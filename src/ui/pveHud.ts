@@ -123,13 +123,13 @@ export function createPveHud(host: HTMLElement): PveHud {
         urgentStrip.classList.toggle('isDone', pve.urgent.completed);
         urgentStrip.classList.toggle('isFail', pve.urgent.failed);
         if (pve.urgent.completed) {
-          urgentLabel.textContent = '★ 紧急军令已达成：敌帅断援';
+          urgentLabel.textContent = pve.urgent.hudDoneLabel ?? '★ 紧急军令已达成：敌帅断援';
           urgentTimer.textContent = '完成';
         } else if (pve.urgent.failed) {
-          urgentLabel.textContent = '紧急军令超时：传令骑脱逃';
+          urgentLabel.textContent = pve.urgent.hudFailLabel ?? '紧急军令超时：传令骑脱逃';
           urgentTimer.textContent = '失败';
         } else {
-          urgentLabel.textContent = '⚡紧急：追截赤羽传令骑';
+          urgentLabel.textContent = pve.urgent.hudActiveLabel ?? '⚡紧急：追截赤羽传令骑';
           urgentTimer.textContent = `${Math.ceil(pve.urgent.remainSec)}s`;
         }
       } else {

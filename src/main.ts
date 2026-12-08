@@ -82,6 +82,7 @@ import { verifyArenaGround } from './core/verifyArenaGround';
 import { verifyWarhorseGait } from './core/verifyWarhorseGait';
 import { verifyLargeMapModes } from './core/verifyLargeMapModes';
 import { verifyPveChapter1 } from './core/verifyPveChapter1';
+import { verifyPveChapter2 } from './core/verifyPveChapter2';
 import { creditUltCombat } from './core/ultEnergy';
 import { heroZh, pickRandomHero, type HeroId } from './heroes/heroIds';
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
@@ -188,6 +189,7 @@ async function boot(): Promise<void> {
   verifyWarhorseGait();
   verifyLargeMapModes();
   verifyPveChapter1();
+  verifyPveChapter2();
   document.documentElement.dataset.verifyBoot = 'ok';
 
   const host = document.querySelector<HTMLDivElement>('#app');
@@ -736,7 +738,7 @@ async function boot(): Promise<void> {
     settings.close();
     // 关卡默认强制指定对应英雄（无视该英雄是否已解锁），并激活满配英雄特质
     control.setHero(player, chapter.hero);
-    applyMatchMode('pveCh1', false);
+    applyMatchMode(chapter.id === 'ch2_ring' ? 'pveCh2' : 'pveCh1', false);
     lobby.hide();
     setAppScene('battle');
     restart(true);

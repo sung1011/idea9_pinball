@@ -236,6 +236,15 @@ export function createRingCaster(
     const dir = unitVec(aimX, aimY) ?? { x: ball.facingX, y: ball.facingY };
     const hits: CollisionHit[] = [];
     const halfRad = (RING_WAVE.fanDeg * Math.PI) / 360;
+    ball.pveWaveCast = {
+      x: ball.x,
+      y: ball.y,
+      dirX: dir.x,
+      dirY: dir.y,
+      range: RING_WAVE.range,
+      halfRad,
+      remain: 0.35,
+    };
     const picked = pickFanEnemies(
       ball,
       roster,

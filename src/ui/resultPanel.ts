@@ -3,6 +3,7 @@ import type { MatchSnapshot } from '../core/matchSession';
 import type { MetaMatchSettlement } from '../core/metaSave';
 import { CROWN_CHEST_TARGET } from '../core/rankSystem';
 import { teamMetaOf } from '../core/teamMeta';
+import { heroZh } from '../heroes/heroIds';
 
 export type ResultTechInfo = {
   practice?: boolean;
@@ -169,13 +170,13 @@ export function createResultPanel(
       title.classList.toggle('isLose', !win);
       card.classList.toggle('isWin', win);
       card.classList.toggle('isLose', !win);
-      reason.textContent = `${pve.chapterTitle}（指定英雄：钩刺） · ${snap.finishReason || (win ? '全歼敌帅' : '重整旗鼓')}`;
+      reason.textContent = `${pve.chapterTitle}（指定英雄：${heroZh(pve.hero)}） · ${snap.finishReason || (win ? '全歼敌帅' : '重整旗鼓')}`;
 
       scores.replaceChildren();
       addTextRow('战功评级', win ? `${pve.grade} 级` : '未通关', true);
       addTextRow('推进幕次', win ? '3 / 3 幕全破' : `第 ${pve.actIndex} / 3 幕`);
       addTextRow(
-        '紧急军令·截杀传令骑',
+        pve.urgent?.resultLabel ?? '紧急军令·截杀传令骑',
         pve.urgent?.completed ? '★ 已达成' : pve.urgent ? '未达成' : '未触发',
       );
       addTextRow('总计斩敌 / 最高连破', `${pve.kills} 斩 / ${pve.maxCombo} 连`);

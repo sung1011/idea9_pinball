@@ -101,6 +101,7 @@ const GRASS_BLADE_COLORS = {
   fourTeams: [0x234619, 0x3b6d28, 0x6ba141] as const,
   bounty8: [0x3b4d1b, 0x627c28, 0xa8a83e] as const,
   pveCh1: [0x283e1c, 0x43622a, 0x739240] as const,
+  pveCh2: [0x153638, 0x21585c, 0x3ba39c] as const,
 } as const;
 
 const GRASS_FLECK_COLORS = [0x4c8630, 0x6da642, 0x366423] as const;
@@ -117,7 +118,7 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 function modeDimensions(mode: MatchModeId): { w: number; h: number } {
-  if (mode === 'fourTeams' || mode === 'bounty8' || mode === 'pveCh1') {
+  if (mode === 'fourTeams' || mode === 'bounty8' || mode === 'pveCh1' || mode === 'pveCh2') {
     return { w: 84, h: 46 };
   }
   return { w: MAP_WIDTH, h: MAP_HEIGHT };
@@ -128,6 +129,14 @@ export function surfaceKindAt(mode: MatchModeId, x: number, y: number): GroundSu
   const dims = modeDimensions(mode);
   const cx = dims.w / 2;
   const cy = dims.h / 2;
+
+  if (mode === 'pveCh2') {
+    // 第二章·星磁迷阵：东侧天枢星坛石殿（x >= 63.2），中轴青金星轨与司南罗盘，南北苍青星苔原
+    if (x >= 63.2 || Math.abs(y - cy) <= 6.8 || Math.hypot(x - 35.5, y - cy) <= 10.2) {
+      return 'stone';
+    }
+    return 'grass';
+  }
 
   if (mode === 'pveCh1') {
     // 第一章·赤壁铁索关隘：东侧玄铁将台石城（x >= 63.5），中轴黄土战道，南北山脊苍苔野草坡
@@ -223,7 +232,7 @@ function insideModeInner(mode: MatchModeId, x: number, y: number, pad = 0.52): b
 }
 
 function overlapsObstacle(mode: MatchModeId, x: number, y: number): boolean {
-  if (mode === 'fourTeams' || mode === 'bounty8' || mode === 'pveCh1') {
+  if (mode === 'fourTeams' || mode === 'bounty8' || mode === 'pveCh1' || mode === 'pveCh2') {
     for (const [px, py] of [
       [26, 15],
       [58, 15],
@@ -260,7 +269,7 @@ function overlapsObstacle(mode: MatchModeId, x: number, y: number): boolean {
 function buildTuftsForMode(mode: MatchModeId): GrassTuft[] {
   const tufts: GrassTuft[] = [];
   const { w, h } = modeDimensions(mode);
-  const isLarge = mode === 'fourTeams' || mode === 'bounty8' || mode === 'pveCh1';
+  const isLarge = mode === 'fourTeams' || mode === 'bounty8' || mode === 'pveCh1' || mode === 'pveCh2';
   const modeSalt =
     mode === 'royalPolo'
       ? 11
@@ -272,7 +281,9 @@ function buildTuftsForMode(mode: MatchModeId): GrassTuft[] {
             ? 89
             : mode === 'pveCh1'
               ? 107
-              : 53;
+              : mode === 'pveCh2'
+                ? 131
+                : 53;
   const stepX = isLarge ? 2.75 : mode === 'royalPolo' ? 1.56 : mode === 'controlPoint' ? 1.5 : 1.24;
   const stepY = isLarge ? 2.45 : mode === 'royalPolo' ? 1.38 : mode === 'controlPoint' ? 1.32 : 1.12;
 
@@ -412,6 +423,7 @@ export function createGroundInteractView(initialMode: MatchModeId = 'eightKill')
     fourTeams: buildTuftsForMode('fourTeams'),
     bounty8: buildTuftsForMode('bounty8'),
     pveCh1: buildTuftsForMode('pveCh1'),
+    pveCh2: buildTuftsForMode('pveCh2'),
   };
 
   let currentMode: MatchModeId = initialMode;

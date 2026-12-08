@@ -36,7 +36,9 @@ export const HELP_FOUR_TEAMS_LINE =
 export const HELP_BOUNTY8_LINE =
   '八骑赏金：8 骑各自为战（开局头顶 100 赏金），按双方赏金差 Elo 猎杀掠金并回血充能，先达 300 夺魁（前 3 获胜）。';
 export const HELP_PVE_CH1_LINE =
-  '战役·第一章（铁索断关）：指定满训钩刺出战，冲阵撞飞步卒，依次拔除 3 座帅旗、推爆炎火油车轰开玄铁营门，诱使重锤督军撞柱或钩断铁链破防斩首！';
+  '战役·第一章（铁索断关）：指定满强化钩刺出战，冲阵撞飞步卒，依次拔除 3 座帅旗、推爆炎火油车轰开玄铁营门，诱使重锤督军撞柱或钩矛扯断铁链破防斩首！';
+export const HELP_PVE_CH2_LINE =
+  '战役·第二章（星磁迷阵）：指定满强化磁环出战，开【辉环/壁行】点亮 4 座司南导流柱，用【斥波】弹射星陨磁球轰塌远端弩台，【囚环/斥波】反震星核击溃司南星兽！';
 
 export function helpLines(mode: MatchModeId): readonly [string, string, string, string, string] {
   const modeLine = isEightKill(mode)
@@ -47,9 +49,11 @@ export function helpLines(mode: MatchModeId): readonly [string, string, string, 
         ? HELP_FOUR_TEAMS_LINE
         : isBounty8Mode(mode)
           ? HELP_BOUNTY8_LINE
-          : isPveMode(mode)
-            ? HELP_PVE_CH1_LINE
-            : HELP_CONTROL_POINT_LINE;
+          : mode === 'pveCh2'
+            ? HELP_PVE_CH2_LINE
+            : isPveMode(mode)
+              ? HELP_PVE_CH1_LINE
+              : HELP_CONTROL_POINT_LINE;
   return [
     HELP_SHARED_LINES[0],
     HELP_SHARED_LINES[1],

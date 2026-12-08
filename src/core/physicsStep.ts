@@ -54,7 +54,7 @@ function isPveTramplePair(a: BallBody, b: BallBody): boolean {
     return false;
   }
   const spd = Math.hypot(rider.vx, rider.vy);
-  return spd >= 3.3 || rider.activeRamRemain > 0 || rider.suppressCombat;
+  return spd >= 3.3 || rider.activeRamRemain > 0 || rider.suppressCombat || rider.fieldRemain > 0 || rider.slideWalls;
 }
 
 const MAX_DT = 1 / 20;

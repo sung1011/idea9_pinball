@@ -57,6 +57,11 @@ import {
   createPveChapter1Roster,
   PVE_CH1_TIME_LIMIT_SEC,
 } from './pveChapter1';
+import {
+  createPveChapter2Controller,
+  createPveChapter2Roster,
+  PVE_CH2_TIME_LIMIT_SEC,
+} from './pveChapter2';
 import type { PveActId, PveSnapshot } from './pveTypes';
 import type { HealPulse } from './combatFloat';
 import { snapChargeFacing } from './openingCharge';
@@ -408,6 +413,9 @@ export function createRosterForMode(
   opts: { player?: HeroId; botHeroes?: readonly HeroId[] } = {},
   random: () => number = Math.random,
 ): BallBody[] {
+  if (mode === 'pveCh2') {
+    return createPveChapter2Roster();
+  }
   if (isPveMode(mode)) {
     return createPveChapter1Roster();
   }
@@ -590,12 +598,13 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   const scoreLimit = config.scoreLimit ?? MATCH_SCORE_LIMIT;
   const clockScale = config.clockScale ?? DEBUG_CLOCK_SCALE;
   let mode: MatchModeId = config.mode ?? DEFAULT_MATCH_MODE;
+  const pveTimeLimitOf = (): number => (mode === 'pveCh2' ? PVE_CH2_TIME_LIMIT_SEC : PVE_CH1_TIME_LIMIT_SEC);
   const playSecOf = (): number => {
     if (config.playSec !== undefined) {
       return config.playSec;
     }
     if (isPveMode(mode)) {
-      return PVE_CH1_TIME_LIMIT_SEC;
+      return pveTimeLimitOf();
     }
     if (isRoyalPoloMode(mode)) {
       return POLO_PLAY_SEC;
@@ -621,6 +630,8 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   const rift = createRiftHazard(rng);
   const polo = createPoloField();
   const pveCh1 = createPveChapter1Controller();
+  const pveCh2 = createPveChapter2Controller();
+  const activePve = () => (mode === 'pveCh2' ? pveCh2 : pveCh1);
 
   let phase: MatchPhase = countdownSec > 0 ? 'countdown' : 'playing';
   let timeLeft = countdownSec > 0 ? countdownSec : playSecOf();
@@ -1830,8 +1841,9 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       if (balls[0]) {
         resetBall(balls[0], openingInvincible, [balls[0]], mode);
       }
-      pveCh1.reset(balls);
-      const pve0 = pveCh1.snapshot(balls, 0);
+      const pveCtrl = activePve();
+      pveCtrl.reset(balls);
+      const pve0 = pveCtrl.snapshot(balls, 0);
       redScore = pve0.kills;
       blueScore = pve0.livesLeft;
     } else {
@@ -1863,7 +1875,8 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
           if (openingChargeRemain > 0) {
             openingChargeRemain = Math.max(0, openingChargeRemain - clockDt);
           }
-          const pveOut = pveCh1.tick(balls, clockDt, hits, elapsedSec);
+          const pveCtrl = activePve();
+          const pveOut = pveCtrl.tick(balls, clockDt, hits, elapsedSec);
           if (pveOut.extraHits.length > 0) {
             extraHits.push(...pveOut.extraHits);
           }
@@ -1878,7 +1891,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
           }
           const playerBall = balls[0];
           if (playerBall) {
-            const rem = pveCh1.respawnRemainOf(playerBall.id);
+            const rem = pveCtrl.respawnRemainOf(playerBall.id);
             if (rem > 0) {
               respawns[playerBall.id] = rem;
             } else {
@@ -1904,11 +1917,11 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
               });
             }
           }
-          const pveSnap = pveCh1.snapshot(balls, elapsedSec);
+          const pveSnap = pveCtrl.snapshot(balls, elapsedSec);
           redKills = pveSnap.kills;
           redScore = pveSnap.kills;
           blueScore = pveSnap.livesLeft;
-          timeLeft = Math.max(0, PVE_CH1_TIME_LIMIT_SEC - elapsedSec);
+          timeLeft = Math.max(0, pveTimeLimitOf() - elapsedSec);
           if (pveOut.finished === 'win') {
             finish('red', pveOut.finishReason);
           } else if (pveOut.finished === 'lose') {
@@ -2019,10 +2032,10 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     },
     skipOpening,
     poloField: () => polo,
-    pveGateBarrierX: () => (isPveMode(mode) ? pveCh1.gateBarrierX() : null),
+    pveGateBarrierX: () => (isPveMode(mode) ? activePve().gateBarrierX() : null),
     debugForcePveAct: (nextAct: PveActId) => {
       if (isPveMode(mode)) {
-        pveCh1.debugForceAct(balls, nextAct);
+        activePve().debugForceAct(balls, nextAct);
       }
     },
     takePotionHeals(): HealPulse[] {
@@ -2116,7 +2129,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         rift: rift.snapshot(),
         standings: pveOn ? undefined : board,
         fireRing: computeFireRing(),
-        pve: pveOn ? pveCh1.snapshot(balls, elapsedSec) : null,
+        pve: pveOn ? activePve().snapshot(balls, elapsedSec) : null,
         playerRank: selfEntry?.rank ?? 1,
         matchId,
         practice,

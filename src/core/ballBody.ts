@@ -189,6 +189,18 @@ export type BallBody = {
     targetId: number;
     remain: number;
   };
+  /** PvE 机关充能进度（0..1，如第二章司南导流柱点亮进度） */
+  pveChargeRatio?: number;
+  /** PvE 磁环斥波扇面脉冲快照（用于轰射星陨磁球与一键反震星核破防） */
+  pveWaveCast?: {
+    x: number;
+    y: number;
+    dirX: number;
+    dirY: number;
+    range: number;
+    halfRad: number;
+    remain: number;
+  };
 };
 
 export function createBallBody(init: {

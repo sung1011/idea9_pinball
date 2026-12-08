@@ -759,24 +759,32 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       opts.onStartMatch(state.preferredMode);
     });
 
+    const nextQuickChapter =
+      CAMPAIGN_CHAPTERS.find((c) => c.available && !opts.meta.isHeroUnlocked(c.hero)) ?? CAMPAIGN_CHAPTERS[0];
     const pveQuickBtn = el('button', hasAnyHero ? 'lobbyPveQuickBtn' : 'lobbyPveQuickBtn isMustPlay');
     pveQuickBtn.type = 'button';
     pveQuickBtn.dataset.lobbyAction = 'open-campaign';
-    const ch1Rec = state.pveRecords['ch1_hook'];
+    const quickRec = state.pveRecords[nextQuickChapter.id];
     const recBadgeText = !hasAnyHero
       ? '★ 首战必闯 · 解锁钩刺'
-      : ch1Rec?.bestGrade
-        ? `${ch1Rec.bestGrade}级通关`
-        : '前七章解锁七骑士';
+      : !opts.meta.isHeroUnlocked(nextQuickChapter.hero)
+        ? `★ 通关解锁${heroZh(nextQuickChapter.hero)}`
+        : quickRec?.bestGrade
+          ? `${quickRec.bestGrade}级通关`
+          : '前七章解锁七骑士';
     pveQuickBtn.append(
       el('span', 'lobbyPveQuickTag', 'PvE 战役'),
-      el('strong', 'lobbyPveQuickTitle', '第一章 · 铁索断关（钩刺篇）'),
+      el(
+        'strong',
+        'lobbyPveQuickTitle',
+        `${nextQuickChapter.chapterNum} · ${nextQuickChapter.title}（${heroZh(nextQuickChapter.hero)}篇）`,
+      ),
       el('span', 'lobbyPveQuickBadge', recBadgeText),
     );
     pveQuickBtn.addEventListener('click', (ev) => {
       ev.preventDefault();
       openSkillSlot = null;
-      selectedChapterId = 'ch1_hook';
+      selectedChapterId = nextQuickChapter.id;
       activeTab = 'campaign';
       render();
     });

@@ -19,9 +19,20 @@ export type PveUnitRole =
   | 'cart'
   | 'scout'
   | 'chainGuard'
+  | 'pylon'
+  | 'resonator'
+  | 'orb'
+  | 'shuttle'
+  | 'starCore'
   | 'boss';
 
-export type PveActId = 'act1_flags' | 'act2_siege' | 'act3_boss';
+export type PveActId =
+  | 'act1_flags'
+  | 'act2_siege'
+  | 'act3_boss'
+  | 'act1_pylons'
+  | 'act2_orbs'
+  | 'act3_beast';
 export type PveGrade = 'S' | 'A' | 'B' | 'F';
 
 export type PveGoalTone = 'flag' | 'siege' | 'boss';
@@ -88,29 +99,29 @@ export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
     title: '星磁迷阵',
     subtitle: '壁行引雷 · 斥波弹石 · 司南星兽试炼',
     hero: 'ring',
-    available: false,
-    traitNote: '指定出战：磁环（通关永久解锁骑士【磁环】· 免解锁试炼筹备中）',
+    available: true,
+    traitNote: '指定出战：磁环（通关永久解锁骑士【磁环】· 关卡内全技能强化免费激活）',
     acts: [
       {
         badge: '第一幕',
-        title: '磁轨巡天',
+        title: '磁轨巡天 · 司南引雷',
         goal: '点亮 4 座司南导流柱',
         goalTone: 'flag',
-        desc: '贴壁疾行传导磁流，以辉环电弧串联清扫阵中机关傀儡。',
+        desc: '开启【辉环】或【壁行】掠过司南柱高速导流充能；击破谐振师可瞬间过载点亮！',
       },
       {
         badge: '第二幕',
-        title: '斥波归巢',
+        title: '斥波归巢 & 困锁星梭',
         goal: '推击星陨磁球轰塌远端弩台',
         goalTone: 'siege',
-        desc: '以斥波反弹星陨磁球砸毁重弩阵地，封锁风暴裂隙。',
+        desc: '用【斥波 / 壁行】弹射星陨磁球轰碎 2 座星陨重弩台；支线【囚环】截停失控星梭。',
       },
       {
         badge: '第三幕',
-        title: '司南巨兽',
+        title: '主帅决战 · 司南巨兽【天枢】',
         goal: '击败主帅【司南星兽】',
         goalTone: 'boss',
-        desc: '沉磁井聚爆剥离巨兽磁甲，超新星漩涡一击定乾坤。',
+        desc: '用【囚环】困断极光冲，或用【斥波 / 沉磁井】一击反震星核使其过载破防！',
       },
     ],
   },
@@ -291,7 +302,7 @@ export function campaignChapterForHero(hero: HeroId): CampaignChapterMeta {
 
 export type PveObjectiveMarker = {
   id: string;
-  kind: 'flag' | 'cart' | 'gate' | 'scout' | 'boss' | 'chain';
+  kind: 'flag' | 'cart' | 'gate' | 'scout' | 'boss' | 'chain' | 'pylon' | 'orb' | 'shuttle' | 'starCore';
   label: string;
   x: number;
   y: number;
@@ -305,6 +316,10 @@ export type PveUrgentState = {
   title: string;
   remainSec: number;
   totalSec: number;
+  hudActiveLabel?: string;
+  hudDoneLabel?: string;
+  hudFailLabel?: string;
+  resultLabel?: string;
 };
 
 export type PveBossHudState = {
@@ -342,7 +357,7 @@ export type PveChainLink = {
   fromY: number;
   toX: number;
   toY: number;
-  kind: 'morale' | 'bossChain';
+  kind: 'morale' | 'bossChain' | 'astralTether' | 'starCoreLink';
 };
 
 export type PveGateLock = {
