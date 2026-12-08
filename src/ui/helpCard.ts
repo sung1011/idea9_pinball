@@ -33,7 +33,7 @@ export const HELP_ROYAL_POLO_LINE = '皇家马球：撞击或枪尖抽射战球�
 export const HELP_FOUR_TEAMS_LINE =
   '四军争霸：大地图 4 队混战（视角不缩放），战鼓烈焰缩圈，击破与圣物先夺 12 分获胜。';
 export const HELP_BOUNTY8_LINE =
-  '八骑赏金：大地图 8 骑各自为战，击破掠夺敌方头顶星级赏金并升星，先满 20 分夺魁（前 3 获胜）。';
+  '八骑赏金：8 骑各自为战（开局头顶 100 赏金），按双方赏金差 Elo 猎杀掠金并回血充能，先达 300 夺魁（前 3 获胜）。';
 
 export function helpLines(mode: MatchModeId): readonly [string, string, string, string, string] {
   const modeLine = isEightKill(mode)

@@ -12,7 +12,7 @@ import {
 export type CombatFloatView = {
   root: Container;
   spawn: (events: readonly CombatFloatEvent[]) => void;
-  spawnTag: (x: number, y: number, text: string, color?: number) => void;
+  spawnTag: (x: number, y: number, text: string, color?: number, scaleMul?: number, lifeMul?: number) => void;
   tick: (dt: number) => void;
   clear: () => void;
 };
@@ -20,6 +20,7 @@ export type CombatFloatView = {
 type FloatItem = {
   text: Text;
   age: number;
+  life: number;
   x: number;
   y: number;
 };
@@ -67,11 +68,18 @@ export function createCombatFloatView(): CombatFloatView {
       stacks.set(event.unitId, stack + 1);
       const text = makeLabel(event, stack);
       root.addChild(text);
-      items.push({ text, age: 0, x: text.x, y: text.y });
+      items.push({ text, age: 0, life: COMBAT_FLOAT_LIFE, x: text.x, y: text.y });
     }
   };
 
-  const spawnTag = (x: number, y: number, textStr: string, color = 0xffe066): void => {
+  const spawnTag = (
+    x: number,
+    y: number,
+    textStr: string,
+    color = 0xffe066,
+    scaleMul = 1.05,
+    lifeMul = 1,
+  ): void => {
     if (!textStr) {
       return;
     }
@@ -79,18 +87,24 @@ export function createCombatFloatView(): CombatFloatView {
       text: textStr,
       style: {
         fontFamily: 'ui-rounded, ui-sans-serif, system-ui, sans-serif',
-        fontSize: 44,
-        fontWeight: '800',
+        fontSize: 46,
+        fontWeight: '900',
         fill: color,
-        stroke: { color: 0x140808, width: 6, join: 'round' },
+        stroke: { color: 0x1a0c04, width: scaleMul >= 1.2 ? 8 : 6, join: 'round' },
       },
     });
     label.anchor.set(0.5, 1);
-    label.scale.set(TEXT_SCALE * 1.05);
-    label.position.set(x, y - BALL_RADIUS * 1.56);
+    label.scale.set(TEXT_SCALE * scaleMul);
+    label.position.set(x, y - BALL_RADIUS * (scaleMul >= 1.15 ? 1.82 : 1.56));
     label.eventMode = 'none';
     root.addChild(label);
-    items.push({ text: label, age: 0, x: label.x, y: label.y });
+    items.push({
+      text: label,
+      age: 0,
+      life: COMBAT_FLOAT_LIFE * Math.max(0.5, lifeMul),
+      x: label.x,
+      y: label.y,
+    });
   };
 
   const tick = (dt: number): void => {
@@ -98,11 +112,11 @@ export function createCombatFloatView(): CombatFloatView {
     for (let i = items.length - 1; i >= 0; i -= 1) {
       const item = items[i];
       item.age += step;
-      const t = Math.min(1, item.age / COMBAT_FLOAT_LIFE);
+      const t = Math.min(1, item.age / item.life);
       const rise = COMBAT_FLOAT_RISE * (1 - (1 - t) * (1 - t));
       item.text.position.set(item.x, item.y - rise);
-      item.text.alpha = t < 0.5 ? 1 : 1 - (t - 0.5) / 0.5;
-      if (item.age >= COMBAT_FLOAT_LIFE) {
+      item.text.alpha = t < 0.58 ? 1 : 1 - (t - 0.58) / 0.42;
+      if (item.age >= item.life) {
         item.text.destroy();
         items.splice(i, 1);
       }

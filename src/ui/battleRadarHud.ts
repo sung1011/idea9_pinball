@@ -188,11 +188,13 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
       const isAlly = b.team === player.team;
       const meta = teamMetaOf(b.team);
 
-      if (b.bountyStars >= 4 || b.killStreak >= 2) {
+      const isBountyLeader = (b.bountyRank === 1 && b.bountyGold >= 135) || b.bountyGold >= 210;
+      const isHighBounty = isBountyLeader || b.bountyGold >= 150 || b.killStreak >= 2;
+      if (isHighBounty) {
         ctx.beginPath();
-        ctx.arc(bx, by, 4.3, 0, Math.PI * 2);
-        ctx.strokeStyle = '#ffd54a';
-        ctx.lineWidth = 1.15;
+        ctx.arc(bx, by, isBountyLeader ? 4.9 : 4.2, 0, Math.PI * 2);
+        ctx.strokeStyle = isBountyLeader ? '#ffe26a' : '#f4c430';
+        ctx.lineWidth = isBountyLeader ? 1.45 : 1.15;
         ctx.stroke();
       }
 
@@ -255,7 +257,8 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
       const dxOut = b.x < cam.viewMinX ? cam.viewMinX - b.x : b.x > cam.viewMaxX ? b.x - cam.viewMaxX : 0;
       const dyOut = b.y < cam.viewMinY ? cam.viewMinY - b.y : b.y > cam.viewMaxY ? b.y - cam.viewMaxY : 0;
       const edgeDist = Math.hypot(dxOut, dyOut);
-      const maxRange = b.bountyStars >= 4 ? THREAT_BOUNTY_DIST : THREAT_MAX_DIST;
+      const richTarget = (b.bountyRank === 1 && b.bountyGold >= 135) || b.bountyGold >= 150;
+      const maxRange = richTarget ? THREAT_BOUNTY_DIST : THREAT_MAX_DIST;
       if (edgeDist > maxRange) {
         continue;
       }
@@ -308,8 +311,9 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
       slot.el.style.setProperty('--threat-col', meta.css);
       slot.chevron.style.transform = `rotate(${angleDeg.toFixed(1)}deg)`;
 
-      if (isBounty8Mode(snap.mode) && c.ball.bountyStars >= 3) {
-        slot.badge.textContent = `${c.ball.bountyStars}★`;
+      if (isBounty8Mode(snap.mode) && c.ball.bountyGold > 0) {
+        const isLeader = (c.ball.bountyRank === 1 && c.ball.bountyGold >= 135) || c.ball.bountyGold >= 210;
+        slot.badge.textContent = `${isLeader ? '👑' : ''}${Math.round(c.ball.bountyGold)}`;
       } else {
         slot.badge.textContent = meta.short;
       }

@@ -4353,15 +4353,23 @@ canvas {
 /* 顶中比分胶囊下方的四军/八骑实时排行条 */
 .matchHudStandings {
   display: none;
+  position: absolute;
+  top: calc(var(--hud-safe-top) + var(--hud-pad) + 33px);
+  left: 50%;
+  transform: translateX(-50%);
   align-items: center;
   justify-content: center;
   gap: 5px;
-  margin-top: 3px;
   pointer-events: none;
+  white-space: nowrap;
 }
 
 .matchHudStandings.isOn {
   display: flex;
+}
+
+.matchHudStandings.isOn ~ .matchHudToast {
+  top: calc(var(--hud-safe-top) + var(--hud-pad) + 56px);
 }
 
 .matchHudRankChip {

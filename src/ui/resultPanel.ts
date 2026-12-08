@@ -179,7 +179,7 @@ export function createResultPanel(
       headScore.textContent = isBounty8Mode(snap.mode) ? '赏金' : '积分';
       const headKills = document.createElement('span');
       headKills.className = 'resultPanelBlue';
-      headKills.textContent = isBounty8Mode(snap.mode) ? '击破/星' : '击破';
+      headKills.textContent = '击破';
       head.append(headName, headScore, headKills);
       scores.appendChild(head);
 
@@ -213,10 +213,7 @@ export function createResultPanel(
 
         const killEl = document.createElement('span');
         killEl.className = 'resultPanelBlue';
-        killEl.textContent =
-          isBounty8Mode(snap.mode) && item.bountyStars
-            ? `${item.kills} · ${item.bountyStars}★`
-            : String(item.kills);
+        killEl.textContent = String(item.kills);
 
         row.append(nameEl, scoreEl, killEl);
         scores.appendChild(row);

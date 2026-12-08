@@ -85,7 +85,7 @@ const MODE_GOAL_TAG: Record<MatchModeId, string> = {
   controlPoint: '领地积分先到 100',
   royalPolo: '战球先入 3 球获胜',
   fourTeams: '大地图四军夺 12 分 · 烈焰缩圈',
-  bounty8: '大地图八骑猎 20 赏金 · 夺星争魁',
+  bounty8: '大地图八骑 Elo 猎赏 · 先达 300 夺魁',
 };
 
 /** 匹配队列 + 战书对战卡浮层：支持经典 2v2（4 骑）与大地图四军/八骑（8 骑）。 */
@@ -229,7 +229,7 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
     if (isBounty8Mode(plan.mode)) {
       const grid = el('div', 'mmVersusGrid isBounty8');
       for (const p of plan.roster) {
-        grid.appendChild(makeTeamRow(p, '悬赏 2★'));
+        grid.appendChild(makeTeamRow(p, '赏金 100'));
       }
       const hint = el('p', 'mmVersusHint', '八门猎场即将开闸 · 点击任意处立刻进场');
       card.append(header, grid, hint);

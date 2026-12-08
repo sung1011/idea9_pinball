@@ -161,14 +161,13 @@ export function createMatchHud(host: HTMLElement): MatchHud {
           dot.className = 'matchHudRankDot';
           dot.style.background = teamMetaOf(item.team).css;
           const text = document.createElement('span');
-          const stars =
-            isBounty8Mode(snap.mode) && item.bountyStars ? ` · ${item.bountyStars}★` : '';
           const name = isBounty8Mode(snap.mode)
             ? item.isPlayerTeam
               ? '我'
               : teamMetaOf(item.team).short
             : teamMetaOf(item.team).short;
-          text.textContent = `#${item.rank} ${name} ${item.score}${stars}`;
+          const crown = isBounty8Mode(snap.mode) && item.rank === 1 && item.score >= 135 ? '👑' : '';
+          text.textContent = `#${item.rank} ${crown}${name} ${item.score}`;
           chip.append(dot, text);
           standingsRow.appendChild(chip);
         }

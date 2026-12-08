@@ -1,3 +1,4 @@
+import { Text } from 'pixi.js';
 import {
   arenaHeight,
   arenaWidth,
@@ -11,8 +12,11 @@ import { MAP_HEIGHT, MAP_WIDTH } from './constants';
 import { applyHpLoss } from './hpLoss';
 import { resetMatchFieldFx } from './matchFieldReset';
 import {
-  BOUNTY8_BASE_STARS,
+  BOUNTY8_ASSIST_GOLD,
+  BOUNTY8_INIT_GOLD,
+  BOUNTY8_MIN_GOLD,
   BOUNTY8_SCORE_LIMIT,
+  computeEloBountyExchange,
   createMatchSession,
   createRosterForMode,
   FIRE_RING_MAX_RADIUS,
@@ -23,6 +27,7 @@ import { createMetaStore, memoryMetaStorage } from './metaSave';
 import { stepPhysics } from './physicsStep';
 import { stallsForBalls } from './stallFences';
 import { ALL_TEAM_IDS, FOUR_TEAM_IDS } from './teamMeta';
+import { BOUNTY_PLAQUE_LAYOUT, createBallView } from '../render/ballView';
 import { createBattleCamera } from '../render/battleCamera';
 import { surfaceKindAt } from '../render/groundInteract';
 import { fitWorldToBox } from '../render/worldTransform';
@@ -140,7 +145,24 @@ export function verifyLargeMapModes(): void {
       '四军争霸先达 12 分的军团应立即夺魁结算并输出 4 军排名',
     );
 
-    // ========== 2. 八骑赏金（84×46 · 8 独狼 · 星级赏金掠夺） ==========
+    // ========== 2. 八骑赏金（84×46 · 8 独狼 · 头顶实时赏金数 + 正和 Elo 算法） ==========
+    const eqElo = computeEloBountyExchange(100, 100);
+    assert(
+      eqElo.killerGain === 35 && eqElo.victimLoss === 11,
+      `同级 100v100 Elo 赏金应为 +35 / -11（实际 +${eqElo.killerGain} / -${eqElo.victimLoss}）`,
+    );
+    const underdogElo = computeEloBountyExchange(90, 230);
+    const bullyElo = computeEloBountyExchange(230, 70);
+    const floorElo = computeEloBountyExchange(200, BOUNTY8_MIN_GOLD);
+    assert(
+      underdogElo.killerGain >= 50 &&
+        underdogElo.killerGain > eqElo.killerGain &&
+        eqElo.killerGain > bullyElo.killerGain &&
+        bullyElo.killerGain >= 15 &&
+        floorElo.victimLoss === 0,
+      'Elo 赏金必须满足：猎杀高赏金魁首暴富 > 同级互杀 > 强者虐菜（仍有保底正收益），且不跌破 60 保底线',
+    );
+
     const bountyRoster = createRosterForMode('bounty8', { player: 'chain' });
     assert(bountyRoster.length === 8, '八骑赏金应生成 8 名独立骑手');
     assert(
@@ -153,9 +175,26 @@ export function verifyLargeMapModes(): void {
       countdownSec: 0,
     });
     for (const b of bountyRoster) {
-      assert(b.bountyStars === BOUNTY8_BASE_STARS, '八骑赏金开局每骑应携带 2★ 基础悬赏');
+      assert(
+        b.bountyGold === BOUNTY8_INIT_GOLD,
+        `八骑赏金开局每骑头顶应携带 ${BOUNTY8_INIT_GOLD} 初始赏金`,
+      );
       b.invincibleRemain = 0;
     }
+
+    // 头顶赏金数字牌与本人倒三角错层无遮挡自检
+    const sampleView = createBallView(bountyRoster[0], { selfMark: true });
+    sampleView.sync(bountyRoster[0], { selfMark: true, runDt: 0 });
+    const textLabels = sampleView.root.children.filter((c): c is Text => c instanceof Text);
+    const overheadBountyText = textLabels.find((t) => t.visible && t.text === String(BOUNTY8_INIT_GOLD));
+    assert(!!overheadBountyText, '八骑赏金骑手头顶应渲染清晰可见的实时赏金数字');
+    const selfMarkGfx = sampleView.root.children[0];
+    const markBottom = selfMarkGfx.getLocalBounds().y + selfMarkGfx.getLocalBounds().height;
+    assert(
+      markBottom < BOUNTY_PLAQUE_LAYOUT.cy - BOUNTY_PLAQUE_LAYOUT.height * 0.4,
+      '本地玩家头顶金色倒三角必须上移避让赏金数字牌，不得重叠遮挡',
+    );
+    sampleView.root.destroy({ children: true });
 
     // 链生独狼适配自检：1·愈链在无队友赏金局命中敌骑时应赋予自身 HOT 回血
     const chainPlayer = bountyRoster[0];
@@ -187,34 +226,64 @@ export function verifyLargeMapModes(): void {
     );
     resetMatchFieldFx();
 
-    // 悬赏星级掠夺与升星：玩家（2★）击破 5★ 紫荆骑 -> 掠得 +5 分且自身升为 3★，受害者回场重置为 2★
+    // Elo 逆风猎首 + 协猎助攻 + 杀敌回血充能 + 回场保持真实头顶赏金（不清零）
     const purpleVictim = bountyRoster.find((b) => b.team === 'purple')!;
-    purpleVictim.bountyStars = 5;
-    purpleVictim.hp = 12;
+    const goldCoHunter = bountyRoster.find((b) => b.team === 'gold')!;
+    bountySession.debugAddScore('purple', 130); // 100 -> 230（榜首魁首）
+    bountySession.debugAddScore('red', -10); // 100 -> 90（落后追猎者）
+    assert(purpleVictim.bountyGold === 230 && chainPlayer.bountyGold === 90, '调试调分应实时同步至骑手头顶赏金');
+    chainPlayer.hp = 45;
+    chainPlayer.ultEnergy = 10;
+    purpleVictim.hp = 30;
     purpleVictim.invincibleRemain = 0;
-    applyHpLoss(purpleVictim, 20);
+    // 金骑先重创紫骑留伤痕（协猎者），随后红骑玩家完成终结击破
+    applyHpLoss(purpleVictim, 14);
+    bountySession.tick(0.05, [
+      {
+        sourceId: goldCoHunter.id,
+        sourceLabel: goldCoHunter.label,
+        victimId: purpleVictim.id,
+        victimLabel: purpleVictim.label,
+        damage: 14,
+        knockback: 1.5,
+        relSpeed: 5.5,
+        threshold: 3.5,
+      },
+    ]);
+    applyHpLoss(purpleVictim, 25);
     bountySession.tick(0.05, [
       {
         sourceId: chainPlayer.id,
         sourceLabel: chainPlayer.label,
         victimId: purpleVictim.id,
         victimLabel: purpleVictim.label,
-        damage: 20,
+        damage: 25,
         knockback: 2.5,
         relSpeed: 7.2,
         threshold: 3.5,
       },
     ]);
+    const expectedHunt = computeEloBountyExchange(90, 230);
     const afterKillSnap = bountySession.snapshot();
     const myStanding = afterKillSnap.standings?.find((s) => s.team === 'red');
+    const goldStanding = afterKillSnap.standings?.find((s) => s.team === 'gold');
+    const purpleStanding = afterKillSnap.standings?.find((s) => s.team === 'purple');
+    const floats = bountySession.takeBountyFloats();
     assert(
-      myStanding?.score === 5 && chainPlayer.bountyStars === 3,
-      `击破 5★ 敌骑应掠得 5 分并使自身升至 3★（实际 score=${myStanding?.score}, stars=${chainPlayer.bountyStars}）`,
+      myStanding?.score === 90 + expectedHunt.killerGain &&
+        chainPlayer.bountyGold === myStanding.score &&
+        goldStanding?.score === BOUNTY8_INIT_GOLD + BOUNTY8_ASSIST_GOLD &&
+        purpleStanding?.score === 230 - expectedHunt.victimLoss,
+      `Elo 猎首与协猎结算应单轨同步头顶赏金与榜单（红=${myStanding?.score}, 金=${goldStanding?.score}, 紫=${purpleStanding?.score}）`,
+    );
+    assert(
+      chainPlayer.hp > 45 && chainPlayer.ultEnergy > 10 && floats.length >= 3,
+      '八骑赏金击破敌骑应立即赋予回血、必杀能量与战地赏金飘字反馈',
     );
     bountySession.debugForceRespawn();
     assert(
-      purpleVictim.inPlay && purpleVictim.bountyStars === BOUNTY8_BASE_STARS,
-      '被击破的高星骑手回场后悬赏应重置回 2★',
+      purpleVictim.inPlay && purpleVictim.bountyGold === 230 - expectedHunt.victimLoss,
+      '被击破骑手回场后头顶赏金应保持折算掉落后的真实身价，不再清零割裂',
     );
 
     bountySession.debugAddScore('red', BOUNTY8_SCORE_LIMIT);
@@ -224,7 +293,7 @@ export function verifyLargeMapModes(): void {
         bountyEnd.winner === 'red' &&
         bountyEnd.playerRank === 1 &&
         bountyEnd.standings?.length === 8,
-      '八骑赏金达到 20 分应立即夺魁结算并输出完整 8 骑赏金榜',
+      `八骑赏金达到 ${BOUNTY8_SCORE_LIMIT} 赏金应立即夺魁结算并输出完整 8 骑赏金榜`,
     );
 
     // 段位奖杯结算：八骑赏金第 2 名计胜加杯，第 7 名计负

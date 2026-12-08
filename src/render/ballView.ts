@@ -174,6 +174,62 @@ function syncSlotLabel(label: Text, ball: BallBody): void {
   label.visible = ball.inPlay;
 }
 
+/** 八骑赏金头顶实时赏金数字胶囊牌布局（位于血条正上方；本人倒三角自动上移避让） */
+export const BOUNTY_PLAQUE_LAYOUT = {
+  cy: HP_BAR_Y - 0.195 * SKIN,
+  width: 0.66 * SKIN,
+  height: 0.21 * SKIN,
+  selfMarkLift: 0.295 * SKIN,
+} as const;
+
+const BOUNTY_FONT = 62;
+const BOUNTY_TEXT_SCALE = 0.0026;
+
+export function isBountyLeaderTier(ball: Pick<BallBody, 'bountyGold' | 'bountyRank'>): boolean {
+  return (ball.bountyRank === 1 && ball.bountyGold >= 135) || ball.bountyGold >= 210;
+}
+
+function makeBountyLabel(): Text {
+  const label = new Text({
+    text: '',
+    style: {
+      fontFamily: 'ui-rounded, ui-sans-serif, system-ui, sans-serif',
+      fontSize: BOUNTY_FONT,
+      fontWeight: '900',
+      fill: 0xfff6dc,
+      stroke: { color: 0x221208, width: 9, join: 'round' },
+      align: 'center',
+    },
+  });
+  label.anchor.set(0.5, 0.52);
+  label.eventMode = 'none';
+  label.visible = false;
+  return label;
+}
+
+function syncBountyLabel(label: Text, ball: BallBody): void {
+  if (!ball.inPlay || ball.bountyGold <= 0) {
+    label.visible = false;
+    return;
+  }
+  const gold = Math.round(ball.bountyGold);
+  const str = String(gold);
+  if (label.text !== str) {
+    label.text = str;
+  }
+  const leader = isBountyLeaderTier(ball);
+  const high = !leader && gold >= 150;
+  const targetFill = leader ? 0xfffbe0 : high ? 0xffe678 : 0xfff6dc;
+  if (label.style.fill !== targetFill) {
+    label.style.fill = targetFill;
+  }
+  const scaleMul = leader ? 1.08 : high ? 1.03 : 1;
+  label.position.set(0.088 * SKIN, BOUNTY_PLAQUE_LAYOUT.cy - 0.004 * SKIN);
+  label.scale.set(BOUNTY_TEXT_SCALE * SKIN * scaleMul);
+  label.alpha = ball.invincibleRemain > 0 || ball.phaseRemain > 0 ? 0.88 : 1;
+  label.visible = true;
+}
+
 /** 羽冠相对初版长度。只乘在主体羽冠上，冲锋残影不乘。 */
 const PLUME_LENGTH = 0.6;
 
@@ -414,27 +470,62 @@ function drawTeamBadgeShield(g: Graphics, cx: number, cy: number, team: BallBody
   g.fill({ color: hi, alpha: 0.45 });
 }
 
-function drawBountyStarPips(g: Graphics, leftX: number, cy: number, stars: number): void {
-  const count = Math.max(1, Math.min(7, Math.round(stars)));
-  const step = 0.105 * SKIN;
-  const rOuter = 0.056 * SKIN;
-  const rInner = 0.025 * SKIN;
-  for (let s = 0; s < count; s += 1) {
-    const cx = leftX + s * step;
-    for (let p = 0; p < 10; p += 1) {
-      const a = -Math.PI / 2 + (p * Math.PI) / 5;
-      const r = p % 2 === 0 ? rOuter : rInner;
-      const px = cx + Math.cos(a) * r;
-      const py = cy + Math.sin(a) * r;
-      if (p === 0) {
-        g.moveTo(px, py);
-      } else {
-        g.lineTo(px, py);
-      }
+/** 八骑赏金头顶三档高对比鎏金币/魁首皇冠数字牌（替代难以辨认的微型黄星列） */
+function drawOverheadBountyPlaque(g: Graphics, ball: BallBody): void {
+  const gold = Math.round(ball.bountyGold);
+  const leader = isBountyLeaderTier(ball);
+  const high = !leader && gold >= 150;
+  const cy = BOUNTY_PLAQUE_LAYOUT.cy;
+  const w = BOUNTY_PLAQUE_LAYOUT.width * (leader ? 1.1 : high ? 1.04 : 1);
+  const h = BOUNTY_PLAQUE_LAYOUT.height * (leader ? 1.08 : 1);
+  const rx = h * 0.48;
+
+  // 高赏金 / 魁首两侧鎏金飞翼角饰
+  if (leader || high) {
+    const wingOut = w * 0.5 + (leader ? 0.095 : 0.065) * SKIN;
+    const wingMid = w * 0.5 - 0.01 * SKIN;
+    for (const dir of [-1, 1] as const) {
+      g.moveTo(dir * wingMid, cy - h * 0.28);
+      g.lineTo(dir * wingOut, cy);
+      g.lineTo(dir * wingMid, cy + h * 0.28);
+      g.closePath();
+      g.fill({ color: leader ? 0xffe26a : 0xf4c430, alpha: 0.96 });
+      g.stroke({ color: 0x24150a, width: 0.02 * SKIN, join: 'round' });
     }
-    g.closePath();
-    g.fill({ color: count >= 4 ? 0xffdf5e : 0xf4c430 });
-    g.stroke({ color: 0x2b1b10, width: 0.018 * SKIN, join: 'round' });
+  }
+
+  // 外层深橡木暗影衬底
+  g.roundRect(-w * 0.5 - 0.016 * SKIN, cy - h * 0.5 - 0.016 * SKIN, w + 0.032 * SKIN, h + 0.032 * SKIN, rx * 1.12);
+  g.fill({ color: 0x201208, alpha: 0.95 });
+
+  // 主牌底色与金边（常规铜橡木 / 高赏金琥珀金 / 魁首红宝金匾）
+  const bodyFill = leader ? 0x5c1714 : high ? 0x4b2a08 : 0x352010;
+  const borderCol = leader ? 0xffe570 : high ? 0xffdf5e : 0xd4a23a;
+  const borderW = (leader ? 0.034 : high ? 0.028 : 0.024) * SKIN;
+  g.roundRect(-w * 0.5, cy - h * 0.5, w, h, rx);
+  g.fill({ color: bodyFill, alpha: 0.96 });
+  g.stroke({ color: borderCol, width: borderW, join: 'round' });
+
+  // 顶部受光细线
+  g.roundRect(-w * 0.5 + 0.03 * SKIN, cy - h * 0.5 + 0.018 * SKIN, w - 0.06 * SKIN, h * 0.24, rx * 0.5);
+  g.fill({ color: 0xfff8dc, alpha: leader ? 0.22 : 0.14 });
+
+  // 左侧纹章：魁首戴三尖红宝皇冠，其余绘立体浮雕金币
+  const iconX = -w * 0.5 + 0.135 * SKIN;
+  if (leader) {
+    drawBountyCrown(g, iconX, cy - 0.006 * SKIN, 5, 0.76);
+  } else {
+    const cr = (high ? 0.072 : 0.066) * SKIN;
+    g.circle(iconX, cy, cr);
+    g.fill({ color: high ? 0xffe57f : 0xffcf48 });
+    g.stroke({ color: 0x24150a, width: 0.022 * SKIN });
+    g.circle(iconX, cy, cr * 0.68);
+    g.stroke({ color: 0xb8760e, width: 0.015 * SKIN, alpha: 0.9 });
+    // 金币中央竖铸纹与左上高光点
+    g.roundRect(iconX - 0.011 * SKIN, cy - cr * 0.42, 0.022 * SKIN, cr * 0.84, 0.008 * SKIN);
+    g.fill({ color: 0xfff9db, alpha: 0.92 });
+    g.circle(iconX - cr * 0.3, cy - cr * 0.3, cr * 0.18);
+    g.fill({ color: 0xffffff, alpha: 0.72 });
   }
 }
 
@@ -487,25 +578,23 @@ function drawHpBar(g: Graphics, ball: BallBody): void {
   // 左侧阵营编号微盾章（盖在血条左端）
   drawTeamBadgeShield(g, BADGE_CX, BADGE_CY, ball.team);
 
-  // 八骑赏金实时头顶悬赏星列（血条下方右侧或上方）
-  if (ball.bountyStars > 0) {
-    drawBountyStarPips(g, -HP_BAR_WIDTH * 0.28, HP_BAR_Y - 0.09 * SKIN, ball.bountyStars);
-  }
-
-  // 右侧连杀/高赏金金冠悬赏徽标（连续击破 ≥2 或赏金 ≥4★ 时点亮，不遮挡顶部本人倒三角）
-  if (ball.killStreak >= BOUNTY_STREAK_MIN || ball.bountyStars >= 4) {
+  // 八骑赏金实时头顶鎏金币/皇冠赏金数字铭牌
+  if (ball.bountyGold > 0) {
+    drawOverheadBountyPlaque(g, ball);
+  } else if (ball.killStreak >= BOUNTY_STREAK_MIN) {
+    // 非赏金模式右侧连杀金冠悬赏徽标（连续击破 ≥2 时点亮）
     drawBountyCrown(
       g,
       HP_BAR_WIDTH / 2 + 0.12 * SKIN,
       BADGE_CY - 0.01 * SKIN,
-      Math.max(ball.killStreak, ball.bountyStars - 1),
+      ball.killStreak,
     );
   }
 }
 
-function drawBountyCrown(g: Graphics, cx: number, cy: number, streak: number): void {
-  const hw = 0.125 * SKIN;
-  const hh = 0.105 * SKIN;
+function drawBountyCrown(g: Graphics, cx: number, cy: number, streak: number, scale = 1): void {
+  const hw = 0.125 * SKIN * scale;
+  const hh = 0.105 * SKIN * scale;
   const gem = streak >= 4 ? 0xff3b5c : 0xe85a2a;
 
   // 三尖皇家金冠主体 + 深墨木描边
@@ -518,12 +607,12 @@ function drawBountyCrown(g: Graphics, cx: number, cy: number, streak: number): v
   g.lineTo(cx + hw * 0.86, cy + hh * 0.78);
   g.closePath();
   g.fill({ color: 0xffd24a });
-  g.stroke({ color: 0x2b1b10, width: 0.03 * SKIN, join: 'round' });
+  g.stroke({ color: 0x2b1b10, width: 0.03 * SKIN * scale, join: 'round' });
 
   // 冠底镶带与中央红宝晶石
-  g.roundRect(cx - hw * 0.78, cy + hh * 0.34, hw * 1.56, hh * 0.32, 0.018 * SKIN);
+  g.roundRect(cx - hw * 0.78, cy + hh * 0.34, hw * 1.56, hh * 0.32, 0.018 * SKIN * scale);
   g.fill({ color: 0xd49617 });
-  g.circle(cx, cy + hh * 0.24, 0.032 * SKIN);
+  g.circle(cx, cy + hh * 0.24, 0.032 * SKIN * scale);
   g.fill({ color: gem });
 
   // 三枚冠尖明珠
@@ -532,9 +621,9 @@ function drawBountyCrown(g: Graphics, cx: number, cy: number, streak: number): v
     [cx, cy - hh * 0.98],
     [cx + hw, cy - hh * 0.54],
   ] as const) {
-    g.circle(px, py, 0.024 * SKIN);
+    g.circle(px, py, 0.024 * SKIN * scale);
     g.fill({ color: 0xfff8e7 });
-    g.stroke({ color: 0x2b1b10, width: 0.016 * SKIN });
+    g.stroke({ color: 0x2b1b10, width: 0.016 * SKIN * scale });
   }
 }
 
@@ -706,6 +795,7 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
   const weaponHead = new Graphics();
   weaponHead.eventMode = 'none';
   const slotLabel = makeSlotLabel(ball.teamSlot);
+  const bountyLabel = makeBountyLabel();
   const hpBar = new Graphics();
   const spear = new Graphics();
   const initPack = getHeroRiderPack(ball.hero);
@@ -725,7 +815,7 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
   if (rider) {
     root.addChild(rider.spear);
   }
-  root.addChild(weaponHead, hpBar, slotLabel, spear);
+  root.addChild(weaponHead, hpBar, slotLabel, bountyLabel, spear);
   const speedState = createSpeedFxState();
   let marked = !!init.selfMark;
   let showRun = init.showRun !== false && !!runRig;
@@ -756,6 +846,7 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
       mark.clear();
       mark.visible = false;
       slotLabel.visible = false;
+      bountyLabel.visible = false;
       runState.phase = 0;
       runState.amp = 0;
       if (runRig) {
@@ -773,6 +864,14 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
       charging: opts.charging,
       dt: opts.runDt,
     });
+    if (next.bountyGold > 0 && isBountyLeaderTier(next)) {
+      const pulse = 0.65 + 0.35 * Math.sin(bobPhase * 1.4);
+      const haloR = BALL_RADIUS * 1.18;
+      fx.circle(0, 0, haloR);
+      fx.stroke({ color: 0x3b2208, width: 0.08 * SKIN, alpha: 0.38 * pulse });
+      fx.circle(0, 0, haloR);
+      fx.stroke({ color: 0xffe066, width: 0.044 * SKIN, alpha: 0.72 * pulse });
+    }
 
     mark.clear();
     mark.rotation = 0;
@@ -782,7 +881,8 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
       bobPhase += ((opts.runDt ?? 0) * Math.PI * 2) / SELF_MARK.period;
     }
     if (showMark) {
-      drawSelfMark(mark, selfMarkBob(bobPhase));
+      const lift = next.bountyGold > 0 ? BOUNTY_PLAQUE_LAYOUT.selfMarkLift : 0;
+      drawSelfMark(mark, selfMarkBob(bobPhase) - lift);
     }
 
     const dir = next.hasAim ? unit(next.aimX, next.aimY) : unit(next.facingX, next.facingY);
@@ -792,8 +892,10 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
     weaponHead.clear();
     if (hideChrome) {
       slotLabel.visible = false;
+      bountyLabel.visible = false;
     } else {
       syncSlotLabel(slotLabel, next);
+      syncBountyLabel(bountyLabel, next);
     }
     if (rider) {
       const activePack = getHeroRiderPack(next.hero);

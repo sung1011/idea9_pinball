@@ -96,7 +96,8 @@ function pickPriorityEnemy(bot: BallBody, roster: readonly BallBody[]): BallBody
     const executeBonus = hpRatio < 0.35 ? 3.2 : hpRatio < 0.6 ? 1.4 : 0;
     const streakBonus = other.killStreak >= BOUNTY_STREAK_MIN ? 2.6 : 0;
     const starBonus = other.bountyStars > 2 ? (other.bountyStars - 2) * 1.45 : 0;
-    const score = d - executeBonus - Math.max(streakBonus, starBonus);
+    const goldBonus = other.bountyGold > 100 ? Math.min(5.2, (other.bountyGold - 100) / 26) : 0;
+    const score = d - executeBonus - Math.max(streakBonus, starBonus, goldBonus);
     if (score < bestScore) {
       bestScore = score;
       best = other;

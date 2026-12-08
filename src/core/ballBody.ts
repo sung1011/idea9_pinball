@@ -151,7 +151,11 @@ export type BallBody = {
   haunchSpring: number;
   /** 大角度掉头旋向锁定（防 ±180° 临界微抖左右摇摆） */
   turnCommitSign: -1 | 0 | 1;
-  /** 八骑赏金模式头顶实时悬赏星值（0 表示非赏金模式；赏金模式默认 2★ 起步，最高 7★） */
+  /** 八骑赏金模式头顶实时赏金值（0 表示非赏金模式；赏金模式默认 100 起步，随 Elo 击杀/掉落实时更新） */
+  bountyGold: number;
+  /** 八骑赏金模式当前实时名次（1..8，0 表示非赏金模式；1 名用于头顶魁首皇冠标识） */
+  bountyRank: number;
+  /** 兼容星级档位（0 表示非赏金模式；赏金模式下按实时赏金映射档位） */
   bountyStars: number;
 };
 
@@ -170,6 +174,8 @@ export function createBallBody(init: {
   spawnX?: number;
   spawnY?: number;
   hero?: HeroId;
+  bountyGold?: number;
+  bountyRank?: number;
   bountyStars?: number;
 }): BallBody {
   const id = nextBallId;
@@ -259,6 +265,8 @@ export function createBallBody(init: {
     turnLean: 0,
     haunchSpring: 0,
     turnCommitSign: 0,
+    bountyGold: init.bountyGold ?? 0,
+    bountyRank: init.bountyRank ?? 0,
     bountyStars: init.bountyStars ?? 0,
   };
 }

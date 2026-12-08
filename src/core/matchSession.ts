@@ -69,12 +69,66 @@ export const FIRE_RING_MIN_RADIUS = 15.5;
 export const FIRE_RING_TICK_SEC = 0.5;
 export const FIRE_RING_TICK_DAMAGE = 7;
 
-/** 八骑赏金（大地图 8 骑各自为战）：每骑初始 2★ 悬赏，击破掠夺目标星值分并升自身星值，先满 20 分夺魁 */
-export const BOUNTY8_SCORE_LIMIT = 20;
+/**
+ * 八骑赏金（大地图 8 骑各自为战 · 单轨实时头顶赏金 + 正和改良 Elo 算法）：
+ * - 每骑开局初始头顶赏金 100（所见即所得，头顶赏金数 = 实时总赏金）；
+ * - 击破按双方当前头顶赏金分差走 Elo 期望公式：保底 15 + round(40 × (1 - E_killer))，死者折算 55% 掉落（保底 60）；
+ * - 4s 内非尾刀参与者获 +10 协猎助攻赏金，拾取黄金圣物 +25 赏金，击破附带即时回血与必杀充能；
+ * - 率先达到 300 赏金立即夺魁结算，或 135s 时间到按实时赏金排定 1~8 名。
+ */
+export const BOUNTY8_INIT_GOLD = 100;
+export const BOUNTY8_MIN_GOLD = 60;
+export const BOUNTY8_SCORE_LIMIT = 300;
 export const BOUNTY8_PLAY_SEC = 135;
+export const BOUNTY8_ELO_SCALE = 120;
+export const BOUNTY8_ELO_K = 40;
+export const BOUNTY8_BASE_KILL_GOLD = 15;
+export const BOUNTY8_LOSS_RATIO = 0.55;
+export const BOUNTY8_ASSIST_GOLD = 10;
+export const BOUNTY8_RELIC_POINTS = 25;
+export const BOUNTY8_KILL_HEAL = 22;
+export const BOUNTY8_KILL_ULT = 20;
+export const BOUNTY8_KILL_SPEED_SEC = 1.2;
+export const BOUNTY8_SHUTDOWN_HEAL = 38;
+export const BOUNTY8_SHUTDOWN_ULT = 40;
+export const BOUNTY8_SHUTDOWN_SPEED_SEC = 2.2;
 export const BOUNTY8_BASE_STARS = 2;
 export const BOUNTY8_MAX_STARS = 7;
-export const BOUNTY8_RELIC_POINTS = 3;
+
+export function bountyTierStarsForGold(gold: number): number {
+  if (gold >= 210) {
+    return 5;
+  }
+  if (gold >= 150) {
+    return 4;
+  }
+  if (gold >= 120) {
+    return 3;
+  }
+  return 2;
+}
+
+export type EloBountyExchange = {
+  expected: number;
+  killerGain: number;
+  victimLoss: number;
+};
+
+/** 正和改良 Elo 赏金结算：保底击杀奖 + 按双方头顶赏金差浮动的悬赏，死者按 55% 折算掉落且不低于保底线 60。 */
+export function computeEloBountyExchange(killerGold: number, victimGold: number): EloBountyExchange {
+  const kGold = Math.max(BOUNTY8_MIN_GOLD, killerGold);
+  const vGold = Math.max(BOUNTY8_MIN_GOLD, victimGold);
+  const expected = 1 / (1 + Math.pow(10, (vGold - kGold) / BOUNTY8_ELO_SCALE));
+  const eloBonus = BOUNTY8_ELO_K * (1 - expected);
+  const killerGain = Math.max(
+    BOUNTY8_BASE_KILL_GOLD,
+    BOUNTY8_BASE_KILL_GOLD + Math.round(eloBonus),
+  );
+  const rawLoss = Math.round(BOUNTY8_LOSS_RATIO * eloBonus);
+  const maxDrop = Math.max(0, Math.round(vGold) - BOUNTY8_MIN_GOLD);
+  const victimLoss = Math.max(0, Math.min(maxDrop, rawLoss));
+  return { expected, killerGain, victimLoss };
+}
 
 export type MatchPhase = 'countdown' | 'playing' | 'overtime' | 'result';
 export type MidpointHold = 'red' | 'blue' | 'none';
@@ -85,6 +139,7 @@ export type StandingEntry = {
   label: string;
   score: number;
   kills: number;
+  bountyGold?: number;
   bountyStars?: number;
   isPlayerTeam: boolean;
   rank: number;
@@ -127,6 +182,15 @@ export type KnockoutNotice = {
   sourceTeam?: TeamId;
   bountyShutdown: boolean;
   killerStreak: number;
+  bountyGain?: number;
+};
+
+export type BountyFloatNotice = {
+  x: number;
+  y: number;
+  text: string;
+  color: number;
+  scaleMul?: number;
 };
 
 export type MatchSnapshot = {
@@ -219,6 +283,34 @@ export function findAssistSource(
     }
     const source = balls.find((ball) => ball.id === mark.sourceId);
     if (!source || source.team !== killerTeam) {
+      continue;
+    }
+    if (!best || mark.at > best.at) {
+      best = mark;
+    }
+  }
+  return best ? (balls.find((ball) => ball.id === best.sourceId) ?? null) : null;
+}
+
+/** 八骑赏金独狼混战协猎助攻：4s 内曾伤害过目标的最近一名第三方骑手可分得协猎赏金。 */
+export function findBountyCoHunter(
+  marks: readonly DamageMark[],
+  victimId: number,
+  killerId: number,
+  now: number,
+  balls: readonly BallBody[],
+  windowSec = ASSIST_WINDOW_SEC,
+): BallBody | null {
+  let best: DamageMark | null = null;
+  for (const mark of marks) {
+    if (mark.victimId !== victimId || mark.sourceId === killerId || mark.sourceId === victimId) {
+      continue;
+    }
+    if (now - mark.at > windowSec || now - mark.at < 0) {
+      continue;
+    }
+    const source = balls.find((ball) => ball.id === mark.sourceId);
+    if (!source) {
       continue;
     }
     if (!best || mark.at > best.at) {
@@ -364,6 +456,8 @@ export function createRosterForMode(
             team,
             teamSlot: slot + 1,
             hero: isSelf ? playerHero : botAt(botIdx++),
+            bountyGold: 0,
+            bountyRank: 0,
             bountyStars: 0,
           }),
         );
@@ -372,7 +466,7 @@ export function createRosterForMode(
     return out;
   }
 
-  // 八骑赏金（bounty8）：8 骑沿大地图椭圆八门环列，齐朝皇庭中心
+  // 八骑赏金（bounty8）：8 骑沿大地图椭圆八门环列，齐朝皇庭中心，每骑开局初始头顶 100 赏金
   const rx = 33.5;
   const ry = 17.2;
   return BOUNTY8_TEAM_IDS.map((team, idx) => {
@@ -391,6 +485,8 @@ export function createRosterForMode(
       team,
       teamSlot: idx + 1,
       hero: idx === 0 ? playerHero : botAt(idx - 1),
+      bountyGold: BOUNTY8_INIT_GOLD,
+      bountyRank: idx + 1,
       bountyStars: BOUNTY8_BASE_STARS,
     });
   });
@@ -406,6 +502,8 @@ function createRosterBall(init: {
   team: TeamId;
   teamSlot: number;
   hero?: HeroId;
+  bountyGold?: number;
+  bountyRank?: number;
   bountyStars?: number;
 }): BallBody {
   return createBallBody({
@@ -420,6 +518,8 @@ function createRosterBall(init: {
     spawnX: init.x,
     spawnY: init.y,
     hero: init.hero,
+    bountyGold: init.bountyGold,
+    bountyRank: init.bountyRank,
     bountyStars: init.bountyStars,
   });
 }
@@ -451,6 +551,8 @@ function resetBall(ball: BallBody, openingInvincible: number, roster: readonly B
   ball.suppressCombat = false;
   ball.hasAim = false;
   ball.killStreak = 0;
+  ball.bountyGold = isBounty8Mode(mode) ? BOUNTY8_INIT_GOLD : 0;
+  ball.bountyRank = isBounty8Mode(mode) ? ball.teamSlot : 0;
   ball.bountyStars = isBounty8Mode(mode) ? BOUNTY8_BASE_STARS : 0;
   clearKitAuras(ball);
   clearPotionBuffs(ball);
@@ -555,6 +657,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   const potionHeals: HealPulse[] = [];
   const extraHits: CollisionHit[] = [];
   const knockouts: KnockoutNotice[] = [];
+  const bountyFloats: BountyFloatNotice[] = [];
   let openingStalls: StallFence[] = [];
   let openingChargeRemain = 0;
 
@@ -586,15 +689,30 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     }
   };
 
+  const setTeamScore = (team: TeamId, nextVal: number): void => {
+    const floor = isBounty8Mode(mode) ? BOUNTY8_MIN_GOLD : 0;
+    const clamped = Math.max(floor, Math.round(nextVal));
+    teamScores[team] = clamped;
+    if (team === 'red') {
+      redScore = clamped;
+    } else if (team === 'blue') {
+      blueScore = clamped;
+    }
+  };
+
   const addScore = (team: TeamId, points: number, event: MatchEvent): void => {
     if (points === 0) {
       return;
     }
-    teamScores[team] = Math.max(0, (teamScores[team] ?? 0) + points);
-    if (team === 'red') {
-      redScore += points;
-    } else if (team === 'blue') {
-      blueScore += points;
+    if (isLargeMapMode(mode)) {
+      setTeamScore(team, (teamScores[team] ?? 0) + points);
+    } else {
+      teamScores[team] = Math.max(0, (teamScores[team] ?? 0) + points);
+      if (team === 'red') {
+        redScore += points;
+      } else if (team === 'blue') {
+        blueScore += points;
+      }
     }
     addBreakdown(team, points, event.kind);
     pushEvent(event);
@@ -641,12 +759,14 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         : isFourTeamsMode(mode)
           ? TEAM_META[team].armyName
           : `${TEAM_META[team].short}方`;
+      const score = teamScores[team] ?? (isBounty8Mode(mode) ? BOUNTY8_INIT_GOLD : 0);
       return {
         team,
         label,
-        score: teamScores[team] ?? 0,
+        score,
         kills: teamKills[team] ?? 0,
-        bountyStars: isBounty8Mode(mode) ? (member?.bountyStars || BOUNTY8_BASE_STARS) : undefined,
+        bountyGold: isBounty8Mode(mode) ? score : undefined,
+        bountyStars: isBounty8Mode(mode) ? bountyTierStarsForGold(score) : undefined,
         isPlayerTeam: team === 'red',
         hp: teamHp(team),
       };
@@ -668,10 +788,38 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       label: item.label,
       score: item.score,
       kills: item.kills,
+      bountyGold: item.bountyGold,
       bountyStars: item.bountyStars,
       isPlayerTeam: item.isPlayerTeam,
       rank: idx + 1,
     }));
+  };
+
+  /** 将八骑赏金的实时单轨赏金与当前名次同步至每位骑手头顶，保证所见即所得。 */
+  const syncBountyBalls = (): StandingEntry[] => {
+    if (!isBounty8Mode(mode)) {
+      for (const ball of balls) {
+        ball.bountyGold = 0;
+        ball.bountyRank = 0;
+        ball.bountyStars = 0;
+      }
+      return computeStandings();
+    }
+    const board = computeStandings();
+    const rankByTeam = new Map<TeamId, number>();
+    for (const entry of board) {
+      rankByTeam.set(entry.team, entry.rank);
+    }
+    for (const ball of balls) {
+      if (!ball.team) {
+        continue;
+      }
+      const gold = Math.max(BOUNTY8_MIN_GOLD, Math.round(teamScores[ball.team] ?? BOUNTY8_INIT_GOLD));
+      ball.bountyGold = gold;
+      ball.bountyRank = rankByTeam.get(ball.team) ?? ball.teamSlot;
+      ball.bountyStars = bountyTierStarsForGold(gold);
+    }
+    return board;
   };
 
   const computeFireRing = (): FireRingSnapshot | null => {
@@ -713,7 +861,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     if (!isLargeMapMode(mode)) {
       return false;
     }
-    const board = computeStandings();
+    const board = syncBountyBalls();
     if (board.length < 2) {
       return false;
     }
@@ -728,7 +876,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     }
     const target = multiScoreLimitOf();
     if (top.score >= target && top.score > second.score) {
-      finish(top.team, isBounty8Mode(mode) ? `先满${target}赏金` : `先满${target}分`);
+      finish(top.team, isBounty8Mode(mode) ? `先达${target}赏金` : `先满${target}分`);
       return true;
     }
     return false;
@@ -869,9 +1017,6 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     ball.suppressCombat = false;
     ball.hasAim = false;
     ball.killStreak = 0;
-    if (isBounty8Mode(mode)) {
-      ball.bountyStars = BOUNTY8_BASE_STARS;
-    }
     clearKitAuras(ball);
     clearPotionBuffs(ball);
     // 四军争霸火圈收缩后：将复活点向圈内安全缘动态内收，防止复活在烈焰中
@@ -912,8 +1057,10 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     ball.allowOverCap = false;
     ball.suppressCombat = false;
     ball.hasAim = false;
-    if (isBounty8Mode(mode)) {
-      ball.bountyStars = BOUNTY8_BASE_STARS;
+    if (isBounty8Mode(mode) && ball.team) {
+      const gold = Math.max(BOUNTY8_MIN_GOLD, Math.round(teamScores[ball.team] ?? BOUNTY8_INIT_GOLD));
+      ball.bountyGold = gold;
+      ball.bountyStars = bountyTierStarsForGold(gold);
     }
     clearKitAuras(ball);
     clearPotionBuffs(ball);
@@ -959,21 +1106,72 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     }
   };
 
+  /** 八骑赏金以战养战即时续航：每次杀敌均回血 + 必杀充能 + 轻提速，猎杀魁首/高赏金目标翻倍强化。 */
+  const grantBountyKillSustain = (killer: BallBody, isLeaderHunt: boolean): void => {
+    if (!killer.inPlay || killer.hp <= 0) {
+      return;
+    }
+    const healAmt = isLeaderHunt ? BOUNTY8_SHUTDOWN_HEAL : BOUNTY8_KILL_HEAL;
+    const beforeHp = killer.hp;
+    killer.hp = Math.min(killer.maxHp, killer.hp + healAmt);
+    const actualHeal = killer.hp - beforeHp;
+    if (actualHeal >= 1) {
+      potionHeals.push({
+        unitId: killer.id,
+        amount: actualHeal,
+        x: killer.x,
+        y: killer.y,
+        sourceId: killer.id,
+      });
+    }
+    const ultAmt = isLeaderHunt ? BOUNTY8_SHUTDOWN_ULT : BOUNTY8_KILL_ULT;
+    killer.ultEnergy = Math.min(ULT_ENERGY_MAX, killer.ultEnergy + ultAmt);
+    const spdSec = isLeaderHunt ? BOUNTY8_SHUTDOWN_SPEED_SEC : BOUNTY8_KILL_SPEED_SEC;
+    const freshSpeed = killer.potionSpeedRemain <= 0;
+    killer.potionSpeedRemain = Math.max(killer.potionSpeedRemain, spdSec);
+    if (freshSpeed) {
+      const scale = POTION_SPEED_CAP / SPEED_CAP;
+      killer.vx *= scale;
+      killer.vy *= scale;
+    }
+  };
+
   const resolveKnockout = (victim: BallBody, source: BallBody | null, seen: Set<number>): void => {
     if (!victim.inPlay || victim.hp > 0 || seen.has(victim.id)) {
       return;
     }
     seen.add(victim.id);
     const victimStreak = victim.killStreak;
-    const victimStars = Math.max(BOUNTY8_BASE_STARS, victim.bountyStars || BOUNTY8_BASE_STARS);
     const koX = victim.x;
     const koY = victim.y;
+    const killerTeam = teamOf(source ?? undefined);
+    const victimTeam = teamOf(victim);
+
+    // 若为八骑赏金，先同步可能被外部测试写入的头顶赏金值并读取击破前名次
+    let preVictimGold = BOUNTY8_INIT_GOLD;
+    let preKillerGold = BOUNTY8_INIT_GOLD;
+    let isBountyLeaderHunt = false;
+    if (isBounty8Mode(mode) && victimTeam) {
+      if (victim.bountyGold > 0 && victim.bountyGold !== teamScores[victimTeam]) {
+        setTeamScore(victimTeam, victim.bountyGold);
+      }
+      if (source && killerTeam && source.bountyGold > 0 && source.bountyGold !== teamScores[killerTeam]) {
+        setTeamScore(killerTeam, source.bountyGold);
+      }
+      const preBoard = computeStandings();
+      const victimEntry = preBoard.find((s) => s.team === victimTeam);
+      preVictimGold = teamScores[victimTeam] ?? BOUNTY8_INIT_GOLD;
+      preKillerGold = killerTeam ? (teamScores[killerTeam] ?? BOUNTY8_INIT_GOLD) : BOUNTY8_INIT_GOLD;
+      isBountyLeaderHunt =
+        (victimEntry?.rank === 1 && preVictimGold >= 135) || preVictimGold >= 180;
+    }
+
     const bountyShutdown = Boolean(
       source &&
-        teamOf(source) &&
-        teamOf(victim) &&
-        teamOf(source) !== teamOf(victim) &&
-        (victimStreak >= BOUNTY_STREAK_MIN || (isBounty8Mode(mode) && victimStars >= 4)),
+        killerTeam &&
+        victimTeam &&
+        killerTeam !== victimTeam &&
+        (isBounty8Mode(mode) ? isBountyLeaderHunt : victimStreak >= BOUNTY_STREAK_MIN),
     );
     parkOut(victim);
     if (!source) {
@@ -994,8 +1192,6 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       });
       return;
     }
-    const killerTeam = teamOf(source);
-    const victimTeam = teamOf(victim);
     if (!killerTeam || !victimTeam || killerTeam === victimTeam) {
       knockouts.push({
         victimId: victim.id,
@@ -1015,6 +1211,78 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
 
     source.killStreak += 1;
     teamKills[killerTeam] = (teamKills[killerTeam] ?? 0) + 1;
+
+    if (isBounty8Mode(mode)) {
+      const elo = computeEloBountyExchange(preKillerGold, preVictimGold);
+      knockouts.push({
+        victimId: victim.id,
+        victimLabel: victim.label,
+        victimTeam: victim.team,
+        x: koX,
+        y: koY,
+        sourceId: source.id,
+        sourceLabel: source.label,
+        sourceTeam: source.team,
+        bountyShutdown,
+        killerStreak: source.killStreak,
+        bountyGain: elo.killerGain,
+      });
+      if (elo.victimLoss > 0) {
+        setTeamScore(victimTeam, preVictimGold - elo.victimLoss);
+        bountyFloats.push({
+          x: koX,
+          y: koY,
+          text: `-${elo.victimLoss}`,
+          color: 0xff6b5b,
+          scaleMul: 1.04,
+        });
+      }
+      if (killerTeam === 'red') {
+        redKills += 1;
+      } else if (killerTeam === 'blue') {
+        blueKills += 1;
+      }
+      const nextKillerGold = preKillerGold + elo.killerGain;
+      addScore(killerTeam, elo.killerGain, {
+        kind: 'knockout',
+        team: killerTeam,
+        points: elo.killerGain,
+        text: isBountyLeaderHunt
+          ? `${source.label}猎首${victim.label} 暴富+${elo.killerGain}（总赏金${nextKillerGold}）`
+          : `${source.label}击破${victim.label} 赏金+${elo.killerGain}（总赏金${nextKillerGold}）`,
+      });
+      grantBountyKillSustain(source, isBountyLeaderHunt);
+      bountyFloats.push({
+        x: source.x,
+        y: source.y,
+        text: isBountyLeaderHunt ? `猎首 +${elo.killerGain}!` : `赏金 +${elo.killerGain}`,
+        color: isBountyLeaderHunt ? 0xffe26a : 0xffc940,
+        scaleMul: isBountyLeaderHunt ? 1.38 : 1.22,
+      });
+
+      const coHunter = findBountyCoHunter(marks, victim.id, source.id, now, balls);
+      const coTeam = teamOf(coHunter ?? undefined);
+      if (coHunter && coTeam && coTeam !== killerTeam && coTeam !== victimTeam) {
+        addScore(coTeam, BOUNTY8_ASSIST_GOLD, {
+          kind: 'assist',
+          team: coTeam,
+          points: BOUNTY8_ASSIST_GOLD,
+          text: `${coHunter.label}协猎助攻 +${BOUNTY8_ASSIST_GOLD}赏金`,
+        });
+        bountyFloats.push({
+          x: coHunter.x,
+          y: coHunter.y,
+          text: `协猎 +${BOUNTY8_ASSIST_GOLD}`,
+          color: 0xffdf7a,
+          scaleMul: 1.08,
+        });
+      }
+
+      syncBountyBalls();
+      tryFinishMultiMode();
+      return;
+    }
+
     knockouts.push({
       victimId: victim.id,
       victimLabel: victim.label,
@@ -1045,26 +1313,6 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         text: bountyShutdown
           ? `${source.label}终结${victim.label} +${bonus}分（${TEAM_META[killerTeam].armyName} ${teamScores[killerTeam] + bonus}分）`
           : `${source.label}击破${victim.label} +1分（${TEAM_META[killerTeam].armyName} ${teamScores[killerTeam] + 1}分）`,
-      });
-      tryFinishMultiMode();
-      return;
-    }
-
-    if (isBounty8Mode(mode)) {
-      if (bountyShutdown) {
-        grantShutdownBounty(source);
-      }
-      source.bountyStars = Math.min(BOUNTY8_MAX_STARS, Math.max(BOUNTY8_BASE_STARS, source.bountyStars || BOUNTY8_BASE_STARS) + 1);
-      if (killerTeam === 'red') {
-        redKills += 1;
-      } else if (killerTeam === 'blue') {
-        blueKills += 1;
-      }
-      addScore(killerTeam, victimStars, {
-        kind: 'knockout',
-        team: killerTeam,
-        points: victimStars,
-        text: `${source.label}猎杀${victim.label} 掠夺+${victimStars}★（总${teamScores[killerTeam] + victimStars}分 · 身价${source.bountyStars}★）`,
       });
       tryFinishMultiMode();
       return;
@@ -1510,8 +1758,9 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     phase = countdownSec > 0 ? 'countdown' : 'playing';
     timeLeft = countdownSec > 0 ? countdownSec : playSecOf();
     suddenDeath = false;
-    redScore = 0;
-    blueScore = 0;
+    const initBounty = isBounty8Mode(mode) ? BOUNTY8_INIT_GOLD : 0;
+    redScore = initBounty;
+    blueScore = initBounty;
     redKills = 0;
     blueKills = 0;
     redGoals = 0;
@@ -1521,7 +1770,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     redHoldScore = 0;
     blueHoldScore = 0;
     for (const t of ALL_TEAM_IDS) {
-      teamScores[t] = 0;
+      teamScores[t] = initBounty;
       teamKills[t] = 0;
     }
     fireRingAcc = 0;
@@ -1552,6 +1801,8 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     recent.length = 0;
     potionHeals.length = 0;
     extraHits.length = 0;
+    knockouts.length = 0;
+    bountyFloats.length = 0;
     for (const key of Object.keys(respawns)) {
       delete respawns[Number(key)];
     }
@@ -1561,6 +1812,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     for (const ball of balls) {
       resetBall(ball, openingInvincible, balls, mode);
     }
+    syncBountyBalls();
   };
 
   applyReset();
@@ -1622,16 +1874,20 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
           }
           const grabTeam = grab.ball.team;
           if (isBounty8Mode(mode) && grabTeam) {
-            grab.ball.bountyStars = Math.min(
-              BOUNTY8_MAX_STARS,
-              Math.max(BOUNTY8_BASE_STARS, grab.ball.bountyStars || BOUNTY8_BASE_STARS) + 1,
-            );
             addScore(grabTeam, BOUNTY8_RELIC_POINTS, {
               kind: 'potion',
               team: grabTeam,
               points: BOUNTY8_RELIC_POINTS,
-              text: `${grab.ball.label}夺得赏金圣物（${label}）+${BOUNTY8_RELIC_POINTS}分`,
+              text: `${grab.ball.label}夺得赏金圣物（${label}）+${BOUNTY8_RELIC_POINTS}赏金`,
             });
+            bountyFloats.push({
+              x: grab.ball.x,
+              y: grab.ball.y,
+              text: `圣物 +${BOUNTY8_RELIC_POINTS}`,
+              color: 0xffe066,
+              scaleMul: 1.2,
+            });
+            syncBountyBalls();
             tryFinishMultiMode();
           } else if (isFourTeamsMode(mode) && grabTeam) {
             addScore(grabTeam, 1, {
@@ -1688,12 +1944,18 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       knockouts.length = 0;
       return out;
     },
+    takeBountyFloats(): BountyFloatNotice[] {
+      const out = bountyFloats.slice();
+      bountyFloats.length = 0;
+      return out;
+    },
     replaceRoster(nextBalls: readonly BallBody[]): void {
       origSpawns.clear();
       balls.splice(0, balls.length, ...nextBalls);
       for (const ball of balls) {
         origSpawns.set(ball.id, { x: ball.spawnX, y: ball.spawnY });
       }
+      syncBountyBalls();
     },
     setMode(next: MatchModeId): void {
       mode = next;
@@ -1715,12 +1977,12 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         ((phase === 'playing' &&
           (redGoals >= POLO_MATCH_POINT || blueGoals >= POLO_MATCH_POINT)) ||
           phase === 'overtime');
-      const board = computeStandings();
+      const board = syncBountyBalls();
       const topScore = board[0]?.score ?? 0;
       const isMultiMp =
         isLargeMapMode(mode) &&
         phase === 'playing' &&
-        topScore >= multiScoreLimitOf() - (isBounty8Mode(mode) ? 3 : 2);
+        topScore >= multiScoreLimitOf() - (isBounty8Mode(mode) ? 40 : 2);
       const selfEntry = board.find((s) => s.isPlayerTeam);
       return {
         phase,
@@ -1766,8 +2028,9 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         return;
       }
       if (isLargeMapMode(mode)) {
-        const cur = teamScores[team] ?? 0;
-        const delta = points < 0 ? Math.max(points, -cur) : points;
+        const floor = isBounty8Mode(mode) ? BOUNTY8_MIN_GOLD : 0;
+        const cur = teamScores[team] ?? (isBounty8Mode(mode) ? BOUNTY8_INIT_GOLD : 0);
+        const delta = points < 0 ? Math.max(points, floor - cur) : points;
         if (delta === 0) {
           return;
         }
@@ -1777,6 +2040,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
           points: delta,
           text: `调试 ${TEAM_META[team].short} ${delta > 0 ? '+' : ''}${delta}`,
         });
+        syncBountyBalls();
         tryFinishMultiMode();
         return;
       }

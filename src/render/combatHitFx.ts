@@ -75,7 +75,7 @@ type ImpactBurst = {
   seed: number;
 };
 
-type MoteShape = 'spark' | 'splinter' | 'rune';
+type MoteShape = 'spark' | 'splinter' | 'rune' | 'coin';
 
 type ImpactMote = {
   live: boolean;
@@ -100,7 +100,15 @@ type ImpactMote = {
 export type CombatHitFxView = {
   root: Container;
   spawnFromHits: (hits: readonly CollisionHit[], balls: readonly BallBody[]) => void;
-  spawnKnockouts: (notices: readonly { x: number; y: number; victimTeam?: TeamId; bountyShutdown?: boolean }[]) => void;
+  spawnKnockouts: (
+    notices: readonly {
+      x: number;
+      y: number;
+      victimTeam?: TeamId;
+      bountyShutdown?: boolean;
+      bountyGain?: number;
+    }[],
+  ) => void;
   tick: (dt: number) => void;
   clear: () => void;
   liveCounts: () => { basic: number; skill: number; motes: number };
@@ -368,6 +376,15 @@ function paintMotes(g: Graphics, motes: readonly ImpactMote[]): void {
       drawDiamond(g, m.x, m.y, r * 1.35, r * 0.68, m.rot);
       g.fill({ color: m.color, alpha: 0.95 * fade });
       g.stroke({ color: m.stroke, width: 0.03, join: 'round', alpha: 0.9 * fade });
+    } else if (m.shape === 'coin') {
+      // 赏金击破飞散鎏金币：随翻转缩放的椭圆金币 + 亮白受光芯
+      const r = m.size * (1 - 0.18 * t);
+      const flip = 0.42 + 0.58 * Math.abs(Math.cos(m.rot));
+      g.ellipse(m.x, m.y, r * flip, r);
+      g.fill({ color: m.color, alpha: 0.98 * fade });
+      g.stroke({ color: m.stroke, width: 0.036, alpha: 0.94 * fade });
+      g.ellipse(m.x - r * 0.14 * flip, m.y - r * 0.18, r * 0.42 * flip, r * 0.44);
+      g.fill({ color: 0xfff9db, alpha: 0.85 * fade });
     } else {
       // 技能旋浮符文晶粒：菱形秘术星点
       const r = m.size * (0.8 + 0.36 * Math.sin(t * Math.PI));
@@ -694,7 +711,13 @@ export function createCombatHitFxView(): CombatHitFxView {
   };
 
   const spawnKnockouts = (
-    notices: readonly { x: number; y: number; victimTeam?: TeamId; bountyShutdown?: boolean }[],
+    notices: readonly {
+      x: number;
+      y: number;
+      victimTeam?: TeamId;
+      bountyShutdown?: boolean;
+      bountyGain?: number;
+    }[],
   ): void => {
     if (notices.length === 0) {
       return;
@@ -718,7 +741,7 @@ export function createCombatHitFxView(): CombatHitFxView {
           : n.victimTeam === 'blue' || !n.victimTeam
             ? 0x3d7cf0
             : teamMetaOf(n.victimTeam).main;
-      b.accent = n.bountyShutdown ? 0xffe066 : 0xfff3c4;
+      b.accent = n.bountyShutdown || (n.bountyGain ?? 0) > 0 ? 0xffe066 : 0xfff3c4;
       b.deep = 0x26140a;
       b.seed = hash01(stamp * 47) * Math.PI * 2;
 
@@ -744,6 +767,33 @@ export function createCombatHitFxView(): CombatHitFxView {
         m.life = 0.36 + 0.14 * hash01(stamp * 67);
         m.color = i % 3 === 0 ? b.accent : i % 2 === 0 ? b.primary : BASIC_HIT_PALETTE.splinterWood;
         m.stroke = BASIC_HIT_PALETTE.outlineDark;
+      }
+
+      if ((n.bountyGain ?? 0) > 0) {
+        const coins = n.bountyShutdown ? 16 : 10;
+        for (let c = 0; c < coins; c += 1) {
+          stamp += 1;
+          const cm = allocMote();
+          const ang = (c / coins) * Math.PI * 2 + hash01(stamp * 71) * 0.35;
+          const spd = 2.6 + 4.2 * hash01(stamp * 73);
+          cm.live = true;
+          cm.kind = 'skill';
+          cm.shape = 'coin';
+          cm.x = n.x + Math.cos(ang) * 0.26;
+          cm.y = n.y + Math.sin(ang) * 0.26;
+          cm.vx = Math.cos(ang) * spd;
+          cm.vy = Math.sin(ang) * spd - 1.15;
+          cm.swirl = 0;
+          cm.cx = n.x;
+          cm.cy = n.y;
+          cm.size = (n.bountyShutdown ? 0.22 : 0.18) + 0.05 * hash01(stamp * 79);
+          cm.rot = hash01(stamp * 83) * Math.PI * 2;
+          cm.spin = (c % 2 === 0 ? 1 : -1) * 14;
+          cm.age = 0;
+          cm.life = 0.48 + 0.18 * hash01(stamp * 89);
+          cm.color = c % 3 === 0 ? 0xffe97d : 0xffc938;
+          cm.stroke = 0x2a1606;
+        }
       }
     }
     paintAll();

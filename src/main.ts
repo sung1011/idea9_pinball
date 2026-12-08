@@ -878,6 +878,7 @@ async function boot(): Promise<void> {
       const extraHits = match.takeExtraHits();
       const potionHeals = match.takePotionHeals();
       const knockouts = match.takeKnockouts();
+      const bountyFloats = match.takeBountyFloats();
       combatStats.applyHits(frameHits);
       combatStats.applyHits(extraHits);
       combatStats.applyHeals(step.heals);
@@ -914,6 +915,9 @@ async function boot(): Promise<void> {
         ...takeHealFloats([...step.heals, ...potionHeals]),
         ...floatsFromShield([...takeShieldAbsorbs(), ...takeHookShieldGrants()]),
       ]);
+      for (const bf of bountyFloats) {
+        combatFloats.spawnTag(bf.x, bf.y, bf.text, bf.color, bf.scaleMul ?? 1.22, 1.38);
+      }
       hoofDust.sync(balls, dt);
       combatStatsPanel.sync(balls, player.id);
     }
