@@ -68,6 +68,7 @@ import { verifyCombatOverhaul } from './core/verifyCombatOverhaul';
 import { createCombatAudio } from './audio/combatAudio';
 import { verifyMetaRank } from './core/verifyMetaRank';
 import { verifyArenaGround } from './core/verifyArenaGround';
+import { verifyWarhorseGait } from './core/verifyWarhorseGait';
 import { creditUltCombat } from './core/ultEnergy';
 import { type HeroId } from './heroes/heroIds';
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
@@ -169,6 +170,7 @@ async function boot(): Promise<void> {
   verifyCombatOverhaul();
   verifyMetaRank();
   verifyArenaGround();
+  verifyWarhorseGait();
   document.documentElement.dataset.verifyBoot = 'ok';
 
   const host = document.querySelector<HTMLDivElement>('#app');
@@ -762,7 +764,7 @@ async function boot(): Promise<void> {
       const skillHits = charging
         ? control.tick(player, sample, dt, balls, { skills: false, steer: false })
         : stalled
-          ? control.tick(player, sample, dt, balls, { skills: false, steer: true })
+          ? control.tick(player, sample, dt, balls, { skills: false, steer: true, stalled: true })
           : control.tick(player, sample, dt, balls);
       if (charging) {
         applyOpeningCharge(player, dt, snap.openingChargeRemain);

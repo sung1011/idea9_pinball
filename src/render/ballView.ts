@@ -830,6 +830,9 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
                 facingY: dir.y,
                 dt: opts.runDt ?? 0,
                 tuning: activeSpec.gait,
+                gallopCharge: next.gallopCharge,
+                turnLean: next.turnLean,
+                reining: next.reiningIntensity,
               })
             : hookRiderRunIdentity();
         if (useRun) {

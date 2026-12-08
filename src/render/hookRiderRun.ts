@@ -56,6 +56,9 @@ export type HookRiderRunInput = {
   facingY: number;
   dt: number;
   tuning?: HeroGaitTuning;
+  gallopCharge?: number;
+  turnLean?: number;
+  reining?: number;
 };
 
 const TAU = Math.PI * 2;
@@ -164,27 +167,35 @@ export function stepHookRiderGait(state: HookRiderRunState, input: HookRiderRunI
   const sFl = wave(state.phase, PHASE_FL);
   const sFr = wave(state.phase, PHASE_FR);
   const amp = state.amp;
-  const bob = -BODY_BOB * t.bodyBobMul * amp * Math.sin(state.phase * TAU + 0.35);
+  const charge = clamp01(input.gallopCharge ?? 0);
+  const lean = Math.max(-1, Math.min(1, input.turnLean ?? 0));
+  const rein = clamp01(input.reining ?? 0);
+  const strideAmp = amp * (1 + 0.24 * charge);
+  const bob = -BODY_BOB * t.bodyBobMul * (1 + 0.22 * charge) * amp * Math.sin(state.phase * TAU + 0.35) + 0.032 * rein;
   return {
     amp,
     freq,
     sideFade,
     reverse,
     bodyY: bob,
-    riderY: -RIDER_BOB * t.riderBobMul * amp * Math.sin(state.phase * TAU + 0.22),
-    riderRot: RIDER_ROT * t.riderRotMul * amp * Math.sin(state.phase * TAU),
-    tailRot: TAIL_ROT * t.tailRotMul * amp * (0.65 * Math.sin(state.phase * TAU + 0.5) + 0.35 * (sHl - sHr)),
-    hl: stride(amp, sHl, -1, t),
-    hr: stride(amp, sHr, 1, t),
+    riderY:
+      -RIDER_BOB * t.riderBobMul * (1 + 0.2 * charge) * amp * Math.sin(state.phase * TAU + 0.22) -
+      0.026 * charge +
+      0.04 * rein,
+    riderRot: RIDER_ROT * t.riderRotMul * amp * Math.sin(state.phase * TAU) + lean * 0.14,
+    tailRot:
+      TAIL_ROT * t.tailRotMul * amp * (0.65 * Math.sin(state.phase * TAU + 0.5) + 0.35 * (sHl - sHr)) - lean * 0.34,
+    hl: stride(strideAmp, sHl, -1, t),
+    hr: stride(strideAmp, sHr, 1, t),
     fl: {
-      dx: -OUTWARD * t.outwardMul * amp * 0.5 * (1 + sFl),
-      dy: -EXTEND * t.extendMul * amp * 0.5 * (1 + sFl),
-      rot: -LEG_ROT * t.legRotMul * amp * sFl,
+      dx: -OUTWARD * t.outwardMul * strideAmp * 0.5 * (1 + sFl),
+      dy: -EXTEND * t.extendMul * strideAmp * 0.5 * (1 + sFl),
+      rot: -LEG_ROT * t.legRotMul * strideAmp * sFl,
     },
     fr: {
-      dx: OUTWARD * t.outwardMul * amp * 0.5 * (1 + sFr),
-      dy: -EXTEND * t.extendMul * amp * 0.5 * (1 + sFr),
-      rot: LEG_ROT * t.legRotMul * amp * sFr,
+      dx: OUTWARD * t.outwardMul * strideAmp * 0.5 * (1 + sFr),
+      dy: -EXTEND * t.extendMul * strideAmp * 0.5 * (1 + sFr),
+      rot: LEG_ROT * t.legRotMul * strideAmp * sFr,
     },
   };
 }

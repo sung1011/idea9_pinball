@@ -48,6 +48,25 @@ export function bounceAlongInwardNormal(ball: BallBody, nx: number, ny: number):
     );
     return true;
   }
+  if (ball.horseDriveRemain > 0) {
+    const speed = hypot2(ball.vx, ball.vy);
+    const tx = ball.vx - vn * nx;
+    const ty = ball.vy - vn * ny;
+    const impactSin = speed > EPS ? Math.min(1, -vn / speed) : 1;
+    if (impactSin <= 0.46) {
+      // 小角度贴栏掠行：顺栏导向保持冲锋步幅，不像桌球/冰壶弹向场心
+      const rest = 0.16;
+      ball.vx = tx * 0.96 - rest * vn * nx;
+      ball.vy = ty * 0.96 - rest * vn * ny;
+    } else {
+      // 大角度迎撞围栏：战马受阻收势，吸收法向猛撞而非原速弹飞
+      const rest = 0.44 + 0.1 * (1 - impactSin);
+      ball.vx = tx * 0.88 - rest * vn * nx;
+      ball.vy = ty * 0.88 - rest * vn * ny;
+      ball.gallopCharge *= 0.35;
+    }
+    return true;
+  }
   const scale = 1 + WALL_RESTITUTION;
   ball.vx -= scale * vn * nx;
   ball.vy -= scale * vn * ny;

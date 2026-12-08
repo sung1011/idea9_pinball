@@ -138,6 +138,18 @@ export type BallBody = {
   killStreak: number;
   /** 撞墙/撞桩后的强拧窗可触发一次「借力折返」轻提速 */
   wallReboundReady: boolean;
+  /** 战马主动踏步驱动租约（秒）；>0 时地面阻尼交由战马步态管理，区别于无骑手纯物理测试球 */
+  horseDriveRemain: number;
+  /** 战马冲锋蓄势度 0..1（随持续前进由小跑渐进攀升至铁骑冲锋） */
+  gallopCharge: number;
+  /** 勒马急收掉头强度 0..1（大角度回马急刹时抬升，驱动犁地扬尘与重心后坐） */
+  reiningIntensity: number;
+  /** 策马压弯侧倾 -1..1（转向时骑手与马尾离心倾侧） */
+  turnLean: number;
+  /** 后肢收步蓄弹力 0..1（勒马掉头期间蓄力，对准新航向瞬间蹬地迸发起冲） */
+  haunchSpring: number;
+  /** 大角度掉头旋向锁定（防 ±180° 临界微抖左右摇摆） */
+  turnCommitSign: -1 | 0 | 1;
 };
 
 export function createBallBody(init: {
@@ -237,6 +249,12 @@ export function createBallBody(init: {
     ultCombatCredit: 0,
     killStreak: 0,
     wallReboundReady: false,
+    horseDriveRemain: 0,
+    gallopCharge: 0,
+    reiningIntensity: 0,
+    turnLean: 0,
+    haunchSpring: 0,
+    turnCommitSign: 0,
   };
 }
 
@@ -607,6 +625,15 @@ export function tickRefract(ball: BallBody, dt: number): void {
   ball.refractRemain = Math.max(0, ball.refractRemain - Math.max(0, dt));
 }
 
+export function resetWarhorseGait(ball: BallBody): void {
+  ball.horseDriveRemain = 0;
+  ball.gallopCharge = 0;
+  ball.reiningIntensity = 0;
+  ball.turnLean = 0;
+  ball.haunchSpring = 0;
+  ball.turnCommitSign = 0;
+}
+
 export function clearKitAuras(ball: BallBody): void {
   ball.slideWalls = false;
   ball.fieldRemain = 0;
@@ -635,4 +662,5 @@ export function clearKitAuras(ball: BallBody): void {
   ball.hookBrakeConvoyIds = [];
   ball.hookBrakeConvoyLeaderId = 0;
   ball.hookBrakeConvoyFollowDist = 0;
+  resetWarhorseGait(ball);
 }

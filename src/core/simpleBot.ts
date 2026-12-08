@@ -24,7 +24,7 @@ import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import type { MatchPhase } from './matchSession';
 import { createSkillCaster, type SkillCaster, type SkillCds } from './skillCaster';
 import { applyOpeningCharge } from './openingCharge';
-import { applyFloorSpeed, applySteerToward } from './skillStub';
+import { stepWarhorseGait } from './warhorseGait';
 import { clearUltEnergy, tickUltEnergy } from './ultEnergy';
 import { ARENA_TIERS } from './rankSystem';
 
@@ -529,9 +529,24 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
       bot.aimX = aimX;
       bot.aimY = aimY;
       bot.hasAim = true;
-      if (bot.stunRemain <= 0 && !caster.isDisplacing() && !isBrakeConvoyPassenger(bot) && bot.frictionMul === 1) {
-        applyFloorSpeed(bot);
-        applySteerToward(bot, aimX, aimY, dt);
+      if (
+        dt > 0 &&
+        bot.stunRemain <= 0 &&
+        bot.pinRemain <= 0 &&
+        !caster.isDisplacing() &&
+        !isBrakeConvoyPassenger(bot) &&
+        bot.frictionMul === 1
+      ) {
+        stepWarhorseGait(bot, {
+          dt,
+          hasAim: true,
+          aimX,
+          aimY,
+          stalled: phase === 'countdown',
+          lockRawAim: caster.getAimingSlot() !== 0 || caster.getWindup() !== null,
+        });
+      } else if (dt > 0) {
+        bot.horseDriveRemain = 0;
       }
 
       if (phase === 'countdown') {

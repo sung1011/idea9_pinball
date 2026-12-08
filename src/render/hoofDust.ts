@@ -395,7 +395,8 @@ export function createHoofDustView(): HoofDustView {
       accrue.set(ball.id, 0);
       return;
     }
-    const braking = ball.frictionMul > 1.2 ? 1.2 : 1;
+    const reining = clamp01(ball.reiningIntensity ?? 0);
+    const braking = ball.frictionMul > 1.2 ? 1.2 : 1 + 0.48 * reining;
     const add = intensity * HOOF_DUST.emitPerSec * braking * dt;
     const next = (accrue.get(ball.id) ?? 0) + add;
     const n = Math.floor(next);
@@ -406,7 +407,7 @@ export function createHoofDustView(): HoofDustView {
     const origins = hoofDustEmitOrigins(ball);
     const size = hoofDustPuffSize(intensity);
     const speed = Math.hypot(ball.vx, ball.vy);
-    const skidBase = ball.frictionMul > 1.2 ? 1 : clamp01((intensity - 0.4) / 0.46);
+    const skidBase = ball.frictionMul > 1.2 ? 1 : Math.max(reining, clamp01((intensity - 0.4) / 0.46));
 
     for (let i = 0; i < n; i += 1) {
       stamp += 1;
@@ -460,7 +461,11 @@ export function createHoofDustView(): HoofDustView {
         clearOwner(ball.id);
         continue;
       }
-      const intensity = hoofDustIntensity(ball);
+      const baseIntensity = hoofDustIntensity(ball);
+      const reiningBoost = clamp01(ball.reiningIntensity ?? 0) * 0.65;
+      const chargeKick = (ball.gallopCharge ?? 0) > 0.72 ? (ball.gallopCharge - 0.72) * 0.55 : 0;
+      const intensity =
+        baseIntensity <= 1e-4 ? 0 : clamp01(Math.max(baseIntensity + reiningBoost, baseIntensity + chargeKick));
       emit(ball, intensity, hoofDustDragDir(ball.vx, ball.vy), step);
     }
     for (const id of [...last.keys()]) {

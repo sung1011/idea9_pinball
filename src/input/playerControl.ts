@@ -9,7 +9,7 @@ import {
   type SkillCds,
   type WindupInfo,
 } from '../core/skillCaster';
-import { applyFloorSpeed, applySteerToward } from '../core/skillStub';
+import { stepWarhorseGait } from '../core/warhorseGait';
 import { clearUltEnergy, tickUltEnergy, ULT_ENERGY_MAX } from '../core/ultEnergy';
 import type { HeroId } from '../heroes/heroIds';
 import { heroHasUlt } from '../heroes/kitLabels';
@@ -23,6 +23,7 @@ export const WALL_REBOUND_BOOST = 1.35;
 export type PlayerTickOpts = {
   skills?: boolean;
   steer?: boolean;
+  stalled?: boolean;
 };
 
 export type PlayerControl = {
@@ -152,21 +153,32 @@ export function createPlayerControl(initial: HeroId = 'hook', opts: PlayerContro
       const hits = caster.tick(player, dt, roster);
       if (!player.inPlay) {
         player.hasAim = false;
+        player.horseDriveRemain = 0;
         clearBuffer();
         return hits;
       }
       if (
         steerOn &&
-        sample.hasAim &&
         dt > 0 &&
         player.stunRemain <= 0 &&
+        player.pinRemain <= 0 &&
         !caster.isDisplacing() &&
         !isBrakeConvoyPassenger(player) &&
         player.frictionMul === 1
       ) {
-        applyFloorSpeed(player);
-        applySteerToward(player, sample.aimX, sample.aimY, dt);
-        tryWallReboundBoost(player, sample.aimX, sample.aimY);
+        stepWarhorseGait(player, {
+          dt,
+          hasAim: sample.hasAim,
+          aimX: sample.aimX,
+          aimY: sample.aimY,
+          stalled: tickOpts.stalled === true,
+          lockRawAim: caster.getAimingSlot() !== 0 || caster.getWindup() !== null,
+        });
+        if (sample.hasAim) {
+          tryWallReboundBoost(player, sample.aimX, sample.aimY);
+        }
+      } else if (dt > 0) {
+        player.horseDriveRemain = 0;
       }
       return hits;
     },

@@ -60,11 +60,29 @@ function capSpeed(ball: BallBody): void {
 
 function applyFrictionAndFacing(ball: BallBody, dt: number): void {
   const mul = Number.isFinite(ball.frictionMul) ? Math.max(0, ball.frictionMul) : 1;
-  const damp = Math.exp(-FRICTION * mul * dt);
-  ball.vx *= damp;
-  ball.vy *= damp;
-  if (mul === 1 && ball.pinRemain <= 0) {
+  const cap = speedCapOf(ball);
+  const speed0 = Math.hypot(ball.vx, ball.vy);
+  const horseDriven =
+    ball.horseDriveRemain > 0 && mul === 1 && ball.pinRemain <= 0 && ball.stunRemain <= 0;
+  if (ball.horseDriveRemain > 0) {
+    ball.horseDriveRemain = Math.max(0, ball.horseDriveRemain - dt);
+  }
+  if (horseDriven) {
+    if (speed0 > cap) {
+      const damp = Math.exp(-FRICTION * mul * dt);
+      const nextSpd = Math.max(cap, speed0 * damp);
+      const s = nextSpd / speed0;
+      ball.vx *= s;
+      ball.vy *= s;
+    }
     applyFloorSpeed(ball);
+  } else {
+    const damp = Math.exp(-FRICTION * mul * dt);
+    ball.vx *= damp;
+    ball.vy *= damp;
+    if (mul === 1 && ball.pinRemain <= 0) {
+      applyFloorSpeed(ball);
+    }
   }
   const speed = Math.hypot(ball.vx, ball.vy);
   if (speed <= 1e-8) {
