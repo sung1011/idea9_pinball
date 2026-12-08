@@ -187,25 +187,25 @@ export type SkillCaster = {
   getHero: () => HeroId;
 };
 
-/** 按英雄建施放器；默认钩刺，避免拆坏既有 verify。科技只给传入快照的钩刺，AI 默认空。 */
+/** 按英雄建施放器；默认钩刺，避免拆坏既有 verify。荣耀大道强化按传入快照生效，AI 默认空。 */
 export function createSkillCaster(hero: HeroId = 'hook', opts: SkillCasterOpts = {}): SkillCaster {
   if (hero === 'ring') {
-    return createRingCaster();
+    return createRingCaster(opts.techs);
   }
   if (hero === 'chain') {
-    return createChainCaster();
+    return createChainCaster(opts.techs);
   }
   if (hero === 'nail') {
-    return createNailCaster();
+    return createNailCaster(opts.techs);
   }
   if (hero === 'arc') {
-    return createArcCaster();
+    return createArcCaster(opts.techs);
   }
   if (hero === 'well') {
-    return createWellCaster();
+    return createWellCaster(opts.techs);
   }
   if (hero === 'mirror') {
-    return createMirrorCaster();
+    return createMirrorCaster(opts.techs);
   }
   return createHookCaster(opts.techs);
 }

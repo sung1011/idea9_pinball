@@ -108,7 +108,9 @@ function boostForward(ball: BallBody, minSpeed: number): void {
 }
 
 /** 链生施放：愈链全模式吸血/空地圣链信标、盾脉吸满/二段破脉爆裂开窗（无敌骑自盾疾进）、援勾锁敌回拽/地形抓钩、扰锋圣纹爆震、均血神圣裁决。 */
-export function createChainCaster(): SkillCaster {
+export function createChainCaster(
+  getTechs?: () => import('./techIds').CombatTechSnapshot,
+): SkillCaster {
   let aimingSlot: SkillSlot | 0 = 0;
   const cds = emptyCds();
   let effect: Effect | null = null;
@@ -265,8 +267,10 @@ export function createChainCaster(): SkillCaster {
   };
 
   const startLeech = (ball: BallBody, target: BallBody): void => {
+    const shieldBoost = !!getTechs?.().chainShield;
+    const dur = CHAIN_SHIELD.duration + (shieldBoost ? 0.8 : 0);
     const off = bindOffset(ball, target);
-    leechRemain = CHAIN_SHIELD.duration;
+    leechRemain = dur;
     leechElapsed = 0;
     leechTargetId = target.id;
     leechOffX = off.x;
@@ -274,8 +278,8 @@ export function createChainCaster(): SkillCaster {
     ball.leechRemain = leechRemain;
     ball.leechTargetId = target.id;
     target.leechRemain = leechRemain;
-    applyHealHot(ball, CHAIN_SHIELD.dps, CHAIN_SHIELD.duration, ball.id);
-    applyShield(ball, CHAIN_SHIELD.shieldMul, CHAIN_SHIELD.duration);
+    applyHealHot(ball, CHAIN_SHIELD.dps + (shieldBoost ? 4 : 0), dur, ball.id);
+    applyShield(ball, CHAIN_SHIELD.shieldMul, dur);
     ball.suppressCombat = true;
     stickTo(ball, target, leechOffX, leechOffY);
     spawnChainBurst({
@@ -297,7 +301,8 @@ export function createChainCaster(): SkillCaster {
       return;
     }
     // 5 格内无敌骑：开启「圣盾急行」（自身获得短时减伤盾与前冲提速并开启主动撞窗，短冷却）
-    applyShield(ball, CHAIN_SHIELD.shieldMul, CHAIN_SHIELD.soloShieldSec);
+    const shieldBoost = !!getTechs?.().chainShield;
+    applyShield(ball, CHAIN_SHIELD.shieldMul, CHAIN_SHIELD.soloShieldSec + (shieldBoost ? 0.8 : 0));
     const dir = unitVec(ball.facingX, ball.facingY) ?? { x: 1, y: 0 };
     const spd = Math.max(Math.hypot(ball.vx, ball.vy), CHAIN_SHIELD.soloSurgeSpeed);
     ball.vx = dir.x * spd;

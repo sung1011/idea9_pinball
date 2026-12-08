@@ -1,5 +1,4 @@
 import type { MatchModeId } from '../core/matchMode';
-import { GM_TECH_GRANT_COPY } from '../core/techSave';
 import type { HeroId } from '../heroes/heroIds';
 import { kitSettingsHint } from '../heroes/kitLabels';
 import { APP_VERSION, CHANGE_LOG, type AppVersions } from './appVersion';
@@ -22,11 +21,9 @@ export type SettingsActions = {
   onReload: () => void;
   /** 返回皇家比武主大厅（可选）。 */
   onReturnLobby?: () => void;
-  /** 仅 GM 页「科技点 +100」。成功才返回 true，失败不得假报。 */
-  onGrantTechPoint?: () => boolean;
   /** 仅 GM 页段位杯数增减（可选）。 */
   onGrantTrophies?: (delta: number) => boolean;
-  /** 仅 GM 页满段位解锁（可选）。 */
+  /** 仅 GM 页满段位与全骑士解锁（可选）。 */
   onUnlockAllRanks?: () => boolean;
   /** 仅 GM 页「初始化」。二次确认后才调用；成功才返回 true，失败不得假报。 */
   onResetProgress?: () => boolean;
@@ -38,7 +35,6 @@ export type SettingsActions = {
   getPractice?: () => boolean;
   onPractice?: () => void;
   onEndPractice?: () => void;
-  onOpenTech?: () => void;
   versions: AppVersions;
 };
 
@@ -70,6 +66,7 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
   let tab: SettingsTab = 'general';
   let granting = false;
   let resetConfirming = false;
+  let currentHero: HeroId = actions.getHero?.() ?? 'hook';
 
   const fab = el('button', 'settingsFab');
   fab.type = 'button';
@@ -105,6 +102,7 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
     btn.dataset.tab = item.id;
     btn.addEventListener('click', (ev) => {
       ev.preventDefault();
+      resetConfirming = false;
       tab = item.id;
       render();
     });
@@ -117,26 +115,21 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
   overlay.appendChild(panel);
   host.append(fab, overlay);
 
-  const setOpen = (open: boolean): void => {
-    overlay.classList.toggle('isOn', open);
-    fab.classList.toggle('isOn', open);
-    fab.setAttribute('aria-expanded', open ? 'true' : 'false');
-  };
-
   const close = (): void => {
     resetConfirming = false;
-    setOpen(false);
+    overlay.classList.remove('isOn');
+    fab.classList.remove('isOn');
   };
 
   const open = (): void => {
     actions.onOpen?.();
-    setOpen(true);
+    resetConfirming = false;
+    overlay.classList.add('isOn');
+    fab.classList.add('isOn');
     render();
   };
 
   const isOpen = (): boolean => overlay.classList.contains('isOn');
-
-  let currentHero: HeroId = actions.getHero?.() ?? 'hook';
 
   const renderGeneral = (): void => {
     currentHero = actions.getHero?.() ?? currentHero;
@@ -169,19 +162,11 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
       actions.onOpenHelp?.();
     });
     body.appendChild(helpBtn);
-    const techBtn = el('button', 'settingsWide', '训练');
-    techBtn.type = 'button';
-    techBtn.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      close();
-      actions.onOpenTech?.();
-    });
-    body.appendChild(techBtn);
     addHint(body, kitSettingsHint(currentHero));
     addHint(body, '点地 / 鼠标只纠偏方向，不加油门。瞄准中触屏点空白即瞄向并释放，滑动只改朝向。右键 / Esc 取消瞄准。');
     addHint(
       body,
-      '出战英雄与对局玩法统一在皇家比武主大厅切换；英雄与技能训练通过排位荣耀杯段位解锁。进度保存在本机，设置 GM 页可调段位与初始化。',
+      '出战英雄与对局玩法统一在皇家比武主大厅切换；七位骑士通过通关英雄战役前七章解锁，技能强化随排位荣耀杯在荣耀大道解锁。进度保存在本机，设置 GM 页可调段位与初始化。',
     );
   };
 
@@ -231,14 +216,13 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
       }
       return;
     }
-    if (CHANGE_LOG.length > 0) {
-      body.appendChild(el('p', 'settingsNotesTitle', '最近更新'));
-      const list = el('ol', 'settingsNotes');
-      for (const item of CHANGE_LOG.slice(0, 10)) {
-        list.appendChild(el('li', '', item.title));
-      }
-      body.appendChild(list);
+
+    body.appendChild(el('p', 'settingsNotesTitle', '最近更新'));
+    const fallback = el('ul', 'settingsNotes');
+    for (const item of CHANGE_LOG.slice(0, 6)) {
+      fallback.appendChild(el('li', '', item.title));
     }
+    body.appendChild(fallback);
   };
 
   const spawnGmFloat = (row: HTMLElement, text: string): void => {
@@ -249,22 +233,32 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
   };
 
   const renderGm = (): void => {
-    if (actions.onGrantTrophies) {
-      const plusRow = el('div', 'settingsGmGrant');
-      const plusBtn = el('button', 'settingsGmBtn', '荣耀杯 +100');
-      plusBtn.type = 'button';
-      plusBtn.setAttribute('data-touch-control', '');
-      plusBtn.setAttribute('data-gm-grant', 'trophies-plus');
-      plusBtn.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (actions.onGrantTrophies?.(100)) {
-          spawnGmFloat(plusRow, '荣耀杯 +100');
-        }
-      });
-      plusRow.appendChild(plusBtn);
-      body.appendChild(plusRow);
+    const plusRow = el('div', 'settingsGmGrant');
+    const plusBtn = el('button', 'settingsGmBtn', '荣耀杯 +100');
+    plusBtn.type = 'button';
+    plusBtn.setAttribute('data-touch-control', '');
+    plusBtn.setAttribute('data-gm-grant', 'trophies-plus');
+    plusBtn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (granting) {
+        return;
+      }
+      granting = true;
+      let ok = false;
+      try {
+        ok = !!actions.onGrantTrophies?.(100);
+      } finally {
+        granting = false;
+      }
+      if (ok) {
+        spawnGmFloat(plusRow, '荣耀杯 +100');
+      }
+    });
+    plusRow.appendChild(plusBtn);
+    body.appendChild(plusRow);
 
+    if (actions.onGrantTrophies) {
       const minusRow = el('div', 'settingsGmGrant');
       const minusBtn = el('button', 'settingsGmBtn', '荣耀杯 -50');
       minusBtn.type = 'button';
@@ -283,7 +277,7 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
 
     if (actions.onUnlockAllRanks) {
       const maxRow = el('div', 'settingsGmGrant');
-      const maxBtn = el('button', 'settingsGmBtn', '满段位解锁 (1300杯)');
+      const maxBtn = el('button', 'settingsGmBtn', '全骑士与满段位解锁');
       maxBtn.type = 'button';
       maxBtn.setAttribute('data-touch-control', '');
       maxBtn.setAttribute('data-gm-grant', 'rank-max');
@@ -291,38 +285,12 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
         ev.preventDefault();
         ev.stopPropagation();
         if (actions.onUnlockAllRanks?.()) {
-          spawnGmFloat(maxRow, '已满段位');
+          spawnGmFloat(maxRow, '已全解锁');
         }
       });
       maxRow.appendChild(maxBtn);
       body.appendChild(maxRow);
     }
-
-    const row = el('div', 'settingsGmGrant');
-    const btn = el('button', 'settingsGmBtn', GM_TECH_GRANT_COPY);
-    btn.type = 'button';
-    btn.setAttribute('data-touch-control', '');
-    btn.setAttribute('data-gm-grant', 'tech-plus-one');
-    btn.setAttribute('aria-label', GM_TECH_GRANT_COPY);
-    btn.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      if (granting) {
-        return;
-      }
-      granting = true;
-      let ok = false;
-      try {
-        ok = !!actions.onGrantTechPoint?.();
-      } finally {
-        granting = false;
-      }
-      if (ok) {
-        spawnGmFloat(row, GM_TECH_GRANT_COPY);
-      }
-    });
-    row.appendChild(btn);
-    body.appendChild(row);
 
     if (!resetConfirming) {
       const initRow = el('div', 'settingsGmGrant');
@@ -342,7 +310,7 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
       return;
     }
 
-    addHint(body, '将清空本机进度（段位、荣耀大道与训练点），恢复见习草场新档（仅钩刺解锁）。确定？取消不改任何存档。');
+    addHint(body, '将清空本机进度（段位、英雄战役与荣耀大道），恢复见习草场新档（仅钩刺解锁）。确定？取消不改任何存档。');
     const confirm = el('button', 'settingsWide', '确认初始化');
     confirm.type = 'button';
     confirm.setAttribute('data-touch-control', '');
@@ -420,40 +388,45 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
   overlay.addEventListener('pointerdown', (ev) => {
     if (ev.target === overlay) {
       ev.preventDefault();
+      ev.stopPropagation();
       close();
     }
   });
-  window.addEventListener(
-    'keydown',
-    (ev) => {
-      if (ev.key !== 'Escape' || !isOpen()) {
-        return;
-      }
+  overlay.addEventListener('click', (ev) => {
+    if (ev.target === overlay) {
       ev.preventDefault();
-      ev.stopImmediatePropagation();
+      ev.stopPropagation();
       close();
-    },
-    true,
-  );
+    }
+  });
+  window.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && isOpen()) {
+      ev.preventDefault();
+      close();
+    }
+  });
 
-  render();
-  actions.versions.subscribe(() => {
-    if (tab === 'version') {
+  const unsub = actions.versions.subscribe(() => {
+    if (isOpen() && tab === 'version') {
       render();
     }
   });
+  void unsub;
+
+  render();
+
   return {
     open,
     close,
     isOpen,
     setHero(hero) {
       currentHero = hero;
-      if (tab === 'general') {
+      if (isOpen() && tab === 'general') {
         render();
       }
     },
     setMode(_mode) {
-      if (tab === 'general') {
+      if (isOpen() && tab === 'general') {
         render();
       }
     },

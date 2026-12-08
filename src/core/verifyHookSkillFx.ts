@@ -50,7 +50,18 @@ export function verifyHookSkillFx(): void {
 
   try {
     // 1) 1·钩矛：空钩甩出收回 & 远距命中咬合火花 + 紧绷绳索牵引
-    const caster = createHookCaster(() => ({ pull: true, stab: true, shove: true, brake: true }));
+    const caster = createHookCaster(() => ({
+      pull: true,
+      stab: true,
+      shove: true,
+      brake: true,
+      ringGlow: false,
+      nailArmor: false,
+      chainShield: false,
+      arcStep: false,
+      wellBlast: false,
+      mirrorReflect: false,
+    }));
     const red = createBallBody({ x: 4, y: 8, color: 0xe24a4a, team: 'red', hero: 'hook', facingX: 1, facingY: 0 });
     const blue = createBallBody({ x: 9.2, y: 8, color: 0x3d7cf0, team: 'blue', hero: 'ring', facingX: -1, facingY: 0 });
 

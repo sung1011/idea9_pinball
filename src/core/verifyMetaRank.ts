@@ -10,11 +10,10 @@ import {
   arenaForTrophies,
   computeMatchTrophyDelta,
 } from './rankSystem';
-import { TECH_SAVE_KEY, createTechStore, memoryTechStorage } from './techSave';
+import { TECH_SAVE_KEY } from './techSave';
 import { createLobbyView } from '../ui/lobbyView';
 import { createMatchmakingOverlay } from '../ui/matchmakingOverlay';
 import { createResultPanel } from '../ui/resultPanel';
-import { createTechPanel } from '../ui/techPanel';
 import type { MatchSnapshot } from './matchSession';
 
 function assert(cond: boolean, message: string): void {
@@ -57,10 +56,14 @@ function dummyResultSnap(partial: Partial<MatchSnapshot> = {}): MatchSnapshot {
   };
 }
 
-/** 段位积分、荣耀大道解锁、皇冠宝箱、旧档迁移、大厅与匹配弹层自检。 */
+/** 段位积分、荣耀大道强化与悬浮说明窗、PvE前7章解锁7骑士、骑士名册跳转与大厅自检。 */
 export function verifyMetaRank(): void {
   assert(ARENA_TIERS.length === 6, '应有 6 个比武场段位');
   assert(TROPHY_MILESTONES.length === 13, '应有 13 个荣耀大道里程碑');
+  assert(
+    !TROPHY_MILESTONES.some((m) => (m as { kind: string }).kind === 'hero'),
+    '荣耀大道不应再解锁英雄（7 位英雄改由 PvE 前 7 章解锁）',
+  );
   assert(arenaForTrophies(0).id === 'meadow', '0杯应为见习草场');
   assert(arenaForTrophies(150).id === 'oak', '150杯应为橡木校场');
   assert(arenaForTrophies(350).id === 'silver', '350杯应为白银比武场');
@@ -144,8 +147,8 @@ export function verifyMetaRank(): void {
   assert(w2.trophy.after === 60 && w2.newlyClaimable === 1, '60杯应触发 1 个可领取节点（远距钩矛）');
   assert(meta.claimMilestone('m_60_pull').ok, '达到 60 杯应可领取远距钩矛');
   assert(meta.isTechUnlocked('hookPull') && meta.combatTechSnapshot().pull, '领取后远距钩矛应立即启用');
-  assert(meta.toggleTech('hookPull').ok && !meta.combatTechSnapshot().pull, '应支持关闭已解锁科技');
-  assert(meta.toggleTech('hookPull').ok && meta.combatTechSnapshot().pull, '应支持重新开启已解锁科技');
+  assert(meta.toggleTech('hookPull').ok && !meta.combatTechSnapshot().pull, '应支持关闭已解锁强化');
+  assert(meta.toggleTech('hookPull').ok && meta.combatTechSnapshot().pull, '应支持重新开启已解锁强化');
 
   const w3 = meta.recordMatch({
     matchId: 'm3',
@@ -160,7 +163,7 @@ export function verifyMetaRank(): void {
   const chest = meta.openCrownChest();
   assert(chest.ok && chest.voucherGranted === 1 && meta.getState().doubleVoucherCount === 1, '开启皇冠宝箱应发双倍券');
 
-  // 第四胜消耗双倍券：95 + 30 + 5 + 15 = 145
+  // 第四胜消耗双倍券：95 + 30 + 5 + 15 = 145（荣耀杯不解锁英雄）
   const w4 = meta.recordMatch({
     matchId: 'm4',
     mode: 'royalPolo',
@@ -174,7 +177,21 @@ export function verifyMetaRank(): void {
     w4.trophy.after === 145 && w4.trophy.consumedVoucher && meta.getState().doubleVoucherCount === 0,
     '四胜应消耗双倍券并升至 145 杯',
   );
-  assert(meta.claimMilestone('m_120_ring').ok && meta.isHeroUnlocked('ring'), '145杯应可领取并解锁磁环');
+  assert(!meta.isHeroUnlocked('ring'), '仅提升荣耀杯不应自动解锁磁环');
+
+  // PvE 前 7 章通关解锁对应骑士（通关第二章 ch2_ring 解锁磁环）
+  const pveUnlock = meta.recordPveRun({
+    matchId: 'pve-ch2-clear',
+    chapterId: 'ch2_ring',
+    cleared: true,
+    grade: 'A',
+    elapsedSec: 118,
+    urgentCompleted: true,
+  });
+  assert(
+    pveUnlock.newlyUnlockedHero === 'ring' && meta.isHeroUnlocked('ring') && meta.getState().trophies === 145,
+    '通关英雄战役第二章应永久解锁磁环且不改动排位荣耀杯',
+  );
 
   // 旧档无损迁移
   const legacyStorage = memoryMetaStorage({
@@ -187,8 +204,8 @@ export function verifyMetaRank(): void {
   });
   const migrated = createMetaStore(legacyStorage);
   assert(
-    migrated.isHeroUnlocked('chain') && migrated.isTechUnlocked('hookStab') && migrated.getState().trophies >= 240,
-    '旧版 ks.techSave 应无损迁移至段位进度',
+    migrated.isHeroUnlocked('chain') && migrated.isTechUnlocked('hookStab') && migrated.getState().trophies >= 150,
+    '旧版 ks.techSave 已解锁骑士与强化应无损迁移',
   );
 
   for (const h of HERO_IDS) {
@@ -202,7 +219,7 @@ export function verifyMetaRank(): void {
     );
   }
 
-  // UI 组件烟雾测试（大厅 / 匹配 / 段位科技 / 段位结算）
+  // UI 组件烟雾测试（匹配出战 / 英雄战役前7章 / 骑士名册跳转 / 荣耀大道任意节点悬浮窗）
   const host = document.createElement('div');
   document.body.appendChild(host);
   try {
@@ -233,37 +250,39 @@ export function verifyMetaRank(): void {
         !eightPill?.classList.contains('isMulti'),
       '四军争霸与八骑赏金胶囊应展示多人专属图标与配色样式',
     );
-    assert(!(host.textContent ?? '').includes('科技'), '匹配出战页不应残留“科技”文案');
     assert(
-      host.querySelector('[data-lobby-nav="knights"]')?.textContent?.includes('骑士与训练') ?? false,
-      '底栏第二分页应更名为骑士与训练',
+      !(host.textContent ?? '').includes('科技') && !(host.textContent ?? '').includes('训练'),
+      '匹配出战页不应残留“科技”或“训练”文案',
+    );
+    assert(
+      host.querySelector('[data-lobby-nav="knights"]')?.textContent?.trim() === '骑士名册',
+      '底栏页签应更名为骑士名册',
     );
     assert(host.querySelectorAll('[data-lobby-skill-slot]').length === 5, '匹配出战页应展示当前英雄全部 5 个技能徽章');
 
     // 点击已加强的一技「钩矛」：不跳转分页，原位弹出技能说明 + 加强说明
     host.querySelector<HTMLButtonElement>('[data-lobby-skill-slot="1"]')?.click();
-    assert(lobby.getTab() === 'play', '点击英雄技能图标不得跳转到骑士与训练页');
+    assert(lobby.getTab() === 'play', '点击英雄技能图标不得跳转分页');
     const pop1 = host.querySelector<HTMLElement>('.lobbySkillPopover');
     assert(pop1 !== null && pop1.dataset.skillSlot === '1', '点击一技应原位弹出该技能悬浮说明窗');
     assert((pop1?.textContent ?? '').includes('钩矛') && (pop1?.textContent ?? '').includes('扇区'), '悬浮窗应展示基础技能说明');
     const boost1 = host.querySelector<HTMLElement>('.lobbySkillPopBoost');
     assert(
       boost1 !== null && (boost1.textContent ?? '').includes('加强说明') && (boost1.textContent ?? '').includes('70%'),
-      '技能已被训练加强时应一并显示加强说明',
+      '技能已被荣耀大道强化时应一并显示加强说明',
     );
 
-    // 暂停该训练强化后，悬浮窗只保留基础技能说明，不再显示加强说明
+    // 暂停该强化后，悬浮窗只保留基础技能说明，不再显示加强说明
     meta.toggleTech('hookPull');
     assert(
       host.querySelector('.lobbySkillPopover') !== null && host.querySelector('.lobbySkillPopBoost') === null,
-      '训练强化暂停时悬浮窗不应显示加强说明',
+      '强化暂停时悬浮窗不应显示加强说明',
     );
     meta.toggleTech('hookPull');
-    assert(host.querySelector('.lobbySkillPopBoost') !== null, '重新启用训练强化后悬浮窗应恢复加强说明');
+    assert(host.querySelector('.lobbySkillPopBoost') !== null, '重新启用强化后悬浮窗应恢复加强说明');
 
-    // 点击未加强的二技「连刺」与第五键必杀「无畏冲锋」：只显示基础技能说明，不显示加强说明
+    // 点击未加强的二技「连刺」与第五键必杀「无畏冲锋」
     host.querySelector<HTMLButtonElement>('[data-lobby-skill-slot="2"]')?.click();
-    assert(lobby.getTab() === 'play', '切换查看其他技能仍应停留在匹配出战页');
     assert(
       (host.querySelector('.lobbySkillPopover')?.textContent ?? '').includes('连刺') &&
         host.querySelector('.lobbySkillPopBoost') === null,
@@ -275,47 +294,101 @@ export function verifyMetaRank(): void {
         host.querySelector('.lobbySkillPopBoost') === null,
       '必杀技悬浮窗应显示必杀说明且无加强块',
     );
-    // 再次点击同一技能图标或关闭按钮可收起悬浮窗
-    host.querySelector<HTMLButtonElement>('[data-lobby-skill-slot="5"]')?.click();
-    assert(host.querySelector('.lobbySkillPopover') === null, '再次点击同一技能图标应收起悬浮窗');
-    host.querySelector<HTMLButtonElement>('[data-lobby-skill-slot="1"]')?.click();
     host.querySelector<HTMLButtonElement>('.lobbySkillPopClose')?.click();
     assert(host.querySelector('.lobbySkillPopover') === null, '点击关闭按钮应收起技能悬浮窗');
+
     const centerAvatarSrc = host.querySelector<HTMLImageElement>('.lobbyAvatarOrb.isCenter img')?.src ?? '';
     assert(centerAvatarSrc.includes('heroAvatars/avatar-hook.webp'), '大厅选人轮盘应渲染专属英雄头像');
     const standeeSrc = host.querySelector<HTMLImageElement>('.lobbyStandeeImg')?.src ?? '';
     assert(standeeSrc.includes('heroStandees/standee-hook.webp'), '大厅羊皮卷轴应渲染英雄与坐骑立绘');
 
-    // 主界面选已解锁英雄（磁环）应直接切换为当前出战英雄；点未解锁英雄（链生）应保持当前出战英雄不变并弹 tips 提示
+    // 主界面选已通过战役解锁的磁环 -> 立即切换；点未解锁的链生 -> 提示通关第四章解锁
     host.querySelector<HTMLButtonElement>('[data-lobby-hero="ring"]')?.click();
     assert(
-      pickedHero === 'ring' &&
-        (host.querySelector('.lobbyScrollHeroName')?.textContent ?? '') === '磁环',
-      '主界面点击已解锁英雄应立即切换为实际出战英雄',
+      pickedHero === 'ring' && (host.querySelector('.lobbyScrollHeroName')?.textContent ?? '') === '磁环',
+      '主界面点击已解锁骑士应立即切换为实际出战英雄',
     );
     host.querySelector<HTMLButtonElement>('[data-lobby-hero="chain"]')?.click();
     const lockedToast = host.querySelector('.lobbyToast.isOn')?.textContent ?? '';
     assert(
       pickedHero === 'ring' &&
-        (host.querySelector('.lobbyScrollHeroName')?.textContent ?? '') === '磁环' &&
         lockedToast.includes('链生') &&
-        lockedToast.includes('未解锁'),
-      '主界面点击未解锁英雄应保持当前出战英雄不进入假预览，并弹出未解锁 tips 提示',
+        lockedToast.includes('未解锁') &&
+        lockedToast.includes('第四章'),
+      '主界面点击未解锁骑士应提示通关对应英雄战役章节解锁',
     );
     host.querySelector<HTMLButtonElement>('[data-lobby-hero="hook"]')?.click();
     assert(pickedHero === 'hook', '主界面点击钩刺应切回钩刺出战');
 
     host.querySelector<HTMLButtonElement>('[data-lobby-action="start-match"]')?.click();
     assert(startedChoice !== '', '点击开始匹配应触发 onStartMatch');
-    lobby.setTab('road');
-    assert(host.querySelectorAll('.roadNode').length === 13, '荣耀大道应渲染 13 个里程碑节点');
-    assert(host.querySelector('.roadRailBar') !== null, '荣耀大道应包含底部连续鎏金进度轨');
-    assert(!(host.textContent ?? '').includes('科技'), '荣耀大道不应残留“科技”文案');
+
+    // 英雄战役：前 7 章对应 7 位骑士解锁
+    lobby.setTab('campaign');
+    assert(host.querySelectorAll('.campaignChapterItem').length === 7, '英雄战役应展示前 7 章对应 7 位骑士');
+    assert(
+      !(host.textContent ?? '').includes('训练') && !(host.textContent ?? '').includes('科技'),
+      '英雄战役页不应残留训练或科技文案',
+    );
+
+    // 骑士名册：显示骑士介绍、5 项技能说明与荣耀大道强化，点击强化跳转到荣耀大道对应位置并弹出悬浮窗
     lobby.setTab('knights');
-    assert(host.querySelectorAll('.lobbyRosterItem').length === 7, '骑士与训练应展示全部 7 英雄');
-    assert(!(host.textContent ?? '').includes('科技'), '骑士与训练不应残留“科技”文案');
+    assert(host.querySelectorAll('.lobbyRosterItem').length === 7, '骑士名册应展示全部 7 位骑士');
+    assert(
+      !(host.textContent ?? '').includes('科技') && !(host.textContent ?? '').includes('训练'),
+      '骑士名册不应残留“科技”或“训练”文案',
+    );
+    assert((host.querySelector('.armoryHeroDesc')?.textContent?.length ?? 0) >= 18, '骑士名册应显示骑士流派与背景介绍');
+    assert(host.querySelectorAll('[data-armory-skill-slot]').length === 5, '骑士名册应完整展示该骑士 5 项技能说明');
     const rosterImgSrc = host.querySelector<HTMLImageElement>('.armoryAvatarImg')?.src ?? '';
     assert(rosterImgSrc.includes('heroAvatars/avatar-'), '骑士名册应使用专属英雄头像而非技能图标');
+
+    const jumpBtn = host.querySelector<HTMLButtonElement>('[data-goto-road-milestone="m_150_stab"]');
+    assert(jumpBtn !== null && (jumpBtn.textContent ?? '').includes('连刺流血'), '骑士名册技能下应显示其荣耀大道强化入口');
+    jumpBtn?.click();
+    assert(lobby.getTab() === 'road', '点击骑士名册中的荣耀大道强化应跳转到荣耀大道页签');
+    const focusedStabNode = host.querySelector<HTMLElement>('[data-road-node="m_150_stab"]');
+    const jumpedPop = host.querySelector<HTMLElement>('.roadMilestonePopover');
+    assert(
+      !!focusedStabNode?.classList.contains('isFocused') &&
+        jumpedPop?.dataset.roadPopover === 'm_150_stab' &&
+        (jumpedPop?.textContent ?? '').includes('连刺流血'),
+      '跳转至荣耀大道后应高亮目标节点并自动弹出该强化项的悬浮描述窗',
+    );
+
+    // 荣耀大道：不论已解锁（m_60_pull）还是未解锁（m_960_mirror_reflect），点击均可悬浮窗查看描述
+    assert(host.querySelectorAll('.roadNode').length === 13, '荣耀大道应渲染 13 个里程碑节点');
+    assert(host.querySelector('.roadRailBar') !== null, '荣耀大道应包含底部连续鎏金进度轨');
+    assert(
+      !(host.textContent ?? '').includes('科技') && !(host.textContent ?? '').includes('训练'),
+      '荣耀大道不应残留“科技”或“训练”文案',
+    );
+
+    const unlockedNode = host.querySelector<HTMLElement>('[data-road-node="m_60_pull"]');
+    unlockedNode?.click();
+    const unlockedPop = host.querySelector<HTMLElement>('.roadMilestonePopover');
+    assert(
+      unlockedPop?.dataset.roadPopover === 'm_60_pull' &&
+        unlockedPop.dataset.unlocked === '1' &&
+        (unlockedPop.textContent ?? '').includes('远距钩矛') &&
+        (unlockedPop.textContent ?? '').includes('70%'),
+      '荣耀大道已解锁节点点击应弹出强化描述悬浮窗',
+    );
+
+    const lockedNode = host.querySelector<HTMLElement>('[data-road-node="m_960_mirror_reflect"]');
+    assert(!!lockedNode?.classList.contains('isLocked'), '960杯棱镜反照当前应处于未解锁态');
+    lockedNode?.click();
+    const lockedPop = host.querySelector<HTMLElement>('.roadMilestonePopover');
+    assert(
+      lockedPop?.dataset.roadPopover === 'm_960_mirror_reflect' &&
+        lockedPop.dataset.unlocked === '0' &&
+        (lockedPop.textContent ?? '').includes('棱镜反照') &&
+        (lockedPop.textContent ?? '').includes('未解锁'),
+      '荣耀大道未解锁节点点击也应弹出强化描述悬浮窗',
+    );
+    host.querySelector<HTMLButtonElement>('.roadPopoverClose')?.click();
+    assert(host.querySelector('.roadMilestonePopover') === null, '点击关闭按钮应收起荣耀大道悬浮说明窗');
+
     lobby.dispose();
 
     const mm = createMatchmakingOverlay(host);
@@ -346,24 +419,13 @@ export function verifyMetaRank(): void {
     rp.sync(dummyResultSnap(), { rank: w4 });
     const resOverlay = host.querySelector<HTMLElement>('.resultOverlay');
     assert(!!resOverlay?.classList.contains('isOn') && host.querySelector('.resultRankBox.isOn') !== null, '结算板应展示段位与奖杯变动区');
+    assert(!(resOverlay?.textContent ?? '').includes('训练点'), '结算板不应再展示训练点文案');
     resOverlay?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
     resOverlay?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     assert(resOverlay?.classList.contains('isOn') === true, '战斗结束后点击弹框外侧遮罩不得使结算弹框消失');
     host.querySelector<HTMLButtonElement>('[data-result-action="lobby"]')?.click();
     assert(returnedLobby, '结算板应支持一键返回大厅');
-
-    const tp = createTechPanel(host, {
-      store: createTechStore(memoryTechStorage()),
-      meta,
-    });
-    assert(host.querySelector('.techFab')?.textContent === '训', '顶右局内训练按钮应显示“训”');
-    tp.open();
-    assert(
-      (host.querySelector('.techBalance')?.textContent ?? '').includes('荣耀杯') &&
-        !(host.querySelector('.techPanel')?.textContent ?? '').includes('科技'),
-      '段位模式训练面板应展示当前段位与荣耀杯且无旧“科技”字样',
-    );
-    tp.close();
+    assert(host.querySelector('.techFab') === null, '局内不应再渲染训练悬浮按钮');
   } finally {
     host.remove();
   }

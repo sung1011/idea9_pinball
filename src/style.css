@@ -5187,3 +5187,446 @@ canvas {
     line-height: 1.2;
   }
 }
+
+/* ==================== v0.0.108: 骑士名册 · 荣耀大道悬浮说明窗 · 英雄战役解锁徽章 ==================== */
+.armoryHeroTitleLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.armoryUnlockOrigin {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.armoryUnlockOrigin.isUnlocked {
+  background: rgba(46, 125, 59, 0.15);
+  border: 1px solid rgba(46, 125, 59, 0.45);
+  color: #215b2a;
+}
+
+.armoryUnlockOrigin.isLocked {
+  background: rgba(124, 83, 39, 0.16);
+  border: 1px solid rgba(124, 83, 39, 0.44);
+  color: #6a3b14;
+}
+
+.lobbyParchmentInner.isKnights .armoryHeroDesc {
+  margin: 3px 0 0;
+  font-size: 11.5px;
+  line-height: 1.38;
+  color: #4f3822;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.armorySkillsScroller {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 3px;
+}
+
+.armorySkillRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1.5px solid #997042;
+  background: rgba(255, 249, 233, 0.88);
+  box-shadow: inset 0 1px 0 #fffdf6;
+}
+
+.armorySkillRow.isUlt {
+  border-color: #b87a14;
+  background: linear-gradient(180deg, rgba(255, 248, 214, 0.95) 0%, rgba(247, 230, 176, 0.9) 100%);
+}
+
+.armorySkillMainCol {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.armorySkillHeadLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.armorySkillSlotBadge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #5a3a1b;
+  color: #ffeac0;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.armorySkillRow.isUlt .armorySkillSlotBadge {
+  background: linear-gradient(180deg, #bf5f12 0%, #87320d 100%);
+  color: #fff4ce;
+}
+
+.armorySkillCdBadge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(122, 86, 44, 0.14);
+  border: 1px solid rgba(122, 86, 44, 0.36);
+  color: #5b3e21;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.armorySkillBaseDesc {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.38;
+  color: #46301b;
+}
+
+.armoryRoadJumpBtn {
+  width: 100%;
+  margin-top: 2px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1.5px solid #8c6232;
+  background: linear-gradient(180deg, #f3e2bc 0%, #e5cda0 100%);
+  color: #2b1a0c;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 250, 232, 0.82);
+  transition: filter 0.12s ease, transform 0.1s ease, border-color 0.12s ease;
+}
+
+.armoryRoadJumpBtn:hover {
+  filter: brightness(1.04);
+  border-color: #4f2f10;
+}
+
+.armoryRoadJumpBtn:active {
+  transform: translateY(1px);
+}
+
+.armoryRoadJumpBtn.isUnlocked {
+  border-color: #b87c10;
+  background: linear-gradient(180deg, #fff5c8 0%, #f4da88 100%);
+}
+
+.armoryRoadJumpBtn.isClaimable {
+  border-color: #24150b;
+  background: linear-gradient(180deg, #fff2a6 0%, #f2be38 100%);
+  box-shadow: 0 0 8px rgba(245, 192, 48, 0.65);
+}
+
+.armoryRoadJumpHead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+
+.armoryRoadJumpTitle {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #361f0a;
+}
+
+.armoryRoadJumpStatus {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(68, 42, 16, 0.14);
+  font-size: 10px;
+  font-weight: 800;
+  color: #4d2f12;
+}
+
+.armoryRoadJumpBtn.isUnlocked .armoryRoadJumpStatus {
+  background: #2f7a34;
+  color: #fffdf5;
+}
+
+.armoryRoadJumpArrow {
+  margin-left: auto;
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #7d3c0d;
+  white-space: nowrap;
+}
+
+.armoryRoadJumpDesc {
+  font-size: 11px;
+  line-height: 1.34;
+  color: #4f351c;
+}
+
+/* 荣耀大道：节点可点击高亮 + 任意节点悬浮说明窗 */
+.roadHintChip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px dashed rgba(124, 86, 46, 0.65);
+  background: rgba(255, 248, 228, 0.72);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #5c3d1e;
+  white-space: nowrap;
+}
+
+.roadNode {
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+}
+
+.roadNode:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.03);
+}
+
+.roadNode.isFocused {
+  border-color: #24150b;
+  box-shadow:
+    0 0 0 2.5px #ffd43b,
+    0 0 16px rgba(255, 200, 48, 0.9),
+    0 4px 10px rgba(24, 14, 5, 0.38);
+  transform: translateY(-3px);
+  z-index: 4;
+}
+
+.roadMilestonePopover {
+  position: absolute;
+  top: 40px;
+  left: 16px;
+  width: min(336px, calc(100% - 20px));
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 2.5px solid #24150b;
+  background: linear-gradient(180deg, #fcf4e0 0%, #ebd6ab 100%);
+  color: #2a190c;
+  box-shadow:
+    inset 0 2px 0 #fffdf5,
+    inset 0 0 0 2px rgba(176, 134, 76, 0.28),
+    0 12px 26px rgba(12, 8, 3, 0.62);
+  box-sizing: border-box;
+  z-index: 35;
+  text-align: left;
+}
+
+.roadPopoverHead {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.roadPopoverIconWrap {
+  width: 42px;
+  height: 42px;
+  border-radius: 9px;
+  border: 2px solid #24150b;
+  background: #3b2616;
+  overflow: hidden;
+  flex: none;
+  box-shadow: 0 2px 5px rgba(18, 12, 5, 0.35);
+}
+
+.roadPopoverIcon {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.roadPopoverTitleCol {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.roadPopoverTitleRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.roadPopoverTitle {
+  font-size: 14.5px;
+  font-weight: 900;
+  color: #261508;
+}
+
+.roadPopoverCupBadge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #4f3116;
+  color: #ffe7ad;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+
+.roadPopoverSubRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.roadPopoverSub {
+  font-size: 11px;
+  font-weight: 800;
+  color: #694927;
+}
+
+.roadPopoverStatus {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.roadPopoverStatus.isUnlocked {
+  background: #2f7a34;
+  color: #fffdf5;
+}
+
+.roadPopoverStatus.isClaimable {
+  background: linear-gradient(180deg, #ffe57a 0%, #df9d16 100%);
+  border: 1px solid #4a2d08;
+  color: #261405;
+}
+
+.roadPopoverStatus.isLocked {
+  background: rgba(74, 52, 30, 0.16);
+  border: 1px solid rgba(110, 78, 44, 0.4);
+  color: #5c3e20;
+}
+
+.roadPopoverClose {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1.5px solid #6b4b2a;
+  background: rgba(124, 86, 44, 0.14);
+  color: #3a2310;
+  font: 900 16px/1 system-ui, sans-serif;
+  cursor: pointer;
+  flex: none;
+  align-self: flex-start;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.roadPopoverClose:hover {
+  background: rgba(124, 86, 44, 0.26);
+}
+
+.roadPopoverDesc {
+  margin: 7px 0 0;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(138, 98, 52, 0.4);
+  font-size: 12px;
+  line-height: 1.44;
+  color: #3d2713;
+}
+
+.roadPopoverActions {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* 英雄战役：章节通关解锁骑士徽章 */
+.campaignUnlockChip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(180, 62, 28, 0.14);
+  border: 1.5px solid #9c3b1e;
+  color: #7d2512;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+
+.campaignUnlockChip.isOwned {
+  background: rgba(47, 122, 52, 0.16);
+  border-color: #2f7a34;
+  color: #1f5c24;
+}
+
+@media (max-width: 780px) {
+  .roadHintChip {
+    display: none;
+  }
+}
+
+@media (max-height: 500px) {
+  .lobbyParchmentInner.isKnights {
+    grid-template-columns: 186px 1fr;
+    gap: 8px;
+    padding: 6px 8px;
+  }
+  .armoryHeroBanner {
+    padding: 4px 8px;
+    gap: 8px;
+  }
+  .armoryStandeeImg {
+    width: 76px;
+    height: 52px;
+  }
+  .lobbyParchmentInner.isKnights .armoryHeroDesc {
+    font-size: 10.5px;
+    line-height: 1.28;
+  }
+  .armorySkillRow {
+    padding: 5px 7px;
+    gap: 7px;
+  }
+  .armorySkillBaseDesc,
+  .armoryRoadJumpDesc {
+    font-size: 10.5px;
+    line-height: 1.28;
+  }
+  .roadMilestonePopover {
+    top: 34px;
+    width: min(312px, calc(100% - 16px));
+    padding: 7px 10px;
+  }
+  .roadPopoverIconWrap {
+    width: 34px;
+    height: 34px;
+  }
+  .roadPopoverTitle {
+    font-size: 13px;
+  }
+  .roadPopoverDesc {
+    margin-top: 5px;
+    padding-top: 4px;
+    font-size: 11px;
+    line-height: 1.32;
+  }
+  .roadPopoverActions {
+    margin-top: 5px;
+  }
+}

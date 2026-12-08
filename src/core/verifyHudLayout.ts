@@ -11,8 +11,6 @@ import { createBallBody } from './ballBody';
 import { createCombatStats } from './combatStats';
 import { createCombatStatsPanel } from '../ui/combatStatsPanel';
 import { createSettingsPanel } from '../ui/settingsPanel';
-import { createTechPanel } from '../ui/techPanel';
-import { createTechStore, memoryTechStorage } from './techSave';
 import {
   ARENA_WALL_MARGIN,
   applyStageVars,
@@ -360,18 +358,15 @@ export function verifyHudLayout(): void {
     onReload: () => {
       reloads += 1;
     },
+    onGrantTrophies: () => true,
     versions: dummyVersions(),
   });
   const helpFab = host.querySelector<HTMLButtonElement>('.helpFab');
   const settingsFab = host.querySelector<HTMLButtonElement>('.settingsFab');
-  createTechPanel(host, { store: createTechStore(memoryTechStorage()) });
-  const techFab = host.querySelector<HTMLButtonElement>('.techFab');
   if (!helpFab || !settingsFab) {
     throw new Error('HUD：顶右应有 ? 与齿轮');
   }
-  if (!techFab) {
-    throw new Error('HUD：顶右应有科技入口');
-  }
+  assert(!host.querySelector('.techFab'), 'HUD：顶右不应再有训练按钮');
   assert(helpFab.textContent === '?', 'HUD：说明钮应为 ?');
   const hostTransform = getComputedStyle(host).transform;
   const skillsDisplay = getComputedStyle(skills).display;
@@ -390,24 +385,26 @@ export function verifyHudLayout(): void {
   );
   const gmTab = [...host.querySelectorAll<HTMLElement>('.settingsTab')].find((el) => el.dataset.tab === 'gm');
   gmTab?.click();
-  const gmGrant = host.querySelector<HTMLButtonElement>('[data-gm-grant="tech-plus-one"]');
-  if (!gmGrant) {
-    throw new Error('HUD：GM 页应有训练点 +100');
+  assert(!host.querySelector('[data-gm-grant="tech-plus-one"]'), 'HUD：GM 页不应再有训练点按钮');
+  const gmTrophies = host.querySelector<HTMLButtonElement>('[data-gm-grant="trophies-plus"]');
+  if (!gmTrophies) {
+    throw new Error('HUD：GM 页应有荣耀杯 +100');
   }
-  assert(gmGrant.textContent === '训练点 +100', 'HUD：GM 按钮文案应为训练点 +100');
+  assert(gmTrophies.textContent === '荣耀杯 +100', 'HUD：GM 按钮文案应为荣耀杯 +100');
   const gmInit = host.querySelector<HTMLButtonElement>('[data-gm-reset="init"]');
   if (!gmInit) {
     throw new Error('HUD：GM 页应有初始化');
   }
   assert(gmInit.textContent === '初始化', 'HUD：GM 初始化文案');
   assert(!host.querySelector('input[aria-label="GM 调试"]'), 'HUD：GM 页不应再有调试开关');
-  gmGrant.click();
+  gmTrophies.click();
   const generalTab = [...host.querySelectorAll<HTMLElement>('.settingsTab')].find((el) => el.dataset.tab === 'general');
   generalTab?.click();
   const settingsHint = [...host.querySelectorAll('.settingsHint')].map((el) => el.textContent ?? '').join('\n');
   const generalBtns = [...host.querySelectorAll('button')].map((btn) => btn.textContent ?? '');
   assert(!generalBtns.some((text) => text.includes('重开本局')), 'HUD：常规页不应再有重开本局');
   assert(!generalBtns.includes('练习') && !generalBtns.includes('结束练习'), 'HUD：常规页不应再有练习入口');
+  assert(!generalBtns.includes('训练'), 'HUD：常规页不应再有训练入口');
   const reloadBtn = [...host.querySelectorAll('button')].find((btn) => btn.textContent === '刷新游戏');
   assert(!!reloadBtn, 'HUD：设置常规应有刷新游戏');
   reloadBtn?.click();
@@ -431,7 +428,7 @@ export function verifyHudLayout(): void {
   assert(!settingsHint.includes('左上可换自己或队友'), 'HUD：常规页提示不应再写左上换队友');
   assert(settingsHint.includes('主大厅') && !settingsHint.includes('常规页「玩法」'), 'HUD：常规页提示应写主大厅切换入口');
   assert(skillsDisplay === 'flex' && skillsDir === 'row', 'HUD：四键应一行横排');
-  assertCornerHud(host, skills, cluster, helpFab, settingsFab, 'HUD：横窗', techFab);
+  assertCornerHud(host, skills, cluster, helpFab, settingsFab, 'HUD：横窗');
   const skillSize = skillBtns[0].getBoundingClientRect();
   assert(skillSize.width >= 72 && skillSize.width <= 84, `HUD：放大后技能键应达 72–84px（实际 ${skillSize.width}）`);
   assert(Math.abs(skillSize.width - skillSize.height) < 1, 'HUD：技能键应保持圆形');

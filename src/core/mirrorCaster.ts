@@ -52,7 +52,9 @@ function aimOf(ball: BallBody, sample: ActionSample): { x: number; y: number } {
 }
 
 /** 镜卫施放：按下进瞄可无限持有；释放后即出效果；反照 0 账本亦可保底激发，照射己方镜壁触发广域棱镜折射。 */
-export function createMirrorCaster(): SkillCaster {
+export function createMirrorCaster(
+  getTechs?: () => import('./techIds').CombatTechSnapshot,
+): SkillCaster {
   let aimingSlot: SkillSlot | 0 = 0;
   const cds = emptyCds();
   let effect: Effect | null = null;
@@ -97,10 +99,13 @@ export function createMirrorCaster(): SkillCaster {
     aimY: number,
     roster: readonly BallBody[],
   ): CollisionHit[] => {
+    const reflectBoost = !!getTechs?.().mirrorReflect;
+    const beamCap = MIRROR_REFLECT.cap + (reflectBoost ? 12 : 0);
+    const beamBase = MIRROR_REFLECT.baseDamage + (reflectBoost ? 10 : 0);
     const dir = unitVec(aimX, aimY) ?? { x: ball.facingX, y: ball.facingY };
     const halfRad = (MIRROR_REFLECT.fanDeg * Math.PI) / 360;
-    const spent = consumeMirrorLedger(ball, MIRROR_REFLECT.cap);
-    const totalDamage = Math.min(MIRROR_REFLECT.cap, MIRROR_REFLECT.baseDamage + spent);
+    const spent = consumeMirrorLedger(ball, beamCap);
+    const totalDamage = Math.min(beamCap, beamBase + spent);
 
     tryWavePoloBall(ball, dir.x, dir.y, halfRad, MIRROR_REFLECT.range);
 

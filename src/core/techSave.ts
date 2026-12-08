@@ -217,6 +217,12 @@ function snapshotOf(state: TechSaveState): CombatTechSnapshot {
     stab: lit.has('hookStab'),
     shove: lit.has('hookShove'),
     brake: lit.has('hookBrake'),
+    ringGlow: lit.has('ringGlow'),
+    nailArmor: lit.has('nailArmor'),
+    chainShield: lit.has('chainShield'),
+    arcStep: lit.has('arcStep'),
+    wellBlast: lit.has('wellBlast'),
+    mirrorReflect: lit.has('mirrorReflect'),
   };
 }
 

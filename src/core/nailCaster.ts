@@ -68,7 +68,9 @@ function aimOf(ball: BallBody, sample: ActionSample): { x: number; y: number } {
 }
 
 /** 钉壳施放：甲垒震退提速+碎甲铁雨、刺盾被撞反击或二段/期满破片轰击、披甲强化顶冲、钉锚单人破锚与未中铁锚路障。 */
-export function createNailCaster(): SkillCaster {
+export function createNailCaster(
+  getTechs?: () => import('./techIds').CombatTechSnapshot,
+): SkillCaster {
   let aimingSlot: SkillSlot | 0 = 0;
   const cds = emptyCds();
   let effect: Effect | null = null;
@@ -103,7 +105,11 @@ export function createNailCaster(): SkillCaster {
   };
 
   const resolveArmor = (ball: BallBody, roster: readonly BallBody[]): void => {
-    applyArmor(ball, NAIL_ARMOR.mul, NAIL_ARMOR.duration);
+    const armorBoost = !!getTechs?.().nailArmor;
+    applyArmor(ball, NAIL_ARMOR.mul, NAIL_ARMOR.duration + (armorBoost ? 1.0 : 0));
+    if (armorBoost && ball.inPlay) {
+      ball.hp = Math.min(ball.maxHp, ball.hp + 14);
+    }
     ball.armorBurstArmed = true;
     ball.gallopCharge = Math.max(ball.gallopCharge, 0.55);
     const curSpd = Math.hypot(ball.vx, ball.vy);

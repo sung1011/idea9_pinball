@@ -21,14 +21,13 @@ export function verifyPveChapter1(): void {
   );
   assert(isPveMode('pveCh1') && isLargeMapMode('pveCh1'), 'pveCh1 应识别为大地图 PvE 模式');
   assert(
-    CAMPAIGN_CHAPTERS[0]?.hero === 'hook' &&
-      CAMPAIGN_CHAPTERS[0]?.available === true &&
-      CAMPAIGN_CHAPTERS[1]?.hero === 'ring' &&
-      CAMPAIGN_CHAPTERS[2]?.hero === 'nail',
-    '战役章节应默认指定第一章钩刺、第二章磁环、第三章钉壳',
+    CAMPAIGN_CHAPTERS.length === 7 &&
+      CAMPAIGN_CHAPTERS.map((c) => c.hero).join('/') === 'hook/ring/nail/chain/arc/well/mirror' &&
+      CAMPAIGN_CHAPTERS[0]?.available === true,
+    '战役前七章应分别对应钩刺、磁环、钉壳、链生、闪弧、井绳、镜卫七位骑士',
   );
 
-  // 新档未解锁磁环/钉壳时，战役元数据依然允许对应英雄出战且不改动荣耀杯
+  // 新档未解锁磁环/钉壳时，通关对应战役章节即永久解锁该骑士且不改动荣耀杯
   const meta = createMetaStore(memoryMetaStorage());
   assert(!meta.isHeroUnlocked('ring') && !meta.isHeroUnlocked('nail'), '新档默认未解锁磁环与钉壳');
 

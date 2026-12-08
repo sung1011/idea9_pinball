@@ -24,9 +24,8 @@ import { applyPotionToBall } from './potionField';
 import { applyHpLoss } from './hpLoss';
 import { grantHookShoveShield } from './hookShield';
 import { createTechStore, emptyTechSave, memoryTechStorage, TECH_SAVE_KEY } from './techSave';
+import { EMPTY_COMBAT_TECHS } from './techIds';
 import { skillTipCopy } from '../heroes/kitLabels';
-import { applyStageVars, computeLandscapeStage } from '../ui/stageLayout';
-import { createTechPanel } from '../ui/techPanel';
 import { placeMagnetWell, resetMagnetWells } from './magnetWells';
 import { setArenaPillarsEnabled } from './wallBounce';
 
@@ -129,7 +128,10 @@ export function verifyHookBrakeConvoy(): void {
   assert(!('extraDamage' in HOOK_BRAKE_TECH), '蓄势携带：旧 +8 应取消');
   assert(!('chargeRatio' in HOOK_BRAKE_TECH), '蓄势携带：旧 80% 蓄力门槛应取消');
   const brakeDef = HOOK_TECH_DEFS.find((item) => item.id === 'hookBrake');
-  assert(!!brakeDef && brakeDef.effect.includes('接触携带'), '蓄势携带：科技描述应为沿途接触携带');
+  assert(
+    !!brakeDef && brakeDef.effect.includes('接触') && brakeDef.effect.includes('携带'),
+    '蓄势携带：科技描述应为沿途接触携带',
+  );
   assert(!!brakeDef && !brakeDef.effect.includes('8 点') && !brakeDef.effect.includes('80%'), '蓄势携带：描述不应再写旧加伤/蓄力门槛');
   assert(skillTipCopy('hook', 4).effect.includes('携带'), '蓄势携带：技能说明应提到科技携带');
 
@@ -151,7 +153,7 @@ export function verifyHookBrakeConvoy(): void {
   setArenaPillarsEnabled(true);
   resetMagnetWells();
 
-  const techs = { pull: false, stab: false, shove: false, brake: true };
+  const techs = { ...EMPTY_COMBAT_TECHS, brake: true };
   const leader = unit(8, 6, 'red', '红1');
   const ally = unit(10.05, 6, 'red', '红2');
   const enemy = unit(20, 6, 'blue', '蓝1');
@@ -194,7 +196,7 @@ export function verifyHookBrakeConvoy(): void {
 
   const noTech = unit(8, 4, 'red', '无科技');
   const noAlly = unit(10.05, 4, 'red', '无科技友');
-  const emptyC = createSkillCaster('hook', { techs: () => ({ pull: false, stab: false, shove: false, brake: false }) });
+  const emptyC = createSkillCaster('hook', { techs: () => EMPTY_COMBAT_TECHS });
   fire(emptyC, noTech, 4, [noTech, noAlly]);
   let left = HOOK_BRAKE.brakeTime + 0.05;
   let noTechPop = 0;
@@ -459,28 +461,4 @@ export function verifyHookBrakeConvoy(): void {
 
   const lost = applyHpLoss(unit(8, 6, 'blue', '伤'), 8);
   assert(lost === 8, '蓄势携带：对照普通 8 伤仍走原掉血，不是科技追加');
-
-  const hudChrome =
-    '--hud-pad:8px;--hud-fab:28px;--hud-fab-gap:4px;--hud-safe-top:0px;--hud-safe-right:0px;--hud-safe-bottom:0px;--hud-safe-left:0px';
-  const assertCopy = (w: number, h: number, label: string): void => {
-    const host = document.createElement('div');
-    host.style.cssText = `position:fixed;left:0;top:0;width:${w}px;height:${h}px;${hudChrome}`;
-    document.body.appendChild(host);
-    applyStageVars(host, computeLandscapeStage(w, h, { top: 0, right: 0, bottom: 0, left: 0 }));
-    const store = createTechStore(memoryTechStorage({ [TECH_SAVE_KEY]: JSON.stringify({ ...emptyTechSave(), points: 50 }) }));
-    const panel = createTechPanel(host, { store, getPhase: () => 'countdown' });
-    panel.open();
-    const brakeBtn = [...host.querySelectorAll<HTMLButtonElement>('button.techItem')].find((btn) =>
-      (btn.textContent ?? '').includes('蓄势'),
-    );
-    brakeBtn?.click();
-    const detail = host.querySelector('.techDetail')?.textContent ?? '';
-    assert(detail.includes('接触') && detail.includes('携带'), `${label}：科技详情应为携带友军`);
-    assert(!detail.includes('追加') && !detail.includes('80%'), `${label}：旧加伤/蓄力门槛文案应消失`);
-    assert(!host.querySelector('.techGlowRing'), `${label}：不新增常驻光圈`);
-    panel.close();
-    host.remove();
-  };
-  assertCopy(1920, 1080, '蓄势携带 UI 1920×1080');
-  assertCopy(2340, 1080, '蓄势携带 UI 2340×1080');
 }

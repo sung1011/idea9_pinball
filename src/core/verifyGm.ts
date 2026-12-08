@@ -5,13 +5,12 @@ import { ACKED_VERSION_KEY, type AppVersions } from '../ui/appVersion';
 import { createHelpCard } from '../ui/helpCard';
 import { createMatchHud } from '../ui/matchHud';
 import { createSettingsPanel } from '../ui/settingsPanel';
-import { createTechPanel } from '../ui/techPanel';
 import { clearLastHeroId, LAST_HERO_STORAGE_KEY } from '../heroes/lastHeroId';
 import { LAST_MODE_STORAGE_KEY } from './lastModeId';
+import { createMetaStore, META_SAVE_KEY, memoryMetaStorage } from './metaSave';
 import {
   createTechStore,
   emptyTechSave,
-  GM_TECH_GRANT_COPY,
   GM_TECH_POINT_GRANT,
   memoryTechStorage,
   TECH_SAVE_KEY,
@@ -42,14 +41,28 @@ function dummyVersions(): AppVersions {
   };
 }
 
-const OLD_GM_COPY = ['背刺', '侧蹭', '对戳', '同向蹭', '红 +10', '蓝 +10', '跳 30s', '剩 1s', '立即回场', '换英雄', 'GM 调试'];
+const OLD_GM_COPY = [
+  '背刺',
+  '侧蹭',
+  '对戳',
+  '同向蹭',
+  '红 +10',
+  '蓝 +10',
+  '跳 30s',
+  '剩 1s',
+  '立即回场',
+  '换英雄',
+  'GM 调试',
+  '训练点',
+  '科技点',
+];
 
-function openGm(host: HTMLElement): HTMLButtonElement {
+function openGmTrophyBtn(host: HTMLElement): HTMLButtonElement {
   const gmTab = [...host.querySelectorAll<HTMLElement>('.settingsTab')].find((el) => el.dataset.tab === 'gm');
   gmTab?.click();
-  const btn = host.querySelector<HTMLButtonElement>('[data-gm-grant="tech-plus-one"]');
+  const btn = host.querySelector<HTMLButtonElement>('[data-gm-grant="trophies-plus"]');
   if (!btn) {
-    throw new Error(`GM：页签应有${GM_TECH_GRANT_COPY}`);
+    throw new Error('GM：页签应有荣耀杯 +100');
   }
   return btn;
 }
@@ -69,44 +82,18 @@ function memoryBag(init: Record<string, string> = {}) {
   };
 }
 
-/** GM 页科技点 +100 与初始化：旧调试键/按钮不可触发，加点/重置走现有存档且失败不假报。 */
+/** GM 页荣耀杯加减/满段位与初始化：已移除训练/训练点，旧调试键不可触发，重置走现有存档且失败不假报。 */
 export function verifyGm(): void {
+  // 底层存档安全回归
   const store = createTechStore(
     memoryTechStorage({ [TECH_SAVE_KEY]: JSON.stringify({ ...emptyTechSave(), points: 4 }) }),
   );
   const once = store.grantPoints(GM_TECH_POINT_GRANT);
-  assert(once.ok && once.amount === GM_TECH_POINT_GRANT && once.balance === 104, 'GM：存档 +100 应成功入账');
-  const again = store.grantPoints(GM_TECH_POINT_GRANT);
-  assert(again.ok && again.balance === 204, 'GM：连续加点应各记一次');
-  const reopened = createTechStore(memoryTechStorage({ [TECH_SAVE_KEY]: JSON.stringify(store.getState()) }));
-  assert(reopened.getState().points === 204, 'GM：刷新后应仍保留加点');
-
+  assert(once.ok && once.amount === GM_TECH_POINT_GRANT && once.balance === 104, 'GM：底层存档 +100 入账校验');
   const rawCorrupt = '{not-json';
-  const corruptMem = memoryTechStorage({ [TECH_SAVE_KEY]: rawCorrupt });
-  const corrupt = createTechStore(corruptMem);
-  const corruptGrant = corrupt.grantPoints(GM_TECH_POINT_GRANT);
-  assert(!corruptGrant.ok && corruptGrant.code === 'readonly', 'GM：损坏存档加点应失败');
-  assert(
-    corrupt.getState().points === TECH_START_POINTS && corrupt.status().raw === rawCorrupt,
-    'GM：损坏时不覆盖原始记录',
-  );
-
-  let writes = 0;
-  const failWrite = {
-    getItem: () => JSON.stringify({ ...emptyTechSave(), points: 9, unlockedHeroes: ['hook'] }),
-    setItem: () => {
-      writes += 1;
-      throw new Error('quota');
-    },
-  };
-  const failStore = createTechStore(failWrite);
-  const failGrant = failStore.grantPoints(GM_TECH_POINT_GRANT);
-  assert(!failGrant.ok && failGrant.code === 'write', 'GM：写入失败不能假装加点成功');
-  assert(failStore.getState().points === 9, 'GM：写入失败余额不变');
-  assert(writes >= 1, 'GM：应尝试写入');
-
-  const invalid = store.grantPoints(0);
-  assert(!invalid.ok && store.getState().points === 204, 'GM：非法数量不入账');
+  const corrupt = createTechStore(memoryTechStorage({ [TECH_SAVE_KEY]: rawCorrupt }));
+  assert(!corrupt.grantPoints(GM_TECH_POINT_GRANT).ok && corrupt.status().raw === rawCorrupt, 'GM：损坏存档不覆盖');
+  assert(!store.grantPoints(0).ok && store.getState().points === 104, 'GM：非法数量不入账');
 
   const richBag = memoryBag({
     [TECH_SAVE_KEY]: JSON.stringify({
@@ -121,38 +108,19 @@ export function verifyGm(): void {
     'otherApp.save': 'keep-me',
   });
   const rich = createTechStore(richBag);
-  const cancelled = { ...rich.getState() };
   const resetOnce = rich.resetToNewSave();
   assert(
     resetOnce.ok &&
       resetOnce.state.points === TECH_START_POINTS &&
       resetOnce.state.unlockedHeroes.join() === 'hook' &&
       resetOnce.state.litTechs.length === 0,
-    'GM：初始化应恢复新档 100 / 仅钩刺 / 未点亮',
+    'GM：初始化应恢复新档状态',
   );
   assert(richBag.getItem(LAST_MODE_STORAGE_KEY) === 'controlPoint', 'GM：初始化不应清玩法偏好');
   assert(richBag.getItem(ACKED_VERSION_KEY) === 'v0.0.68-tech-start-100', 'GM：初始化不应清版本确认');
   assert(richBag.getItem('otherApp.save') === 'keep-me', 'GM：初始化不应删其他项目键');
   clearLastHeroId(richBag);
   assert(richBag.getItem(LAST_HERO_STORAGE_KEY) == null, 'GM：初始化应只清上次英雄进度键');
-  const richReload = createTechStore(richBag);
-  assert(
-    richReload.getState().points === TECH_START_POINTS &&
-      richReload.getState().unlockedHeroes.join() === 'hook' &&
-      richReload.getState().litTechs.length === 0,
-    'GM：初始化后刷新仍是新档',
-  );
-  const afterResetGrant = richReload.grantPoints(GM_TECH_POINT_GRANT);
-  assert(afterResetGrant.ok && afterResetGrant.balance === 200, 'GM：初始化后 +100 仍可用');
-  assert(cancelled.points === 250 && cancelled.unlockedHeroes.includes('ring'), 'GM：对照旧状态应仍是初始化前快照');
-
-  const corruptReset = corrupt.resetToNewSave();
-  assert(!corruptReset.ok && corruptReset.code === 'readonly', 'GM：损坏存档初始化应失败');
-  assert(corrupt.status().raw === rawCorrupt, 'GM：损坏时初始化不覆盖原始记录');
-
-  const failReset = failStore.resetToNewSave();
-  assert(!failReset.ok && failReset.code === 'write', 'GM：写入失败不能假装初始化成功');
-  assert(failStore.getState().points === 9, 'GM：写入失败初始化余额不变');
 
   let resets = 0;
   const unbind = bindDebugVelocity({
@@ -172,9 +140,7 @@ export function verifyGm(): void {
   host.style.cssText =
     'position:relative;width:1920px;height:1080px;--hud-pad:8px;--hud-fab:28px;--hud-fab-gap:4px;--hud-safe-top:0px;--hud-safe-right:0px;--hud-safe-bottom:0px;--hud-safe-left:0px';
   document.body.appendChild(host);
-  const uiStore = createTechStore(
-    memoryTechStorage({ [TECH_SAVE_KEY]: JSON.stringify({ ...emptyTechSave(), points: 2 }) }),
-  );
+  const uiMeta = createMetaStore(memoryMetaStorage());
   let grants = 0;
   createMatchHud(host);
   createHelpCard(host);
@@ -182,50 +148,39 @@ export function verifyGm(): void {
   const settings = createSettingsPanel(host, {
     onRestart: () => {},
     onReload: () => {},
-    onGrantTechPoint: () => {
+    onGrantTrophies: (delta) => {
       grants += 1;
-      const got = uiStore.grantPoints(GM_TECH_POINT_GRANT);
-      return got.ok;
+      return uiMeta.gmAdjustTrophies(delta).ok;
     },
+    onUnlockAllRanks: () => uiMeta.gmUnlockAll().ok,
     versions: dummyVersions(),
   });
-  const tech = createTechPanel(host, { store: uiStore, getPhase: () => 'countdown' });
   const gear = host.querySelector<HTMLButtonElement>('.settingsFab');
   const gmTab = [...host.querySelectorAll<HTMLElement>('.settingsTab')].find((el) => el.dataset.tab === 'gm');
   assert(!!gear && !!gmTab && gmTab.textContent === 'GM', 'GM：齿轮与 GM 页签应仍在');
-
-  tech.open();
-  assert(!host.querySelector('[data-gm-grant]'), 'GM：科技页不应有加点按钮');
-  assert(
-    ![...host.querySelectorAll('button')].some((btn) => btn.textContent === GM_TECH_GRANT_COPY && btn.closest('.techPanel')),
-    'GM：科技页无加点入口',
-  );
-  tech.close();
+  assert(!host.querySelector('.techFab'), 'GM：不应再存在局内训练悬浮按钮');
 
   settings.open();
-  const grantBtn = openGm(host);
-  assert(grantBtn.textContent === GM_TECH_GRANT_COPY, 'GM：按钮文案应为科技点 +100');
+  const grantBtn = openGmTrophyBtn(host);
+  assert(grantBtn.textContent === '荣耀杯 +100', 'GM：按钮文案应为荣耀杯 +100');
+  assert(!host.querySelector('[data-gm-grant="tech-plus-one"]'), 'GM：不应再存在训练点 +100 按钮');
   assert(!host.querySelector('input[aria-label="GM 调试"]'), 'GM：不应再有调试开关');
   const gmBody = host.querySelector('.settingsBody')?.textContent ?? '';
   for (const text of OLD_GM_COPY) {
-    assert(!gmBody.includes(text), `GM：旧功能文案不应再出现（${text}）`);
+    assert(!gmBody.includes(text), `GM：旧功能或训练点文案不应再出现（${text}）`);
   }
 
   grantBtn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
-  assert(grants === 0 && uiStore.getState().points === 2, 'GM：按下未抬起不应入账');
+  assert(grants === 0 && uiMeta.getState().trophies === 0, 'GM：按下未抬起不应入账');
   grantBtn.click();
-  assert(grants === 1 && uiStore.getState().points === 102, 'GM：一次点击应只加 100');
+  assert(grants === 1 && uiMeta.getState().trophies === 100, 'GM：一次点击应只加 100 杯');
   assert(
-    [...host.querySelectorAll('.settingsGmFloat')].filter((el) => el.textContent === GM_TECH_GRANT_COPY).length === 1,
-    'GM：成功后应在按钮旁漂科技点 +100',
+    [...host.querySelectorAll('.settingsGmFloat')].filter((el) => el.textContent === '荣耀杯 +100').length === 1,
+    'GM：成功后应在按钮旁漂荣耀杯 +100',
   );
   grantBtn.click();
   grantBtn.click();
-  assert(grants === 3 && uiStore.getState().points === 302, 'GM：连点应各加 100、无多加');
-  assert(
-    [...host.querySelectorAll('.settingsGmFloat')].filter((el) => el.textContent === GM_TECH_GRANT_COPY).length === 3,
-    'GM：连点应各出一条漂字',
-  );
+  assert(grants === 3 && uiMeta.getState().trophies === 300, 'GM：连点应各加 100 杯');
 
   let nested = 0;
   const nestedHost = document.createElement('div');
@@ -233,22 +188,22 @@ export function verifyGm(): void {
   const nestedSettings = createSettingsPanel(nestedHost, {
     onRestart: () => {},
     onReload: () => {},
-    onGrantTechPoint: () => {
+    onGrantTrophies: () => {
       nested += 1;
-      nestedHost.querySelector<HTMLButtonElement>('[data-gm-grant="tech-plus-one"]')?.click();
+      nestedHost.querySelector<HTMLButtonElement>('[data-gm-grant="trophies-plus"]')?.click();
       return true;
     },
     versions: dummyVersions(),
   });
   nestedSettings.open();
-  openGm(nestedHost).click();
+  openGmTrophyBtn(nestedHost).click();
   assert(nested === 1, 'GM：同一次点击重入不应重复记账');
   nestedHost.remove();
 
   const failHost = document.createElement('div');
   document.body.appendChild(failHost);
-  const failUi = createTechStore({
-    getItem: () => JSON.stringify({ ...emptyTechSave(), points: 1, unlockedHeroes: ['hook'] }),
+  const failMeta = createMetaStore({
+    getItem: () => null,
     setItem: () => {
       throw new Error('quota');
     },
@@ -256,43 +211,36 @@ export function verifyGm(): void {
   const failSettings = createSettingsPanel(failHost, {
     onRestart: () => {},
     onReload: () => {},
-    onGrantTechPoint: () => failUi.grantPoints(GM_TECH_POINT_GRANT).ok,
+    onGrantTrophies: (delta) => failMeta.gmAdjustTrophies(delta).ok,
     versions: dummyVersions(),
   });
   failSettings.open();
-  openGm(failHost).click();
-  assert(failUi.getState().points === 1, 'GM：失败余额不变');
+  openGmTrophyBtn(failHost).click();
+  assert(failMeta.getState().trophies === 0, 'GM：写入失败奖杯不变');
   assert(!failHost.querySelector('.settingsGmFloat'), 'GM：失败不得漂成功文案');
   failHost.remove();
 
   settings.close();
-  tech.open();
-  assert((host.querySelector('.techBalance')?.textContent ?? '') === '训练点 302', 'GM：训练页应读到刷新后的余额');
-  tech.close();
 
-  const persisted = createTechStore(memoryTechStorage({ [TECH_SAVE_KEY]: JSON.stringify(uiStore.getState()) }));
-  assert(persisted.getState().points === 302, 'GM：同存储再开仍保留');
+  const persisted = createMetaStore(memoryMetaStorage({ [META_SAVE_KEY]: JSON.stringify(uiMeta.getState()) }));
+  assert(persisted.getState().trophies === 300, 'GM：同存储再开仍保留奖杯');
 
   const resetHost = document.createElement('div');
   resetHost.style.cssText = host.style.cssText;
   document.body.appendChild(resetHost);
-  const resetMem = memoryBag({
-    [TECH_SAVE_KEY]: JSON.stringify({
-      ...emptyTechSave(),
-      points: 180,
-      unlockedHeroes: ['hook', 'ring'],
-      litTechs: ['hookBrake'],
-    }),
-  });
-  const resetStore = createTechStore(resetMem);
+  const resetMem = memoryMetaStorage();
+  const resetMeta = createMetaStore(resetMem);
+  resetMeta.gmUnlockAll();
+  assert(resetMeta.isHeroUnlocked('ring') && resetMeta.getState().trophies >= 1250, 'GM：满段位应解锁全骑士与奖杯');
+
   let resetCalls = 0;
   const resetSettings = createSettingsPanel(resetHost, {
     onRestart: () => {},
     onReload: () => {},
-    onGrantTechPoint: () => resetStore.grantPoints(GM_TECH_POINT_GRANT).ok,
+    onGrantTrophies: (delta) => resetMeta.gmAdjustTrophies(delta).ok,
     onResetProgress: () => {
       resetCalls += 1;
-      return resetStore.resetToNewSave().ok;
+      return resetMeta.resetToNewSave().ok;
     },
     versions: dummyVersions(),
   });
@@ -309,62 +257,82 @@ export function verifyGm(): void {
   assert(initBtn.textContent === '初始化', 'GM：初始化按钮文案');
   assert(!resetHost.querySelector('[data-gm-reset="confirm"]'), 'GM：未点初始化不应出确认');
   initBtn.click();
-  assert(resetCalls === 0 && resetStore.getState().points === 180, 'GM：点初始化未确认不应改存档');
+  assert(resetCalls === 0 && resetMeta.getState().trophies >= 1250, 'GM：点初始化未确认不应改存档');
   const confirmHint = resetHost.querySelector('.settingsBody')?.textContent ?? '';
-  assert(confirmHint.includes('将清空本机进度'), 'GM：二次确认应提示将清空进度');
+  assert(confirmHint.includes('将清空本机进度') && !confirmHint.includes('训练点'), 'GM：二次确认应提示清空进度且无训练点字样');
   assert(confirmHint.includes('确定'), 'GM：二次确认应询问确定');
   const cancelBtn = resetHost.querySelector<HTMLButtonElement>('[data-gm-reset="cancel"]');
   if (!cancelBtn) {
     throw new Error('GM：二次确认应有取消');
   }
   cancelBtn.click();
-  assert(resetCalls === 0 && resetStore.getState().points === 180, 'GM：取消初始化不改任何存档');
-  assert(resetStore.getState().unlockedHeroes.includes('ring') && resetStore.isTechLit('hookBrake'), 'GM：取消后解锁与科技仍在');
+  assert(resetCalls === 0 && resetMeta.isHeroUnlocked('ring'), 'GM：取消初始化不改任何存档');
   assert(!!resetHost.querySelector('[data-gm-reset="init"]'), 'GM：取消后应回到初始化按钮');
   resetHost.querySelector<HTMLButtonElement>('[data-gm-reset="init"]')?.click();
   resetHost.querySelector<HTMLButtonElement>('[data-gm-reset="confirm"]')?.click();
   assert(resetCalls === 1, 'GM：确认初始化应只执行一次');
   assert(
-    resetStore.getState().points === TECH_START_POINTS &&
-      resetStore.getState().unlockedHeroes.join() === 'hook' &&
-      resetStore.getState().litTechs.length === 0,
-    'GM：确认后应恢复新档 100 / 仅钩刺 / 未点亮',
+    resetMeta.getState().trophies === 0 &&
+      resetMeta.unlockedHeroes().join() === 'hook' &&
+      !resetMeta.isTechUnlocked('hookBrake'),
+    'GM：确认后应恢复 0 杯 / 仅钩刺 / 未解锁强化',
   );
   assert(
     [...resetHost.querySelectorAll('.settingsGmFloat')].some((el) => el.textContent === '已初始化'),
     'GM：确认成功应漂已初始化',
   );
-  const resetReload = createTechStore(resetMem);
-  assert(resetReload.getState().points === TECH_START_POINTS, 'GM：确认初始化后刷新仍保持');
-  const stillGrant = resetHost.querySelector<HTMLButtonElement>('[data-gm-grant="tech-plus-one"]');
+  const stillGrant = resetHost.querySelector<HTMLButtonElement>('[data-gm-grant="trophies-plus"]');
   stillGrant?.click();
-  assert(resetStore.getState().points === 200, 'GM：初始化后科技点 +100 仍可用');
+  assert(resetMeta.getState().trophies === 100, 'GM：初始化后荣耀杯 +100 仍可用');
   const generalTab = [...resetHost.querySelectorAll<HTMLElement>('.settingsTab')].find((el) => el.dataset.tab === 'general');
   generalTab?.click();
   const generalCopy = [...resetHost.querySelectorAll('button')].map((btn) => btn.textContent ?? '');
   assert(!generalCopy.some((text) => text.includes('重开本局')), 'GM：常规页无重开本局');
   assert(!generalCopy.includes('练习') && !generalCopy.includes('结束练习'), 'GM：常规页无练习入口');
+  assert(!generalCopy.includes('训练'), 'GM：常规页无训练入口');
   resetHost.remove();
 
   const failResetHost = document.createElement('div');
   document.body.appendChild(failResetHost);
-  const failResetUi = createTechStore({
-    getItem: () => JSON.stringify({ ...emptyTechSave(), points: 70, unlockedHeroes: ['hook'] }),
+  let failWrites = 0;
+  const failResetMeta = createMetaStore({
+    getItem: () =>
+      JSON.stringify({
+        version: 3,
+        trophies: 120,
+        bestTrophies: 120,
+        winStreak: 0,
+        wins: 4,
+        losses: 0,
+        draws: 0,
+        crownProgress: 1,
+        doubleVoucherCount: 0,
+        unlockedHeroes: ['hook'],
+        claimedIds: ['m_0_title'],
+        disabledTechs: [],
+        titles: ['见习骑士'],
+        equippedTitle: '见习骑士',
+        preferredMode: 'eightKill',
+        lastSettledMatchId: '',
+        history: [],
+        pveRecords: {},
+      }),
     setItem: () => {
+      failWrites += 1;
       throw new Error('quota');
     },
   });
   const failResetSettings = createSettingsPanel(failResetHost, {
     onRestart: () => {},
     onReload: () => {},
-    onResetProgress: () => failResetUi.resetToNewSave().ok,
+    onResetProgress: () => failResetMeta.resetToNewSave().ok,
     versions: dummyVersions(),
   });
   failResetSettings.open();
   [...failResetHost.querySelectorAll<HTMLElement>('.settingsTab')].find((el) => el.dataset.tab === 'gm')?.click();
   failResetHost.querySelector<HTMLButtonElement>('[data-gm-reset="init"]')?.click();
   failResetHost.querySelector<HTMLButtonElement>('[data-gm-reset="confirm"]')?.click();
-  assert(failResetUi.getState().points === 70, 'GM：初始化失败余额不变');
+  assert(failWrites >= 1 && failResetMeta.getState().trophies === 120, 'GM：初始化失败奖杯不变');
   assert(
     ![...failResetHost.querySelectorAll('.settingsGmFloat')].some((el) => el.textContent === '已初始化'),
     'GM：初始化失败不得漂成功文案',

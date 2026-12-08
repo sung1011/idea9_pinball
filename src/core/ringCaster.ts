@@ -87,7 +87,9 @@ function isInOpenField(ball: BallBody): boolean {
 }
 
 /** 磁环施放：辉环起手磁脉冲+持续磁蚀、斥波撞墙追加震伤、壁行旷野磁浮巡航+弹射磁暴冲击、囚环落圈锁磁+电笼+己方跳板。 */
-export function createRingCaster(): SkillCaster {
+export function createRingCaster(
+  getTechs?: () => import('./techIds').CombatTechSnapshot,
+): SkillCaster {
   let aimingSlot: SkillSlot | 0 = 0;
   const cds = emptyCds();
   let effect: Effect | null = null;
@@ -144,11 +146,13 @@ export function createRingCaster(): SkillCaster {
   };
 
   const startField = (ball: BallBody, roster: readonly BallBody[]): CollisionHit[] => {
-    fieldRemain = RING_FIELD.duration;
+    const glowBoost = !!getTechs?.().ringGlow;
+    fieldRemain = RING_FIELD.duration + (glowBoost ? 1.2 : 0);
     ball.fieldRemain = fieldRemain;
+    const openDmg = RING_FIELD.openDamage + (glowBoost ? 8 : 0);
     const hits: CollisionHit[] = [];
     for (const { target } of pickEnemiesAround(ball, roster, ball.x, ball.y, RING_FIELD.radius)) {
-      const pulse = applySkillDamage(target, ball, RING_FIELD.openDamage);
+      const pulse = applySkillDamage(target, ball, openDmg);
       if (pulse) {
         hits.push(pulse);
       }

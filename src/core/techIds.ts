@@ -3,7 +3,19 @@ import { HERO_IDS, isHeroId, type HeroId } from '../heroes/heroIds';
 export const TECH_SAVE_KEY = 'ks.techSave';
 export const TECH_SAVE_VERSION = 1;
 
-export const HOOK_TECH_IDS = ['hookPull', 'hookStab', 'hookShove', 'hookBrake'] as const;
+export const HOOK_TECH_IDS = [
+  'hookPull',
+  'hookStab',
+  'hookShove',
+  'hookBrake',
+  'ringGlow',
+  'nailArmor',
+  'chainShield',
+  'arcStep',
+  'wellBlast',
+  'mirrorReflect',
+] as const;
+
 export type HookTechId = (typeof HOOK_TECH_IDS)[number];
 export type TechId = HookTechId;
 
@@ -22,6 +34,12 @@ export type CombatTechSnapshot = {
   stab: boolean;
   shove: boolean;
   brake: boolean;
+  ringGlow?: boolean;
+  nailArmor?: boolean;
+  chainShield?: boolean;
+  arcStep?: boolean;
+  wellBlast?: boolean;
+  mirrorReflect?: boolean;
 };
 
 export const EMPTY_COMBAT_TECHS: CombatTechSnapshot = {
@@ -29,6 +47,12 @@ export const EMPTY_COMBAT_TECHS: CombatTechSnapshot = {
   stab: false,
   shove: false,
   brake: false,
+  ringGlow: false,
+  nailArmor: false,
+  chainShield: false,
+  arcStep: false,
+  wellBlast: false,
+  mirrorReflect: false,
 };
 
 export function isHookTechId(value: string): value is HookTechId {
@@ -41,6 +65,12 @@ export function copyCombatTechs(src: CombatTechSnapshot = EMPTY_COMBAT_TECHS): C
     stab: !!src.stab,
     shove: !!src.shove,
     brake: !!src.brake,
+    ringGlow: !!src.ringGlow,
+    nailArmor: !!src.nailArmor,
+    chainShield: !!src.chainShield,
+    arcStep: !!src.arcStep,
+    wellBlast: !!src.wellBlast,
+    mirrorReflect: !!src.mirrorReflect,
   };
 }
 

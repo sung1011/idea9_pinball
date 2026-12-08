@@ -82,7 +82,9 @@ function pickSidestepEnemy(
 }
 
 /** 闪弧施放：按下进瞄可无限持有；释放后才走前摇，再出效果。 */
-export function createArcCaster(): SkillCaster {
+export function createArcCaster(
+  getTechs?: () => import('./techIds').CombatTechSnapshot,
+): SkillCaster {
   let aimingSlot: SkillSlot | 0 = 0;
   const cds = emptyCds();
   let effect: Effect | null = null;
@@ -126,6 +128,7 @@ export function createArcCaster(): SkillCaster {
   };
 
   const resolveSidestepEnemy = (ball: BallBody, target: BallBody): CollisionHit[] => {
+    const stepBoost = !!getTechs?.().arcStep;
     const startX = ball.x;
     const startY = ball.y;
     const behind = behindEnemyPos(
@@ -145,9 +148,16 @@ export function createArcCaster(): SkillCaster {
     ball.vx = behind.faceX * keep;
     ball.vy = behind.faceY * keep;
     ball.allowOverCap = true;
-    ball.activeRamRemain = Math.max(ball.activeRamRemain, ARC_SIDESTEP.ramWindow);
+    ball.activeRamRemain = Math.max(
+      ball.activeRamRemain,
+      ARC_SIDESTEP.ramWindow + (stepBoost ? 0.25 : 0),
+    );
     resolveArenaObstacles(ball);
-    const hit = applySkillDamage(target, ball, ARC_SIDESTEP.backstabDamage);
+    const hit = applySkillDamage(
+      target,
+      ball,
+      ARC_SIDESTEP.backstabDamage + (stepBoost ? 10 : 0),
+    );
     spawnArcBurst({
       kind: 'sidestepBlink',
       ownerId: ball.id,

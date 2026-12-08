@@ -18,7 +18,8 @@ import {
   allHeroesRankOrder,
   arenaFloorFor,
   arenaForTrophies,
-  milestoneForHero,
+  milestoneById,
+  milestoneForHeroSkill,
   milestoneForTech,
   nextArenaFor,
   type ArenaTier,
@@ -28,6 +29,7 @@ import {
 import {
   CAMPAIGN_CHAPTERS,
   campaignChapterById,
+  campaignChapterForHero,
   type CampaignChapterId,
 } from '../core/pveTypes';
 
@@ -57,21 +59,21 @@ export type LobbyViewOpts = {
 const HERO_MOUNT_TAG: Record<HeroId, string> = {
   hook: '纯白重装战马 · 先锋突击骑士',
   ring: '霜灰星角灵鹿 · 司南控场术士',
-  chain: '白金皇家狮鹫 · 圣链护卫祭司',
+  chain: '白金皇家狮鹫 · 圣链裁决祭司',
   nail: '黑铁重甲战猪 · 破甲矮人铁卫',
   arc: '暗夜流线黑豹 · 雷影双刃刺客',
   well: '高地盘角战羊 · 荒原套索猎手',
   mirror: '水晶镜甲独角兽 · 棱镜圣堂女骑',
 };
 
-const HERO_ROLE_DESC: Record<HeroId, string> = {
-  hook: '远距钩矛拉扯、三连刺流血、盾冲突进与无畏冲锋',
-  ring: '辉环电弧、斥波推敌、壁行弹射与沉磁井聚爆',
-  chain: '愈链护友、盾脉虹吸、援勾牵引与皇家均血',
-  nail: '甲垒叠甲、刺盾反伤、重盾顶冲与钉锚碎甲',
-  arc: '侧闪贴背、掠刃荼毒、回印落雷与千雷穿影',
-  well: '索爆双震、易位换点、索桩弹射与天罗绞杀',
-  mirror: '折光蓄镜、反照贯射、裂镜爆刺与圣镜棱光',
+const HERO_BIO_INTRO: Record<HeroId, string> = {
+  hook: '王城先锋重骑统领，驾驭披甲白马冲锋陷阵。擅长以远距倒钩长矛强行抓捕核心敌骑，衔接迅猛三连刺、举盾猛冲与蓄势爆发一举撕裂阵线。',
+  ring: '北境司南星象术士，与霜灰灵鹿共鸣控场。以随身辉环减速灼敌、磁力斥波震退撞墙，更能借边墙超导疾行与囚环沉磁井主宰团战地形。',
+  chain: '圣堂白金狮鹫祭司，执掌生命与破魔双极圣链。既可立起圣链信标与援勾护友，亦可粘附敌骑虹吸生命、释放破魔沉默并以均血结界一锤定音。',
+  nail: '铁炉堡赤髯重甲铁卫，骑乘黑铁战猪横冲直撞。身披甲垒减伤回血、架起刺盾反震来敌，配合重盾顶冲与钉锚定身碎甲正面碾压一切强敌。',
+  arc: '暗夜雷影猎豹刺客，来去如电的斩首猎手。可布下雷影信标远距折跃、侧闪瞬移绕背突刺，以虚影无伤穿阵并化身千雷残影收割战场。',
+  well: '高地荒原盘角羊猎手，精于立桩布阵的战术大师。砸下索桩封路反震、双心共振连环索爆，更能跨场与索桩移形换位、张开天罗巨网缚敌。',
+  mirror: '棱镜圣堂水晶女圣骑，以圣镜化守为攻。开启折光减伤蓄满反照账本，架设圣镜壁反弹敌骑并折射广域棱镜光束，满账齐射毁天灭地。',
 };
 
 const ARENA_BANNER_PALETTE: Record<
@@ -192,35 +194,33 @@ function hangingArenaBannerSvg(arena: ArenaTier): string {
         <stop offset="100%" stop-color="#D7C3A3"/>
       </linearGradient>
     </defs>
-    <!-- 左右斜挂副旗 -->
     <path d="M26 24 L76 24 L82 94 L52 108 L40 85 Z" fill="${pal.flank}" stroke="#23140A" stroke-width="3" stroke-linejoin="round"/>
     <path d="M224 24 L174 24 L168 94 L198 108 L210 85 Z" fill="${pal.flank}" stroke="#23140A" stroke-width="3" stroke-linejoin="round"/>
-    <!-- 副旗纹样：左交叉骑枪 / 右战马剪影 -->
     <path d="M46 46 L68 78 M68 46 L46 78" stroke="#D8E2EC" stroke-width="3" stroke-linecap="round" opacity="0.65"/>
     <path d="M188 50 C196 46 204 52 203 62 L198 76 L184 74 L187 60 Z" fill="#D8E2EC" opacity="0.6"/>
-    <!-- 顶部橡木横梁与黄铜端头 -->
     <rect x="34" y="13" width="182" height="10" rx="4" fill="#7C4E25" stroke="#23140A" stroke-width="2.8"/>
     <polygon points="34,10 20,18 34,26" fill="#D99F26" stroke="#23140A" stroke-width="2.6" stroke-linejoin="round"/>
     <polygon points="216,10 230,18 216,26" fill="#D99F26" stroke="#23140A" stroke-width="2.6" stroke-linejoin="round"/>
-    <!-- 主战旗垂布（双燕尾中世纪纹章旗） -->
     <path d="M68 11 H182 L175 118 L150 136 L138 118 L125 138 L112 118 L100 136 L75 118 Z" fill="${pal.trim}" stroke="#23140A" stroke-width="3.2" stroke-linejoin="round"/>
     <path d="M75 14 H175 L169 112 L149 127 L138 110 L125 128 L112 110 L101 127 L81 112 Z" fill="url(#bannerCloth)" stroke="#23140A" stroke-width="2.2" stroke-linejoin="round"/>
-    <!-- 中央双色骑士盾徽 -->
     <path d="M97 38 L125 32 L153 38 L150 76 C148 93 136 103 125 109 C114 103 102 93 100 76 Z" fill="url(#shieldSplitL)" stroke="#23140A" stroke-width="3" stroke-linejoin="round"/>
     <path d="M125 35 L150 40 L147.5 75 C145.5 90 135 99 125 105 Z" fill="${pal.clothMain}" opacity="0.88"/>
     <path d="M102 42 L125 37 L148 42 L145.5 75 C143.8 89 134 97.5 125 103 C116 97.5 106.2 89 104.5 75 Z" fill="none" stroke="#23140A" stroke-width="2"/>
-    <!-- 盾心鎏金骑士头盔剪影 -->
     <path d="M114 60 C114 50 136 50 136 60 L138 78 L125 86 L112 78 Z" fill="#F4C23A" stroke="#23140A" stroke-width="2.5" stroke-linejoin="round"/>
     <path d="M116 65 H134 M125 60 V81" stroke="#23140A" stroke-width="2.2" stroke-linecap="round"/>
   </svg>`;
 }
 
-/** 皇家比武主大厅（v0.0.93 重制）：忠实还原概念设计图——裸露绿茵比武场 + 羊皮卷轴英雄坐骑立绘展台 + 专属英雄头像轮盘 + 垂挂纹章战旗 + 连续金轨荣耀大道。 */
+/** 皇家比武主大厅：匹配出战 / 英雄战役（前七章解锁七骑士） / 骑士名册（介绍+技能+荣耀大道强化联动跳转） / 荣耀大道（全节点点击悬浮窗）。 */
 export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyView {
   let activeTab: LobbyTabId = 'play';
   let inspectHero: HeroId = opts.getHero();
   let selectedChapterId: CampaignChapterId = 'ch1_hook';
   let openSkillSlot: SkillSlot | null = null;
+  let openRoadMilestoneId: string | null = null;
+  let focusedRoadMilestoneId: string | null = null;
+  let pendingScrollRoadId: string | null = null;
+  let savedRoadScrollLeft = 0;
   let visible = false;
   let toastMsg = '';
   let toastTimer = 0;
@@ -243,18 +243,29 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
   host.appendChild(root);
 
   root.addEventListener('click', (ev) => {
-    if (openSkillSlot === null) {
-      return;
-    }
     const target = ev.target;
-    if (
-      target instanceof Element &&
-      (target.closest('.lobbySkillPopover') || target.closest('.lobbyHexBadge'))
-    ) {
-      return;
+    if (openSkillSlot !== null) {
+      const keepSkill =
+        target instanceof Element &&
+        (target.closest('.lobbySkillPopover') || target.closest('.lobbyHexBadge'));
+      if (!keepSkill) {
+        openSkillSlot = null;
+        render();
+        return;
+      }
     }
-    openSkillSlot = null;
-    render();
+    if (openRoadMilestoneId !== null) {
+      const keepRoad =
+        target instanceof Element &&
+        (target.closest('.roadMilestonePopover') ||
+          target.closest('.roadNode') ||
+          target.closest('.armoryRoadJumpBtn'));
+      if (!keepRoad) {
+        openRoadMilestoneId = null;
+        focusedRoadMilestoneId = null;
+        render();
+      }
+    }
   });
 
   const showToast = (msg: string): void => {
@@ -278,6 +289,15 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     }
   };
 
+  const jumpToRoadMilestone = (milestoneId: string): void => {
+    openSkillSlot = null;
+    activeTab = 'road';
+    focusedRoadMilestoneId = milestoneId;
+    openRoadMilestoneId = milestoneId;
+    pendingScrollRoadId = milestoneId;
+    render();
+  };
+
   const renderTopBeam = (): void => {
     const state = opts.meta.getState();
     const arena = arenaForTrophies(state.trophies);
@@ -286,7 +306,6 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
 
     topBeam.replaceChildren();
 
-    // 左上羊皮纸镶木段位牌（带下探鎏金骑士盾）
     const leftPlaque = el('button', 'lobbyTopPlaque');
     leftPlaque.type = 'button';
     leftPlaque.dataset.lobbyAction = 'open-road';
@@ -325,7 +344,6 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       render();
     });
 
-    // 右上木梁区：手绘皇冠宝箱牌 + 双倍券印章 + ? + ⚙
     const rightControls = el('div', 'lobbyTopControls');
 
     const chestBtn = el('button', chestReady ? 'lobbyChestPlaque isReady' : 'lobbyChestPlaque');
@@ -378,13 +396,10 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
   /**
    * 主界面选英雄：选中的英雄即为实际出战英雄；
    * - 已解锁：立即切换为当前出战英雄；
-   * - 已达里程碑待领取：自动免费领取解锁并切换为出战英雄；
-   * - 未解锁：保持当前出战英雄不变，并弹出未解锁条件 tips 提示。
+   * - 未解锁：保持当前出战英雄不变，并弹出英雄战役章节解锁提示。
    */
   const tryPickBattleHero = (id: HeroId): void => {
     const unlocked = opts.meta.isHeroUnlocked(id);
-    const m = milestoneForHero(id);
-    const claimable = m ? opts.meta.isMilestoneReached(m.id) && !opts.meta.isMilestoneClaimed(m.id) : false;
     if (unlocked) {
       if (opts.getHero() !== id) {
         openSkillSlot = null;
@@ -394,22 +409,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       render();
       return;
     }
-    if (claimable && m) {
-      const got = opts.meta.claimMilestone(m.id);
-      showToast(got.message);
-      if (got.ok) {
-        openSkillSlot = null;
-        inspectHero = id;
-        opts.onPickHero(id);
-        opts.onChanged?.();
-      }
-      render();
-      return;
-    }
-    const state = opts.meta.getState();
-    const needCups = m?.trophies ?? 0;
-    const diff = Math.max(1, needCups - state.bestTrophies);
-    showToast(`「${heroZh(id)}」未解锁 · 达到 ${needCups} 荣耀杯解锁（还差 ${diff} 杯）`);
+    const ch = campaignChapterForHero(id);
+    showToast(`「${heroZh(id)}」未解锁 · 通关英雄战役「${ch.chapterNum} · ${ch.title}」永久解锁`);
     const orb = root.querySelector<HTMLElement>(`.lobbyAvatarOrb[data-lobby-hero="${id}"]`);
     if (orb) {
       orb.classList.remove('isDeniedShake');
@@ -454,7 +455,6 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     sheet.append(scrollHeader, standeeWrap);
     scroll.append(rollLeft, sheet, rollRight);
 
-    // 卷轴下方控制条：◀ [英雄专属圆形头像轮盘] | [英雄五技能六角徽章（点击弹出技能与加强悬浮窗）] ▶
     const heroBar = el('div', 'lobbyHeroBar');
     const ordered = allHeroesRankOrder();
     const centerIdx = Math.max(0, ordered.indexOf(showHero));
@@ -462,11 +462,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const stepBattleHero = (dir: -1 | 1): void => {
       for (let step = 1; step < ordered.length; step += 1) {
         const cand = ordered[(centerIdx + dir * step + ordered.length * 2) % ordered.length];
-        const m = milestoneForHero(cand);
-        const canEquip =
-          opts.meta.isHeroUnlocked(cand) ||
-          (!!m && opts.meta.isMilestoneReached(m.id) && !opts.meta.isMilestoneClaimed(m.id));
-        if (canEquip) {
+        if (opts.meta.isHeroUnlocked(cand)) {
           tryPickBattleHero(cand);
           return;
         }
@@ -491,20 +487,18 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       stepBattleHero(1);
     });
 
-    // 居中展示 5 枚专属圆形英雄头像（中心放大金环高亮，左右相邻英雄一键切换）
     const avatarStrip = el('div', 'lobbyAvatarCarousel');
     const offsets = [-2, -1, 0, 1, 2];
     for (const off of offsets) {
       const idx = (centerIdx + off + ordered.length) % ordered.length;
       const id = ordered[idx];
       const unlocked = opts.meta.isHeroUnlocked(id);
-      const m = milestoneForHero(id);
-      const claimable = m ? opts.meta.isMilestoneReached(m.id) && !opts.meta.isMilestoneClaimed(m.id) : false;
+      const ch = campaignChapterForHero(id);
 
       const btn = el('button', 'lobbyAvatarOrb');
       btn.type = 'button';
       btn.dataset.lobbyHero = id;
-      btn.title = unlocked ? heroZh(id) : `${heroZh(id)}（${m?.trophies ?? 0}杯解锁）`;
+      btn.title = unlocked ? heroZh(id) : `${heroZh(id)}（英雄战役${ch.chapterNum}解锁）`;
       if (off === 0) {
         btn.classList.add('isCenter');
       } else if (Math.abs(off) === 2) {
@@ -516,17 +510,12 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       if (!unlocked) {
         btn.classList.add('isLocked');
       }
-      if (claimable) {
-        btn.classList.add('isClaimable');
-      }
 
-      const frame = el('span', 'lobbyAvatarFrame');
-      frame.appendChild(makeImg(heroAvatarUrl(id), 'lobbyAvatarImg', heroZh(id)));
-      btn.appendChild(frame);
+      const ringInner = el('span', 'lobbyAvatarInner');
+      ringInner.appendChild(makeImg(heroAvatarUrl(id), 'lobbyAvatarImg', heroZh(id)));
+      btn.appendChild(ringInner);
 
-      if (claimable) {
-        btn.appendChild(el('span', 'lobbyAvatarTag isClaim', '领'));
-      } else if (!unlocked) {
+      if (!unlocked) {
         const lockEl = el('span', 'lobbyAvatarLock');
         lockEl.innerHTML = padlockSvg(12);
         btn.appendChild(lockEl);
@@ -541,7 +530,6 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
 
     const divider = el('span', 'lobbyBarDivider');
 
-    // 右侧六角形英雄五技能徽章（点击在原位弹出技能说明悬浮窗；若该技能已被训练加强，则一并展示加强说明）
     const hexWrap = el('div', 'lobbyHexWrap');
     const hexRow = el('div', 'lobbyHexRow');
     const techSlots = heroTechSlots(showHero);
@@ -564,7 +552,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       hexBtn.classList.toggle('isLit', Boolean(isEnhanced));
       hexBtn.classList.toggle('isUlt', slotNum === 5);
       hexBtn.classList.toggle('isActive', openSkillSlot === slotNum);
-      hexBtn.title = isEnhanced ? `${overview.name}（已训练加强 · 点击查看说明）` : `${overview.name}（点击查看技能说明）`;
+      hexBtn.title = isEnhanced ? `${overview.name}（荣耀大道已强化 · 点击查看说明）` : `${overview.name}（点击查看技能说明）`;
 
       const inner = el('span', 'lobbyHexInner');
       inner.appendChild(makeImg(iconUrl, 'lobbyHexImg', overview.name));
@@ -618,7 +606,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       );
       titleStack.appendChild(nameRow);
       if (activeEnhanced) {
-        titleStack.appendChild(el('span', 'lobbySkillPopBoostChip', '★ 训练已加强'));
+        titleStack.appendChild(el('span', 'lobbySkillPopBoostChip', '★ 荣耀大道已强化'));
       }
 
       const closePopBtn = el('button', 'lobbySkillPopClose', '×');
@@ -639,7 +627,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         const mile = milestoneForTech(activeTechSlot.techId);
         const boostBox = el('div', 'lobbySkillPopBoost');
         boostBox.append(
-          el('div', 'lobbySkillPopBoostTitle', `★ 加强说明 · ${mile?.title ?? activeTechSlot.name}`),
+          el('div', 'lobbySkillPopBoostTitle', `★ 加强说明 · ${mile?.title ?? activeTechSlot.title}`),
           el('p', 'lobbySkillPopBoostText', activeTechSlot.effect),
         );
         pop.appendChild(boostBox);
@@ -651,7 +639,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     heroBar.append(prevBtn, avatarStrip, divider, hexWrap, nextBtn);
     leftCol.append(scroll, heroBar);
 
-    // ========== 右列：垂挂纹章战旗 + 草地胶囊模式条 + 橡木金匾【开始匹配】 ==========
+    // ========== 右列：垂挂纹章战旗 + 草地胶囊模式条 + 橡木金匾【开始匹配】 + PvE 快捷入口 ==========
     const rightCol = el('section', 'lobbyRightMatch');
 
     const bannerBox = el('div', 'lobbyBannerBox');
@@ -669,7 +657,6 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     }
     bannerBox.append(svgHolder, ribbon);
 
-    // 草地悬浮玩法胶囊排（四军争霸 / 八骑赏金带多人纹章图标、专属紫金配色与 8人 角标）
     const modeRow = el('div', 'lobbyTurfModeRow');
     const choices: readonly { id: LobbyModeChoice; label: string; multiKind?: 'fourTeams' | 'bounty8' }[] = [
       ...MATCH_MODE_IDS.map((id) => ({
@@ -728,7 +715,6 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       modeRow.appendChild(pill);
     }
 
-    // 橡木外框 + 鎏金内匾【开始匹配】大按钮
     const startFrame = el('button', 'lobbyOakMatchBtn');
     startFrame.type = 'button';
     startFrame.dataset.lobbyAction = 'start-match';
@@ -749,7 +735,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     pveQuickBtn.type = 'button';
     pveQuickBtn.dataset.lobbyAction = 'open-campaign';
     const ch1Rec = state.pveRecords['ch1_hook'];
-    const recBadgeText = ch1Rec?.bestGrade ? `${ch1Rec.bestGrade}级通关` : '新玩法 · 免解锁出战';
+    const recBadgeText = ch1Rec?.bestGrade ? `${ch1Rec.bestGrade}级通关` : '前七章解锁七骑士';
     pveQuickBtn.append(
       el('span', 'lobbyPveQuickTag', 'PvE 战役'),
       el('strong', 'lobbyPveQuickTitle', '第一章 · 铁索断关（钩刺篇）'),
@@ -767,29 +753,31 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     stageBody.appendChild(grid);
   };
 
+  /**
+   * 骑士名册（原骑士与训练）：
+   * 1) 展示每位骑士的背景流派介绍与战役章节解锁来源；
+   * 2) 展示该骑士全部 5 项技能说明；
+   * 3) 展示技能对应的「荣耀大道强化」，点击直接跳转到荣耀大道对应节点并弹出悬浮说明窗。
+   */
   const renderKnightsTab = (): void => {
-    const state = opts.meta.getState();
     const curHero = opts.getHero();
     const board = el('div', 'lobbyOakBoard');
     const sheet = el('div', 'lobbyParchmentInner isKnights');
 
-    // 左侧 7 英雄专属头像名册
     const rosterCol = el('aside', 'armoryRosterCol');
     rosterCol.appendChild(
-      el('div', 'armoryColTitle', `骑士团名册 (${opts.meta.unlockedHeroes().length}/7)`),
+      el('div', 'armoryColTitle', `骑士名册 (${opts.meta.unlockedHeroes().length}/7)`),
     );
     const list = el('div', 'armoryRosterList');
     for (const id of allHeroesRankOrder()) {
       const unlocked = opts.meta.isHeroUnlocked(id);
-      const m = milestoneForHero(id);
-      const claimable = m ? opts.meta.isMilestoneReached(m.id) && !opts.meta.isMilestoneClaimed(m.id) : false;
+      const ch = campaignChapterForHero(id);
 
       const row = el('button', 'lobbyRosterItem');
       row.type = 'button';
       row.dataset.knightHero = id;
       row.classList.toggle('isSelected', inspectHero === id);
       row.classList.toggle('isLocked', !unlocked);
-      row.classList.toggle('isClaimable', claimable);
 
       const avatarWrap = el('span', 'armoryAvatarWrap');
       avatarWrap.appendChild(makeImg(heroAvatarUrl(id), 'armoryAvatarImg', heroZh(id)));
@@ -802,10 +790,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
           id === curHero
             ? '当前出战'
             : unlocked
-              ? '已解锁'
-              : claimable
-                ? '可领取解锁！'
-                : `${m?.trophies ?? 0} 杯解锁`,
+              ? `已解锁 · ${ch.chapterNum}`
+              : `战役${ch.chapterNum}解锁`,
         ),
       );
       row.append(avatarWrap, meta);
@@ -818,22 +804,28 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     }
     rosterCol.appendChild(list);
 
-    // 右侧：英雄+坐骑立绘横幅 + 2×2 段位技能科技卡
     const detailCol = el('section', 'armoryDetailCol');
     const heroUnlocked = opts.meta.isHeroUnlocked(inspectHero);
-    const heroMile = milestoneForHero(inspectHero);
-    const heroClaimable = heroMile
-      ? opts.meta.isMilestoneReached(heroMile.id) && !opts.meta.isMilestoneClaimed(heroMile.id)
-      : false;
+    const heroChapter = campaignChapterForHero(inspectHero);
 
     const heroBanner = el('div', 'armoryHeroBanner');
     const standeeThumb = makeImg(heroStandeeUrl(inspectHero), 'armoryStandeeImg', heroZh(inspectHero));
     const infoBox = el('div', 'armoryHeroInfo');
-    infoBox.append(
-      el('div', 'armoryHeroMount', HERO_MOUNT_TAG[inspectHero]),
+
+    const titleLine = el('div', 'armoryHeroTitleLine');
+    titleLine.append(
       el('h3', 'armoryHeroTitle', heroZh(inspectHero)),
-      el('p', 'armoryHeroDesc', HERO_ROLE_DESC[inspectHero]),
+      el('span', 'armoryHeroMount', HERO_MOUNT_TAG[inspectHero]),
+      el(
+        'span',
+        heroUnlocked ? 'armoryUnlockOrigin isUnlocked' : 'armoryUnlockOrigin isLocked',
+        heroUnlocked
+          ? `已解锁（${heroChapter.chapterNum}·${heroChapter.title}）`
+          : `未解锁 · 通关战役${heroChapter.chapterNum}解锁`,
+      ),
     );
+    infoBox.append(titleLine, el('p', 'armoryHeroDesc', HERO_BIO_INTRO[inspectHero]));
+
     const actBox = el('div', 'armoryHeroAct');
     if (heroUnlocked) {
       const btn = el(
@@ -850,103 +842,91 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         render();
       });
       actBox.appendChild(btn);
-    } else if (heroClaimable && heroMile) {
-      const btn = el('button', 'armoryBtn isGold', '领取解锁');
-      btn.type = 'button';
-      btn.dataset.claimMilestone = heroMile.id;
-      btn.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        const got = opts.meta.claimMilestone(heroMile.id);
-        showToast(got.message);
-        if (got.ok) {
-          opts.onPickHero(inspectHero);
-          opts.onChanged?.();
-          render();
-        }
-      });
-      actBox.appendChild(btn);
     } else {
-      actBox.appendChild(
-        el(
-          'span',
-          'armoryLockPill',
-          `需 ${heroMile?.trophies ?? 0} 杯（差 ${Math.max(0, (heroMile?.trophies ?? 0) - state.bestTrophies)} 杯）`,
-        ),
-      );
+      const gotoCampBtn = el('button', 'armoryBtn isGold', `前往${heroChapter.chapterNum}解锁 →`);
+      gotoCampBtn.type = 'button';
+      gotoCampBtn.dataset.gotoCampaign = heroChapter.id;
+      gotoCampBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        selectedChapterId = heroChapter.id;
+        activeTab = 'campaign';
+        render();
+      });
+      actBox.appendChild(gotoCampBtn);
     }
     heroBanner.append(standeeThumb, infoBox, actBox);
 
-    const techGrid = el('div', 'armoryTechGrid');
-    for (const slot of heroTechSlots(inspectHero)) {
-      const card = el('div', 'armoryTechPlaque');
-      const head = el('div', 'armoryTechHead');
-      const iconBox = el('span', 'armoryTechIconFrame');
-      iconBox.appendChild(makeImg(slot.iconUrl, 'armoryTechIcon', slot.name));
-      const titleCol = el('div', 'armoryTechTitleCol');
-      titleCol.appendChild(el('strong', 'armoryTechName', slot.name));
+    // 全部 5 项技能与对应「荣耀大道强化」（点击直接跳转到荣耀大道对应位置）
+    const skillsScroller = el('div', 'armorySkillsScroller');
+    const allSlots: readonly SkillSlot[] = [1, 2, 3, 4, 5];
+    for (const slotNum of allSlots) {
+      const ov = lobbySkillOverview(inspectHero, slotNum);
+      const roadMile = milestoneForHeroSkill(inspectHero, slotNum);
 
-      if (slot.kind === 'live') {
-        const m = milestoneForTech(slot.techId);
-        const unlocked = opts.meta.isTechUnlocked(slot.techId);
-        const enabled = opts.meta.isTechEnabled(slot.techId);
-        const claimable = m ? opts.meta.isMilestoneReached(m.id) && !opts.meta.isMilestoneClaimed(m.id) : false;
-        card.classList.toggle('isLit', enabled);
-        card.classList.toggle('isClaimable', claimable);
-        titleCol.appendChild(
-          el(
-            'span',
-            'armoryTechSub',
-            unlocked ? (enabled ? '段位训练 · 已启用' : '段位训练 · 已暂停') : `${m?.trophies ?? 0} 荣耀杯解锁`,
-          ),
+      const skillCard = el('div', slotNum === 5 ? 'armorySkillRow isUlt' : 'armorySkillRow');
+      skillCard.dataset.armorySkillSlot = String(slotNum);
+
+      const iconBox = el('span', 'armoryTechIconFrame');
+      iconBox.appendChild(makeImg(skillIconUrl(inspectHero, slotNum), 'armoryTechIcon', ov.name));
+
+      const mainCol = el('div', 'armorySkillMainCol');
+      const headLine = el('div', 'armorySkillHeadLine');
+      headLine.append(
+        el('strong', 'armoryTechName', ov.name),
+        el('span', 'armorySkillSlotBadge', ov.slotLabel),
+        el('span', 'armorySkillCdBadge', ov.metaTag),
+      );
+      mainCol.append(headLine, el('p', 'armorySkillBaseDesc', ov.desc));
+
+      if (roadMile && roadMile.techId) {
+        const unlocked = opts.meta.isTechUnlocked(roadMile.techId);
+        const enabled = opts.meta.isTechEnabled(roadMile.techId);
+        const reached = opts.meta.isMilestoneReached(roadMile.id);
+        const claimable = reached && !unlocked;
+
+        const statusText = unlocked
+          ? enabled
+            ? '已激活'
+            : '已暂停'
+          : claimable
+            ? '可领取!'
+            : `${roadMile.trophies}杯解锁`;
+
+        const jumpBtn = el('button', 'armoryRoadJumpBtn');
+        jumpBtn.type = 'button';
+        jumpBtn.dataset.gotoRoadMilestone = roadMile.id;
+        jumpBtn.classList.toggle('isUnlocked', unlocked && enabled);
+        jumpBtn.classList.toggle('isClaimable', claimable);
+        jumpBtn.title = '点击跳转到荣耀大道对应强化位置并查看详情';
+
+        const jumpTop = el('span', 'armoryRoadJumpHead');
+        jumpTop.append(
+          el('strong', 'armoryRoadJumpTitle', `★ 荣耀大道强化：${roadMile.title}`),
+          el('span', 'armoryRoadJumpStatus', `${roadMile.trophies}杯 · ${statusText}`),
+          el('span', 'armoryRoadJumpArrow', '前往荣耀大道 →'),
         );
-        let actionNode: HTMLElement;
-        if (unlocked) {
-          const btn = el('button', enabled ? 'armoryMiniBtn isOn' : 'armoryMiniBtn', enabled ? '已启用' : '已暂停');
-          btn.type = 'button';
-          btn.dataset.toggleTech = slot.techId;
-          btn.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            const got = opts.meta.toggleTech(slot.techId);
-            showToast(got.message);
-            opts.onChanged?.();
-            render();
-          });
-          actionNode = btn;
-        } else if (claimable && m) {
-          const btn = el('button', 'armoryMiniBtn isGold', '可领取');
-          btn.type = 'button';
-          btn.dataset.claimMilestone = m.id;
-          btn.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            const got = opts.meta.claimMilestone(m.id);
-            showToast(got.message);
-            opts.onChanged?.();
-            render();
-          });
-          actionNode = btn;
-        } else {
-          actionNode = el('span', 'armoryNeedTag', `${m?.trophies ?? 0}杯`);
-        }
-        head.append(iconBox, titleCol, actionNode);
-        card.append(head, el('p', 'armoryTechDesc', slot.effect));
-      } else {
-        titleCol.appendChild(el('span', 'armoryTechSub', '核心战技 · 高段训练预留'));
-        head.append(iconBox, titleCol, el('span', 'armoryNeedTag', '预留'));
-        card.append(
-          head,
-          el('p', 'armoryTechDesc', '该骑士基础战技已完整实装，专属高段强化分支将在后续赛季开放。'),
-        );
+        const jumpDesc = el('span', 'armoryRoadJumpDesc', roadMile.desc);
+        jumpBtn.append(jumpTop, jumpDesc);
+
+        jumpBtn.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          jumpToRoadMilestone(roadMile.id);
+        });
+        mainCol.appendChild(jumpBtn);
       }
-      techGrid.appendChild(card);
+
+      skillCard.append(iconBox, mainCol);
+      skillsScroller.appendChild(skillCard);
     }
 
-    detailCol.append(heroBanner, techGrid);
+    detailCol.append(heroBanner, skillsScroller);
     sheet.append(rosterCol, detailCol);
     board.appendChild(sheet);
     stageBody.appendChild(board);
   };
 
-  /** 计算玩家当前杯数在 13 个等宽里程碑节点上的连续进度百分比（0..100）。 */
+  /** 计算玩家当前杯数在等宽里程碑节点上的连续进度百分比（0..100）。 */
   const computeRailFillPercent = (cups: number): number => {
     const n = TROPHY_MILESTONES.length;
     if (n <= 1) {
@@ -961,7 +941,6 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       const c1 = TROPHY_MILESTONES[i + 1].trophies;
       if (cups >= c0 && cups <= c1) {
         const segT = (cups - c0) / Math.max(1, c1 - c0);
-        // 第 i 节点中心位于 (i + 0.5) / n
         const pos = (i + 0.5 + segT) / n;
         return Math.max(4, Math.min(100, pos * 100));
       }
@@ -969,18 +948,22 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     return 4;
   };
 
+  const milestoneIconUrl = (m: TrophyMilestone): string => {
+    if (m.kind === 'tech' && m.hero && m.slot) {
+      return skillIconUrl(m.hero, m.slot);
+    }
+    return tournamentCrestUrl();
+  };
+
   const makeRoadSquareIcon = (m: TrophyMilestone, claimed: boolean, reached: boolean): HTMLElement => {
     const box = el('div', 'roadIconSquare');
-    if (m.kind === 'hero' && m.hero) {
-      box.appendChild(makeImg(heroAvatarUrl(m.hero), 'roadSquareImg', m.title));
-    } else if (m.kind === 'tech' && m.hero && m.techId) {
-      const slot = heroTechSlots(m.hero).find((s) => s.kind === 'live' && s.techId === m.techId);
-      if (slot) {
-        box.appendChild(makeImg(slot.iconUrl, 'roadSquareImg', m.title));
-      }
-    } else {
-      box.appendChild(makeImg(tournamentCrestUrl(), 'roadSquareImg isCrest', m.title));
-    }
+    box.appendChild(
+      makeImg(
+        milestoneIconUrl(m),
+        m.kind === 'tech' ? 'roadSquareImg' : 'roadSquareImg isCrest',
+        m.title,
+      ),
+    );
 
     if (claimed) {
       const check = el('span', 'roadCheckMark');
@@ -1003,14 +986,14 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const board = el('div', 'lobbyOakBoard');
     const sheet = el('div', 'lobbyParchmentInner isRoad');
 
-    // 顶栏：战绩摘要 + 近期战绩胶囊 + 称号佩戴 + 一键领取
     const headBar = el('div', 'roadHeaderBar');
     const leftStats = el('div', 'roadStatsRow');
     leftStats.append(
       el('span', 'roadStatBadge', `最高 ${state.bestTrophies}杯`),
       el('span', 'roadStatBadge', `${state.wins}胜 ${state.losses}负 (${winRate}%)`),
+      el('span', 'roadHintChip', '点击任意节点可悬浮查看强化描述'),
     );
-    for (const h of state.history.slice(0, 2)) {
+    for (const h of state.history.slice(0, 1)) {
       const sign = h.delta > 0 ? `+${h.delta}` : `${h.delta}`;
       leftStats.appendChild(
         el(
@@ -1058,7 +1041,6 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
 
     headBar.append(leftStats, rightAct);
 
-    // 卷轴横向里程碑牌 + 底部连续鎏金进度铁轨（忠实还原荣耀大道概念图）
     const scroller = el('div', 'roadScroller');
     const stageTrack = el('div', 'roadTrackStage');
     const cardsRow = el('div', 'roadCardsRow');
@@ -1067,19 +1049,26 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       const reached = opts.meta.isMilestoneReached(m.id);
       const claimed = opts.meta.isMilestoneClaimed(m.id);
       const canClaim = reached && !claimed;
+      const isPopOpen = openRoadMilestoneId === m.id;
+      const isFocused = focusedRoadMilestoneId === m.id || isPopOpen;
 
       const plaque = el('div', 'roadNode');
       plaque.dataset.roadNode = m.id;
+      plaque.setAttribute('role', 'button');
+      plaque.tabIndex = 0;
+      plaque.setAttribute('aria-expanded', isPopOpen ? 'true' : 'false');
+      plaque.title = `${m.title}（点击查看详情）`;
       plaque.classList.toggle('isReached', reached);
       plaque.classList.toggle('isClaimed', claimed);
       plaque.classList.toggle('isClaimable', canClaim);
       plaque.classList.toggle('isLocked', !reached);
+      plaque.classList.toggle('isFocused', isFocused);
 
       const cupTitle = el('strong', 'roadPlaqueCup', `${m.trophies}杯`);
       const arenaSub = el(
         'span',
         m.arenaBanner ? 'roadPlaqueArena isMajor' : 'roadPlaqueArena',
-        m.arenaBanner ?? (m.kind === 'hero' ? '新英雄解锁' : m.kind === 'tech' ? '段位训练' : '荣誉冠冕'),
+        m.arenaBanner ?? (m.kind === 'tech' && m.hero ? `${heroZh(m.hero)}强化` : '荣誉冠冕'),
       );
       const squareIcon = makeRoadSquareIcon(m, claimed, reached);
 
@@ -1090,9 +1079,12 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         btn.dataset.claimMilestone = m.id;
         btn.addEventListener('click', (ev) => {
           ev.preventDefault();
+          ev.stopPropagation();
           const got = opts.meta.claimMilestone(m.id);
           showToast(got.message);
           if (got.ok) {
+            openRoadMilestoneId = m.id;
+            focusedRoadMilestoneId = m.id;
             opts.onChanged?.();
             render();
           }
@@ -1104,10 +1096,32 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
 
       const pointer = el('span', 'roadPlaquePointer');
       plaque.append(cupTitle, arenaSub, squareIcon, bottomSlot, pointer);
+
+      const togglePopover = (): void => {
+        if (openRoadMilestoneId === m.id) {
+          openRoadMilestoneId = null;
+          focusedRoadMilestoneId = null;
+        } else {
+          openRoadMilestoneId = m.id;
+          focusedRoadMilestoneId = m.id;
+        }
+        render();
+      };
+      plaque.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        togglePopover();
+      });
+      plaque.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          togglePopover();
+        }
+      });
+
       cardsRow.appendChild(plaque);
     }
 
-    // 底部连续鎏金进度条（左端菱形枪尖 + 节点锁扣徽章）
     const railContainer = el('div', 'roadRailContainer');
     const spearFinial = el('span', 'roadRailFinial');
     const railBar = el('div', 'roadRailBar');
@@ -1128,10 +1142,203 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     railContainer.append(spearFinial, railBar, railNodes);
     stageTrack.append(cardsRow, railContainer);
     scroller.appendChild(stageTrack);
-
     sheet.append(headBar, scroller);
+
+    // 荣耀大道悬浮说明窗：不论该节点是否解锁，点击均可查看强化项/称号完整描述
+    let syncRoadPopoverPos = (): void => {};
+    if (openRoadMilestoneId !== null) {
+      const activeM = milestoneById(openRoadMilestoneId);
+      if (activeM) {
+        const reached = opts.meta.isMilestoneReached(activeM.id);
+        const claimed = opts.meta.isMilestoneClaimed(activeM.id);
+        const canClaim = reached && !claimed;
+        const techEnabled =
+          activeM.kind === 'tech' && activeM.techId ? opts.meta.isTechEnabled(activeM.techId) : false;
+
+        const pop = el('div', 'roadMilestonePopover');
+        pop.setAttribute('role', 'dialog');
+        pop.setAttribute('aria-label', `${activeM.title}详情`);
+        pop.dataset.roadPopover = activeM.id;
+        pop.dataset.unlocked = claimed ? '1' : '0';
+
+        const popHead = el('div', 'roadPopoverHead');
+        const popIcon = el('span', 'roadPopoverIconWrap');
+        popIcon.appendChild(makeImg(milestoneIconUrl(activeM), 'roadPopoverIcon', activeM.title));
+
+        const titleCol = el('div', 'roadPopoverTitleCol');
+        const titleRow = el('div', 'roadPopoverTitleRow');
+        titleRow.append(
+          el('strong', 'roadPopoverTitle', activeM.title),
+          el('span', 'roadPopoverCupBadge', `${activeM.trophies} 荣耀杯`),
+        );
+
+        const statusStr = claimed
+          ? activeM.kind === 'tech'
+            ? techEnabled
+              ? '★ 已解锁 · 生效中'
+              : '已解锁 · 已暂停'
+            : '★ 已解锁'
+          : canClaim
+            ? '✨ 已达标 · 可领取'
+            : `未解锁 · 还差 ${Math.max(1, activeM.trophies - state.bestTrophies)} 杯`;
+        const statusClass = claimed
+          ? 'roadPopoverStatus isUnlocked'
+          : canClaim
+            ? 'roadPopoverStatus isClaimable'
+            : 'roadPopoverStatus isLocked';
+
+        const subRow = el('div', 'roadPopoverSubRow');
+        subRow.append(
+          el('span', 'roadPopoverSub', activeM.subtitle),
+          el('span', statusClass, statusStr),
+        );
+        titleCol.append(titleRow, subRow);
+
+        const closeBtn = el('button', 'roadPopoverClose', '×');
+        closeBtn.type = 'button';
+        closeBtn.setAttribute('aria-label', '关闭说明');
+        closeBtn.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          openRoadMilestoneId = null;
+          focusedRoadMilestoneId = null;
+          render();
+        });
+
+        popHead.append(popIcon, titleCol, closeBtn);
+        pop.append(popHead, el('p', 'roadPopoverDesc', activeM.desc));
+
+        const actRow = el('div', 'roadPopoverActions');
+        if (canClaim) {
+          const claimBtn = el('button', 'armoryMiniBtn isGold', '立即领取');
+          claimBtn.type = 'button';
+          claimBtn.dataset.popoverClaim = activeM.id;
+          claimBtn.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const got = opts.meta.claimMilestone(activeM.id);
+            showToast(got.message);
+            opts.onChanged?.();
+            render();
+          });
+          actRow.appendChild(claimBtn);
+        } else if (claimed && activeM.kind === 'tech' && activeM.techId) {
+          const techId = activeM.techId;
+          const toggleBtn = el(
+            'button',
+            techEnabled ? 'armoryMiniBtn isOn' : 'armoryMiniBtn',
+            techEnabled ? '已启用（点击暂停）' : '已暂停（点击启用）',
+          );
+          toggleBtn.type = 'button';
+          toggleBtn.dataset.toggleTech = techId;
+          toggleBtn.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const got = opts.meta.toggleTech(techId);
+            showToast(got.message);
+            opts.onChanged?.();
+            render();
+          });
+          actRow.appendChild(toggleBtn);
+        }
+
+        if (activeM.hero) {
+          const targetHero = activeM.hero;
+          const knightBtn = el('button', 'armoryMiniBtn', `查看「${heroZh(targetHero)}」名册`);
+          knightBtn.type = 'button';
+          knightBtn.dataset.popoverGotoKnight = targetHero;
+          knightBtn.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            openRoadMilestoneId = null;
+            focusedRoadMilestoneId = null;
+            inspectHero = targetHero;
+            activeTab = 'knights';
+            render();
+          });
+          actRow.appendChild(knightBtn);
+        }
+
+        if (actRow.childElementCount > 0) {
+          pop.appendChild(actRow);
+        }
+
+        sheet.appendChild(pop);
+
+        syncRoadPopoverPos = (): void => {
+          const targetNode = cardsRow.querySelector<HTMLElement>(`[data-road-node="${activeM.id}"]`);
+          if (!targetNode) {
+            return;
+          }
+          const sheetRect = sheet.getBoundingClientRect();
+          const scrollerRect = scroller.getBoundingClientRect();
+          const nodeRect = targetNode.getBoundingClientRect();
+          if (
+            scrollerRect.width > 40 &&
+            (nodeRect.right < scrollerRect.left + 8 || nodeRect.left > scrollerRect.right - 8)
+          ) {
+            pop.style.display = 'none';
+            return;
+          }
+          pop.style.display = '';
+          const popW = pop.offsetWidth || 310;
+          if (sheetRect.width > 40) {
+            const centerX = nodeRect.left - sheetRect.left + nodeRect.width * 0.5;
+            const clampedLeft = Math.max(10, Math.min(sheetRect.width - popW - 10, centerX - popW * 0.5));
+            pop.style.left = `${Math.round(clampedLeft)}px`;
+          }
+        };
+        scroller.addEventListener(
+          'scroll',
+          () => {
+            savedRoadScrollLeft = scroller.scrollLeft;
+            syncRoadPopoverPos();
+          },
+          { passive: true },
+        );
+      }
+    } else {
+      scroller.addEventListener(
+        'scroll',
+        () => {
+          savedRoadScrollLeft = scroller.scrollLeft;
+        },
+        { passive: true },
+      );
+    }
+
     board.appendChild(sheet);
     stageBody.appendChild(board);
+
+    if (pendingScrollRoadId) {
+      const targetId = pendingScrollRoadId;
+      pendingScrollRoadId = null;
+      const targetNode = cardsRow.querySelector<HTMLElement>(`[data-road-node="${targetId}"]`);
+      if (targetNode) {
+        const scrollerW = scroller.clientWidth || 720;
+        const desired = targetNode.offsetLeft - scrollerW * 0.5 + targetNode.offsetWidth * 0.5;
+        scroller.scrollLeft = Math.max(0, desired);
+        savedRoadScrollLeft = scroller.scrollLeft;
+      }
+    } else {
+      scroller.scrollLeft = savedRoadScrollLeft;
+      if (openRoadMilestoneId) {
+        const activeNode = cardsRow.querySelector<HTMLElement>(`[data-road-node="${openRoadMilestoneId}"]`);
+        const scrollerW = scroller.clientWidth;
+        if (activeNode && scrollerW > 40) {
+          if (activeNode.offsetLeft < scroller.scrollLeft) {
+            scroller.scrollLeft = Math.max(0, activeNode.offsetLeft - 12);
+          } else if (activeNode.offsetLeft + activeNode.offsetWidth > scroller.scrollLeft + scrollerW) {
+            scroller.scrollLeft = activeNode.offsetLeft + activeNode.offsetWidth - scrollerW + 12;
+          }
+          savedRoadScrollLeft = scroller.scrollLeft;
+        }
+      }
+    }
+    syncRoadPopoverPos();
+    if (typeof window !== 'undefined' && openRoadMilestoneId) {
+      window.requestAnimationFrame(syncRoadPopoverPos);
+    }
   };
 
   const formatClearSec = (sec: number): string => {
@@ -1151,13 +1358,14 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const board = el('div', 'lobbyOakBoard');
     const sheet = el('div', 'lobbyParchmentInner isCampaign');
 
-    // 左列：英雄传记章节目录（第一章钩刺 / 第二章磁环 / 第三章钉壳）
+    // 左列：英雄列传前 7 章目录（通关对应章节即永久解锁该骑士）
     const listCol = el('aside', 'campaignListCol');
-    listCol.appendChild(el('div', 'armoryColTitle', '英雄列传战役 · 免解锁试炼'));
+    listCol.appendChild(el('div', 'armoryColTitle', '英雄战役 · 前七章解锁七骑士'));
 
     const chList = el('div', 'campaignChapterList');
     for (const item of CAMPAIGN_CHAPTERS) {
       const itemRec = state.pveRecords[item.id];
+      const heroOwned = opts.meta.isHeroUnlocked(item.hero);
       const row = el('button', 'campaignChapterItem');
       row.type = 'button';
       row.dataset.campaignChapter = item.id;
@@ -1170,7 +1378,11 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       const meta = el('span', 'campaignItemMeta');
       meta.append(
         el('strong', 'campaignItemTitle', `${item.chapterNum} · ${item.title}`),
-        el('span', 'campaignItemSub', `指定英雄：${heroZh(item.hero)}`),
+        el(
+          'span',
+          'campaignItemSub',
+          heroOwned ? `主角：${heroZh(item.hero)}（骑士已解锁）` : `通关解锁：${heroZh(item.hero)}`,
+        ),
       );
 
       const statusChip = el(
@@ -1193,7 +1405,6 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     }
     listCol.appendChild(chList);
 
-    // 右列：当前章节三幕新颖关卡说明、指定英雄特质与出征按钮
     const detailCol = el('section', 'campaignDetailCol');
 
     const heroHeader = el('div', 'campaignHeroHeader');
@@ -1204,10 +1415,16 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
 
     const headInfo = el('div', 'campaignHeadInfo');
     const topLine = el('div', 'campaignTitleRow');
+    const heroOwned = opts.meta.isHeroUnlocked(chapter.hero);
     topLine.append(
       el('span', 'campaignChapterBadge', chapter.chapterNum),
       el('h2', 'campaignDetailTitle', chapter.title),
       el('span', 'campaignHeroDesignation', `指定出战：${heroZh(chapter.hero)}`),
+      el(
+        'span',
+        heroOwned ? 'campaignUnlockChip isOwned' : 'campaignUnlockChip',
+        heroOwned ? `★ 已解锁骑士：${heroZh(chapter.hero)}` : `★ 通关解锁骑士：${heroZh(chapter.hero)}`,
+      ),
     );
 
     const subtitleEl = el('p', 'campaignDetailSub', chapter.subtitle);
@@ -1224,7 +1441,6 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     headInfo.append(topLine, subtitleEl, traitBanner, recLine);
     heroHeader.append(standeeBox, headInfo);
 
-    // 三幕不重复关卡机制卡片排
     const actsGrid = el('div', 'campaignActsGrid');
     for (const act of chapter.acts) {
       const actCard = el('div', 'campaignActCard');
@@ -1236,32 +1452,31 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       actsGrid.appendChild(actCard);
     }
 
-    // 本章默认指定英雄五技能特配一览条（直观展现关卡如何呼应英雄特质）
     const loadoutBar = el('div', 'campaignLoadoutStrip');
     loadoutBar.appendChild(
       el(
         'span',
         'campaignLoadoutLabel',
-        `本章特配战技（${heroZh(chapter.hero)} · 免解锁满训）：`,
+        `本章特配战技（${heroZh(chapter.hero)} · 免解锁全强化）：`,
       ),
     );
     const loadoutPills = el('div', 'campaignLoadoutPills');
     const cSlots: readonly SkillSlot[] = [1, 2, 3, 4, 5];
     for (const sNum of cSlots) {
       const ov = lobbySkillOverview(chapter.hero, sNum);
+      const hasRoadBoost = Boolean(milestoneForHeroSkill(chapter.hero, sNum));
       const pill = el('span', sNum === 5 ? 'campaignSkillChip isUlt' : 'campaignSkillChip');
       pill.append(
         makeImg(skillIconUrl(chapter.hero, sNum), 'campaignSkillChipImg', ov.name),
         el('strong', 'campaignSkillChipName', `${sNum === 5 ? '必杀' : `${sNum}技`}·${ov.name}`),
       );
-      if (sNum <= 4 && chapter.hero === 'hook') {
-        pill.appendChild(el('span', 'campaignSkillChipStar', '★满训'));
+      if (hasRoadBoost) {
+        pill.appendChild(el('span', 'campaignSkillChipStar', '★满强化'));
       }
       loadoutPills.appendChild(pill);
     }
     loadoutBar.appendChild(loadoutPills);
 
-    // 底部出征操作栏
     const footerBar = el('div', 'campaignActionRow');
     const launchBtn = el(
       'button',
@@ -1294,7 +1509,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const tabs: readonly { id: LobbyTabId; label: string; badge?: number }[] = [
       { id: 'play', label: '匹配出战' },
       { id: 'campaign', label: '英雄战役' },
-      { id: 'knights', label: '骑士与训练' },
+      { id: 'knights', label: '骑士名册' },
       { id: 'road', label: '荣耀大道', badge: claimCount },
     ];
     navBar.replaceChildren();
@@ -1310,6 +1525,10 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       btn.addEventListener('click', (ev) => {
         ev.preventDefault();
         openSkillSlot = null;
+        if (item.id !== 'road') {
+          openRoadMilestoneId = null;
+          focusedRoadMilestoneId = null;
+        }
         activeTab = item.id;
         if (item.id === 'knights') {
           inspectHero = opts.getHero();
@@ -1321,6 +1540,10 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
   };
 
   const render = (): void => {
+    const prevRoadScroller = stageBody.querySelector<HTMLElement>('.roadScroller');
+    if (prevRoadScroller) {
+      savedRoadScrollLeft = prevRoadScroller.scrollLeft;
+    }
     root.dataset.lobbyTab = activeTab;
     renderTopBeam();
     stageBody.replaceChildren();
@@ -1352,6 +1575,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         activeTab = tab;
       }
       openSkillSlot = null;
+      openRoadMilestoneId = null;
+      focusedRoadMilestoneId = null;
       inspectHero = opts.getHero();
       visible = true;
       root.classList.add('isOn');
@@ -1359,12 +1584,18 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     },
     hide() {
       openSkillSlot = null;
+      openRoadMilestoneId = null;
+      focusedRoadMilestoneId = null;
       visible = false;
       root.classList.remove('isOn');
     },
     isVisible: () => visible,
     setTab(tab) {
       openSkillSlot = null;
+      if (tab !== 'road') {
+        openRoadMilestoneId = null;
+        focusedRoadMilestoneId = null;
+      }
       activeTab = tab;
       if (visible) {
         render();

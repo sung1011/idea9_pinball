@@ -14,15 +14,17 @@ import { stepPhysics } from './physicsStep';
 import { MAP_WIDTH, MAX_HP, POTION_SHIELD } from './constants';
 import { applyHookBleed, clearHookBleeds, hookBleedCount, tickHookBleeds } from './hookBleed';
 import { grantHookShoveShield } from './hookShield';
-import { HOOK_BRAKE_TECH, HOOK_PULL_TECH, HOOK_SHOVE_TECH, HOOK_STAB_TECH, HOOK_TECH_DEFS } from './hookTech';
-import { applyStageVars, computeLandscapeStage } from '../ui/stageLayout';
+import {
+  HOOK_BRAKE_TECH,
+  HOOK_PULL_TECH,
+  HOOK_SHOVE_TECH,
+  HOOK_STAB_TECH,
+  HOOK_TECH_DEFS,
+  ROAD_ENHANCEMENT_DEFS,
+  roadEnhancementForSkill,
+} from './hookTech';
 import { createSettingsPanel } from '../ui/settingsPanel';
-import { createTechPanel } from '../ui/techPanel';
 import { createResultPanel } from '../ui/resultPanel';
-import { createHelpCard } from '../ui/helpCard';
-import { createMatchHud } from '../ui/matchHud';
-import { createActionBus } from '../input/actionBus';
-import { createTouchPad } from '../input/touchPad';
 import type { AppVersions } from '../ui/appVersion';
 import {
   createTechStore,
@@ -113,7 +115,18 @@ function advance(
 }
 
 function allTechs(): CombatTechSnapshot {
-  return { pull: true, stab: true, shove: true, brake: true };
+  return {
+    pull: true,
+    stab: true,
+    shove: true,
+    brake: true,
+    ringGlow: true,
+    nailArmor: true,
+    chainShield: true,
+    arcStep: true,
+    wellBlast: true,
+    mirrorReflect: true,
+  };
 }
 
 function dummyVersions(): AppVersions {
@@ -142,7 +155,7 @@ function settingsActs() {
   };
 }
 
-/** 科技树首版：存档/解锁/结算/钩刺四槽/练习/UI。 */
+/** 荣耀大道 10 项骑士技能强化与战斗效果自检。 */
 export function verifyTechTree(): void {
   assert(HOOK_PULL.cd === 8 && HOOK_PULL.damage === 16 && HOOK_PULL.range === 6, '科技：钩矛基础值');
   assert(HOOK_STAB.damages[0] === 14 && HOOK_STAB.damages[2] === 22, '科技：连刺基础伤');
@@ -214,37 +227,31 @@ export function verifyTechTree(): void {
   assert(techBag.snapshot().pull && techBag.snapshot().brake, '科技：四槽快照同时生效');
   const again = techBag.buyTech('hookPull');
   assert(!again.ok && again.code === 'owned', '科技：已点亮不重复扣点');
-  const todo = techBag.buyTech('ringGlow' as never);
-  assert(!todo.ok, '科技：其他英雄强化不可买');
-  const beforeTodoPts = techBag.getState().points;
-  const beforeTodoLit = techBag.getState().litTechs.join();
+  assert(ROAD_ENHANCEMENT_DEFS.length === 10, '荣耀大道应覆盖全部 7 位骑士共 10 项技能强化');
   for (const hero of HERO_IDS) {
     const names = skillNames(hero);
     const files = SKILL_ICON_FILES[hero];
     const slots = heroTechSlots(hero);
     assert(slots.length === 4, `科技：${heroZh(hero)} 应有四个普通技能槽`);
+    assert(slots.some((s) => s.kind === 'live'), `荣耀大道：${heroZh(hero)} 至少应有 1 项荣耀大道技能强化`);
     for (let i = 0; i < 4; i += 1) {
       const slot = slots[i];
       assert(!!slot && slot.slot === i + 1, `科技：${heroZh(hero)} 槽顺序应为 1–4`);
       assert(slot.name === names[i], `科技：${heroZh(hero)} 第${i + 1}槽名应为 ${names[i]}`);
       assert(slot.iconFile === files[i], `科技：${heroZh(hero)} 第${i + 1}槽图标应读现有文件`);
       assert(!slot.iconUrl.includes('ult') && !/5/.test(slot.iconFile), `科技：${heroZh(hero)} 槽不应混入必杀`);
-      if (hero === 'hook') {
-        assert(slot.kind === 'live' && isBuyableTechId(slot.techId), '科技：钩刺四槽仍是可买科技 ID');
+      const roadEnh = roadEnhancementForSkill(hero, slot.slot);
+      if (roadEnh) {
+        assert(slot.kind === 'live' && isBuyableTechId(slot.techId) && slot.techId === roadEnh.id, '荣耀大道强化槽应标为 live');
       } else {
-        assert(slot.kind === 'todo' && slot.techId === todoSlotId(hero, slot.slot), `科技：${heroZh(hero)} 占位键应为 todo`);
-        assert(!isBuyableTechId(slot.techId), `科技：${heroZh(hero)} 占位不能注册成可买科技 ID`);
-        const denied = techBag.buyTech(slot.techId as never);
-        assert(!denied.ok && denied.code === 'todo', `科技：${heroZh(hero)} ${slot.name} 购买路径应拒绝`);
-        const deniedAgain = techBag.buyTech(slot.techId as never);
-        assert(!deniedAgain.ok, `科技：${heroZh(hero)} ${slot.name} 重复购买仍拒绝`);
+        assert(slot.kind === 'todo' && slot.techId === todoSlotId(hero, slot.slot), `未开放强化槽应标为 todo`);
+        assert(!isBuyableTechId(slot.techId), `占位槽不能注册成强化 ID`);
       }
     }
   }
   assert(allHeroTechSlots().length === HERO_IDS.length * 4, '科技：七英雄各四槽共 28 槽');
-  assert(allHeroTechSlots().filter((item) => item.kind === 'todo').length === 24, '科技：非钩刺 6×4 全是 todo');
-  assert(techBag.getState().points === beforeTodoPts && techBag.getState().litTechs.join() === beforeTodoLit, '科技：todo 购买不扣点不写解锁');
-  assert(!techBag.getState().unlockedHeroes.includes('ring'), '科技：点 todo 槽不能绕过英雄解锁');
+  assert(allHeroTechSlots().filter((item) => item.kind === 'live').length === 10, '荣耀大道：共 10 项已实装技能强化');
+  assert(allHeroTechSlots().filter((item) => item.kind === 'todo').length === 18, '其余 18 槽保持 todo');
 
   const persistMem = memoryTechStorage({
     [TECH_SAVE_KEY]: JSON.stringify({ ...emptyTechSave(), points: 80, unlockedHeroes: ['hook', 'ring'], litTechs: ['hookPull'] }),
@@ -520,6 +527,40 @@ export function verifyTechTree(): void {
   advance(aiCaster, aiRed, [aiRed, aiBlue], HOOK_PULL.windup + 0.02);
   assert(Math.abs((aiCaster.getCds()[0] ?? 0) - (HOOK_PULL.cd - HOOK_PULL.windup)) < 0.12, '科技：默认施放器无玩家强化');
 
+  // 验证新英雄荣耀大道强化（例如磁环·超导辉环 ringGlow 与 钉壳·重锻甲垒 nailArmor）战斗实效
+  const ringEnhCaster = createSkillCaster('ring', { techs: allTechs });
+  const ringBaseCaster = createSkillCaster('ring', { techs: () => EMPTY_COMBAT_TECHS });
+  const [ringEnhBall] = redBlue(8, 6, 14, 6);
+  const [ringBaseBall] = redBlue(8, 6, 14, 6);
+  ringEnhBall.hero = 'ring';
+  ringBaseBall.hero = 'ring';
+  fire(ringEnhCaster, ringEnhBall, 1, 1, 0, [ringEnhBall]);
+  fire(ringBaseCaster, ringBaseBall, 1, 1, 0, [ringBaseBall]);
+  advance(ringEnhCaster, ringEnhBall, [ringEnhBall], 0.05);
+  advance(ringBaseCaster, ringBaseBall, [ringBaseBall], 0.05);
+  assert(
+    ringEnhBall.fieldRemain > ringBaseBall.fieldRemain + 0.9,
+    `荣耀大道：磁环超导辉环应延长辉环持续时间（实际 ${ringEnhBall.fieldRemain.toFixed(2)} vs ${ringBaseBall.fieldRemain.toFixed(2)}）`,
+  );
+
+  const nailEnhCaster = createSkillCaster('nail', { techs: allTechs });
+  const nailBaseCaster = createSkillCaster('nail', { techs: () => EMPTY_COMBAT_TECHS });
+  const [nailEnhBall] = redBlue(8, 6, 14, 6);
+  const [nailBaseBall] = redBlue(8, 6, 14, 6);
+  nailEnhBall.hero = 'nail';
+  nailBaseBall.hero = 'nail';
+  nailEnhBall.hp -= 30;
+  nailBaseBall.hp -= 30;
+  fire(nailEnhCaster, nailEnhBall, 1, 1, 0, [nailEnhBall]);
+  fire(nailBaseCaster, nailBaseBall, 1, 1, 0, [nailBaseBall]);
+  advance(nailEnhCaster, nailEnhBall, [nailEnhBall], 0.05);
+  advance(nailBaseCaster, nailBaseBall, [nailBaseBall], 0.05);
+  assert(
+    nailEnhBall.armorRemain > nailBaseBall.armorRemain + 0.8 &&
+      Math.abs(nailEnhBall.hp - (nailBaseBall.hp + 14)) < 1e-6,
+    '荣耀大道：钉壳重锻甲垒应立即额外回复 14 生命并延长甲垒持续时间 1 秒',
+  );
+
   const lockHost = document.createElement('div');
   document.body.appendChild(lockHost);
   const lockSet = createSettingsPanel(lockHost, {
@@ -533,187 +574,48 @@ export function verifyTechTree(): void {
       !lockHost.querySelector('.settingsHeroRow') &&
       !lockHost.querySelector('select.settingsModePick') &&
       !lockHost.querySelector('.settingsModeRow'),
-    '训练：设置常规页不应再提供英雄与玩法选择',
+    '设置常规页不应提供英雄与玩法选择',
   );
-  const drillBtn = [...lockHost.querySelectorAll('button')].find(
-    (btn) => btn.textContent === '练习' || btn.textContent === '结束练习',
-  );
-  const techBtn = [...lockHost.querySelectorAll('button')].find((btn) => btn.textContent === '训练');
-  const restartBtn = [...lockHost.querySelectorAll('button')].find((btn) => (btn.textContent ?? '').includes('重开本局'));
-  assert(!!techBtn, '训练：常规页应有训练入口');
-  assert(!drillBtn, '科技：常规页不应再有练习入口');
-  assert(!restartBtn, '科技：常规页不应再有重开本局');
+  const allSettingBtns = [...lockHost.querySelectorAll('button')].map((btn) => btn.textContent ?? '');
+  assert(!allSettingBtns.includes('训练'), '设置常规页不应再存在“训练”按钮');
+  assert(!allSettingBtns.includes('练习') && !allSettingBtns.includes('结束练习'), '设置常规页不应有练习入口');
+  assert(!allSettingBtns.some((t) => t.includes('重开本局')), '设置常规页不应有重开本局');
   lockSet.close();
-  lockHost.remove();
 
-  const drillHost = document.createElement('div');
-  document.body.appendChild(drillHost);
-  const drillStore = createTechStore(
-    memoryTechStorage({ [TECH_SAVE_KEY]: JSON.stringify({ ...emptyTechSave(), points: 80 }) }),
+  const result = createResultPanel(lockHost, () => {});
+  result.sync(
+    {
+      phase: 'result',
+      timeLeft: 0,
+      suddenDeath: false,
+      redScore: 100,
+      blueScore: 40,
+      redBreakScore: 60,
+      blueBreakScore: 20,
+      redHoldScore: 40,
+      blueHoldScore: 20,
+      elapsedSec: 80,
+      finishReason: '先到分',
+      midpoint: 'none',
+      winner: 'red',
+      events: [],
+      respawns: {},
+      stallsOn: false,
+      stalls: [],
+      openingChargeRemain: 0,
+      skillsLocked: false,
+      mode: 'controlPoint',
+      redKills: 0,
+      blueKills: 0,
+      potion: null,
+      rift: null,
+      matchId: 'ui1',
+      practice: false,
+    },
+    { granted: true, amount: 20, balance: 60 },
   );
-  const drillPanel = createTechPanel(drillHost, {
-    store: drillStore,
-    getPhase: () => 'countdown',
-    getPractice: () => true,
-  });
-  drillPanel.open();
-  assert(!drillHost.querySelector('button.techBuy'), '科技：练习战外也不写入永久购买');
-  assert((drillHost.textContent ?? '').includes('练习'), '科技：练习应有试用说明');
-  drillPanel.close();
-  drillHost.remove();
-
-  const storeUi = createTechStore(memoryTechStorage({ [TECH_SAVE_KEY]: JSON.stringify({ ...emptyTechSave(), points: 40 }) }));
-  const hudChrome =
-    '--hud-pad:8px;--hud-fab:28px;--hud-fab-gap:4px;--hud-safe-top:0px;--hud-safe-right:0px;--hud-safe-bottom:0px;--hud-safe-left:0px';
-  const browse = document.createElement('div');
-  browse.style.cssText = `position:fixed;left:0;top:0;width:1920px;height:1080px;${hudChrome}`;
-  document.body.appendChild(browse);
-  const browsePanel = createTechPanel(browse, { store: storeUi, getPhase: () => 'countdown' });
-  browsePanel.open();
-  const ptsAtBrowse = storeUi.getState().points;
-  for (const hero of HERO_IDS) {
-    const heroBtn = [...browse.querySelectorAll<HTMLButtonElement>('button.techItem')].find(
-      (btn) => btn.dataset.techHero === hero && !btn.dataset.techSlot,
-    );
-    heroBtn?.click();
-    const slotBox = browse.querySelector<HTMLElement>('[data-tech-slots]');
-    assert(slotBox?.dataset.techSlots === hero, `科技：切到${heroZh(hero)}应只显示该英雄槽`);
-    const slotBtns = [...(slotBox?.querySelectorAll<HTMLButtonElement>('button.techItem') ?? [])];
-    assert(slotBtns.length === 4, `科技：${heroZh(hero)} UI 应有四槽`);
-    const shown = slotBtns.map((btn) => btn.querySelector('.techItemName')?.textContent ?? '');
-    assert(shown.join('/') === skillNames(hero).join('/'), `科技：${heroZh(hero)} UI 技能名/顺序应与 kit 一致`);
-    for (let i = 0; i < 4; i += 1) {
-      const img = slotBtns[i]?.querySelector<HTMLImageElement>('img.techItemIcon');
-      assert(!!img?.src.includes(SKILL_ICON_FILES[hero][i] ?? 'missing'), `科技：${heroZh(hero)} 第${i + 1}槽应复用现有图标`);
-      const nameEl = slotBtns[i]?.querySelector<HTMLElement>('.techItemName');
-      assert(!!nameEl && nameEl.scrollWidth <= nameEl.clientWidth + 1, `科技：${heroZh(hero)} 槽名不应遮挡`);
-    }
-    if (hero === 'hook') {
-      continue;
-    }
-    slotBtns[0]?.click();
-    const detail = browse.querySelector('.techDetail')?.textContent ?? '';
-    assert(detail.includes('todo·待开发'), `科技：${heroZh(hero)} 详情应标 todo·待开发`);
-    assert(!detail.includes('消耗30点点亮') && !detail.includes('消耗50点点亮'), `科技：${heroZh(hero)} 详情不应假价格`);
-  }
-  assert(storeUi.getState().points === ptsAtBrowse, '科技：浏览全部 todo 槽不扣点');
-  browsePanel.close();
-  browse.remove();
-
-  const assertUiFit = (viewW: number, viewH: number, label: string): void => {
-    const fit = document.createElement('div');
-    fit.style.cssText = `position:fixed;left:0;top:0;width:${viewW}px;height:${viewH}px;${hudChrome}`;
-    document.body.appendChild(fit);
-    applyStageVars(fit, computeLandscapeStage(viewW, viewH, { top: 0, right: 0, bottom: 0, left: 0 }));
-    createMatchHud(fit);
-    createHelpCard(fit);
-    createTouchPad(fit, createActionBus());
-    const settings = createSettingsPanel(fit, { ...settingsActs(), getUnlockedHeroes: () => ['hook'] });
-    const panel = createTechPanel(fit, { store: storeUi, getPhase: () => 'countdown' });
-    panel.open();
-    const techRoot = fit.querySelector<HTMLElement>('.techPanel');
-    const fab = fit.querySelector<HTMLButtonElement>('.techFab');
-    const helpFab = fit.querySelector<HTMLButtonElement>('.helpFab');
-    const gearFab = fit.querySelector<HTMLButtonElement>('.settingsFab');
-    if (!techRoot || !fab || !helpFab || !gearFab) {
-      fit.remove();
-      throw new Error(`${label}：应有科技入口与面板`);
-    }
-    const slotBox = fit.querySelector<HTMLElement>('[data-tech-slots]');
-    assert(slotBox?.dataset.techSlots === 'hook', `${label}：默认应显示钩刺四槽`);
-    const hookPullItem = [...(slotBox?.querySelectorAll<HTMLButtonElement>('button.techItem') ?? [])].find((btn) =>
-      (btn.textContent ?? '').includes('钩矛'),
-    );
-    hookPullItem?.click();
-    const brakeItem = [...(slotBox?.querySelectorAll<HTMLButtonElement>('button.techItem') ?? [])].find((btn) =>
-      (btn.textContent ?? '').includes('蓄势'),
-    );
-    brakeItem?.click();
-    const brakeDetail = fit.querySelector('.techDetail')?.textContent ?? '';
-    assert(brakeDetail.includes('携带') && !brakeDetail.includes('80%') && !brakeDetail.includes('追加'), `${label}：蓄势科技应为携带而非旧加伤`);
-    hookPullItem?.click();
-    const box = techRoot.getBoundingClientRect();
-    const hostBox = fit.getBoundingClientRect();
-    assert(box.left + 1 >= hostBox.left && box.top + 1 >= hostBox.top, `${label}：科技面板不溢出左上`);
-    assert(box.right <= hostBox.right + 1 && box.bottom <= hostBox.bottom + 1, `${label}：科技面板不溢出右下`);
-    assert(fab.getBoundingClientRect().right <= helpFab.getBoundingClientRect().left + 1, `${label}：训应在 ? 左侧`);
-    assert(helpFab.getBoundingClientRect().right <= gearFab.getBoundingClientRect().left + 1, `${label}：? 仍在齿轮左`);
-    assert((fit.textContent ?? '').includes('训练点 40'), `${label}：应显示余额`);
-    assert((fit.textContent ?? '').includes('消耗30点点亮'), `${label}：应有点亮文案`);
-    assert(!(fit.textContent ?? '').includes('胜12'), `${label}：不应出现旧胜 12 文案`);
-    assert(!fit.querySelector('.techEquip'), `${label}：无装备栏`);
-    const buy = [...fit.querySelectorAll<HTMLButtonElement>('button.techBuy')].find((btn) => !btn.disabled);
-    assert(!!buy, `${label}：倒计时应可购买`);
-    const ringHeroBtn = [...fit.querySelectorAll<HTMLButtonElement>('button.techItem')].find(
-      (btn) => btn.dataset.techHero === 'ring' && !btn.dataset.techSlot,
-    );
-    ringHeroBtn?.click();
-    const ringSlots = fit.querySelector<HTMLElement>('[data-tech-slots]');
-    assert(ringSlots?.dataset.techSlots === 'ring', `${label}：切磁环应换四槽`);
-    const ringSlotNames = [...(ringSlots?.querySelectorAll('.techItemName') ?? [])].map((n) => n.textContent ?? '');
-    assert(ringSlotNames.join('/') === skillNames('ring').join('/'), `${label}：磁环四槽名/顺序应与现有技能一致`);
-    assert(!(ringSlots?.textContent ?? '').includes('钩矛'), `${label}：切英雄不应残留钩刺槽`);
-    const firstRingSlot = ringSlots?.querySelector<HTMLButtonElement>('button.techItem');
-    firstRingSlot?.click();
-    const ringDetail = fit.querySelector('.techDetail')?.textContent ?? '';
-    assert(ringDetail.includes('todo·待开发'), `${label}：其他英雄槽应标 todo·待开发`);
-    assert(!ringDetail.includes('30点') && !ringDetail.includes('50点') && !ringDetail.includes('消耗30点点亮'), `${label}：todo 槽不应出现假价格`);
-    const todoBuy = fit.querySelector<HTMLButtonElement>('button.techBuy[data-tech-todo]');
-    assert(!!todoBuy?.disabled && todoBuy.textContent === 'todo', `${label}：todo 点亮应禁用`);
-    const ptsBeforeClick = storeUi.getState().points;
-    todoBuy?.click();
-    todoBuy?.click();
-    assert(storeUi.getState().points === ptsBeforeClick, `${label}：重复点 todo 不扣点`);
-    const ringUnlock = fit.querySelector<HTMLButtonElement>('button.techItem[data-tech-hero="ring"]:not([data-tech-slot])');
-    ringUnlock?.click();
-    assert((fit.querySelector('.techDetail')?.textContent ?? '').includes('消耗'), `${label}：未解锁英雄仍可买英雄解锁`);
-    settings.open();
-    assert(!panel.isOpen() || true, `${label}：设置与训练可并存关闭逻辑`);
-    settings.close();
-    panel.close();
-    const fight = createTechPanel(fit, { store: storeUi, getPhase: () => 'playing' });
-    fight.open();
-    const liveOverlay = fit.querySelector('.techOverlay.isOn');
-    assert((liveOverlay?.textContent ?? '').includes('局内只读') || (liveOverlay?.textContent ?? '').includes('下场'), `${label}：局内只读说明`);
-    assert(!liveOverlay?.querySelector('button.techBuy'), `${label}：局内无购买按钮`);
-    fight.close();
-    const result = createResultPanel(fit, () => {});
-    result.sync(
-      {
-        phase: 'result',
-        timeLeft: 0,
-        suddenDeath: false,
-        redScore: 100,
-        blueScore: 40,
-        redBreakScore: 60,
-        blueBreakScore: 20,
-        redHoldScore: 40,
-        blueHoldScore: 20,
-        elapsedSec: 80,
-        finishReason: '先到分',
-        midpoint: 'none',
-        winner: 'red',
-        events: [],
-        respawns: {},
-        stallsOn: false,
-        stalls: [],
-        openingChargeRemain: 0,
-        skillsLocked: false,
-        mode: 'controlPoint',
-        redKills: 0,
-        blueKills: 0,
-        potion: null,
-        rift: null,
-        matchId: 'ui1',
-        practice: false,
-      },
-      { granted: true, amount: 20, balance: 60, note: '胜利 +20' },
-    );
-    assert((fit.textContent ?? '').includes('训练点 +20'), `${label}：结算应写奖励与余额`);
-    fit.remove();
-  };
-  assertUiFit(1920, 1080, '科技 UI：1920×1080');
-  assertUiFit(2340, 1080, '科技 UI：2340×1080');
+  assert(!(lockHost.textContent ?? '').includes('训练点'), '结算面板不应再出现“训练点”文案');
+  lockHost.remove();
 
   const ctl = createPlayerControl('hook', { techs: allTechs });
   assert(ctl.getCaster().getHero() === 'hook', '科技：控制层钩刺仍可用强化快照');
@@ -725,6 +627,6 @@ export function verifyTechTree(): void {
   match.reset();
   assert(match.snapshot().matchId.length > 0, '科技：重开换新 matchId');
 
-  assert(HOOK_TECH_DEFS.every((def) => def.cost === 30 || def.cost === 50), '科技：首测价格 30/30/50/50');
+  assert(HOOK_TECH_DEFS.every((def) => def.cost === 30 || def.cost === 50), '科技：钩刺基础表保留');
   clearHookBleeds();
 }

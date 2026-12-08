@@ -73,7 +73,9 @@ function aimOf(ball: BallBody, sample: ActionSample): { x: number; y: number } {
 }
 
 /** 井绳施放：按下进瞄可无限持有；索爆单段即放范围炸；释放后才走前摇；全槽位无桩/无敌皆有战术回馈。 */
-export function createWellCaster(): SkillCaster {
+export function createWellCaster(
+  getTechs?: () => import('./techIds').CombatTechSnapshot,
+): SkillCaster {
   let aimingSlot: SkillSlot | 0 = 0;
   const cds = emptyCds();
   let effect: Effect | null = null;
@@ -130,6 +132,7 @@ export function createWellCaster(): SkillCaster {
     stakeY: number | null,
     pulseIndex: number,
   ): CollisionHit[] => {
+    const basePulseDmg = WELL_BLAST.damage + (getTechs?.().wellBlast ? 4 : 0);
     const hits: CollisionHit[] = [];
     const victims: Array<{ x: number; y: number }> = [];
     const hitCounts = new Map<number, number>();
@@ -138,7 +141,7 @@ export function createWellCaster(): SkillCaster {
       for (const item of pickEnemiesAround(ball, roster, x, y, WELL_BLAST.radius)) {
         const prev = hitCounts.get(item.target.id) ?? 0;
         hitCounts.set(item.target.id, prev + 1);
-        const amount = prev === 0 ? WELL_BLAST.damage : WELL_BLAST.damage * WELL_BLAST.overlapMul;
+        const amount = prev === 0 ? basePulseDmg : basePulseDmg * WELL_BLAST.overlapMul;
         const dmg = applySkillDamage(item.target, ball, amount);
         if (dmg) {
           hits.push(dmg);

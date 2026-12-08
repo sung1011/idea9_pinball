@@ -83,14 +83,12 @@ import { verifyWarhorseGait } from './core/verifyWarhorseGait';
 import { verifyLargeMapModes } from './core/verifyLargeMapModes';
 import { verifyPveChapter1 } from './core/verifyPveChapter1';
 import { creditUltCombat } from './core/ultEnergy';
-import { pickRandomHero, type HeroId } from './heroes/heroIds';
+import { heroZh, pickRandomHero, type HeroId } from './heroes/heroIds';
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
 import { takeHookShieldGrants } from './core/hookShield';
 import { EMPTY_COMBAT_TECHS, type CombatTechSnapshot } from './core/techIds';
-import { createTechStore, GM_TECH_POINT_GRANT } from './core/techSave';
 import { createMetaStore } from './core/metaSave';
 import type { LobbyModeChoice } from './core/rankSystem';
-import { createTechPanel } from './ui/techPanel';
 import { createLobbyView } from './ui/lobbyView';
 import { createMatchmakingOverlay, type MatchPlan } from './ui/matchmakingOverlay';
 import type { ResultTechInfo } from './ui/resultPanel';
@@ -223,9 +221,19 @@ async function boot(): Promise<void> {
   world.addChild(poloView.under);
   world.addChild(pveStageView.under);
 
-  const techStore = createTechStore();
   const metaStore = createMetaStore();
-  const FULL_HOOK_TECHS: CombatTechSnapshot = { pull: true, stab: true, shove: true, brake: true };
+  const FULL_CAMPAIGN_TECHS: CombatTechSnapshot = {
+    pull: true,
+    stab: true,
+    shove: true,
+    brake: true,
+    ringGlow: true,
+    nailArmor: true,
+    chainShield: true,
+    arcStep: true,
+    wellBlast: true,
+    mirrorReflect: true,
+  };
   let combatTechs: CombatTechSnapshot = EMPTY_COMBAT_TECHS;
   let techsFrozen = false;
   let practice = false;
@@ -243,8 +251,7 @@ async function boot(): Promise<void> {
       return;
     }
     if (isPveMode(matchMode)) {
-      const ch = campaignChapterById(activeCampaignId ?? 'ch1_hook');
-      combatTechs = ch.hero === 'hook' ? FULL_HOOK_TECHS : EMPTY_COMBAT_TECHS;
+      combatTechs = FULL_CAMPAIGN_TECHS;
       techsFrozen = true;
       return;
     }
@@ -614,10 +621,7 @@ async function boot(): Promise<void> {
     },
   });
 
-  let techClose = (): void => {};
-  let techOpen = (): void => {};
-  let techIsOpen = (): boolean => false;
-  const help = createHelpCard(host, { onOpen: () => { settingsClose(); techClose(); } });
+  const help = createHelpCard(host, { onOpen: () => settingsClose() });
   help.setMode(matchMode);
   applyMatchMode = (mode: MatchModeId, shouldRestart = true, botHeroes?: readonly HeroId[]): void => {
     const changed = mode !== matchMode;
@@ -652,7 +656,6 @@ async function boot(): Promise<void> {
   const settings = createSettingsPanel(host, {
     onOpen: () => {
       help.close();
-      techClose();
     },
     onOpenHelp: () => help.open(),
     versions: appVersions,
@@ -677,8 +680,6 @@ async function boot(): Promise<void> {
       }
       restart();
     },
-    onOpenTech: () => techOpen(),
-    onGrantTechPoint: () => techStore.grantPoints(GM_TECH_POINT_GRANT).ok,
     onGrantTrophies: (delta) => {
       const res = metaStore.gmAdjustTrophies(delta);
       syncBotsRankTier();
@@ -693,9 +694,8 @@ async function boot(): Promise<void> {
       return res.ok;
     },
     onResetProgress: () => {
-      const gotTech = techStore.resetToNewSave();
       const gotMeta = metaStore.resetToNewSave();
-      if (!gotTech.ok || !gotMeta.ok) {
+      if (!gotMeta.ok) {
         return false;
       }
       practice = false;
@@ -709,23 +709,6 @@ async function boot(): Promise<void> {
   settingsClose = settings.close;
   settingsSetHero = (hero) => settings.setHero(hero);
   settingsSetMode = (mode) => settings.setMode(mode);
-  const tech = createTechPanel(host, {
-    store: techStore,
-    meta: metaStore,
-    getPhase: () => match.snapshot().phase,
-    getPractice: () => practice,
-    onChanged: () => {
-      settings.setHero(player.hero);
-      lobbySync();
-    },
-    onOpen: () => {
-      help.close();
-      settings.close();
-    },
-  });
-  techOpen = () => tech.open();
-  techClose = () => tech.close();
-  techIsOpen = () => tech.isOpen();
 
   const startCampaign = (chapterId: CampaignChapterId): void => {
     const chapter = campaignChapterById(chapterId);
@@ -740,7 +723,6 @@ async function boot(): Promise<void> {
     practice = false;
     help.close();
     settings.close();
-    tech.close();
     // 关卡默认强制指定对应英雄（无视该英雄是否已解锁），并激活满配英雄特质
     control.setHero(player, chapter.hero);
     applyMatchMode('pveCh1', false);
@@ -782,7 +764,6 @@ async function boot(): Promise<void> {
     activeCampaignId = null;
     help.close();
     settings.close();
-    tech.close();
     lobby.hide();
     setAppScene('matching');
     const mState = metaStore.getState();
@@ -800,7 +781,6 @@ async function boot(): Promise<void> {
     matchmaking.cancel();
     help.close();
     settings.close();
-    tech.close();
     practice = false;
     const wasCampaign = isPveMode(matchMode) || activeCampaignId !== null;
     activeCampaignId = null;
@@ -823,7 +803,7 @@ async function boot(): Promise<void> {
     if (appScene !== 'battle') {
       return;
     }
-    if (settings.isOpen() || help.isOpen() || techIsOpen()) {
+    if (settings.isOpen() || help.isOpen()) {
       return;
     }
     match.skipOpening();
@@ -837,7 +817,7 @@ async function boot(): Promise<void> {
     if (appScene !== 'battle') {
       return;
     }
-    if (settings.isOpen() || help.isOpen() || techIsOpen()) {
+    if (settings.isOpen() || help.isOpen()) {
       return;
     }
     if (match.snapshot().phase !== 'countdown') {
@@ -854,7 +834,7 @@ async function boot(): Promise<void> {
     if (isAimUiTarget(ev.target)) {
       return;
     }
-    if (settings.isOpen() || help.isOpen() || techIsOpen()) {
+    if (settings.isOpen() || help.isOpen()) {
       return;
     }
     if (ev.target !== app.canvas && ev.target !== host) {
@@ -1030,7 +1010,7 @@ async function boot(): Promise<void> {
     }
     if (next.phase === 'result' && next.matchId && next.matchId !== settledMatchId) {
       if (isPveMode(next.mode) && next.pve) {
-        metaStore.recordPveRun({
+        const pveRec = metaStore.recordPveRun({
           matchId: next.matchId,
           chapterId: next.pve.chapterId,
           cleared: next.winner === 'red' || next.pve.cleared,
@@ -1038,7 +1018,13 @@ async function boot(): Promise<void> {
           elapsedSec: next.elapsedSec,
           urgentCompleted: Boolean(next.pve.urgent?.completed),
         });
-        lastTechReward = { practice: false, rank: null };
+        lastTechReward = {
+          practice: false,
+          rank: null,
+          note: pveRec.newlyUnlockedHero
+            ? `★ 首通解锁新骑士：【${heroZh(pveRec.newlyUnlockedHero)}】！王冠宝箱进度 +1`
+            : '破关战绩已记入英雄战役卷宗（王冠宝箱进度 +1）',
+        };
         settledMatchId = next.matchId;
       } else {
         const scoreText = isLargeMapMode(next.mode)

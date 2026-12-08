@@ -377,8 +377,11 @@ export function createResultPanel(
     if (isPveMode(snap.mode)) {
       rankBox.replaceChildren();
       rankBox.classList.remove('isOn');
-      techLine.textContent =
-        snap.winner === 'red' ? '首通/破关战绩已记入英雄战役卷宗（王冠宝箱进度 +1）' : '战役试炼不扣除排位荣耀杯';
+      if (snap.winner === 'red' || snap.pve?.cleared) {
+        techLine.textContent = tech?.note || '破关战绩已记入英雄战役卷宗（已解锁本章骑士 · 王冠宝箱进度 +1）';
+      } else {
+        techLine.textContent = '战役试炼不扣除排位荣耀杯';
+      }
       return;
     }
     const hasRank = fillRank(tech?.rank);
@@ -387,20 +390,10 @@ export function createResultPanel(
       return;
     }
     if (snap.practice || tech?.practice) {
-      techLine.textContent = '练习不发训练点';
+      techLine.textContent = '练习对局不计排位荣耀杯';
       return;
     }
-    if (tech?.note) {
-      const amount = tech.amount ?? 0;
-      const balance = tech.balance;
-      if (tech.granted && amount > 0 && balance != null) {
-        techLine.textContent = `训练点 +${amount} · 余额 ${balance}`;
-        return;
-      }
-      techLine.textContent = tech.note;
-      return;
-    }
-    techLine.textContent = '';
+    techLine.textContent = tech?.note ?? '';
   };
 
   closeBtn.addEventListener('click', (ev) => {

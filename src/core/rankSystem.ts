@@ -128,29 +128,32 @@ export const ARENA_TIERS: readonly ArenaTier[] = [
   },
 ];
 
-export type MilestoneRewardKind = 'hero' | 'tech' | 'title';
+export type MilestoneRewardKind = 'tech' | 'title';
 
 export type TrophyMilestone = {
   id: string;
   trophies: number;
   kind: MilestoneRewardKind;
   hero?: HeroId;
+  slot?: 1 | 2 | 3 | 4;
   techId?: HookTechId;
   knightTitle?: string;
   title: string;
   subtitle: string;
+  desc: string;
   arenaIndex: number;
   arenaBanner?: string;
 };
 
 export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
   {
-    id: 'm_0_hook',
+    id: 'm_0_title',
     trophies: 0,
-    kind: 'hero',
-    hero: 'hook',
-    title: '钩刺',
-    subtitle: '初始出战骑士',
+    kind: 'title',
+    knightTitle: '见习骑士',
+    title: '见习骑士',
+    subtitle: '初入王庭荣誉徽记',
+    desc: '踏入见习草场授予的初始骑士头衔，可佩戴于皇家比武大厅与对战战书之上。',
     arenaIndex: 0,
     arenaBanner: '见习草场',
   },
@@ -159,18 +162,11 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     trophies: 60,
     kind: 'tech',
     hero: 'hook',
+    slot: 1,
     techId: 'hookPull',
     title: '远距钩矛',
-    subtitle: '钩刺一技训练强化',
-    arenaIndex: 0,
-  },
-  {
-    id: 'm_120_ring',
-    trophies: 120,
-    kind: 'hero',
-    hero: 'ring',
-    title: '磁环',
-    subtitle: '星角灵鹿 · 控场术士',
+    subtitle: '钩刺 · 一技【钩矛】强化',
+    desc: '钩矛飞行路径达到最大射程 70% 命中非无敌敌方时，立即返还本次完整冷却的 20%（每次释放最多触发 1 次）。',
     arenaIndex: 0,
   },
   {
@@ -178,19 +174,24 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     trophies: 150,
     kind: 'tech',
     hero: 'hook',
+    slot: 2,
     techId: 'hookStab',
     title: '连刺流血',
-    subtitle: '钩刺二技训练强化',
+    subtitle: '钩刺 · 二技【连刺】强化',
+    desc: '同一次三连刺全部有效命中敌方时，第 3 刺对目标附加 3 秒流血（每秒 6 点伤害，共 18 点伤害，再次触发刷新持续时间）。',
     arenaIndex: 1,
     arenaBanner: '橡木校场',
   },
   {
-    id: 'm_240_chain',
+    id: 'm_240_ring_glow',
     trophies: 240,
-    kind: 'hero',
-    hero: 'chain',
-    title: '链生',
-    subtitle: '白金狮鹫 · 圣链辅助',
+    kind: 'tech',
+    hero: 'ring',
+    slot: 1,
+    techId: 'ringGlow',
+    title: '超导辉环',
+    subtitle: '磁环 · 一技【辉环】强化',
+    desc: '展开辉环瞬间的电磁脉冲爆发伤害提升 +8 点，且随身辉环磁场持续时间延长 +1.2 秒。',
     arenaIndex: 1,
   },
   {
@@ -198,18 +199,23 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     trophies: 300,
     kind: 'tech',
     hero: 'hook',
+    slot: 3,
     techId: 'hookShove',
     title: '盾冲护盾',
-    subtitle: '钩刺三技训练强化',
+    subtitle: '钩刺 · 三技【盾冲】强化',
+    desc: '盾冲实际撞中非无敌敌方后立即获得 20 点护盾，持续 2 秒（每次盾冲最多触发 1 次，再次触发刷新护盾值与时长）。',
     arenaIndex: 1,
   },
   {
-    id: 'm_350_nail',
+    id: 'm_350_nail_armor',
     trophies: 350,
-    kind: 'hero',
+    kind: 'tech',
     hero: 'nail',
-    title: '钉壳',
-    subtitle: '重甲野猪 · 破甲铁卫',
+    slot: 1,
+    techId: 'nailArmor',
+    title: '重锻甲垒',
+    subtitle: '钉壳 · 一技【甲垒】强化',
+    desc: '披挂甲垒瞬间立即修缮回复 14 点生命值，且重甲高额减伤持续时间延长 +1.0 秒。',
     arenaIndex: 2,
     arenaBanner: '白银比武场',
   },
@@ -218,18 +224,23 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     trophies: 450,
     kind: 'tech',
     hero: 'hook',
+    slot: 4,
     techId: 'hookBrake',
     title: '蓄势携友',
-    subtitle: '钩刺四技训练强化',
+    subtitle: '钩刺 · 四技【蓄势】强化',
+    desc: '有效蓄势弹出时沿途接触存活友军即可并骑携带冲锋（跟随本次 0.25 秒主动撞窗口协同破阵，可携带多名友军）。',
     arenaIndex: 2,
   },
   {
-    id: 'm_550_arc',
-    trophies: 550,
-    kind: 'hero',
-    hero: 'arc',
-    title: '闪弧',
-    subtitle: '暗夜猎豹 · 雷刃刺客',
+    id: 'm_540_chain_shield',
+    trophies: 540,
+    kind: 'tech',
+    hero: 'chain',
+    slot: 2,
+    techId: 'chainShield',
+    title: '圣律盾脉',
+    subtitle: '链生 · 二技【盾脉】强化',
+    desc: '盾脉粘附敌骑汲取与空域圣盾急行持续时间均延长 +0.8 秒，粘附期间每秒生命回复额外提升 +4 点。',
     arenaIndex: 2,
   },
   {
@@ -239,25 +250,44 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     knightTitle: '赤金骑士',
     title: '赤金骑士',
     subtitle: '专属战书荣誉称号',
+    desc: '晋升赤金校阅场授予的精锐荣誉头衔，解锁后可在荣耀大道顶栏随时切换佩戴。',
     arenaIndex: 3,
     arenaBanner: '赤金校阅场',
   },
   {
-    id: 'm_750_well',
-    trophies: 750,
-    kind: 'hero',
-    hero: 'well',
-    title: '井绳',
-    subtitle: '高地战羊 · 索桩猎手',
+    id: 'm_720_arc_step',
+    trophies: 720,
+    kind: 'tech',
+    hero: 'arc',
+    slot: 1,
+    techId: 'arcStep',
+    title: '惊雷侧闪',
+    subtitle: '闪弧 · 一技【侧闪】强化',
+    desc: '侧闪锁定敌骑瞬移绕背时额外追加 +10 点惊雷背刺伤害，并将落地主动撞重击窗口延长 +0.25 秒。',
     arenaIndex: 3,
   },
   {
-    id: 'm_900_mirror',
-    trophies: 900,
-    kind: 'hero',
+    id: 'm_840_well_blast',
+    trophies: 840,
+    kind: 'tech',
+    hero: 'well',
+    slot: 1,
+    techId: 'wellBlast',
+    title: '双震索爆',
+    subtitle: '井绳 · 一技【索爆】强化',
+    desc: '索爆每轮火麻绳震脉冲基础伤害提升 +4 点（4 轮共 +16 点，有索桩双心交叠时同步享受 +50% 共振增幅）。',
+    arenaIndex: 3,
+  },
+  {
+    id: 'm_960_mirror_reflect',
+    trophies: 960,
+    kind: 'tech',
     hero: 'mirror',
-    title: '镜卫',
-    subtitle: '水晶独角兽 · 圣镜骑士',
+    slot: 2,
+    techId: 'mirrorReflect',
+    title: '棱镜反照',
+    subtitle: '镜卫 · 二技【反照】强化',
+    desc: '反照圣镜光束的基础保底伤害提升 +10 点（0 账本亦可轰出 34 点），且满账本单发伤害上限提升 +12 点至 90 点。',
     arenaIndex: 4,
     arenaBanner: '皇家锦标赛',
   },
@@ -268,6 +298,7 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     knightTitle: '传奇王座',
     title: '传奇王座',
     subtitle: '至高段位荣誉冠冕',
+    desc: '登顶 1250 荣耀杯传奇王座殿堂授予的至高荣誉冠冕，彰显王城比武巅峰战绩。',
     arenaIndex: 5,
     arenaBanner: '传奇王座',
   },
@@ -309,12 +340,17 @@ export function milestoneById(id: string): TrophyMilestone | undefined {
   return TROPHY_MILESTONES.find((item) => item.id === id);
 }
 
-export function milestoneForHero(hero: HeroId): TrophyMilestone | undefined {
-  return TROPHY_MILESTONES.find((item) => item.kind === 'hero' && item.hero === hero);
+/** 英雄解锁已迁移至英雄战役前七章；此函数仅保留兼容返回 undefined。 */
+export function milestoneForHero(_hero: HeroId): TrophyMilestone | undefined {
+  return undefined;
 }
 
 export function milestoneForTech(techId: HookTechId): TrophyMilestone | undefined {
   return TROPHY_MILESTONES.find((item) => item.kind === 'tech' && item.techId === techId);
+}
+
+export function milestoneForHeroSkill(hero: HeroId, slot: number): TrophyMilestone | undefined {
+  return TROPHY_MILESTONES.find((item) => item.kind === 'tech' && item.hero === hero && item.slot === slot);
 }
 
 export type TrophyDeltaInput = {
@@ -571,22 +607,26 @@ export function generateMatchCardRoster(opts: {
 }
 
 export function describeMilestone(m: TrophyMilestone): string {
-  if (m.kind === 'hero' && m.hero) {
-    return `解锁英雄「${heroZh(m.hero)}」`;
-  }
   if (m.kind === 'tech') {
-    return `解锁训练「${m.title}」`;
+    const owner = m.hero ? `${heroZh(m.hero)}·` : '';
+    return `解锁${owner}强化「${m.title}」`;
   }
   return `获得称号「${m.knightTitle ?? m.title}」`;
 }
 
+/** 按英雄战役第 1–7 章解锁顺序列出全部七位骑士。 */
+const CAMPAIGN_HERO_ORDER: readonly HeroId[] = [
+  'hook',
+  'ring',
+  'nail',
+  'chain',
+  'arc',
+  'well',
+  'mirror',
+];
+
 export function allHeroesRankOrder(): readonly HeroId[] {
-  const ordered: HeroId[] = [];
-  for (const m of TROPHY_MILESTONES) {
-    if (m.kind === 'hero' && m.hero && !ordered.includes(m.hero)) {
-      ordered.push(m.hero);
-    }
-  }
+  const ordered: HeroId[] = [...CAMPAIGN_HERO_ORDER];
   for (const h of HERO_IDS) {
     if (!ordered.includes(h)) {
       ordered.push(h);
