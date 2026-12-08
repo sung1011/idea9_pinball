@@ -5,6 +5,7 @@ import { createMatchSession, createRosterForMode } from './matchSession';
 import { createMetaStore, memoryMetaStorage } from './metaSave';
 import { stepPhysics } from './physicsStep';
 import { CAMPAIGN_CHAPTERS } from './pveTypes';
+import { createSkillCaster } from './skillCaster';
 import { pickFanEnemyConeBody } from './skillQuery';
 
 function assert(cond: boolean, msg: string): void {
@@ -23,24 +24,33 @@ export function verifyPveChapter1(): void {
   assert(
     CAMPAIGN_CHAPTERS.length === 7 &&
       CAMPAIGN_CHAPTERS.map((c) => c.hero).join('/') === 'hook/ring/nail/chain/arc/well/mirror' &&
-      CAMPAIGN_CHAPTERS[0]?.available === true,
-    '战役前七章应分别对应钩刺、磁环、钉壳、链生、闪弧、井绳、镜卫七位骑士',
+      CAMPAIGN_CHAPTERS[0]?.available === true &&
+      CAMPAIGN_CHAPTERS[0]?.acts.map((a) => `${a.goalTone}:${a.goal}`).join('|') ===
+        'flag:拔除 3 座敌营帅旗|siege:猛推爆炎火油滚桶车轰碎玄铁营门|boss:击败主帅【重锤督军·铁屠】',
+    '战役前七章应对应七位骑士，且第一章三幕主目标与分色标签简洁醒目',
   );
 
-  // 新档未解锁磁环/钉壳时，通关对应战役章节即永久解锁该骑士且不改动荣耀杯
+  // 新档默认 0 英雄解锁（钩刺同样需要通关第一章解锁）
   const meta = createMetaStore(memoryMetaStorage());
-  assert(!meta.isHeroUnlocked('ring') && !meta.isHeroUnlocked('nail'), '新档默认未解锁磁环与钉壳');
+  assert(
+    meta.unlockedHeroes().length === 0 && !meta.isHeroUnlocked('hook') && !meta.isHeroUnlocked('ring'),
+    '新档默认应为 0 英雄解锁（钩刺亦需通关第一章解锁）',
+  );
 
   // 2. 第一幕初始化与铁骑践踏 + 钩矛越阵锁定高价值目标校验
   const balls = createRosterForMode('pveCh1');
   const session = createMatchSession(balls, { mode: 'pveCh1', countdownSec: 0 });
   const player = balls[0];
-  assert(player.hero === 'hook' && player.maxHp === 360, '第一章玩家应强制指定为钩刺（360 生命）');
+  assert(player.hero === 'hook' && player.maxHp === 360, '第一章玩家应强制指定为钩刺（无视未解锁限制，360 生命）');
 
   const snap1 = session.snapshot();
   assert(
-    snap1.pve?.act === 'act1_flags' && snap1.pve.objectiveTarget === 3 && snap1.pve.gateIntact === true,
-    '第一幕应为拔除 3 座敌营帅旗且东门玄铁锁链闭合',
+    snap1.pve?.act === 'act1_flags' &&
+      snap1.pve.objectiveTitle === '拔除 3 座敌营帅旗' &&
+      snap1.pve.objectiveTone === 'flag' &&
+      snap1.pve.objectiveTarget === 3 &&
+      snap1.pve.gateIntact === true,
+    '第一幕主目标应为金色高亮「拔除 3 座敌营帅旗」且东门玄铁锁链闭合',
   );
 
   // 钩矛扇面高优目标锁定：杂兵挡在战鼓官前方时，钩矛优先锁战鼓护旗官
@@ -81,7 +91,10 @@ export function verifyPveChapter1(): void {
   }
   const snap2 = session.snapshot();
   assert(
-    snap2.pve?.act === 'act2_siege' && snap2.pve.objectiveTarget === 2,
+    snap2.pve?.act === 'act2_siege' &&
+      snap2.pve.objectiveTitle === '猛推爆炎火油滚桶车轰碎玄铁营门' &&
+      snap2.pve.objectiveTone === 'siege' &&
+      snap2.pve.objectiveTarget === 2,
     `拔除 3 旗后应进入第二幕爆炎轰门，实际 ${snap2.pve?.act}`,
   );
 
@@ -118,15 +131,20 @@ export function verifyPveChapter1(): void {
   const snap3 = session.snapshot();
   assert(
     snap3.pve?.act === 'act3_boss' &&
+      snap3.pve.objectiveTitle === '击败主帅【重锤督军·铁屠】' &&
+      snap3.pve.objectiveTone === 'boss' &&
       snap3.pve.gateIntact === false &&
       session.pveGateBarrierX() === null &&
       Boolean(snap3.pve.boss),
     '两座锁柱轰破后玄铁营门应开启并进入第三幕重锤督军铁屠决战',
   );
 
-  // 4. 第三幕主帅破防机制：引诱撞柱 + 护法断链 -> 落马破防 (×2.15 易伤) -> 斩首通关 & S 级评级记录
+  // 4. 第三幕主帅血量下调 20%（960 -> 768）与一发【钩矛】直接扯断铁链破防校验
   const boss = balls.find((b) => b.inPlay && b.pveRole === 'boss')!;
-  assert(Boolean(boss), '第三幕主帅铁屠应在场');
+  assert(
+    Boolean(boss) && boss.maxHp === 768,
+    `完成紧急军令后主帅铁屠血量应下调 20% 为 768，实际 ${boss?.maxHp}`,
+  );
 
   // 推进至第一轮蛮牛狂冲并让其撞上关隘石柱 (58, 15)
   const post = LARGE_MAP_POSTS[1];
@@ -148,25 +166,67 @@ export function verifyPveChapter1(): void {
   const postureAfterPillar = session.snapshot().pve?.boss?.posture ?? 100;
   assert(postureAfterPillar <= 50, `督军蛮牛冲撞击石柱应大幅崩减架势，实际剩余 ${postureAfterPillar}`);
 
-  // 推进至第二轮锁魂铁链阵，斩杀护法铁链卫触发落马破防！
+  // 推进至第二轮锁魂铁链阵：仅施放一发【钩矛】（扫过紫色锁魂铁链或锁定护法）即可一键扯断铁链并直接破防！
+  const hookCaster = createSkillCaster('hook');
+  let sawChainRitual = false;
   for (let step = 0; step < 45; step += 1) {
     session.tick(0.1, []);
     const guards = balls.filter((b) => b.inPlay && b.pveRole === 'chainGuard');
     if (guards.length > 0) {
-      for (const g of guards) {
-        applyHpLoss(g, g.hp + 20);
+      sawChainRitual = true;
+      const g0 = guards[0];
+      const midX = (g0.x + boss.x) * 0.5;
+      const midY = (g0.y + boss.y) * 0.5;
+      player.x = midX - 3.2;
+      player.y = midY;
+      player.facingX = 1;
+      player.facingY = 0;
+      player.stunRemain = 0;
+      player.silenceRemain = 0;
+      // 按下并朝铁链中段释放 1 技能【钩矛】
+      hookCaster.handleInput(
+        player,
+        {
+          aimX: 1,
+          aimY: 0,
+          hasAim: true,
+          steerAim: false,
+          skillPress: 1,
+          confirmRelease: false,
+          cancelAim: false,
+        },
+        balls,
+      );
+      hookCaster.handleInput(
+        player,
+        {
+          aimX: 1,
+          aimY: 0,
+          hasAim: true,
+          steerAim: false,
+          skillPress: 0,
+          confirmRelease: true,
+          cancelAim: false,
+        },
+        balls,
+      );
+      for (let f = 0; f < 10; f += 1) {
+        const sHits = hookCaster.tick(player, 0.05, balls);
+        session.tick(0.05, sHits);
       }
-      session.tick(0.05, []);
       break;
     }
   }
   const brokenBoss = session.snapshot().pve?.boss;
+  const remainingGuards = balls.filter((b) => b.inPlay && b.pveRole === 'chainGuard').length;
   assert(
-    Boolean(brokenBoss && brokenBoss.brokenRemain > 0 && boss.pveBossBroken && boss.shieldMul > 2.0),
-    '斩杀护法断链后主帅铁屠应进入落马破防易伤态 (×2.15)',
+    sawChainRitual &&
+      remainingGuards === 0 &&
+      Boolean(brokenBoss && brokenBoss.brokenRemain > 0 && boss.pveBossBroken && boss.shieldMul > 2.0),
+    `一发【钩矛】应直接扯断全部锁魂铁链并令铁屠落马破防 (×2.15)，guards=${remainingGuards}, broken=${brokenBoss?.brokenRemain}`,
   );
 
-  // 斩杀主帅通关并写入战役战绩，确认不改变排位荣耀杯
+  // 斩杀主帅通关并写入战役战绩：确认永久解锁【钩刺】且不改变排位荣耀杯
   const cupsBefore = meta.getState().trophies;
   applyHpLoss(boss, boss.hp + 100);
   session.tick(0.05, []);
@@ -188,7 +248,11 @@ export function verifyPveChapter1(): void {
     urgentCompleted: true,
   });
   assert(
-    rec.clears === 1 && rec.bestGrade === 'S' && meta.getState().trophies === cupsBefore,
-    '战役通关应记录最佳评级 S 且不改动 PvP 荣耀杯',
+    rec.clears === 1 &&
+      rec.bestGrade === 'S' &&
+      rec.newlyUnlockedHero === 'hook' &&
+      meta.isHeroUnlocked('hook') &&
+      meta.getState().trophies === cupsBefore,
+    '通关第一章应永久解锁【钩刺】、记录最佳评级 S 且不改动 PvP 荣耀杯',
   );
 }

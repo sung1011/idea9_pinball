@@ -5630,3 +5630,283 @@ canvas {
     margin-top: 5px;
   }
 }
+
+/* ==================== v0.0.109: 初始零英雄 PvE 准入锁 · 战役与局内分色醒目主目标 ==================== */
+.lobbyStandeeWrap.isPreviewLocked .lobbyStandeeImg {
+  filter: saturate(0.72) brightness(0.92);
+}
+
+.lobbyStandeeWrap.isPreviewLocked::after {
+  content: '通关战役第一章永久解锁【钩刺】';
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(34, 18, 10, 0.86);
+  border: 1.5px solid #ffd866;
+  color: #ffe8a3;
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.lobbyModePill.isPvpLocked {
+  opacity: 0.54;
+  filter: grayscale(0.45);
+}
+
+.lobbyOakMatchBtn.isPvpLocked .lobbyGoldMatchPlate {
+  background: linear-gradient(180deg, #6b5d50 0%, #4d4136 56%, #392f27 100%);
+  border-color: #24170c;
+  box-shadow:
+    inset 0 2px 0 rgba(235, 220, 200, 0.25),
+    inset 0 -3px 0 rgba(22, 14, 8, 0.72);
+}
+
+.lobbyOakMatchBtn.isPvpLocked .lobbyMatchBtnTitle {
+  font-size: 18.5px;
+  color: #ffe9b8;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+}
+
+.lobbyOakMatchBtn.isPvpLocked .lobbyMatchBtnStake {
+  font-size: 11.5px;
+  color: #ffd875;
+}
+
+.lobbyPveQuickBtn.isMustPlay {
+  border-color: #ffd866;
+  background: linear-gradient(180deg, #8a2c1e 0%, #5c1911 100%);
+  box-shadow:
+    0 0 0 2px rgba(255, 212, 59, 0.45),
+    0 4px 14px rgba(255, 168, 38, 0.42),
+    inset 0 1.5px 0 rgba(255, 240, 178, 0.65);
+}
+
+.lobbyPveQuickBtn.isMustPlay .lobbyPveQuickBadge {
+  background: linear-gradient(180deg, #ffe066 0%, #e09914 100%);
+  border-color: #3d2206;
+  color: #261305;
+  font-weight: 900;
+}
+
+.campaignRecordRow.isFirstGate {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(196, 62, 28, 0.16) 0%, rgba(230, 148, 24, 0.16) 100%);
+  border: 1px solid rgba(186, 78, 26, 0.42);
+  color: #8a2414;
+  font-weight: 900;
+}
+
+/* 战役详情三幕卡片：醒目分色主目标条 */
+.campaignActCard.is-tone-flag {
+  border-color: #c78d20;
+}
+.campaignActCard.is-tone-siege {
+  border-color: #d95d18;
+}
+.campaignActCard.is-tone-boss {
+  border-color: #c92a2a;
+}
+
+.campaignActGoal {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  border-radius: 6px;
+  border: 1.5px solid transparent;
+  line-height: 1.25;
+}
+
+.campaignActGoalTag {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.campaignActGoalText {
+  font-size: 11.5px;
+  font-weight: 900;
+}
+
+.campaignActGoal.is-flag {
+  background: linear-gradient(90deg, #fff3bf 0%, #ffe066 100%);
+  border-color: #b87d14;
+}
+.campaignActGoal.is-flag .campaignActGoalTag {
+  background: #664206;
+  color: #fff3bf;
+}
+.campaignActGoal.is-flag .campaignActGoalText {
+  color: #422703;
+}
+
+.campaignActGoal.is-siege {
+  background: linear-gradient(90deg, #ffe3c2 0%, #ffa94d 100%);
+  border-color: #c2490c;
+}
+.campaignActGoal.is-siege .campaignActGoalTag {
+  background: #7d2705;
+  color: #fff0db;
+}
+.campaignActGoal.is-siege .campaignActGoalText {
+  color: #4a1502;
+}
+
+.campaignActGoal.is-boss {
+  background: linear-gradient(90deg, #ffd6d6 0%, #ff8787 100%);
+  border-color: #a61e1e;
+}
+.campaignActGoal.is-boss .campaignActGoalTag {
+  background: #7a0f14;
+  color: #fff0f0;
+}
+.campaignActGoal.is-boss .campaignActGoalText {
+  color: #4a0609;
+}
+
+/* 局内左上 PvE 军令卡：按三幕分色高亮主目标 */
+.pveOrderCard {
+  width: min(266px, 35vw);
+  gap: 5px;
+}
+
+.pveGoalBox {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 7px;
+  border-radius: 7px;
+  background: rgba(255, 224, 102, 0.14);
+  border: 1.5px solid rgba(255, 212, 59, 0.65);
+}
+
+.pveGoalTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.pveGoalTag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #ffd43b;
+  color: #241404;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.pveGoalCount {
+  font-size: 11px;
+  font-weight: 900;
+  color: #ffe066;
+  font-variant-numeric: tabular-nums;
+}
+
+.pveOrderCard[data-tone='flag'] {
+  border-color: #e09f1f;
+}
+.pveOrderCard[data-tone='flag'] .pveGoalBox {
+  background: linear-gradient(180deg, rgba(245, 179, 18, 0.24) 0%, rgba(168, 106, 8, 0.18) 100%);
+  border-color: #ffd43b;
+}
+.pveOrderCard[data-tone='flag'] .pveObjectiveTitle {
+  color: #ffe680;
+  font-size: 13.5px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+.pveOrderCard[data-tone='siege'] {
+  border-color: #f76707;
+}
+.pveOrderCard[data-tone='siege'] .pveGoalBox {
+  background: linear-gradient(180deg, rgba(247, 103, 7, 0.28) 0%, rgba(156, 54, 8, 0.22) 100%);
+  border-color: #ff922b;
+}
+.pveOrderCard[data-tone='siege'] .pveGoalTag {
+  background: #ff922b;
+  color: #260d02;
+}
+.pveOrderCard[data-tone='siege'] .pveGoalCount {
+  color: #ffc078;
+}
+.pveOrderCard[data-tone='siege'] .pveObjectiveTitle {
+  color: #ffb866;
+  font-size: 13px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+.pveOrderCard[data-tone='siege'] .pveProgFill {
+  background: linear-gradient(90deg, #e8590c 0%, #ffa94d 100%);
+}
+
+.pveOrderCard[data-tone='boss'] {
+  border-color: #fa5252;
+}
+.pveOrderCard[data-tone='boss'] .pveGoalBox {
+  background: linear-gradient(180deg, rgba(224, 49, 49, 0.3) 0%, rgba(122, 18, 24, 0.24) 100%);
+  border-color: #ff6b6b;
+}
+.pveOrderCard[data-tone='boss'] .pveGoalTag {
+  background: #ff6b6b;
+  color: #290406;
+}
+.pveOrderCard[data-tone='boss'] .pveGoalCount {
+  color: #ffa8a8;
+}
+.pveOrderCard[data-tone='boss'] .pveObjectiveTitle {
+  color: #ff8787;
+  font-size: 13.5px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+.pveOrderCard[data-tone='boss'] .pveProgFill {
+  background: linear-gradient(90deg, #c92a2a 0%, #ff8787 100%);
+}
+
+.pveSkillHighlight {
+  color: #ffe066;
+  font-weight: 900;
+}
+
+@media (max-height: 500px) {
+  .campaignActGoal {
+    padding: 2px 5px;
+  }
+  .campaignActGoalTag {
+    font-size: 8.5px;
+    padding: 1px 4px;
+  }
+  .campaignActGoalText {
+    font-size: 10px;
+  }
+  .lobbyOakMatchBtn.isPvpLocked .lobbyMatchBtnTitle {
+    font-size: 15.5px;
+  }
+  .lobbyOakMatchBtn.isPvpLocked .lobbyMatchBtnStake {
+    font-size: 10px;
+  }
+  .pveOrderCard {
+    width: min(232px, 33vw);
+    gap: 3px;
+  }
+  .pveGoalBox {
+    padding: 3px 5px;
+    gap: 2px;
+  }
+  .pveOrderCard[data-tone='flag'] .pveObjectiveTitle,
+  .pveOrderCard[data-tone='siege'] .pveObjectiveTitle,
+  .pveOrderCard[data-tone='boss'] .pveObjectiveTitle {
+    font-size: 11.5px;
+  }
+}
+

@@ -310,7 +310,7 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
       return;
     }
 
-    addHint(body, '将清空本机进度（段位、英雄战役与荣耀大道），恢复见习草场新档（仅钩刺解锁）。确定？取消不改任何存档。');
+    addHint(body, '将清空本机进度（段位、英雄战役与荣耀大道），恢复初始零英雄新档（需先闯战役第一章解锁钩刺）。确定？取消不改任何存档。');
     const confirm = el('button', 'settingsWide', '确认初始化');
     confirm.type = 'button';
     confirm.setAttribute('data-touch-control', '');

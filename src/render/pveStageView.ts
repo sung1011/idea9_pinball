@@ -10,7 +10,7 @@ export type PveStageView = {
   clear: () => void;
 };
 
-const LABEL_POOL_CAP = 12;
+const LABEL_POOL_CAP = 18;
 
 function makeTagText(): Text {
   const t = new Text({
@@ -147,6 +147,7 @@ export function createPveStageView(): PveStageView {
       over.visible = true;
       clock += Math.max(0, Math.min(dt, 0.05));
       const pulse = 0.5 + 0.5 * Math.sin(clock * 5.2);
+      let labelIdx = 0;
 
       // ================= 1. 地面机关、玄铁城门、导引箭头与 Boss 预警圈 =================
       // 东侧玄铁锁链营门（未破门前横贯南北阻截）
@@ -176,6 +177,9 @@ export function createPveStageView(): PveStageView {
             underGfx.stroke({ color: 0xffc048, width: 0.14 });
             underGfx.circle(lock.x, lock.y, 0.58);
             underGfx.fill({ color: 0xff922b, alpha: 0.92 });
+            if (pve.act === 'act2_siege') {
+              labelIdx = placeLabel(labelIdx, lock.x - 1.6, lock.y - 1.85, '★主目标·营门铁锁', 0xffb84d, 0.0072);
+            }
           }
         }
       }
@@ -218,7 +222,7 @@ export function createPveStageView(): PveStageView {
         if (link.kind === 'morale') {
           drawChainLine(underGfx, link.fromX, link.fromY, link.toX, link.toY, 0xffd43b, 0.08, 0.55 + pulse * 0.25);
         } else {
-          drawChainLine(underGfx, link.fromX, link.fromY, link.toX, link.toY, 0xda77f2, 0.14, 0.85);
+          drawChainLine(underGfx, link.fromX, link.fromY, link.toX, link.toY, 0xda77f2, 0.16, 0.92);
         }
       }
 
@@ -261,8 +265,6 @@ export function createPveStageView(): PveStageView {
       }
 
       // ================= 2. PvE 兵种、战车、帅旗与主帅 Boss 俯视绘制 =================
-      let labelIdx = 0;
-
       for (let i = 1; i < balls.length; i += 1) {
         const b = balls[i];
         if (!b.inPlay || !b.pveRole) {
@@ -360,9 +362,11 @@ export function createPveStageView(): PveStageView {
           drawHpStrip(unitGfx, x, y - r - 0.3, 1.2, 0.16, b.hp / b.maxHp, 0xffca3a);
           labelIdx = placeLabel(labelIdx, x, y - r - 0.66, '★钩矛斩旗', 0xffe066, 0.0064);
         } else if (role === 'flag') {
-          // 敌营帅旗木楼台
+          // 敌营帅旗木楼台（第一幕主目标：高亮金环与主目标标牌）
           underGfx.circle(x, y, 4.4);
-          underGfx.stroke({ color: 0xc92a2a, width: 0.09, alpha: 0.32 });
+          underGfx.stroke({ color: 0xffca3a, width: 0.11, alpha: 0.42 + pulse * 0.22 });
+          unitGfx.circle(x, y, r + 0.28 + pulse * 0.14);
+          unitGfx.stroke({ color: 0xffe066, width: 0.1, alpha: 0.85 });
 
           unitGfx.roundRect(x - r, y - r, r * 2, r * 2, 0.28);
           unitGfx.fill({ color: 0x5c3a1e });
@@ -386,8 +390,8 @@ export function createPveStageView(): PveStageView {
           unitGfx.circle(x, y, 0.22);
           unitGfx.fill({ color: 0xffe066 });
 
-          drawHpStrip(unitGfx, x, y - r - 0.4, 1.85, 0.22, b.hp / b.maxHp, 0xff595e);
-          labelIdx = placeLabel(labelIdx, x, y - r - 0.82, b.label, 0xffd8a8, 0.007);
+          drawHpStrip(unitGfx, x, y - r - 0.4, 1.95, 0.23, b.hp / b.maxHp, 0xffca3a);
+          labelIdx = placeLabel(labelIdx, x, y - r - 0.84, `★主目标·${b.label}`, 0xffe066, 0.0074);
         } else if (role === 'cart') {
           // 爆炎火油滚桶车：车轮 + 铜箍火药巨桶 + 烈焰尾迹
           const blazing = (b.pveBlazeRemain ?? 0) > 0;
@@ -429,9 +433,9 @@ export function createPveStageView(): PveStageView {
             labelIdx,
             x,
             y - r - 0.52,
-            blazing ? '🔥爆炎冲门!' : '盾冲/蓄势推车→',
-            0xffd43b,
-            0.0068,
+            blazing ? '🔥爆炎冲门!' : '★推车轰门→',
+            0xffb84d,
+            0.007,
           );
         } else if (role === 'scout') {
           // 赤羽传令快马
@@ -451,9 +455,9 @@ export function createPveStageView(): PveStageView {
           drawHpStrip(unitGfx, x, y - r - 0.32, 1.3, 0.17, b.hp / b.maxHp, 0xffbe0b);
           labelIdx = placeLabel(labelIdx, x, y - r - 0.72, '! 钩矛截杀传令骑', 0xffe066, 0.0068);
         } else if (role === 'chainGuard') {
-          // 护法铁链卫
-          unitGfx.circle(x, y, r + 0.25 + pulse * 0.12);
-          unitGfx.stroke({ color: 0xe599f7, width: 0.08, alpha: 0.85 });
+          // 护法铁链卫（用【钩矛】即可一键扯断铁链破防）
+          unitGfx.circle(x, y, r + 0.28 + pulse * 0.14);
+          unitGfx.stroke({ color: 0xf0abfc, width: 0.1, alpha: 0.9 });
 
           unitGfx.circle(x, y, r * 0.94);
           unitGfx.fill({ color: 0x5f3dc4 });
@@ -462,7 +466,7 @@ export function createPveStageView(): PveStageView {
           unitGfx.fill({ color: 0xf3d9fa });
 
           drawHpStrip(unitGfx, x, y - r - 0.3, 1.2, 0.16, b.hp / b.maxHp, 0xe599f7);
-          labelIdx = placeLabel(labelIdx, x, y - r - 0.68, '★钩矛断链!', 0xf3d9fa, 0.0068);
+          labelIdx = placeLabel(labelIdx, x, y - r - 0.68, '★用【钩矛】扯断!', 0xffdeeb, 0.0072);
         } else if (role === 'boss') {
           // 主帅 Boss：重锤督军 · 铁屠
           const broken = !!b.pveBossBroken;
@@ -533,9 +537,9 @@ export function createPveStageView(): PveStageView {
           labelIdx = placeLabel(
             labelIdx,
             x,
-            y - r - 0.55,
-            broken ? '★ 落马破防 (伤害×2.15)!' : '重锤督军 · 铁屠',
-            broken ? 0xffe066 : 0xff8787,
+            y - r - 0.58,
+            broken ? '★ 落马破防 (伤害×2.15)!' : '★主目标·重锤督军 铁屠',
+            broken ? 0xffe066 : 0xff6b6b,
             0.0082,
           );
         }

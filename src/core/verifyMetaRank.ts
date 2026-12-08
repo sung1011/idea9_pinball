@@ -94,12 +94,67 @@ export function verifyMetaRank(): void {
     '3连胜+双倍券应计 +30+5+15',
   );
 
-  // MetaStore 完整成长闭环
+  // MetaStore 完整成长闭环：初始 0 英雄解锁，必须先通关 PvE 第一章解锁【钩刺】后才能进行 PvP
   const storage = memoryMetaStorage();
   const meta = createMetaStore(storage);
-  assert(meta.isHeroUnlocked('hook') && !meta.isHeroUnlocked('ring'), '新档应仅钩刺解锁');
+  assert(
+    meta.unlockedHeroes().length === 0 && !meta.isHeroUnlocked('hook') && !meta.isHeroUnlocked('ring'),
+    '新档默认应无任何英雄解锁（钩刺亦需通关 PvE 第一章解锁）',
+  );
   assert(!meta.isTechUnlocked('hookPull') && !meta.combatTechSnapshot().pull, '新档远距钩矛应锁定');
   assert(!meta.claimMilestone('m_60_pull').ok, '未达 60 杯不能领取远距钩矛');
+
+  // 初始 0 英雄时：大厅匹配按钮处于锁定态，点击不会开启 PvP 匹配，而是跳转至英雄战役第一章
+  const gateHost = document.createElement('div');
+  document.body.appendChild(gateHost);
+  try {
+    let gateStarted = '';
+    const gateLobby = createLobbyView(gateHost, {
+      meta,
+      getHero: () => 'hook',
+      onPickHero: () => {},
+      onStartMatch: (choice) => {
+        gateStarted = choice;
+      },
+      onOpenHelp: () => {},
+      onOpenSettings: () => {},
+    });
+    gateLobby.show('play');
+    const lockedMatchBtn = gateHost.querySelector<HTMLButtonElement>('[data-lobby-action="start-match"]');
+    assert(
+      lockedMatchBtn?.dataset.pvpLocked === '1' && lockedMatchBtn.classList.contains('isPvpLocked'),
+      '0 英雄解锁时开始匹配按钮应处于锁定态',
+    );
+    lockedMatchBtn?.click();
+    assert(
+      gateStarted === '' && gateLobby.getTab() === 'campaign',
+      '0 英雄解锁时点击主按钮不得进入 PvP，应直接跳转英雄战役页签',
+    );
+    assert(
+      gateHost.querySelectorAll('.campaignActGoal').length === 3 &&
+        gateHost.querySelector('.campaignActGoal.is-flag') !== null &&
+        gateHost.querySelector('.campaignActGoal.is-siege') !== null &&
+        gateHost.querySelector('.campaignActGoal.is-boss') !== null,
+      '英雄战役页应分色清晰标出三幕主目标',
+    );
+    gateLobby.dispose();
+  } finally {
+    gateHost.remove();
+  }
+
+  // 通关 PvE 第一章解锁【钩刺】（不加荣耀杯，但推进 1 格皇冠宝箱，随后重置练习前将 crownProgress 校验纳入）
+  const ch1Unlock = meta.recordPveRun({
+    matchId: 'pve-ch1-init',
+    chapterId: 'ch1_hook',
+    cleared: true,
+    grade: 'S',
+    elapsedSec: 96,
+    urgentCompleted: true,
+  });
+  assert(
+    ch1Unlock.newlyUnlockedHero === 'hook' && meta.isHeroUnlocked('hook') && meta.getState().trophies === 0,
+    '通关第一章应永久解锁钩刺且不改动 0 荣耀杯',
+  );
 
   // 练习赛不加杯
   const prac = meta.recordMatch({
@@ -123,7 +178,7 @@ export function verifyMetaRank(): void {
     practice: false,
     scoreText: '8:4',
   });
-  assert(w1.settled && w1.trophy.after === 30 && w1.crownProgress === 1, '首胜应升至 30 杯与 1 皇冠');
+  assert(w1.settled && w1.trophy.after === 30 && w1.crownProgress === 2, '首胜应升至 30 杯与累计 2 皇冠（含战役首通 1 冠）');
   const dup = meta.recordMatch({
     matchId: 'm1',
     mode: 'eightKill',
@@ -159,7 +214,7 @@ export function verifyMetaRank(): void {
     practice: false,
     scoreText: '3:1',
   });
-  assert(w3.trophy.after === 95 && w3.chestReady && meta.getState().crownProgress === CROWN_CHEST_TARGET, '三胜应积满皇冠宝箱');
+  assert(w3.trophy.after === 95 && w3.chestReady && meta.getState().crownProgress >= CROWN_CHEST_TARGET, '三胜应积满皇冠宝箱');
   const chest = meta.openCrownChest();
   assert(chest.ok && chest.voucherGranted === 1 && meta.getState().doubleVoucherCount === 1, '开启皇冠宝箱应发双倍券');
 

@@ -180,6 +180,15 @@ export type BallBody = {
   pveBlazeRemain?: number;
   /** PvE Boss 破防虚弱状态标记 */
   pveBossBroken?: boolean;
+  /** PvE 钩矛投出射线快照（用于直接扯断主帅锁魂铁链） */
+  pveHookCast?: {
+    x0: number;
+    y0: number;
+    x1: number;
+    y1: number;
+    targetId: number;
+    remain: number;
+  };
 };
 
 export function createBallBody(init: {

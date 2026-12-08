@@ -19,21 +19,42 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+function renderHighlightedTip(container: HTMLElement, raw: string): void {
+  container.replaceChildren();
+  const parts = raw.split(/(【[^】]+】)/g);
+  for (const part of parts) {
+    if (!part) {
+      continue;
+    }
+    if (part.startsWith('【') && part.endsWith('】')) {
+      container.appendChild(el('span', 'pveSkillHighlight', part));
+    } else {
+      container.appendChild(document.createTextNode(part));
+    }
+  }
+}
+
 export function createPveHud(host: HTMLElement): PveHud {
   const root = el('div', 'pveHudRoot');
   root.setAttribute('aria-live', 'polite');
 
-  // 左上小地图正下方：紧凑战场军令卷轴卡
+  // 左上小地图正下方：紧凑战场军令卷轴卡（醒目分色标出当前幕主目标）
   const orderCard = el('div', 'pveOrderCard');
   const orderHead = el('div', 'pveOrderHead');
   const actChip = el('span', 'pveActChip');
   const livesChip = el('span', 'pveLivesChip');
   orderHead.append(actChip, livesChip);
 
+  const goalBox = el('div', 'pveGoalBox');
+  const goalTop = el('div', 'pveGoalTop');
+  const goalTag = el('span', 'pveGoalTag', '主目标');
+  const goalCount = el('span', 'pveGoalCount');
+  goalTop.append(goalTag, goalCount);
   const objTitle = el('div', 'pveObjectiveTitle');
   const progTrack = el('div', 'pveProgTrack');
   const progFill = el('div', 'pveProgFill');
   progTrack.appendChild(progFill);
+  goalBox.append(goalTop, objTitle, progTrack);
 
   const tipText = el('div', 'pveHookTip');
 
@@ -44,7 +65,7 @@ export function createPveHud(host: HTMLElement): PveHud {
 
   const comboPill = el('div', 'pveComboPill');
 
-  orderCard.append(orderHead, objTitle, progTrack, urgentStrip, tipText, comboPill);
+  orderCard.append(orderHead, goalBox, urgentStrip, tipText, comboPill);
 
   // 顶中计分胶囊正下方：第三幕主帅 Boss 血条 + 白色玄铁架势护甲条
   const bossWrap = el('div', 'pveBossBar');
@@ -70,6 +91,8 @@ export function createPveHud(host: HTMLElement): PveHud {
   root.append(orderCard, bossWrap);
   host.appendChild(root);
 
+  let lastTipRaw = '';
+
   return {
     sync(snap, visible) {
       const pve = snap.pve;
@@ -79,16 +102,21 @@ export function createPveHud(host: HTMLElement): PveHud {
       }
       root.classList.add('isOn');
 
+      orderCard.dataset.tone = pve.objectiveTone;
       actChip.textContent = pve.actBadge;
       livesChip.textContent = `战旗 ${'♥'.repeat(Math.max(0, pve.livesLeft))}${'♡'.repeat(Math.max(0, pve.maxLives - pve.livesLeft))}`;
       objTitle.textContent = pve.objectiveTitle;
+      goalCount.textContent = pve.objectiveCountText;
 
       const pct = Math.max(
-        4,
+        6,
         Math.min(100, (pve.objectiveProgress / Math.max(1, pve.objectiveTarget)) * 100),
       );
       progFill.style.width = `${pct}%`;
-      tipText.textContent = pve.hookTip;
+      if (pve.hookTip !== lastTipRaw) {
+        lastTipRaw = pve.hookTip;
+        renderHighlightedTip(tipText, pve.hookTip);
+      }
 
       if (pve.urgent) {
         urgentStrip.classList.add('isOn');

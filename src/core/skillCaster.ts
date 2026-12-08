@@ -453,6 +453,14 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
   ): CollisionHit[] => {
     const fallbackDir = unitVec(aimX, aimY) ?? { x: ball.facingX, y: ball.facingY };
     const target = lockedPullTarget(ball, roster, lockId);
+    ball.pveHookCast = {
+      x0: ball.x,
+      y0: ball.y,
+      x1: target ? target.x : ball.x + fallbackDir.x * HOOK_PULL.range,
+      y1: target ? target.y : ball.y + fallbackDir.y * HOOK_PULL.range,
+      targetId: target ? target.id : -1,
+      remain: 0.35,
+    };
     if (!target) {
       cds[0] = Math.min(cds[0], HOOK_PULL.missCd);
       const hookedPolo = tryHookPoloBall(ball, fallbackDir.x, fallbackDir.y, HOOK_PULL.range);

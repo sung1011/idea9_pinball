@@ -424,8 +424,11 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const arena = arenaForTrophies(state.trophies);
     const next = nextArenaFor(state.trophies);
     const floor = arenaFloorFor(state.bestTrophies);
+    const unlockedList = opts.meta.unlockedHeroes();
+    const hasAnyHero = unlockedList.length > 0;
     const equippedHero = opts.getHero();
-    const showHero = equippedHero;
+    const showHero: HeroId =
+      hasAnyHero && opts.meta.isHeroUnlocked(equippedHero) ? equippedHero : (unlockedList[0] ?? 'hook');
 
     const grid = el('div', 'lobbyPlayStage');
 
@@ -445,10 +448,12 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     );
     scrollHeader.appendChild(nameGroup);
     scrollHeader.appendChild(
-      el('span', 'lobbyScrollActionTag isReady', `${state.equippedTitle} · 出战就绪`),
+      hasAnyHero
+        ? el('span', 'lobbyScrollActionTag isReady', `${state.equippedTitle} · 出战就绪`)
+        : el('span', 'lobbyScrollActionTag isLocked', '未解锁 · 先闯战役第一章'),
     );
 
-    const standeeWrap = el('div', 'lobbyStandeeWrap');
+    const standeeWrap = el('div', hasAnyHero ? 'lobbyStandeeWrap' : 'lobbyStandeeWrap isPreviewLocked');
     const standeeImg = makeImg(heroStandeeUrl(showHero), 'lobbyStandeeImg', `${heroZh(showHero)}与坐骑`);
     standeeWrap.appendChild(standeeImg);
 
@@ -504,7 +509,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       } else if (Math.abs(off) === 2) {
         btn.classList.add('isEdge');
       }
-      if (id === equippedHero) {
+      if (hasAnyHero && unlocked && id === showHero) {
         btn.classList.add('isEquipped');
       }
       if (!unlocked) {
@@ -646,13 +651,15 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const svgHolder = el('div', 'lobbyBannerArt');
     svgHolder.innerHTML = hangingArenaBannerSvg(arena);
     const ribbon = el('div', 'lobbyBannerRibbon');
-    const ribbonText = next
-      ? `${arena.name} · 距${next.shortName}差 ${Math.max(0, next.minTrophies - state.trophies)}杯`
-      : `${arena.name} · 最高 ${state.bestTrophies}杯`;
+    const ribbonText = !hasAnyHero
+      ? '初入军帐 · 通关战役第一章开启 PvP'
+      : next
+        ? `${arena.name} · 距${next.shortName}差 ${Math.max(0, next.minTrophies - state.trophies)}杯`
+        : `${arena.name} · 最高 ${state.bestTrophies}杯`;
     ribbon.appendChild(el('span', 'lobbyBannerRibbonText', ribbonText));
-    if (state.winStreak >= 2) {
+    if (hasAnyHero && state.winStreak >= 2) {
       ribbon.appendChild(el('span', 'lobbyStreakFlame', `${state.winStreak}连胜`));
-    } else if (floor > 0) {
+    } else if (hasAnyHero && floor > 0) {
       ribbon.appendChild(el('span', 'lobbyFloorChip', `保底${floor}`));
     }
     bannerBox.append(svgHolder, ribbon);
@@ -690,7 +697,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       const pill = el('button', 'lobbyModePill');
       pill.type = 'button';
       pill.dataset.lobbyMode = item.id;
-      pill.classList.toggle('isOn', state.preferredMode === item.id);
+      pill.classList.toggle('isOn', hasAnyHero && state.preferredMode === item.id);
+      pill.classList.toggle('isPvpLocked', !hasAnyHero);
       if (item.multiKind) {
         pill.classList.add('isMulti', `is-${item.multiKind}`);
         pill.dataset.multiplayer = '8';
@@ -709,33 +717,57 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       }
       pill.addEventListener('click', (ev) => {
         ev.preventDefault();
+        if (!hasAnyHero) {
+          showToast('尚未解锁任何英雄 · 请先挑战「英雄战役 · 第一章」解锁【钩刺】后开启 PvP 玩法');
+          return;
+        }
         opts.meta.setPreferredMode(item.id);
         render();
       });
       modeRow.appendChild(pill);
     }
 
-    const startFrame = el('button', 'lobbyOakMatchBtn');
+    const startFrame = el('button', hasAnyHero ? 'lobbyOakMatchBtn' : 'lobbyOakMatchBtn isPvpLocked');
     startFrame.type = 'button';
     startFrame.dataset.lobbyAction = 'start-match';
+    startFrame.dataset.pvpLocked = hasAnyHero ? '0' : '1';
     const goldPlate = el('span', 'lobbyGoldMatchPlate');
-    const stakeLose = arena.loseDelta === 0 ? '败局不掉杯' : `负 ${arena.loseDelta}`;
-    const voucherNote = state.doubleVoucherCount > 0 ? ` · 双倍+${DOUBLE_VOUCHER_BONUS}` : '';
-    goldPlate.append(
-      el('span', 'lobbyMatchBtnTitle', '开始匹配'),
-      el('span', 'lobbyMatchBtnStake', `胜 +${arena.winDelta} / ${stakeLose}${voucherNote}`),
-    );
+    if (hasAnyHero) {
+      const stakeLose = arena.loseDelta === 0 ? '败局不掉杯' : `负 ${arena.loseDelta}`;
+      const voucherNote = state.doubleVoucherCount > 0 ? ` · 双倍+${DOUBLE_VOUCHER_BONUS}` : '';
+      goldPlate.append(
+        el('span', 'lobbyMatchBtnTitle', '开始匹配'),
+        el('span', 'lobbyMatchBtnStake', `胜 +${arena.winDelta} / ${stakeLose}${voucherNote}`),
+      );
+    } else {
+      goldPlate.append(
+        el('span', 'lobbyMatchBtnTitle', '🔒 先闯战役解锁英雄'),
+        el('span', 'lobbyMatchBtnStake', '初始无解锁英雄 · 点击前往第一章解锁【钩刺】'),
+      );
+    }
     startFrame.appendChild(goldPlate);
     startFrame.addEventListener('click', (ev) => {
       ev.preventDefault();
+      if (!hasAnyHero) {
+        showToast('初始尚未解锁英雄 · 先通关英雄战役第一章解锁【钩刺】即可开启 PvP！');
+        openSkillSlot = null;
+        selectedChapterId = 'ch1_hook';
+        activeTab = 'campaign';
+        render();
+        return;
+      }
       opts.onStartMatch(state.preferredMode);
     });
 
-    const pveQuickBtn = el('button', 'lobbyPveQuickBtn');
+    const pveQuickBtn = el('button', hasAnyHero ? 'lobbyPveQuickBtn' : 'lobbyPveQuickBtn isMustPlay');
     pveQuickBtn.type = 'button';
     pveQuickBtn.dataset.lobbyAction = 'open-campaign';
     const ch1Rec = state.pveRecords['ch1_hook'];
-    const recBadgeText = ch1Rec?.bestGrade ? `${ch1Rec.bestGrade}级通关` : '前七章解锁七骑士';
+    const recBadgeText = !hasAnyHero
+      ? '★ 首战必闯 · 解锁钩刺'
+      : ch1Rec?.bestGrade
+        ? `${ch1Rec.bestGrade}级通关`
+        : '前七章解锁七骑士';
     pveQuickBtn.append(
       el('span', 'lobbyPveQuickTag', 'PvE 战役'),
       el('strong', 'lobbyPveQuickTitle', '第一章 · 铁索断关（钩刺篇）'),
@@ -744,6 +776,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     pveQuickBtn.addEventListener('click', (ev) => {
       ev.preventDefault();
       openSkillSlot = null;
+      selectedChapterId = 'ch1_hook';
       activeTab = 'campaign';
       render();
     });
@@ -787,7 +820,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         el(
           'span',
           'armoryHeroSub',
-          id === curHero
+          unlocked && id === curHero
             ? '当前出战'
             : unlocked
               ? `已解锁 · ${ch.chapterNum}`
@@ -1430,12 +1463,15 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const subtitleEl = el('p', 'campaignDetailSub', chapter.subtitle);
     const traitBanner = el('div', 'campaignTraitRibbon', `★ ${chapter.traitNote}`);
 
+    const hasAnyHero = opts.meta.unlockedHeroes().length > 0;
     const recLine = el(
       'div',
-      'campaignRecordRow',
+      !hasAnyHero && chapter.id === 'ch1_hook' ? 'campaignRecordRow isFirstGate' : 'campaignRecordRow',
       rec && rec.clears > 0
         ? `最佳评级：${rec.bestGrade} 级 · 最快用时 ${formatClearSec(rec.bestTimeSec)} · 累计破关 ${rec.clears} 次`
-        : '最佳战绩：尚未破关（通关不扣荣耀杯，胜利推进皇冠宝箱）',
+        : !hasAnyHero && chapter.id === 'ch1_hook'
+          ? '★ 首战指引：初始尚无已解锁英雄，通关本章即可永久解锁【钩刺】并开启全部 PvP 竞技玩法！'
+          : '最佳战绩：尚未破关（通关不扣荣耀杯，胜利推进皇冠宝箱）',
     );
 
     headInfo.append(topLine, subtitleEl, traitBanner, recLine);
@@ -1443,10 +1479,16 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
 
     const actsGrid = el('div', 'campaignActsGrid');
     for (const act of chapter.acts) {
-      const actCard = el('div', 'campaignActCard');
+      const actCard = el('div', `campaignActCard is-tone-${act.goalTone}`);
+      const goalBanner = el('div', `campaignActGoal is-${act.goalTone}`);
+      goalBanner.append(
+        el('span', 'campaignActGoalTag', '主目标'),
+        el('strong', 'campaignActGoalText', act.goal),
+      );
       actCard.append(
         el('span', 'campaignActBadge', act.badge),
         el('strong', 'campaignActTitle', act.title),
+        goalBanner,
         el('p', 'campaignActDesc', act.desc),
       );
       actsGrid.appendChild(actCard);

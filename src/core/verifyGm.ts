@@ -273,9 +273,10 @@ export function verifyGm(): void {
   assert(resetCalls === 1, 'GM：确认初始化应只执行一次');
   assert(
     resetMeta.getState().trophies === 0 &&
-      resetMeta.unlockedHeroes().join() === 'hook' &&
+      resetMeta.unlockedHeroes().length === 0 &&
+      !resetMeta.isHeroUnlocked('hook') &&
       !resetMeta.isTechUnlocked('hookBrake'),
-    'GM：确认后应恢复 0 杯 / 仅钩刺 / 未解锁强化',
+    'GM：确认后应恢复 0 杯 / 0 已解锁骑士 / 未解锁强化',
   );
   assert(
     [...resetHost.querySelectorAll('.settingsGmFloat')].some((el) => el.textContent === '已初始化'),

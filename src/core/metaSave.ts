@@ -30,7 +30,7 @@ import {
 import { TECH_SAVE_KEY, type TechStorage } from './techSave';
 
 export const META_SAVE_KEY = 'ks.metaSave';
-export const META_SAVE_VERSION = 3;
+export const META_SAVE_VERSION = 4;
 
 const LEGACY_CLAIMED_HERO_MAP: Readonly<Record<string, HeroId>> = {
   m_0_hook: 'hook',
@@ -188,7 +188,7 @@ function defaultMetaState(): MetaState {
     wins: 0,
     losses: 0,
     draws: 0,
-    unlockedHeroes: ['hook'],
+    unlockedHeroes: [],
     claimedIds: ['m_0_title'],
     disabledTechs: [],
     crownProgress: 0,
@@ -282,25 +282,26 @@ function parseHistory(raw: unknown): MatchHistoryItem[] {
 }
 
 function sanitizeMetaState(raw: RawMetaSave): MetaState {
+  const rawVer = nonNegInt(raw.version, 1);
   const trophies = nonNegInt(raw.trophies, 0);
   const bestTrophies = Math.max(trophies, nonNegInt(raw.bestTrophies, trophies));
+  const wins = nonNegInt(raw.wins, 0);
+  const losses = nonNegInt(raw.losses, 0);
+  const draws = nonNegInt(raw.draws, 0);
   const pveRecords = parsePveRecords(raw.pveRecords);
 
-  const unlockedHeroSet = new Set<HeroId>(['hook']);
+  const unlockedHeroSet = new Set<HeroId>();
+  const rawHeroList: HeroId[] = [];
   if (Array.isArray(raw.unlockedHeroes)) {
     for (const h of raw.unlockedHeroes) {
       if (typeof h === 'string' && isHeroId(h)) {
-        unlockedHeroSet.add(h);
+        rawHeroList.push(h);
       }
-    }
-  }
-  for (const ch of CAMPAIGN_CHAPTERS) {
-    if ((pveRecords[ch.id]?.clears ?? 0) > 0) {
-      unlockedHeroSet.add(ch.hero);
     }
   }
 
   const claimedSet = new Set<string>(['m_0_title']);
+  const legacyClaimedHeroes: HeroId[] = [];
   if (Array.isArray(raw.claimedIds)) {
     for (const id of raw.claimedIds) {
       if (typeof id !== 'string') {
@@ -311,8 +312,38 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
       }
       const legacyHero = LEGACY_CLAIMED_HERO_MAP[id];
       if (legacyHero) {
-        unlockedHeroSet.add(legacyHero);
+        legacyClaimedHeroes.push(legacyHero);
       }
+    }
+  }
+
+  if (rawVer >= 4) {
+    for (const h of rawHeroList) {
+      unlockedHeroSet.add(h);
+    }
+  } else {
+    // v1..v3 旧存档迁移：若玩家已有 PvP 战绩/奖杯或已解锁除初始钩刺外的其他英雄，保留其全部已解锁骑士；
+    // 若仅为 0 战绩 0 通关的全新初始档，则按 v4 新规要求先通关第一章 PvE 解锁钩刺。
+    const hasVeteranProgress =
+      trophies > 0 ||
+      bestTrophies > 0 ||
+      wins + losses + draws > 0 ||
+      rawHeroList.some((h) => h !== 'hook') ||
+      legacyClaimedHeroes.some((h) => h !== 'hook');
+    if (hasVeteranProgress) {
+      unlockedHeroSet.add('hook');
+      for (const h of rawHeroList) {
+        unlockedHeroSet.add(h);
+      }
+      for (const h of legacyClaimedHeroes) {
+        unlockedHeroSet.add(h);
+      }
+    }
+  }
+
+  for (const ch of CAMPAIGN_CHAPTERS) {
+    if ((pveRecords[ch.id]?.clears ?? 0) > 0) {
+      unlockedHeroSet.add(ch.hero);
     }
   }
 
@@ -348,9 +379,9 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
     bestTrophies,
     winStreak: nonNegInt(raw.winStreak, 0),
     bestStreak: Math.max(nonNegInt(raw.winStreak, 0), nonNegInt(raw.bestStreak, 0)),
-    wins: nonNegInt(raw.wins, 0),
-    losses: nonNegInt(raw.losses, 0),
-    draws: nonNegInt(raw.draws, 0),
+    wins,
+    losses,
+    draws,
     unlockedHeroes: HERO_IDS.filter((h) => unlockedHeroSet.has(h)),
     claimedIds: [...claimedSet],
     disabledTechs: [...disabledSet],
@@ -366,7 +397,7 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
   };
 }
 
-/** 若老玩家只有旧版 ks.techSave，无损迁移其已解锁英雄与强化为新档数据。 */
+/** 若老玩家只有旧版 ks.techSave 且曾解锁额外英雄或强化，无损迁移为段位存档。 */
 function migrateFromLegacyTechSave(storage: TechStorage | null): MetaState | null {
   if (!storage) {
     return null;
@@ -382,7 +413,7 @@ function migrateFromLegacyTechSave(storage: TechStorage | null): MetaState | nul
   }
   try {
     const parsed = JSON.parse(raw) as { unlockedHeroes?: unknown; litTechs?: unknown };
-    const unlockedSet = new Set<HeroId>(['hook']);
+    const unlockedSet = new Set<HeroId>();
     const claimed = new Set<string>(['m_0_title']);
     let minTrophies = 0;
     if (Array.isArray(parsed.unlockedHeroes)) {
@@ -403,9 +434,11 @@ function migrateFromLegacyTechSave(storage: TechStorage | null): MetaState | nul
         }
       }
     }
-    if (minTrophies === 0 && claimed.size <= 1 && unlockedSet.size <= 1) {
+    const hasExtraHero = [...unlockedSet].some((h) => h !== 'hook');
+    if (minTrophies === 0 && claimed.size <= 1 && !hasExtraHero) {
       return null;
     }
+    unlockedSet.add('hook');
     const base = defaultMetaState();
     return {
       ...base,
@@ -488,12 +521,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
   const claimableMilestones = (): TrophyMilestone[] =>
     TROPHY_MILESTONES.filter((m) => state.bestTrophies >= m.trophies && !state.claimedIds.includes(m.id));
 
-  const isHeroUnlocked = (hero: HeroId): boolean => {
-    if (hero === 'hook') {
-      return true;
-    }
-    return state.unlockedHeroes.includes(hero);
-  };
+  const isHeroUnlocked = (hero: HeroId): boolean => state.unlockedHeroes.includes(hero);
 
   const isTechUnlocked = (techId: HookTechId): boolean => {
     const m = milestoneForTech(techId);

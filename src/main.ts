@@ -240,8 +240,9 @@ async function boot(): Promise<void> {
   let activeCampaignId: CampaignChapterId | null = null;
   let settledMatchId = '';
   let lastTechReward: ResultTechInfo | null = null;
+  const firstUnlockedHero = (): HeroId => metaStore.unlockedHeroes()[0] ?? 'hook';
   const wantedHero = loadLastHeroId();
-  const startHero = metaStore.isHeroUnlocked(wantedHero) ? wantedHero : 'hook';
+  const startHero = metaStore.isHeroUnlocked(wantedHero) ? wantedHero : firstUnlockedHero();
   let savedPvpHero: HeroId = startHero;
   let matchMode: MatchModeId = loadLastModeId();
   let savedPvpMode: MatchModeId = matchMode;
@@ -555,7 +556,7 @@ async function boot(): Promise<void> {
       freezeCombatTechs();
       bus.reset();
     } else if (!practice && !metaStore.isHeroUnlocked(player.hero)) {
-      control.setHero(player, 'hook');
+      control.setHero(player, firstUnlockedHero());
       bus.reset();
     }
     syncBotsRankTier();
@@ -676,7 +677,11 @@ async function boot(): Promise<void> {
     onEndPractice: () => {
       practice = false;
       if (!isPveMode(matchMode) && !metaStore.isHeroUnlocked(player.hero)) {
-        applyPlayerHero('hook');
+        if (metaStore.unlockedHeroes().length === 0) {
+          returnToLobby();
+          return;
+        }
+        applyPlayerHero(firstUnlockedHero());
       }
       restart();
     },
@@ -748,8 +753,16 @@ async function boot(): Promise<void> {
   lobbySync = () => lobby.sync();
 
   const enterBattleWithPlan = (plan: MatchPlan): void => {
+    if (metaStore.unlockedHeroes().length === 0) {
+      returnToLobby();
+      lobby.show('campaign');
+      return;
+    }
     activeCampaignId = null;
     practice = false;
+    if (!metaStore.isHeroUnlocked(player.hero)) {
+      control.setHero(player, firstUnlockedHero());
+    }
     const plannedBots =
       plan.botHeroes && plan.botHeroes.length > 0
         ? plan.botHeroes
@@ -761,6 +774,16 @@ async function boot(): Promise<void> {
   };
 
   startMatchmaking = (choice = metaStore.getState().preferredMode): void => {
+    if (metaStore.unlockedHeroes().length === 0) {
+      help.close();
+      settings.close();
+      setAppScene('lobby');
+      lobby.show('campaign');
+      return;
+    }
+    if (!metaStore.isHeroUnlocked(player.hero)) {
+      control.setHero(player, firstUnlockedHero());
+    }
     activeCampaignId = null;
     help.close();
     settings.close();
@@ -785,7 +808,8 @@ async function boot(): Promise<void> {
     const wasCampaign = isPveMode(matchMode) || activeCampaignId !== null;
     activeCampaignId = null;
     if (wasCampaign) {
-      const restoreHero = metaStore.isHeroUnlocked(savedPvpHero) ? savedPvpHero : 'hook';
+      const restoreHero = metaStore.isHeroUnlocked(savedPvpHero) ? savedPvpHero : firstUnlockedHero();
+      savedPvpHero = restoreHero;
       applyMatchMode(savedPvpMode, false);
       control.setHero(player, restoreHero);
     }
@@ -1018,11 +1042,15 @@ async function boot(): Promise<void> {
           elapsedSec: next.elapsedSec,
           urgentCompleted: Boolean(next.pve.urgent?.completed),
         });
+        if (pveRec.newlyUnlockedHero && metaStore.unlockedHeroes().length === 1) {
+          savedPvpHero = pveRec.newlyUnlockedHero;
+          saveLastHeroId(savedPvpHero);
+        }
         lastTechReward = {
           practice: false,
           rank: null,
           note: pveRec.newlyUnlockedHero
-            ? `★ 首通解锁新骑士：【${heroZh(pveRec.newlyUnlockedHero)}】！王冠宝箱进度 +1`
+            ? `★ 首通解锁新骑士：【${heroZh(pveRec.newlyUnlockedHero)}】！已开启 PvP 匹配玩法 · 王冠宝箱进度 +1`
             : '破关战绩已记入英雄战役卷宗（王冠宝箱进度 +1）',
         };
         settledMatchId = next.matchId;

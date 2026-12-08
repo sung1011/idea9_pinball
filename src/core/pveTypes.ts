@@ -24,6 +24,16 @@ export type PveUnitRole =
 export type PveActId = 'act1_flags' | 'act2_siege' | 'act3_boss';
 export type PveGrade = 'S' | 'A' | 'B' | 'F';
 
+export type PveGoalTone = 'flag' | 'siege' | 'boss';
+
+export type CampaignActMeta = {
+  badge: string;
+  title: string;
+  goal: string;
+  goalTone: PveGoalTone;
+  desc: string;
+};
+
 export type CampaignChapterMeta = {
   id: CampaignChapterId;
   chapterIndex: number;
@@ -33,7 +43,7 @@ export type CampaignChapterMeta = {
   hero: HeroId;
   available: boolean;
   traitNote: string;
-  acts: readonly { badge: string; title: string; desc: string }[];
+  acts: readonly CampaignActMeta[];
 };
 
 /** 英雄战役前 7 章：对应 7 位骑士专属传记试炼与英雄解锁（通关对应章节即永久解锁该骑士）。 */
@@ -46,22 +56,28 @@ export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
     subtitle: '越阵拔旗 · 爆炎轰门 · 智破重锤督军',
     hero: 'hook',
     available: true,
-    traitNote: '指定出战：钩刺（通关解锁骑士【钩刺】· 关卡内全技能强化特质免费激活）',
+    traitNote: '指定出战：钩刺（通关永久解锁骑士【钩刺】并开启 PvP 玩法 · 关卡内全技能强化免费激活）',
     acts: [
       {
         badge: '第一幕',
         title: '越阵拔旗 · 铁骑践踏',
-        desc: '高速冲阵直接撞飞轻甲步卒；用【钩矛】越过重盾直斩战鼓护旗官，拔除 3 座敌营帅旗。',
+        goal: '拔除 3 座敌营帅旗',
+        goalTone: 'flag',
+        desc: '冲阵直接撞飞步卒；用【钩矛】越过重盾直斩战鼓护旗官，【盾冲】撞碎重盾。',
       },
       {
         badge: '第二幕',
         title: '爆炎轰门 & 截杀快马',
-        desc: '用【盾冲 / 蓄势】猛推爆炎火油滚桶车轰碎玄铁营门；限时【钩矛】追截赤羽传令快马断敌援军。',
+        goal: '猛推爆炎火油滚桶车轰碎玄铁营门',
+        goalTone: 'siege',
+        desc: '对准火油车放【盾冲 / 蓄势】撞破 2 处铁索门锁；支线【钩矛】截杀传令骑。',
       },
       {
         badge: '第三幕',
         title: '主帅决战 · 重锤督军【铁屠】',
-        desc: '急刹诱使督军狂冲撞击石柱、或【钩矛】扯断护法铁链破除玄铁霸体，趁落马虚弱一戟封喉！',
+        goal: '击败主帅【重锤督军·铁屠】',
+        goalTone: 'boss',
+        desc: '诱使主帅冲撞石柱崩甲，或直接用【钩矛】一击扯断护法铁链使其落马破防！',
       },
     ],
   },
@@ -78,16 +94,22 @@ export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
       {
         badge: '第一幕',
         title: '磁轨巡天',
-        desc: '贴壁疾行点亮四象司南导流柱，以辉环电弧串联清扫阵中机关傀儡。',
+        goal: '点亮 4 座司南导流柱',
+        goalTone: 'flag',
+        desc: '贴壁疾行传导磁流，以辉环电弧串联清扫阵中机关傀儡。',
       },
       {
         badge: '第二幕',
         title: '斥波归巢',
-        desc: '以斥波推击星陨磁球反砸远端弩台，封锁风暴裂隙。',
+        goal: '推击星陨磁球轰塌远端弩台',
+        goalTone: 'siege',
+        desc: '以斥波反弹星陨磁球砸毁重弩阵地，封锁风暴裂隙。',
       },
       {
         badge: '第三幕',
         title: '司南巨兽',
+        goal: '击败主帅【司南星兽】',
+        goalTone: 'boss',
         desc: '沉磁井聚爆剥离巨兽磁甲，超新星漩涡一击定乾坤。',
       },
     ],
@@ -105,16 +127,22 @@ export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
       {
         badge: '第一幕',
         title: '铁壁守关',
-        desc: '开启甲垒与刺盾迎击敌军狼骑冲锋，借反震之力成片弹碎敌阵。',
+        goal: '反震击溃 3 波攻城狼骑',
+        goalTone: 'flag',
+        desc: '开启甲垒与刺盾迎击狼骑冲锋，借反震之力成片弹碎敌阵。',
       },
       {
         badge: '第二幕',
         title: '定锚锁桥',
+        goal: '钉锁并摧毁 2 辆重型攻城槌',
+        goalTone: 'siege',
         desc: '以钉锚将重型攻城槌死死钉在火壕中央，顶冲碎甲连环爆破。',
       },
       {
         badge: '第三幕',
         title: '破城巨像',
+        goal: '击败主帅【破城玄铁巨像】',
+        goalTone: 'boss',
         desc: '硬抗巨像重踏后反手钉锚锁足，趁碎甲窗口轰穿核心。',
       },
     ],
@@ -132,16 +160,22 @@ export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
       {
         badge: '第一幕',
         title: '圣标烽火',
-        desc: '在伤兵营地立起圣链信标护佑友军，以援勾将敌方刺客强拽出阵。',
+        goal: '立起圣标净化 3 座伤兵营寨',
+        goalTone: 'flag',
+        desc: '立起圣链信标护佑友军，以援勾将敌方刺客强拽出阵。',
       },
       {
         badge: '第二幕',
         title: '破魔断咏',
-        desc: '盾脉虹吸穿越箭雨，看准时机释放扰锋破魔圣环打断祭坛吟唱。',
+        goal: '打断 2 座暗影祭坛禁咒吟唱',
+        goalTone: 'siege',
+        desc: '盾脉虹吸穿越箭雨，释放扰锋破魔圣环震碎祭坛护罩。',
       },
       {
         badge: '第三幕',
         title: '双生裁决',
+        goal: '击败主帅【双生堕落统领】',
+        goalTone: 'boss',
         desc: '以均血结界斩断双生统领的共生血契，一举荡平暗影祭坛。',
       },
     ],
@@ -159,16 +193,22 @@ export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
       {
         badge: '第一幕',
         title: '雷影穿林',
+        goal: '潜越雷区拔除 3 座暗哨烽火',
+        goalTone: 'flag',
         desc: '化身虚影无伤穿越滚木雷区，布下雷影信标远距折跃斩杀哨卫。',
       },
       {
         badge: '第二幕',
         title: '惊雷破印',
+        goal: '绕背摧毁 2 门重装连弩战车',
+        goalTone: 'siege',
         desc: '侧闪绕背突袭重弩车长，掠刃重置枪尖连环引爆回印落雷。',
       },
       {
         badge: '第三幕',
         title: '千雷斩首',
+        goal: '击败主帅【暗夜影刃统领】',
+        goalTone: 'boss',
         desc: '看穿影刃统领真身幻象，千雷穿影三段瞬斩终结暗夜首领。',
       },
     ],
@@ -186,17 +226,23 @@ export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
       {
         badge: '第一幕',
         title: '绊马锁峡',
-        desc: '在峡口砸下索桩拉紧回索绊马线，成排拦截狂奔突围的荒原狼骑。',
+        goal: '布设绊马索拦截 3 队突围狼骑',
+        goalTone: 'flag',
+        desc: '在峡口砸下索桩拉紧回索绊马线，成排拦截狂奔狼骑。',
       },
       {
         badge: '第二幕',
         title: '移形换桩',
-        desc: '隔涧投桩跨崖易位奇袭高台火炮手，双心共振索爆清扫敌群。',
+        goal: '跨崖换位拔除 2 座高台火炮',
+        goalTone: 'siege',
+        desc: '隔涧投桩跨崖易位奇袭高台炮手，双心共振索爆清扫敌群。',
       },
       {
         badge: '第三幕',
         title: '天罗缚兽',
-        desc: '以天罗绞杀巨网困锁狂暴巨角兽王，借桩弹射破开兽甲弱点。',
+        goal: '击败主帅【狂暴巨角兽王】',
+        goalTone: 'boss',
+        desc: '以天罗绞杀巨网困锁兽王，借桩弹射破开兽甲弱点。',
       },
     ],
   },
@@ -213,17 +259,23 @@ export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
       {
         badge: '第一幕',
         title: '折光化刃',
-        desc: '开启折光迎面吸收敌阵齐射激光攒满账本，棱镜回闪反震清场。',
+        goal: '吸收激光反震摧毁 3 座棱晶塔',
+        goalTone: 'flag',
+        desc: '开启折光吸收敌阵激光攒满账本，棱镜回闪反震清场。',
       },
       {
         badge: '第二幕',
         title: '镜壁折跃',
-        desc: '架设圣镜壁改变圣光轨迹并触发广域棱镜折射轰碎魔晶屏障。',
+        goal: '折射圣光轰碎 2 道魔晶屏障',
+        goalTone: 'siege',
+        desc: '架设圣镜壁改变圣光轨迹并触发广域棱镜折射破障。',
       },
       {
         badge: '第三幕',
         title: '圣镜棱光',
-        desc: '满额账本连续激发反照与圣镜棱光齐射，审判圣堂失控魔像。',
+        goal: '击败主帅【圣堂审判魔像】',
+        goalTone: 'boss',
+        desc: '满额账本连续激发反照与圣镜棱光齐射，审判失控魔像。',
       },
     ],
   },
@@ -308,6 +360,8 @@ export type PveSnapshot = {
   actIndex: 1 | 2 | 3;
   actBadge: string;
   objectiveTitle: string;
+  objectiveTone: PveGoalTone;
+  objectiveCountText: string;
   objectiveProgress: number;
   objectiveTarget: number;
   hookTip: string;

@@ -90,6 +90,57 @@ function unitOf(dx: number, dy: number): { x: number; y: number; dist: number } 
   return { x: dx / dist, y: dy / dist, dist };
 }
 
+function distPointToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const abx = bx - ax;
+  const aby = by - ay;
+  const lenSq = abx * abx + aby * aby;
+  if (lenSq < 1e-9) {
+    return Math.hypot(px - ax, py - ay);
+  }
+  const t = clamp(((px - ax) * abx + (py - ay) * aby) / lenSq, 0, 1);
+  return Math.hypot(px - (ax + abx * t), py - (ay + aby * t));
+}
+
+function segmentsIntersect(
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  cx: number,
+  cy: number,
+  dx: number,
+  dy: number,
+): boolean {
+  const cross = (ox: number, oy: number, px: number, py: number, qx: number, qy: number) =>
+    (px - ox) * (qy - oy) - (py - oy) * (qx - ox);
+  const d1 = cross(cx, cy, dx, dy, ax, ay);
+  const d2 = cross(cx, cy, dx, dy, bx, by);
+  const d3 = cross(ax, ay, bx, by, cx, cy);
+  const d4 = cross(ax, ay, bx, by, dx, dy);
+  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+}
+
+function distSegmentToSegment(
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  cx: number,
+  cy: number,
+  dx: number,
+  dy: number,
+): number {
+  if (segmentsIntersect(ax, ay, bx, by, cx, cy, dx, dy)) {
+    return 0;
+  }
+  return Math.min(
+    distPointToSegment(ax, ay, cx, cy, dx, dy),
+    distPointToSegment(bx, by, cx, cy, dx, dy),
+    distPointToSegment(cx, cy, ax, ay, bx, by),
+    distPointToSegment(dx, dy, ax, ay, bx, by),
+  );
+}
+
 export function createPveChapter1Roster(): BallBody[] {
   const balls: BallBody[] = [];
   const player = createBallBody({
@@ -200,6 +251,7 @@ export function createPveChapter1Controller(): PveChapter1Controller {
     b.pveBlazeRemain = 0;
     b.pveBossBroken = false;
     b.pveHookPriority = 0;
+    b.pveHookCast = undefined;
     metas.delete(b.id);
   };
 
@@ -291,13 +343,13 @@ export function createPveChapter1Controller(): PveChapter1Controller {
       b.pveHookPriority = 4;
     } else if (role === 'chainGuard') {
       b.radius = 0.76;
-      hp = opts.hp ?? 58;
+      hp = opts.hp ?? 16;
       b.label = opts.label ?? '护法铁链卫';
       b.color = 0x9c36b5;
       b.pveHookPriority = 4;
     } else if (role === 'boss') {
       b.radius = 1.65;
-      hp = opts.hp ?? 1020;
+      hp = opts.hp ?? 816;
       b.label = opts.label ?? '重锤督军·铁屠';
       b.color = 0x7a1c1c;
       b.pveHookPriority = 2;
@@ -459,7 +511,7 @@ export function createPveChapter1Controller(): PveChapter1Controller {
       }
     }
 
-    const bossHp = urgentCompleted ? 960 : 1140;
+    const bossHp = urgentCompleted ? 768 : 912;
     const boss = spawnUnit(roster, 'boss', 72.5, 23.0, {
       label: '重锤督军·铁屠',
       hp: bossHp,
@@ -622,6 +674,7 @@ export function createPveChapter1Controller(): PveChapter1Controller {
         player.inPlay = true;
         player.ultEnergy = 36;
         player.pveRole = undefined;
+        player.pveHookCast = undefined;
       }
 
       for (let i = 1; i < roster.length; i += 1) {
@@ -760,6 +813,60 @@ export function createPveChapter1Controller(): PveChapter1Controller {
           const victim = roster.find((b) => b.id === h.victimId);
           if (victim && victim.pveRole === 'cart') {
             cartsStruck.add(victim.id);
+          }
+        }
+      }
+
+      // 1b) 【钩矛】一键扯断锁魂铁链：无论锁定护法铁链卫、主帅本人，还是钩索扫过紫色锁魂铁链，立即一键扯断铁链并令铁屠落马破防！
+      if (player.pveHookCast) {
+        const cast = player.pveHookCast;
+        if (act === 'act3_boss') {
+          const boss = roster.find((u) => u.id === bossBallId && u.inPlay);
+          const liveGuards = roster.filter((u) => u.inPlay && u.pveRole === 'chainGuard');
+          if (boss && liveGuards.length > 0 && bossMode !== 'broken') {
+            const snapped =
+              cast.targetId === boss.id ||
+              liveGuards.some(
+                (g) =>
+                  g.id === cast.targetId ||
+                  distSegmentToSegment(cast.x0, cast.y0, cast.x1, cast.y1, g.x, g.y, boss.x, boss.y) <= 1.85,
+              );
+            if (snapped) {
+              player.pveHookCast = undefined;
+              for (const g of liveGuards) {
+                const gx = g.x;
+                const gy = g.y;
+                const gid = g.id;
+                const glabel = g.label;
+                clearSlot(g);
+                bumpCombo(1);
+                out.knockouts.push({
+                  victimId: gid,
+                  victimLabel: glabel,
+                  victimTeam: 'blue',
+                  x: gx,
+                  y: gy,
+                  sourceId: player.id,
+                  sourceLabel: player.label,
+                  sourceTeam: 'red',
+                  bountyShutdown: true,
+                  killerStreak: Math.min(8, combo),
+                });
+              }
+              healAndChargePlayer(player, 24, 20);
+              out.events.push({
+                kind: 'score',
+                text: '【钩矛】扯断锁魂铁链！重锤督军铁屠重甲崩裂落马破防！',
+                team: 'red',
+              });
+              damageBossPosture(boss, 100, '★ 钩矛扯断铁链 · 破防!', roster, out);
+            }
+          }
+        }
+        if (player.pveHookCast) {
+          player.pveHookCast.remain -= dt;
+          if (player.pveHookCast.remain <= 0) {
+            player.pveHookCast = undefined;
           }
         }
       }
@@ -1121,7 +1228,7 @@ export function createPveChapter1Controller(): PveChapter1Controller {
           } else if (deadRole === 'chainGuard') {
             const boss = roster.find((u) => u.id === bossBallId && u.inPlay);
             if (boss) {
-              damageBossPosture(boss, 52, '钩矛断链 -52架势!', roster, out);
+              damageBossPosture(boss, 60, '扯断铁链 -60架势!', roster, out);
             }
           } else if (deadRole === 'boss') {
             cleared = true;
@@ -1332,9 +1439,9 @@ export function createPveChapter1Controller(): PveChapter1Controller {
                     scaleMul: 1.18,
                   });
                 } else {
-                  // 招式 2：锁魂护法阵（召唤 2 名护法铁链卫，可用【钩矛】钩断铁链直接破防！）
+                  // 招式 2：锁魂护法阵（召唤 2 名护法铁链卫，使用【钩矛】即可一键扯断铁链直接破防！）
                   bossMode = 'chainRitual';
-                  bossTimer = 4.2;
+                  bossTimer = 6.2;
                   b.vx = 0;
                   b.vy = 0;
                   spawnUnit(roster, 'chainGuard', b.x - 4.8, clamp(b.y - 4.2, 5, LARGE_MAP_HEIGHT - 5), {
@@ -1346,9 +1453,9 @@ export function createPveChapter1Controller(): PveChapter1Controller {
                   out.floats.push({
                     x: b.x,
                     y: b.y - 1.7,
-                    text: '锁魂铁链 · 用【钩矛】斩护法断链!',
+                    text: '锁魂铁链 · 用【钩矛】直接扯断!',
                     color: 0xe599f7,
-                    scaleMul: 1.2,
+                    scaleMul: 1.22,
                   });
                 }
               }
@@ -1670,8 +1777,8 @@ export function createPveChapter1Controller(): PveChapter1Controller {
           } else if (bossMode === 'bullCharge') {
             stateTag = '蛮牛裂地狂冲中！';
           } else if (bossMode === 'chainRitual') {
-            stateTag = '锁魂铁链护体 · 速用【钩矛】斩杀护法断链！';
-            const progress = clamp(1 - bossTimer / 4.2, 0, 1);
+            stateTag = '锁魂铁链护体 · 速用【钩矛】直接扯断铁链破防！';
+            const progress = clamp(1 - bossTimer / 6.2, 0, 1);
             telegraphs.push({
               kind: 'quake',
               x: boss.x,
@@ -1696,7 +1803,7 @@ export function createPveChapter1Controller(): PveChapter1Controller {
               markers.push({
                 id: `chain_${g.id}`,
                 kind: 'chain',
-                label: '钩断!',
+                label: '钩矛断链!',
                 x: g.x,
                 y: g.y,
                 urgent: true,
@@ -1726,21 +1833,31 @@ export function createPveChapter1Controller(): PveChapter1Controller {
           : act === 'act2_siege'
             ? '第二幕 · 爆炎轰门'
             : '第三幕 · 主帅决战';
+      const objectiveTone: PveSnapshot['objectiveTone'] =
+        act === 'act1_flags' ? 'flag' : act === 'act2_siege' ? 'siege' : 'boss';
       const objectiveTitle =
         act === 'act1_flags'
-          ? `摧毁敌营战鼓帅旗 (${flagsDestroyed}/3)`
+          ? '拔除 3 座敌营帅旗'
           : act === 'act2_siege'
-            ? `推动爆炎火油车轰断玄铁营门 (${brokenLocks}/2)`
-            : '击败主帅【重锤督军 · 铁屠】';
+            ? '猛推爆炎火油滚桶车轰碎玄铁营门'
+            : '击败主帅【重锤督军·铁屠】';
+      const objectiveCountText =
+        act === 'act1_flags'
+          ? `${flagsDestroyed} / 3`
+          : act === 'act2_siege'
+            ? `${brokenLocks} / 2`
+            : cleared
+              ? '已斩首'
+              : '主帅决战';
       const objectiveProgress =
         act === 'act1_flags' ? flagsDestroyed : act === 'act2_siege' ? brokenLocks : cleared ? 1 : 0;
       const objectiveTarget = act === 'act1_flags' ? 3 : act === 'act2_siege' ? 2 : 1;
       const hookTip =
         act === 'act1_flags'
-          ? '钩刺特质：高速冲阵直接撞飞步卒；【钩矛】越过重盾直斩战鼓官，【盾冲】正面撞碎重盾！'
+          ? '冲阵撞飞步卒 · 【钩矛】越阵斩鼓官 · 【盾冲】破重盾'
           : act === 'act2_siege'
-            ? '钩刺特质：对准爆炎火油车释放【盾冲 / 蓄势】将其轰入东门锁柱；【钩矛】远距追截传令快马！'
-            : '钩刺特质：【蓄势】急刹诱使铁屠撞击石柱崩甲，或【钩矛】秒杀护法断链，趁破防释放【连刺+必杀】！';
+            ? '对准火油车放【盾冲 / 蓄势】轰破东门铁锁 · 【钩矛】截快马'
+            : '【蓄势】诱撞石柱 或 用【钩矛】一键扯断铁链破防！';
 
       const urgentSnap: PveUrgentState | null =
         urgentTriggered && (urgentActive || urgentCompleted || urgentFailed)
@@ -1762,6 +1879,8 @@ export function createPveChapter1Controller(): PveChapter1Controller {
         actIndex,
         actBadge,
         objectiveTitle,
+        objectiveTone,
+        objectiveCountText,
         objectiveProgress,
         objectiveTarget,
         hookTip,
