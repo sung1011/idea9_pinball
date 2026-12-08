@@ -316,7 +316,7 @@ export function applyCollisionCombat(
   const aRammed = b.activeRamRemain > 0;
   const bRammed = a.activeRamRemain > 0;
   if (hitA) {
-    const extra = applyPinRamBonus(a, b);
+    const extra = applyPinRamBonus(a, b, true);
     if (extra) {
       hits.push(extra);
     }
@@ -326,7 +326,7 @@ export function applyCollisionCombat(
     }
   }
   if (hitB) {
-    const extra = applyPinRamBonus(b, a);
+    const extra = applyPinRamBonus(b, a, true);
     if (extra) {
       hits.push(extra);
     }

@@ -11,6 +11,14 @@ import { placeMirrorWall, listMirrorWalls } from './mirrorWalls';
 import { placeStake, listStakes } from './ropeStakes';
 import { createSkillCaster } from './skillCaster';
 import { listTrapZones, setTrapZone } from './trapZones';
+import {
+  listArcBeacons,
+  listChainTotems,
+  listNailAnchors,
+  placeArcBeacon,
+  placeChainTotem,
+  placeNailAnchor,
+} from './tacticalMarkers';
 
 function assert(cond: boolean, message: string): void {
   if (!cond) {
@@ -48,6 +56,9 @@ function emptyField(label: string): void {
   assert(listStakes().length === 0, `${label}：索桩应空`);
   assert(listMirrorWalls().length === 0, `${label}：镜壁应空`);
   assert(listEqualizeFlashes().length === 0, `${label}：均血圈应空`);
+  assert(listChainTotems().length === 0, `${label}：圣链信标应空`);
+  assert(listNailAnchors().length === 0, `${label}：铁锚路障应空`);
+  assert(listArcBeacons().length === 0, `${label}：雷影信标应空`);
 }
 
 /** 自测遗留与首局前清理：清掉测试场域，不改技能寿命/伤害，清理后仍可再放。 */
@@ -64,6 +75,9 @@ export function verifyMatchFieldReset(): void {
   placeMagnetWell({ ownerId: 9003, ownerTeam: 'red', x: 12, y: 10 });
   placeStake({ id: 9004, team: 'red' }, 14, 6);
   placeMirrorWall({ id: 9005, team: 'red' }, 8, 5, 10, 5);
+  placeChainTotem({ id: 9006, team: 'red' }, 9, 8);
+  placeNailAnchor({ id: 9007, team: 'red' }, 11, 8);
+  placeArcBeacon({ id: 9008, team: 'red' }, 13, 8);
   applyChainEqualize(
     createBallBody({
       x: 6,
@@ -81,6 +95,10 @@ export function verifyMatchFieldReset(): void {
   assert(listStakes().length >= 1, '场域清理：清理前应有索桩');
   assert(listMirrorWalls().length >= 1, '场域清理：清理前应有镜壁');
   assert(listEqualizeFlashes().length >= 1, '场域清理：清理前应有均血圈');
+  assert(
+    listChainTotems().length >= 1 && listNailAnchors().length >= 1 && listArcBeacons().length >= 1,
+    '场域清理：清理前应有战术信标/路障',
+  );
 
   resetMatchFieldFx();
   emptyField('场域清理：resetMatchFieldFx 后');

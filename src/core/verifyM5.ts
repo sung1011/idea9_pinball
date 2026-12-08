@@ -174,6 +174,25 @@ export function verifyM5(): void {
   advance(miss, missBall, [missBall], 0.45);
   assert(Math.abs(miss.getCds()[0] - HOOK_PULL.missCd) < 0.1, 'M5：未勾中 CD 应变 4s');
 
+  // 钩矛射向射程内边墙/立柱（未中敌骑）：触发地形抓钩飞掠赶路并开主动撞窗
+  const terrain = createSkillCaster();
+  const terrainBall = createBallBody({ x: 5, y: 6, color: 0xe24a4a, team: 'red', facingX: -1 });
+  fire(terrain, terrainBall, 1, -1, 0);
+  advance(terrain, terrainBall, [terrainBall], HOOK_PULL.windup + 0.03);
+  assert(terrain.isDisplacing() && terrainBall.vx < -9, 'M5：钩矛射向近墙应触发地形抓钩飞掠');
+  let terrainArrived = false;
+  let terrainLeft = 0.45;
+  while (terrainLeft > 1e-9) {
+    const dt = Math.min(1 / 60, terrainLeft);
+    play(terrain, terrainBall, [terrainBall], dt);
+    terrainLeft -= dt;
+    if (terrainBall.x < 1.6 && terrainBall.activeRamRemain > 0) {
+      terrainArrived = true;
+      break;
+    }
+  }
+  assert(terrainArrived, 'M5：地形抓钩抵达墙边应开主动撞窗');
+
   assert(
     segmentBlocked(LEFT_PILLAR.x, LEFT_PILLAR.y - 2, LEFT_PILLAR.x, LEFT_PILLAR.y + 2),
     'M5：穿矮柱勾索应被墙挡',

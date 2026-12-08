@@ -108,16 +108,22 @@ function dropTrapOn(ball: BallBody): void {
   });
 }
 
-/** 闪弧四技能：侧闪贴背、掠刃荼毒枪尖+6、标记额外伤、虚晃无碰撞与速度门、困圈禁位移。 */
+import { getArcBeacon, resetTacticalMarkers } from './tacticalMarkers';
+
+/** 闪弧四技能：侧闪三态（背刺/跃信标/雷闪踏步）、掠刃重置枪尖+22、回印雷击+空地雷影信标、虚影穿敌闪斩与困圈禁位移。 */
 export function verifyArc(): void {
   resetTrapZones();
+  resetTacticalMarkers();
   assert(ARC_SIDESTEP.cd === 7 && ARC_SIDESTEP.windup === 0.15, '闪弧：侧闪应为 CD7 / 前摇0.15');
-  assert(ARC_SIDESTEP.fanDeg === 40 && ARC_SIDESTEP.range === 6, '闪弧：侧闪应为扇 40° / 距 6');
-  assert(ARC_SIDESTEP.failCd === 2, '闪弧：侧闪无目标短 CD 应为 2s');
-  assert(ARC_GRAZE.cd === 9 && ARC_GRAZE.duration === 8 && ARC_GRAZE.extra === 18, '闪弧：掠刃应为 CD9 / 荼毒 8s / +18');
+  assert(ARC_SIDESTEP.fanDeg === 40 && ARC_SIDESTEP.range === 6 && ARC_SIDESTEP.backstabDamage === 14, '闪弧：侧闪应为扇 40° / 距 6 / 背刺14');
+  assert(ARC_SIDESTEP.freeDashDist === 3.2 && ARC_SIDESTEP.freeDashCd === 4.5, '闪弧：无目标雷闪踏步应为 3.2 格 / 4.5s CD');
+  assert(ARC_GRAZE.cd === 9 && ARC_GRAZE.duration === 8 && ARC_GRAZE.extra === 22, '闪弧：掠刃应为 CD9 / 荼毒 8s / +22');
   assert(ARC_MARK.cd === 11 && ARC_MARK.windup === 0.25 && ARC_MARK.range === 5, '闪弧：标记应为 CD11 / 前摇0.25 / 距5');
-  assert(ARC_MARK.duration === 6 && ARC_MARK.extra === 28, '闪弧：标记应为 6s / 额外28');
-  assert(ARC_PHASE.cd === 14 && ARC_PHASE.duration === 2.4 && ARC_PHASE.minSpeed === 6, '闪弧：虚晃应为 CD14 / 2.4s / 结束速≥6');
+  assert(ARC_MARK.duration === 6 && ARC_MARK.openDamage === 14 && ARC_MARK.extra === 28, '闪弧：标记应为 6s / 雷击14 / 引爆28');
+  assert(
+    ARC_PHASE.cd === 14 && ARC_PHASE.duration === 2.4 && ARC_PHASE.minSpeed === 6 && ARC_PHASE.passDamage === 18,
+    '闪弧：虚晃应为 CD14 / 2.4s / 穿敌闪斩18 / 结束速≥6',
+  );
   assert(ARC_PHASE.ramWindow === 0.45 && ARC_PHASE.minHoldTime === 0.2, '闪弧：虚晃达标后撞窗应为 0.45s 并支持提前现身');
   assert(nextHero('hook') === 'ring' && nextHero('ring') === 'chain', '闪弧：英雄循环前段钩刺→磁环→链生');
   assert(nextHero('chain') === 'nail' && nextHero('nail') === 'arc', '闪弧：英雄循环应接到钉壳再接到闪弧');
@@ -130,36 +136,43 @@ export function verifyArc(): void {
   resetTrapZones();
   const step = createSkillCaster('arc');
   const [stepRed, stepBlue] = redBlue(10, 6, 13, 6);
+  stepRed.spearCdRemain = 2;
   stepBlue.facingX = -1;
   stepBlue.facingY = 0;
   fire(step, stepRed, 1, [stepRed, stepBlue], { aimX: 1, aimY: 0 });
   assert(step.getWindup()?.slot === 1, '闪弧：侧闪应走 0.15s 前摇');
   assert(step.isDisplacing(), '闪弧：侧闪前摇期间应为位移技');
-  assert(Math.abs(step.getCds()[0] - ARC_SIDESTEP.cd) < 1e-6, '闪弧：侧闪应进 7s CD');
+  assert(Math.abs(step.getCds()[0] - ARC_SIDESTEP.cd) < 1e-6, '闪弧：侧闪命中敌应进 7s CD');
   assert(Math.abs(stepRed.x - 10) < 1e-6, '闪弧：前摇未结束不应瞬移');
-  advance(step, stepRed, [stepRed, stepBlue], ARC_SIDESTEP.windup + 0.02);
+  advance(step, stepRed, [stepRed, stepBlue], ARC_SIDESTEP.windup + 0.01);
   const expectBehind = behindEnemyPos(stepBlue.x, stepBlue.y, stepBlue.facingX, stepBlue.facingY, stepRed.radius, stepBlue.radius);
   assert(Math.abs(stepRed.x - expectBehind.x) < 0.25, '闪弧：侧闪应瞬移到敌背后');
+  assert(Math.abs(stepBlue.hp - (MAX_HP - ARC_SIDESTEP.backstabDamage)) < 1e-5, '闪弧：侧闪绕背应造成 14 点背刺伤');
   assert(stepRed.facingX < 0, '闪弧：侧闪落地后应朝向敌人');
   assert(Math.hypot(stepRed.vx, stepRed.vy) >= ARC_SIDESTEP.minChaseSpeed - 0.35, '闪弧：侧闪落地应赋予保底追击初速');
   assert(stepRed.activeRamRemain > 0.35, '闪弧：侧闪落地应开主动撞窗以衔接回印/背刺');
   assert(!step.isDisplacing(), '闪弧：侧闪结束后应解除位移');
 
+  // 扇内无敌且无信标时：1·侧闪不再废招，执行 3.2 格雷闪踏步（4.5s 短 CD）
   resetTrapZones();
+  resetTacticalMarkers();
   const missStep = createSkillCaster('arc');
-  const [flashMiss] = redBlue(10, 6, 16, 6);
+  const [flashMiss] = redBlue(18, 6, 26, 6);
   const missY = flashMiss.y;
   fire(missStep, flashMiss, 1, [flashMiss], { aimX: 0, aimY: 1 });
-  assert(Math.abs(missStep.getCds()[0] - ARC_SIDESTEP.failCd) < 1e-6, '闪弧：侧闪无目标应进 2s 短 CD');
-  assert(!missStep.getWindup(), '闪弧：侧闪无目标不应走前摇');
-  assert(Math.abs(flashMiss.y - missY) < 1e-6, '闪弧：侧闪无目标不应位移');
+  assert(Math.abs(missStep.getCds()[0] - ARC_SIDESTEP.freeDashCd) < 1e-6, '闪弧：侧闪空地雷闪踏步应进 4.5s 短 CD');
+  assert(missStep.getWindup()?.slot === 1, '闪弧：雷闪踏步应走 0.15s 前摇');
+  advance(missStep, flashMiss, [flashMiss], ARC_SIDESTEP.windup + 0.02);
+  assert(flashMiss.y > missY + 2.8 && flashMiss.activeRamRemain > 0.2, '闪弧：雷闪踏步应沿朝向瞬移约 3.2 格并开撞窗');
 
   resetTrapZones();
   const graze = createSkillCaster('arc');
   const [grazeRed, grazeBlue] = redBlue(10 - BALL_RADIUS * 1.1, 6, 10 + BALL_RADIUS * 1.1, 6);
+  grazeRed.spearCdRemain = 1.1;
   fire(graze, grazeRed, 2, [grazeRed, grazeBlue]);
   assert(Math.abs(graze.getCds()[1] - ARC_GRAZE.cd) < 1e-6, '闪弧：掠刃应即放进 9s CD');
   assert(grazeRed.grazeRemain > ARC_GRAZE.duration - 0.05, '闪弧：掠刃应给自己荼毒 8s');
+  assert(grazeRed.spearCdRemain === 0, '闪弧：掠刃开启瞬间应立即重置枪尖冷却');
 
   grazeRed.vx = 8;
   grazeBlue.vx = -8;
@@ -168,7 +181,7 @@ export function verifyArc(): void {
   const raw = collisionDamage(16);
   const spear = hits.find((h) => h.victimId === grazeBlue.id);
   assert(!!spear, '闪弧：荼毒下枪尖仍应成功掉血');
-  assert(Math.abs((spear?.damage ?? 0) - (raw + ARC_GRAZE.extra)) < 1e-6, '闪弧：成功枪尖应 +18');
+  assert(Math.abs((spear?.damage ?? 0) - (raw + ARC_GRAZE.extra)) < 1e-6, '闪弧：成功枪尖应 +22');
   assert(Math.abs(grazeBlue.hp - (before - raw - ARC_GRAZE.extra)) < 0.08, '闪弧：荼毒加伤应加在那一次戳上');
   assert(grazeRed.grazeRemain === 0, '闪弧：触发后应清毒');
   assert(grazeRed.spearCdRemain > SPEAR_TIP_CD - 0.05, '闪弧：荼毒加伤仍走枪尖 1.5s CD');
@@ -186,14 +199,15 @@ export function verifyArc(): void {
 
   resetTrapZones();
   const mark = createSkillCaster('arc');
-  const [markRed, markBlue] = redBlue(8, 6, 11, 6);
+  const [markRed, markBlue] = redBlue(8, 6, 12.2, 6);
   fire(mark, markRed, 3, [markRed, markBlue]);
   assert(mark.getWindup()?.slot === 3, '闪弧：标记回响应走 0.25s 前摇');
   assert(Math.abs(mark.getCds()[2] - ARC_MARK.cd) < 1e-6, '闪弧：标记回响应进 11s CD');
   advance(mark, markRed, [markRed, markBlue], 0.23);
-  assert(markBlue.echoMarkRemain === 0, '闪弧：标记前摇未结束不应上印');
+  assert(markBlue.echoMarkRemain === 0 && markBlue.hp === MAX_HP, '闪弧：标记前摇未结束不应上印或出伤');
   advance(mark, markRed, [markRed, markBlue], 0.05);
   assert(markBlue.echoMarkRemain > ARC_MARK.duration - 0.1, '闪弧：距≤5 应上标记');
+  assert(Math.abs(markBlue.hp - (MAX_HP - ARC_MARK.openDamage)) < 1e-5, '闪弧：回印落印应立即造成 14 点雷击伤害');
 
   const hpAfterMark = markBlue.hp;
   markRed.activeRamRemain = 0.25;
@@ -218,12 +232,21 @@ export function verifyArc(): void {
   const pokeHits = applyCollisionCombat(markGRed, markGBlue, 1, 0, 7, 7, 0);
   assert(markGBlue.echoMarkRemain === 0 && pokeHits.some((h) => Math.abs(h.damage - ARC_MARK.extra) < 1e-6), '闪弧：枪尖刺中（含掠刃毒刺）应能引爆回印 +28');
 
+  // 距>5 无敌时施放 3·回印：在前方布下雷影信标（8s CD），可被 1·侧闪远距跃迁消耗
   resetTrapZones();
+  resetTacticalMarkers();
   const miss = createSkillCaster('arc');
-  const [missRed, missBlue] = redBlue(8, 6, 16, 6);
-  fire(miss, missRed, 3, [missRed, missBlue]);
+  const [missRed, missBlue] = redBlue(8, 6, 18, 6);
+  fire(miss, missRed, 3, [missRed, missBlue], { aimX: 1, aimY: 0 });
   advance(miss, missRed, [missRed, missBlue], ARC_MARK.windup + 0.03);
-  assert(missBlue.echoMarkRemain === 0, '闪弧：距>5 不应上标记');
+  assert(missBlue.echoMarkRemain === 0, '闪弧：距>5 远敌不应直接上标记');
+  const beacon = getArcBeacon(missRed.id);
+  assert(!!beacon && miss.getCds()[2] <= ARC_MARK.beaconCd + 1e-5, '闪弧：周围无敌时回印应布下雷影信标（8s CD）');
+  fire(miss, missRed, 1, [missRed, missBlue], { aimX: 0, aimY: 1 });
+  assert(Math.abs(miss.getCds()[0] - ARC_SIDESTEP.beaconBlinkCd) < 1e-5, '闪弧：有信标时侧闪应进入 5s 跃迁 CD');
+  advance(miss, missRed, [missRed, missBlue], ARC_SIDESTEP.windup + 0.03);
+  assert(!getArcBeacon(missRed.id) && missRed.x > 11.8, '闪弧：侧闪应消耗雷影信标并瞬移至信标坐标');
+  resetTacticalMarkers();
 
   resetTrapZones();
   const phase = createSkillCaster('arc');
@@ -234,9 +257,11 @@ export function verifyArc(): void {
   assert(Math.abs(phase.getCds()[3] - ARC_PHASE.cd) < 1e-6, '闪弧：虚晃应即放进 14s CD');
   assert(phase.isDisplacing(), '闪弧：虚晃应为位移技');
   assert(phaseRed.phaseRemain > ARC_PHASE.duration - 0.05, '闪弧：虚晃应开无碰撞窗');
-  const hpPhase = phaseBlue.hp;
   advance(phase, phaseRed, [phaseRed, phaseBlue], 0.2);
-  assert(phaseBlue.hp === hpPhase, '闪弧：虚晃期间球-球不应碰撞掉血');
+  assert(
+    phaseRed.hp === MAX_HP && phaseRed.vx > 7.2 && Math.abs(phaseBlue.hp - (MAX_HP - ARC_PHASE.passDamage)) < 1e-5,
+    '闪弧：虚影穿敌不应发生实体反弹自损，且对穿过的敌骑造成一次 18 点雷影闪斩并提速',
+  );
   assert(phaseRed.phaseRemain > ARC_PHASE.duration - 0.25, '闪弧：0.2s 时虚晃应仍在');
   advance(phase, phaseRed, [phaseRed, phaseBlue], ARC_PHASE.duration - 0.2 + 0.03);
   assert(phaseRed.phaseRemain === 0, '闪弧：虚晃结束后应结束');
@@ -323,4 +348,5 @@ export function verifyArc(): void {
   assert(nailRed.armorRemain > 1.45, '闪弧：钉壳叠甲仍应即放');
 
   resetTrapZones();
+  resetTacticalMarkers();
 }

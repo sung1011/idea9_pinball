@@ -20,11 +20,14 @@ import { applySkillDamage } from './skillHits';
 import { pickEnemiesAround, pickFanEnemyConeBody, pickNearestEnemy, unitVec } from './skillQuery';
 import { setFacingFrom } from './skillStub';
 import { convoyBlocksSkillRelease } from './hookBrakeConvoy';
+import { clearArcBeacon, consumeArcBeacon, getArcBeacon, placeArcBeacon } from './tacticalMarkers';
 import { flashEnemyTrapBlock, isInEnemyTrap } from './trapZones';
 import { canSpendUlt, spendUltEnergy } from './ultEnergy';
 import { resolveArenaObstacles } from './wallBounce';
 
 const TIME_EPS = 1e-7;
+
+type SidestepMode = 'enemy' | 'beacon' | 'free';
 
 type Effect =
   | {
@@ -34,6 +37,7 @@ type Effect =
       aimX: number;
       aimY: number;
       targetId?: number;
+      sidestepMode?: SidestepMode;
     }
   | {
       kind: 'ultChain';
@@ -85,6 +89,8 @@ export function createArcCaster(): SkillCaster {
   let phaseRemain = 0;
   let phaseElapsed = 0;
   let ownerId = -1;
+  let pendingHits: CollisionHit[] = [];
+  const phaseSlicedIds = new Set<number>();
 
   const bindOwner = (ball: BallBody): void => {
     ownerId = ball.id;
@@ -92,15 +98,6 @@ export function createArcCaster(): SkillCaster {
 
   const startCd = (slot: SkillSlot): void => {
     cds[slot - 1] = arcSkillCd(slot);
-  };
-
-  const failShort = (slot: SkillSlot): void => {
-    cds[slot - 1] = ARC_SIDESTEP.failCd;
-    aimingSlot = 0;
-    effect = null;
-    if (ownerId >= 0) {
-      clearArcActiveFx(ownerId);
-    }
   };
 
   const punishDisplace = (slot: SkillSlot, ball?: BallBody): void => {
@@ -122,12 +119,13 @@ export function createArcCaster(): SkillCaster {
   const clearPhase = (ball?: BallBody): void => {
     phaseRemain = 0;
     phaseElapsed = 0;
+    phaseSlicedIds.clear();
     if (ball) {
       ball.phaseRemain = 0;
     }
   };
 
-  const resolveSidestep = (ball: BallBody, target: BallBody): void => {
+  const resolveSidestepEnemy = (ball: BallBody, target: BallBody): CollisionHit[] => {
     const startX = ball.x;
     const startY = ball.y;
     const behind = behindEnemyPos(
@@ -149,6 +147,7 @@ export function createArcCaster(): SkillCaster {
     ball.allowOverCap = true;
     ball.activeRamRemain = Math.max(ball.activeRamRemain, ARC_SIDESTEP.ramWindow);
     resolveArenaObstacles(ball);
+    const hit = applySkillDamage(target, ball, ARC_SIDESTEP.backstabDamage);
     spawnArcBurst({
       kind: 'sidestepBlink',
       ownerId: ball.id,
@@ -161,10 +160,57 @@ export function createArcCaster(): SkillCaster {
       remain: 0.42,
       life: 0.42,
     });
+    return hit ? [hit] : [];
+  };
+
+  const resolveSidestepFree = (
+    ball: BallBody,
+    aimX: number,
+    aimY: number,
+    destX?: number,
+    destY?: number,
+    minSpd: number = ARC_SIDESTEP.minChaseSpeed,
+    ramSec = 0.35,
+  ): void => {
+    const startX = ball.x;
+    const startY = ball.y;
+    const dir = unitVec(aimX, aimY) ?? unitVec(ball.facingX, ball.facingY) ?? { x: 1, y: 0 };
+    ball.x = destX ?? ball.x + dir.x * ARC_SIDESTEP.freeDashDist;
+    ball.y = destY ?? ball.y + dir.y * ARC_SIDESTEP.freeDashDist;
+    ball.facingX = dir.x;
+    ball.facingY = dir.y;
+    const keep = Math.max(Math.hypot(ball.vx, ball.vy), minSpd);
+    ball.vx = dir.x * keep;
+    ball.vy = dir.y * keep;
+    ball.allowOverCap = true;
+    ball.activeRamRemain = Math.max(ball.activeRamRemain, ramSec);
+    resolveArenaObstacles(ball);
+    spawnArcBurst({
+      kind: 'sidestepBlink',
+      ownerId: ball.id,
+      x0: startX,
+      y0: startY,
+      x1: ball.x,
+      y1: ball.y,
+      faceX: dir.x,
+      faceY: dir.y,
+      remain: 0.42,
+      life: 0.42,
+    });
   };
 
   const resolveGraze = (ball: BallBody): void => {
     ball.grazeRemain = Math.max(ball.grazeRemain, ARC_GRAZE.duration);
+    ball.spearCdRemain = 0;
+    ball.gallopCharge = Math.max(ball.gallopCharge, 0.55);
+    const curSpd = Math.hypot(ball.vx, ball.vy);
+    if (curSpd > 0.1) {
+      const dir = unitVec(ball.facingX, ball.facingY) ?? unitVec(ball.vx, ball.vy) ?? { x: 1, y: 0 };
+      const nextSpd = Math.max(curSpd, ARC_GRAZE.lungeSpeed);
+      ball.vx = dir.x * nextSpd;
+      ball.vy = dir.y * nextSpd;
+      ball.allowOverCap = true;
+    }
     spawnArcBurst({
       kind: 'grazeArm',
       ownerId: ball.id,
@@ -175,30 +221,102 @@ export function createArcCaster(): SkillCaster {
     });
   };
 
-  const resolveMark = (ball: BallBody, roster: readonly BallBody[]): void => {
-    const picked = pickNearestEnemy(ball, roster, ARC_MARK.range);
-    if (!picked) {
-      return;
+  const resolveMark = (
+    ball: BallBody,
+    aimX: number,
+    aimY: number,
+    roster: readonly BallBody[],
+  ): CollisionHit[] => {
+    const dir = unitVec(aimX, aimY) ?? unitVec(ball.facingX, ball.facingY) ?? { x: 1, y: 0 };
+    const picked =
+      pickFanEnemyConeBody(ball, roster, dir.x, dir.y, Math.PI / 4, ARC_MARK.range, false) ??
+      pickNearestEnemy(ball, roster, ARC_MARK.range);
+    if (picked) {
+      const hit = applySkillDamage(picked.target, ball, ARC_MARK.openDamage);
+      applyEchoMark(picked.target, ARC_MARK.duration, ball.id);
+      spawnArcBurst({
+        kind: 'markCast',
+        ownerId: ball.id,
+        x0: ball.x,
+        y0: ball.y,
+        x1: picked.target.x,
+        y1: picked.target.y,
+        remain: 0.38,
+        life: 0.38,
+      });
+      return hit ? [hit] : [];
     }
-    applyEchoMark(picked.target, ARC_MARK.duration, ball.id);
+    const beacon = placeArcBeacon(
+      ball,
+      ball.x + dir.x * ARC_MARK.beaconDist,
+      ball.y + dir.y * ARC_MARK.beaconDist,
+    );
+    cds[2] = Math.min(cds[2], ARC_MARK.beaconCd);
     spawnArcBurst({
       kind: 'markCast',
       ownerId: ball.id,
       x0: ball.x,
       y0: ball.y,
-      x1: picked.target.x,
-      y1: picked.target.y,
+      x1: beacon.x,
+      y1: beacon.y,
       remain: 0.38,
       life: 0.38,
     });
+    return [];
   };
 
-  const startPhase = (ball: BallBody): void => {
+  const sweepPhaseSlash = (ball: BallBody, roster: readonly BallBody[]): CollisionHit[] => {
+    if (phaseRemain <= 0) {
+      return [];
+    }
+    const hits: CollisionHit[] = [];
+    for (const other of roster) {
+      if (!other.inPlay || other.id === ball.id || other.invincibleRemain > 0) {
+        continue;
+      }
+      if (other.team && ball.team && other.team === ball.team) {
+        continue;
+      }
+      if (phaseSlicedIds.has(other.id)) {
+        continue;
+      }
+      const dist = Math.hypot(other.x - ball.x, other.y - ball.y);
+      if (dist <= ball.radius + other.radius + 0.18) {
+        phaseSlicedIds.add(other.id);
+        const hit = applySkillDamage(other, ball, ARC_PHASE.passDamage);
+        if (hit) {
+          hits.push(hit);
+        }
+        const curSpd = Math.hypot(ball.vx, ball.vy);
+        if (curSpd > 0.1 && curSpd < ARC_PHASE.passBoostSpeed) {
+          const dir = unitVec(ball.vx, ball.vy) ?? unitVec(ball.facingX, ball.facingY) ?? { x: 1, y: 0 };
+          ball.vx = dir.x * ARC_PHASE.passBoostSpeed;
+          ball.vy = dir.y * ARC_PHASE.passBoostSpeed;
+          ball.allowOverCap = true;
+        }
+        spawnArcBurst({
+          kind: 'grazeSlash',
+          ownerId: ball.id,
+          x0: ball.x,
+          y0: ball.y,
+          x1: other.x,
+          y1: other.y,
+          remain: 0.34,
+          life: 0.34,
+        });
+      }
+    }
+    return hits;
+  };
+
+  const startPhase = (ball: BallBody, roster: readonly BallBody[]): CollisionHit[] => {
     phaseRemain = ARC_PHASE.duration;
     phaseElapsed = 0;
+    phaseSlicedIds.clear();
     ball.phaseRemain = phaseRemain;
     const dir = unitVec(ball.facingX, ball.facingY) ?? { x: 1, y: 0 };
     spawnPhaseEcho(ball.id, ball.x, ball.y, dir.x, dir.y);
+    return sweepPhaseSlash(ball, roster);
   };
 
   const resolveUltStrike = (
@@ -282,6 +400,7 @@ export function createArcCaster(): SkillCaster {
     aimX: number,
     aimY: number,
     targetId: number | undefined,
+    sidestepMode: SidestepMode | undefined,
     roster: readonly BallBody[],
   ): CollisionHit[] => {
     if (blockedByTrap(ball, slot)) {
@@ -289,14 +408,26 @@ export function createArcCaster(): SkillCaster {
       return [];
     }
     if (slot === 1) {
-      const locked = targetId != null ? roster.find((item) => item.id === targetId) : undefined;
-      const target =
-        locked && locked.inPlay ? locked : pickSidestepEnemy(ball, aimX, aimY, roster);
-      if (!target) {
-        failShort(slot);
+      if (sidestepMode === 'beacon') {
+        const beacon = consumeArcBeacon(ball.id);
+        if (beacon) {
+          resolveSidestepFree(ball, aimX, aimY, beacon.x, beacon.y, 7.2, ARC_SIDESTEP.ramWindow);
+          return [];
+        }
+        resolveSidestepFree(ball, aimX, aimY);
         return [];
       }
-      resolveSidestep(ball, target);
+      if (sidestepMode === 'enemy') {
+        const locked = targetId != null ? roster.find((item) => item.id === targetId) : undefined;
+        const target =
+          locked && locked.inPlay && locked.invincibleRemain <= 0
+            ? locked
+            : pickSidestepEnemy(ball, aimX, aimY, roster);
+        if (target) {
+          return resolveSidestepEnemy(ball, target);
+        }
+      }
+      resolveSidestepFree(ball, aimX, aimY);
       return [];
     }
     if (slot === 2) {
@@ -304,8 +435,7 @@ export function createArcCaster(): SkillCaster {
       return [];
     }
     if (slot === 3) {
-      resolveMark(ball, roster);
-      return [];
+      return resolveMark(ball, aimX, aimY, roster);
     }
     if (slot === 5) {
       const hitIds: number[] = [];
@@ -321,8 +451,7 @@ export function createArcCaster(): SkillCaster {
       }
       return firstHits;
     }
-    startPhase(ball);
-    return [];
+    return startPhase(ball, roster);
   };
 
   const tryRelease = (ball: BallBody, sample: ActionSample, roster: readonly BallBody[]): void => {
@@ -350,26 +479,40 @@ export function createArcCaster(): SkillCaster {
       return;
     }
     let targetId: number | undefined;
+    let sidestepMode: SidestepMode | undefined;
     if (slot === 1) {
       const target = pickSidestepEnemy(ball, ball.facingX, ball.facingY, roster);
-      if (!target) {
-        failShort(slot);
-        return;
+      if (target) {
+        targetId = target.id;
+        sidestepMode = 'enemy';
+      } else {
+        const beacon = getArcBeacon(ball.id);
+        if (beacon && Math.hypot(beacon.x - ball.x, beacon.y - ball.y) <= ARC_SIDESTEP.beaconBlinkRange) {
+          sidestepMode = 'beacon';
+        } else {
+          sidestepMode = 'free';
+        }
       }
-      targetId = target.id;
     }
     if (slot === 5) {
       if (!spendUltEnergy(ball, ARC_ULT.energyCost)) {
         aimingSlot = 0;
         return;
       }
+    } else if (slot === 1) {
+      cds[0] =
+        sidestepMode === 'enemy'
+          ? ARC_SIDESTEP.cd
+          : sidestepMode === 'beacon'
+            ? ARC_SIDESTEP.beaconBlinkCd
+            : ARC_SIDESTEP.freeDashCd;
     } else {
       startCd(slot);
     }
     aimingSlot = 0;
     const delay = arcWindup(slot);
     if (delay <= 0) {
-      finishWindup(ball, slot, ball.facingX, ball.facingY, targetId, roster);
+      pendingHits.push(...finishWindup(ball, slot, ball.facingX, ball.facingY, targetId, sidestepMode, roster));
       return;
     }
     effect = {
@@ -379,6 +522,7 @@ export function createArcCaster(): SkillCaster {
       aimX: ball.facingX,
       aimY: ball.facingY,
       targetId,
+      sidestepMode,
     };
     setArcActiveFx(ball.id, {
       kind: 'windup',
@@ -453,13 +597,14 @@ export function createArcCaster(): SkillCaster {
     }
   };
 
-  const tickPhase = (ball: BallBody, dt: number): void => {
+  const tickPhase = (ball: BallBody, dt: number, roster: readonly BallBody[]): CollisionHit[] => {
     if (phaseRemain <= 0) {
       if (effect?.kind !== 'ultChain') {
         ball.phaseRemain = 0;
       }
-      return;
+      return [];
     }
+    const slashHits = sweepPhaseSlash(ball, roster);
     phaseRemain -= dt;
     phaseElapsed += dt;
     if (phaseRemain <= TIME_EPS) {
@@ -479,9 +624,10 @@ export function createArcCaster(): SkillCaster {
           life: 0.36,
         });
       }
-      return;
+      return slashHits;
     }
     ball.phaseRemain = phaseRemain;
+    return slashHits;
   };
 
   const tick = (ball: BallBody, dt: number, roster: readonly BallBody[]): CollisionHit[] => {
@@ -499,19 +645,21 @@ export function createArcCaster(): SkillCaster {
     if (!ball.inPlay) {
       aimingSlot = 0;
       effect = null;
+      pendingHits = [];
       clearArcActiveFx(ball.id);
       clearPhase(ball);
       return [];
     }
 
-    const hits: CollisionHit[] = [];
+    const hits: CollisionHit[] = pendingHits;
+    pendingHits = [];
     if (effect?.kind === 'windup') {
       effect.remain -= step;
       if (effect.remain <= TIME_EPS) {
-        const { slot, aimX, aimY, targetId } = effect;
+        const { slot, aimX, aimY, targetId, sidestepMode } = effect;
         effect = null;
         clearArcActiveFx(ball.id);
-        hits.push(...finishWindup(ball, slot, aimX, aimY, targetId, roster));
+        hits.push(...finishWindup(ball, slot, aimX, aimY, targetId, sidestepMode, roster));
       } else {
         setArcActiveFx(ball.id, {
           kind: 'windup',
@@ -541,14 +689,14 @@ export function createArcCaster(): SkillCaster {
       }
     }
 
-    tickPhase(ball, step);
+    hits.push(...tickPhase(ball, step, roster));
     if (phaseRemain > 0 || effect?.kind === 'ultChain') {
       ball.frictionMul = 0;
     }
     return hits;
   };
 
-  const afterPhysics = (ball: BallBody): CollisionHit[] => {
+  const afterPhysics = (ball: BallBody, _dt?: number, roster: readonly BallBody[] = []): CollisionHit[] => {
     bindOwner(ball);
     if (!ball.inPlay) {
       effect = null;
@@ -558,6 +706,7 @@ export function createArcCaster(): SkillCaster {
     }
     if (phaseRemain > 0) {
       ball.phaseRemain = phaseRemain;
+      return sweepPhaseSlash(ball, roster);
     }
     return [];
   };
@@ -573,10 +722,13 @@ export function createArcCaster(): SkillCaster {
       cds[2] = 0;
       cds[3] = 0;
       effect = null;
+      pendingHits = [];
       phaseRemain = 0;
       phaseElapsed = 0;
+      phaseSlicedIds.clear();
       if (ownerId >= 0) {
         clearArcActiveFx(ownerId);
+        clearArcBeacon(ownerId);
       }
     },
     getAimingSlot: () => aimingSlot,

@@ -2,6 +2,7 @@ import {
   applyArmor,
   applyPin,
   applyReflectWindow,
+  clearReflect,
   consumeAimBreak,
   openActiveRam,
   skillsBlocked,
@@ -25,10 +26,12 @@ import { applyNailReflect, applyPinRamBonus } from './nailCombat';
 import { clearNailActiveFx, setNailActiveFx, spawnNailBurst } from './nailSkillFx';
 import { applyHardCc, scaleHardCc } from './hardCc';
 import { convoyBlocksSkillRelease } from './hookBrakeConvoy';
+import { tryWavePoloBall } from './poloBall';
 import type { SkillCaster, SkillCds, WindupInfo } from './skillCaster';
 import { applySkillDamage } from './skillHits';
-import { pickEnemiesAround, pickFanEnemyConeBody, unitVec } from './skillQuery';
+import { pickEnemiesAround, pickFanEnemiesWithRadius, pickFanEnemyConeBody, unitVec } from './skillQuery';
 import { setFacingFrom } from './skillStub';
+import { clearNailAnchor, placeNailAnchor } from './tacticalMarkers';
 import { flashEnemyTrapBlock, isInEnemyTrap } from './trapZones';
 import { canSpendUlt, spendUltEnergy } from './ultEnergy';
 
@@ -64,13 +67,16 @@ function aimOf(ball: BallBody, sample: ActionSample): { x: number; y: number } {
   return face ?? { x: 1, y: 0 };
 }
 
-/** 钉壳施放：按下进瞄可无限持有；释放后才走前摇，再出效果。 */
+/** 钉壳施放：甲垒震退提速+碎甲铁雨、刺盾被撞反击或二段/期满破片轰击、披甲强化顶冲、钉锚单人破锚与未中铁锚路障。 */
 export function createNailCaster(): SkillCaster {
   let aimingSlot: SkillSlot | 0 = 0;
   const cds = emptyCds();
   let effect: Effect | null = null;
   let now = 0;
   let ownerId = -1;
+  let thornElapsed = 0;
+  let thornBurstPending = false;
+  let pendingHits: CollisionHit[] = [];
 
   const bindOwner = (ball: BallBody): void => {
     ownerId = ball.id;
@@ -96,8 +102,26 @@ export function createNailCaster(): SkillCaster {
     return nailIsDisplace(slot) && isInEnemyTrap(ball);
   };
 
-  const resolveArmor = (ball: BallBody): void => {
+  const resolveArmor = (ball: BallBody, roster: readonly BallBody[]): void => {
     applyArmor(ball, NAIL_ARMOR.mul, NAIL_ARMOR.duration);
+    ball.armorBurstArmed = true;
+    ball.gallopCharge = Math.max(ball.gallopCharge, 0.55);
+    const curSpd = Math.hypot(ball.vx, ball.vy);
+    if (curSpd > 0.1 && curSpd < NAIL_ARMOR.chargeBoostSpeed) {
+      const dir = unitVec(ball.vx, ball.vy) ?? unitVec(ball.facingX, ball.facingY);
+      if (dir) {
+        ball.vx = dir.x * NAIL_ARMOR.chargeBoostSpeed;
+        ball.vy = dir.y * NAIL_ARMOR.chargeBoostSpeed;
+      }
+    }
+    for (const { target } of pickEnemiesAround(ball, roster, ball.x, ball.y, NAIL_ARMOR.openPushRadius)) {
+      const pushDir = unitVec(target.x - ball.x, target.y - ball.y);
+      if (pushDir) {
+        target.vx += pushDir.x * NAIL_ARMOR.openPushSpeed;
+        target.vy += pushDir.y * NAIL_ARMOR.openPushSpeed;
+        target.allowOverCap = true;
+      }
+    }
     spawnNailBurst({
       kind: 'armorForge',
       ownerId: ball.id,
@@ -110,6 +134,8 @@ export function createNailCaster(): SkillCaster {
 
   const resolveThorn = (ball: BallBody): void => {
     applyReflectWindow(ball, NAIL_THORN.activeDamage, NAIL_THORN.activeWindow, true);
+    thornElapsed = 0;
+    thornBurstPending = true;
     spawnNailBurst({
       kind: 'thornArm',
       ownerId: ball.id,
@@ -120,18 +146,64 @@ export function createNailCaster(): SkillCaster {
     });
   };
 
+  const fireThornShrapnel = (
+    ball: BallBody,
+    dirX: number,
+    dirY: number,
+    roster: readonly BallBody[],
+  ): CollisionHit[] => {
+    thornBurstPending = false;
+    thornElapsed = 0;
+    clearReflect(ball);
+    const dir = unitVec(dirX, dirY) ?? unitVec(ball.facingX, ball.facingY) ?? { x: 1, y: 0 };
+    const halfRad = (NAIL_THORN.burstFanDeg * Math.PI) / 360;
+    const picked = pickFanEnemiesWithRadius(
+      ball,
+      roster,
+      dir.x,
+      dir.y,
+      halfRad,
+      NAIL_THORN.burstRange,
+      0.55,
+      false,
+    );
+    const hits: CollisionHit[] = [];
+    for (const { target } of picked) {
+      const dmg = applySkillDamage(target, ball, NAIL_THORN.burstDamage);
+      if (dmg) {
+        hits.push(dmg);
+      }
+      target.vx += dir.x * NAIL_THORN.burstPush;
+      target.vy += dir.y * NAIL_THORN.burstPush;
+      target.allowOverCap = true;
+    }
+    tryWavePoloBall(ball, dir.x, dir.y, halfRad, NAIL_THORN.burstRange);
+    spawnNailBurst({
+      kind: 'pinShatter',
+      ownerId: ball.id,
+      x: ball.x + dir.x * 1.15,
+      y: ball.y + dir.y * 1.15,
+      dirX: dir.x,
+      dirY: dir.y,
+      remain: 0.42,
+      life: 0.42,
+    });
+    return hits;
+  };
+
   const startDash = (ball: BallBody, aimX: number, aimY: number): void => {
     const dir = unitVec(aimX, aimY);
     if (!dir) {
       return;
     }
-    const speed = NAIL_RAM.dashDist / NAIL_RAM.dashTime;
+    const dist = ball.armorRemain > 0 ? NAIL_RAM.armoredDashDist : NAIL_RAM.dashDist;
+    const speed = dist / NAIL_RAM.dashTime;
     effect = {
       kind: 'dash',
       dirX: dir.x,
       dirY: dir.y,
       remainTime: NAIL_RAM.dashTime,
-      remainDist: NAIL_RAM.dashDist,
+      remainDist: dist,
       speed,
       lastX: ball.x,
       lastY: ball.y,
@@ -170,16 +242,21 @@ export function createNailCaster(): SkillCaster {
     );
     if (!picked) {
       cds[3] = Math.min(cds[3], NAIL_PIN.missCd);
+      const hazard = placeNailAnchor(
+        ball,
+        ball.x + dir.x * NAIL_PIN.hazardDist,
+        ball.y + dir.y * NAIL_PIN.hazardDist,
+      );
       spawnNailBurst({
         kind: 'pinLaunch',
         ownerId: ball.id,
         x0: ball.x,
         y0: ball.y,
-        x1: ball.x + dir.x * (NAIL_PIN.range * 0.55),
-        y1: ball.y + dir.y * (NAIL_PIN.range * 0.55),
+        x1: hazard.x,
+        y1: hazard.y,
         hit: false,
-        remain: 0.28,
-        life: 0.28,
+        remain: 0.34,
+        life: 0.34,
       });
       return [];
     }
@@ -250,7 +327,7 @@ export function createNailCaster(): SkillCaster {
       return [];
     }
     if (slot === 1) {
-      resolveArmor(ball);
+      resolveArmor(ball, roster);
       return [];
     }
     if (slot === 2) {
@@ -305,7 +382,7 @@ export function createNailCaster(): SkillCaster {
     aimingSlot = 0;
     const delay = nailWindup(slot);
     if (delay <= 0) {
-      finishWindup(ball, slot, ball.facingX, ball.facingY, roster);
+      pendingHits.push(...finishWindup(ball, slot, ball.facingX, ball.facingY, roster));
       return;
     }
     effect = {
@@ -343,6 +420,18 @@ export function createNailCaster(): SkillCaster {
     if (sample.skillPress) {
       if (aimingSlot === sample.skillPress) {
         tryRelease(ball, sample, roster);
+      } else if (
+        sample.skillPress === 2 &&
+        thornBurstPending &&
+        ball.reflectArmed &&
+        ball.reflectRemain > 0 &&
+        thornElapsed >= NAIL_THORN.minHoldTime &&
+        !(effect && (effect.kind === 'windup' || effect.kind === 'dash'))
+      ) {
+        const aim = aimOf(ball, sample);
+        setFacingFrom(ball, aim.x, aim.y);
+        pendingHits.push(...fireThornShrapnel(ball, aim.x, aim.y, roster));
+        return;
       } else {
         const ready =
           sample.skillPress === 5
@@ -387,11 +476,29 @@ export function createNailCaster(): SkillCaster {
     if (!ball.inPlay) {
       aimingSlot = 0;
       effect = null;
+      pendingHits = [];
+      thornBurstPending = false;
+      thornElapsed = 0;
       clearNailActiveFx(ball.id);
       return [];
     }
 
-    const hits: CollisionHit[] = [];
+    const hits: CollisionHit[] = pendingHits;
+    pendingHits = [];
+
+    if (thornBurstPending) {
+      if (!ball.reflectArmed) {
+        // 已被敌人碰撞触发 36 伤重型反刺
+        thornBurstPending = false;
+        thornElapsed = 0;
+      } else {
+        thornElapsed += step;
+        if (ball.reflectRemain <= step + TIME_EPS) {
+          hits.push(...fireThornShrapnel(ball, ball.facingX, ball.facingY, roster));
+        }
+      }
+    }
+
     if (effect?.kind === 'windup') {
       effect.remain -= step;
       if (effect.remain <= TIME_EPS) {
@@ -426,6 +533,7 @@ export function createNailCaster(): SkillCaster {
     bindOwner(ball);
     if (!ball.inPlay) {
       effect = null;
+      thornBurstPending = false;
       clearNailActiveFx(ball.id);
       return [];
     }
@@ -481,7 +589,7 @@ export function createNailCaster(): SkillCaster {
         life: 0.38,
       });
       openActiveRam(ball);
-      const extra = applyPinRamBonus(touched, ball);
+      const extra = applyPinRamBonus(touched, ball, true);
       if (extra) {
         hits.push(extra);
       }
@@ -528,9 +636,13 @@ export function createNailCaster(): SkillCaster {
       cds[2] = 0;
       cds[3] = 0;
       effect = null;
+      pendingHits = [];
+      thornElapsed = 0;
+      thornBurstPending = false;
       now = 0;
       if (ownerId >= 0) {
         clearNailActiveFx(ownerId);
+        clearNailAnchor(ownerId);
       }
     },
     getAimingSlot: () => aimingSlot,

@@ -22,7 +22,6 @@ import { stepPhysics } from './physicsStep';
 import {
   applyChainEqualize,
   chainEqualizeAvg,
-  chainHpRatio,
   isChainUltParticipant,
   listEqualizeFlashes,
   resetChainEqualize,
@@ -148,7 +147,13 @@ function advance(
 export function verifyChainUlt(): void {
   resetChainEqualize();
   assert(CHAIN_ULT.energyCost === 100, '均血：能量消耗应为 100');
-  assert(CHAIN_ULT.radius === 4 && CHAIN_ULT.allyHealRatio === 0.1 && CHAIN_ULT.maxEnemyDrop === 90, '均血：半径 4 / 我方额外 10% / 敌限扣 90');
+  assert(
+    CHAIN_ULT.radius === 4 &&
+      CHAIN_ULT.allyHealRatio === 0.1 &&
+      CHAIN_ULT.maxEnemyDrop === 90 &&
+      CHAIN_ULT.minEnemyDamage === 42,
+    '均血：半径 4 / 我方额外 10% / 敌保底裁决 42 / 敌限扣 90',
+  );
   assert(chainWindup(5) === 0, '均血：确认后无前摇');
   assert(chainAimShape(5)?.kind === 'circle' && chainAimShape(5)?.radius === 4, '均血：瞄准应为自身半径 4 圆');
   assert(ultShort('chain') === '均血' && ultName('chain') === '均血', '均血：对外用描述名，不定华丽名');
@@ -157,9 +162,9 @@ export function verifyChainUlt(): void {
   assert(RING_ULT.placeRange === 6 && RING_ULT.radius === 4 && RING_ULT.duration === 3, '均血：沉磁井投放/半径/持续回归');
   assert(RING_ULT.damageBase === 30 && RING_ULT.damagePerN === 14, '均血：沉磁井 30+14N 回归');
   assert(RING_ULT.pullAccel === 7 && RING_ULT.pullSoftRadius === 0.9, '均血：沉磁井吸力 7 / 0.9 回归');
-  assert(RING_TRAP.radius === 2.5 && RING_FIELD.dps === 10, '均血：磁环四技能数值回归');
-  assert(CHAIN_HEAL.dps === 10 && CHAIN_SHIELD.duration === 3 && CHAIN_TOW.knockback === 10, '均血：链生四技能数值回归');
-  assert(CHAIN_SCRAMBLE.range === 5 && CHAIN_SCRAMBLE.duration === 3, '均血：扰锋数值回归');
+  assert(RING_TRAP.radius === 2.5 && RING_FIELD.dps === 12, '均血：磁环四技能数值回归');
+  assert(CHAIN_HEAL.dps === 15 && CHAIN_SHIELD.duration === 3 && CHAIN_TOW.damage === 26, '均血：链生四技能数值回归');
+  assert(CHAIN_SCRAMBLE.range === 5 && CHAIN_SCRAMBLE.duration === 2.5 && CHAIN_SCRAMBLE.damage === 28, '均血：扰锋数值回归');
   assert(EIGHT_KILL_RIFT_ENABLED === false, '均血：八杀环境圈仍关闭');
   assert(POTION_FIRST_SEC === 10 && POTION_INTERVAL_SEC === 24, '均血：圣杯神符 10s 首刷 / 24s 间隔不得回退');
   assert(BALL_RADIUS === 1 && SPEAR_TIP_DIST === 2.24, '均血：碰撞半径/枪尖距不得改');
@@ -223,8 +228,9 @@ export function verifyChainUlt(): void {
   maxBlue.hp = 200;
   fireUlt(maxC, maxRed, [maxRed, maxBlue]);
   assert(near(maxRed.hp, 70), '均血：不同最大生命按百分比平均，不加权；我方再 +10% 自身最大生命');
-  assert(near(maxBlue.hp, 120), '均血：敌方按自身最大生命×平均百分比（未超 90 封顶时为 120）');
+  assert(near(maxBlue.hp, 120), '均血：敌方按自身最大生命×平均百分比（扣 80 未超 90 封顶时为 120）');
 
+  // 单挑满血链生对压线残血敌人开大：自身绝不倒扣血量，且残血敌人吃满保底 42 裁决重创（支持直接斩杀）
   resetChainEqualize();
   const edgeC = createSkillCaster('chain');
   const edgeRed = makeChain(10, 10);
@@ -235,9 +241,23 @@ export function verifyChainUlt(): void {
   inBlue.hp = inBlue.maxHp * 0.2;
   outBlue.hp = 12;
   fireUlt(edgeC, edgeRed, [edgeRed, inBlue, outBlue]);
-  assert(near(edgeRed.hp, edgeRed.maxHp * 0.7), '均血：压线残血敌人仍参与平均计算');
-  assert(near(inBlue.hp, inBlue.maxHp * 0.2), '均血：禁止反向提高残血敌方当前生命值');
+  assert(near(edgeRed.hp, edgeRed.maxHp), '均血：单挑无低血友军受援时绝不倒扣自身生命');
+  assert(near(inBlue.hp, inBlue.maxHp * 0.2 - CHAIN_ULT.minEnemyDamage), '均血：对残血敌军保底造成 42 点神圣裁决直伤');
   assert(outBlue.hp === 12, '均血：圈外生命不变');
+
+  // 残血 ≤42 敌军可被均血直接斩杀归零并产出击杀归因事件（且 noUltCredit）
+  resetChainEqualize();
+  const execC = createSkillCaster('chain');
+  const execRed = makeChain(10, 10);
+  const execBlue = makeBlue(12, 10);
+  execBlue.hp = 36;
+  fireUlt(execC, execRed, [execRed, execBlue]);
+  const execHits = execC.tick(execRed, 0, [execRed, execBlue]);
+  assert(
+    execBlue.hp === 0 &&
+      execHits.some((h) => h.victimId === execBlue.id && h.sourceId === execRed.id && h.noUltCredit === true),
+    '均血：对 ≤42 血敌骑应能直接斩杀归零并产出击杀归属事件（不自回充）',
+  );
 
   resetChainEqualize();
   const deadC = createSkillCaster('chain');
@@ -357,15 +377,16 @@ export function verifyChainUlt(): void {
   stRed.hp = stRed.maxHp * 0.2;
   stAlly.hp = stAlly.maxHp * 0.2;
   fireUlt(statC, stRed, [stRed, stAlly, stBlue]);
+  const statHits = statC.tick(stRed, 0, [stRed, stAlly, stBlue]);
   const statHeals = takeChainEqualizeHeals();
   const stats = createCombatStats();
-  stats.applyHits([]);
+  stats.applyHits(statHits);
   stats.applyHeals(statHeals);
-  creditUltCombat([stRed, stAlly, stBlue], [], statHeals);
-  assert(stats.totalsOf(stRed.id).damage === 0, '均血：降血不记伤害统计、不冒充普通伤害');
+  creditUltCombat([stRed, stAlly, stBlue], statHits, statHeals);
+  assert(near(stats.totalsOf(stRed.id).damage, CHAIN_ULT.maxEnemyDrop), '均血：神圣裁决实际扣敌血应记施法者输出');
   const wantHeal = stRed.maxHp * 0.1 + stAlly.maxHp * 0.1;
   assert(near(stats.totalsOf(stRed.id).heal, wantHeal), '均血：仅额外 10% 实际回血记治疗，均血调升不记');
-  assert(stRed.ultCombatCredit === 0, '均血：均血升降与额外回血都不可自回充');
+  assert(stRed.ultCombatCredit === 0, '均血：均血裁决与额外回血都不可自回充');
   assert(statHeals.every((heal) => heal.noUltCredit), '均血：治疗脉冲应标 noUltCredit');
 
   resetChainEqualize();
@@ -377,16 +398,11 @@ export function verifyChainUlt(): void {
   aRed.hp = aRed.maxHp * 0.2;
   fireUlt(aC, aRed, [aRed, bRed, seqBlue]);
   const afterFirstB = bRed.hp;
-  const afterFirstA = aRed.hp;
   const firstAvg = chainEqualizeAvg([0.2, 1, 1]);
   assert(near(afterFirstB, bRed.maxHp * (firstAvg + 0.1)), '均血：第一名链生按当时生命快照');
   fireUlt(bC, bRed, [aRed, bRed, seqBlue]);
-  const secondAvg = chainEqualizeAvg([
-    chainHpRatio({ hp: afterFirstA, maxHp: aRed.maxHp }),
-    chainHpRatio({ hp: afterFirstB, maxHp: bRed.maxHp }),
-    chainHpRatio({ hp: seqBlue.maxHp * firstAvg, maxHp: seqBlue.maxHp }),
-  ]);
-  assert(near(bRed.hp, Math.min(bRed.maxHp, bRed.maxHp * (secondAvg + 0.1))), '均血：第二名链生应按第一名之后的生命再快照，不共用过期数据');
+  assert(near(bRed.hp, Math.min(bRed.maxHp, afterFirstB + bRed.maxHp * 0.1)), '均血：第二发我方均高于敌方时不自损，直接享 +10% 回复');
+  assert(near(seqBlue.hp, seqBlue.maxHp * firstAvg - CHAIN_ULT.minEnemyDamage), '均血：第二发对低血敌军继续造成 42 点保底裁决伤');
   assert(bRed.hp > afterFirstB + 1e-6, '均血：第二发不得复用第一发过期快照');
 
   resetChainEqualize();

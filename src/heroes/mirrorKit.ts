@@ -17,8 +17,11 @@ export const MIRROR_REFRACT = {
   cd: 9,
   windup: 0,
   duration: 2.2,
-  seedLedger: 14,
+  seedLedger: 16,
   takenMul: 0.5,
+  endSplashRadius: 3.0,
+  endSplashDamage: 18,
+  endBoostSpeed: 6.0,
 } as const;
 
 export const MIRROR_REFLECT = {
@@ -27,8 +30,10 @@ export const MIRROR_REFLECT = {
   windup: 0,
   fanDeg: 50,
   range: 5.5,
-  baseDamage: 16,
-  cap: 75,
+  baseDamage: 24,
+  cap: 78,
+  wallRefractRadius: 3.8,
+  wallExtendSec: 1.2,
 } as const;
 
 export const MIRROR_SHATTER = {
@@ -36,9 +41,11 @@ export const MIRROR_SHATTER = {
   cd: 10,
   windup: 0,
   selfDamage: 16,
+  safeHpRatio: 0.25,
   ledgerCredit: 28,
-  splash: 30,
+  splash: 34,
   radius: 3.3,
+  healPerHit: 10,
 } as const;
 
 export const MIRROR_WALL = {
@@ -49,6 +56,10 @@ export const MIRROR_WALL = {
   length: 3.5,
   halfWidth: 0.22,
   offset: 1.95,
+  enemyHitDamage: 22,
+  enemyHitLedger: 14,
+  enemyHitIcd: 0.55,
+  allyBoostSpeed: 7.2,
 } as const;
 
 export const MIRROR_ULT = {

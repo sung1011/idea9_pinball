@@ -9,6 +9,7 @@ import {
   WELL_STAKE,
   WELL_SWAP,
   WELL_ULT,
+  lightPullToward,
   wellIsDisplace,
   wellPoint,
   wellSkillCd,
@@ -16,11 +17,18 @@ import {
 } from '../heroes/wellKit';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import { applyHardCc } from './hardCc';
+import { tryHookPoloBall } from './poloBall';
 import type { AimHint, SkillCaster, SkillCds, WindupInfo } from './skillCaster';
 import { applySkillDamage } from './skillHits';
-import { pickEnemiesAround, pickEnemiesOnLine, pickNearestEnemy, unitVec } from './skillQuery';
+import {
+  pickEnemiesAround,
+  pickEnemiesOnLine,
+  pickFanEnemiesWithRadius,
+  pickNearestEnemy,
+  unitVec,
+} from './skillQuery';
 import { setFacingFrom } from './skillStub';
-import { clearStake, getStake, placeStake, tickStake } from './ropeStakes';
+import { clearStake, getStake, placeStake, setStake, tickStake } from './ropeStakes';
 import { convoyBlocksSkillRelease } from './hookBrakeConvoy';
 import { flashEnemyTrapBlock, isInEnemyTrap } from './trapZones';
 import { canSpendUlt, spendUltEnergy } from './ultEnergy';
@@ -28,6 +36,7 @@ import { resolveArenaObstacles } from './wallBounce';
 import { clearWellActiveFx, setWellActiveFx, spawnWellBurst } from './wellSkillFx';
 
 const TIME_EPS = 1e-7;
+const STAKE_SWAP_TARGET_ID = -2;
 
 type Effect =
   | {
@@ -63,13 +72,14 @@ function aimOf(ball: BallBody, sample: ActionSample): { x: number; y: number } {
   return face ?? { x: 1, y: 0 };
 }
 
-/** 井绳施放：按下进瞄可无限持有；索爆单段即放范围炸；释放后才走前摇。 */
+/** 井绳施放：按下进瞄可无限持有；索爆单段即放范围炸；释放后才走前摇；全槽位无桩/无敌皆有战术回馈。 */
 export function createWellCaster(): SkillCaster {
   let aimingSlot: SkillSlot | 0 = 0;
   const cds = emptyCds();
   let effect: Effect | null = null;
   let ownerId = -1;
   let now = 0;
+  let pendingHits: CollisionHit[] = [];
 
   const bindOwner = (ball: BallBody): void => {
     ownerId = ball.id;
@@ -122,10 +132,14 @@ export function createWellCaster(): SkillCaster {
   ): CollisionHit[] => {
     const hits: CollisionHit[] = [];
     const victims: Array<{ x: number; y: number }> = [];
+    const hitCounts = new Map<number, number>();
     const applyAt = (x: number, y: number): void => {
       spawnBoomFlash(ball.id, x, y, WELL_BLAST.radius);
       for (const item of pickEnemiesAround(ball, roster, x, y, WELL_BLAST.radius)) {
-        const dmg = applySkillDamage(item.target, ball, WELL_BLAST.damage);
+        const prev = hitCounts.get(item.target.id) ?? 0;
+        hitCounts.set(item.target.id, prev + 1);
+        const amount = prev === 0 ? WELL_BLAST.damage : WELL_BLAST.damage * WELL_BLAST.overlapMul;
+        const dmg = applySkillDamage(item.target, ball, amount);
         if (dmg) {
           hits.push(dmg);
         }
@@ -179,16 +193,23 @@ export function createWellCaster(): SkillCaster {
     targetId: number,
     markX: number,
     markY: number,
+    cdOverride?: number,
   ): void => {
     const aim = aimOf(ball, sample);
     if (!setFacingFrom(ball, aim.x, aim.y)) {
       return;
     }
-    startCd(slot);
+    if (cdOverride !== undefined) {
+      cds[slot - 1] = cdOverride;
+    } else {
+      startCd(slot);
+    }
     aimingSlot = 0;
     const delay = wellWindup(slot);
     if (delay <= 0) {
-      finishWindup(ball, slot, ball.facingX, ball.facingY, markX, markY, targetId, roster);
+      pendingHits.push(
+        ...finishWindup(ball, slot, ball.facingX, ball.facingY, markX, markY, targetId, roster),
+      );
       return;
     }
     effect = {
@@ -204,7 +225,62 @@ export function createWellCaster(): SkillCaster {
     syncActiveFx(ball);
   };
 
-  const resolveSwap = (ball: BallBody, targetId: number, roster: readonly BallBody[]): CollisionHit[] => {
+  const resolveSwap = (
+    ball: BallBody,
+    aimX: number,
+    aimY: number,
+    targetId: number,
+    roster: readonly BallBody[],
+  ): CollisionHit[] => {
+    if (targetId === STAKE_SWAP_TARGET_ID) {
+      const stake = getStake(ball.id);
+      if (!stake) {
+        return [];
+      }
+      const ax = ball.x;
+      const ay = ball.y;
+      const bx = stake.x;
+      const by = stake.y;
+      ball.x = bx;
+      ball.y = by;
+      setStake({
+        ownerId: stake.ownerId,
+        ownerTeam: stake.ownerTeam,
+        x: ax,
+        y: ay,
+        radius: stake.radius,
+        remain: Math.max(stake.remain, 2.5),
+        enemyHitIcds: stake.enemyHitIcds,
+      });
+      const dir = unitVec(aimX, aimY) ?? unitVec(ball.facingX, ball.facingY) ?? { x: 1, y: 0 };
+      const spd = Math.max(Math.hypot(ball.vx, ball.vy), WELL_SWAP.stakeSwapSpeed);
+      ball.vx = dir.x * spd;
+      ball.vy = dir.y * spd;
+      ball.facingX = dir.x;
+      ball.facingY = dir.y;
+      ball.allowOverCap = true;
+      openActiveRam(ball);
+      resolveArenaObstacles(ball);
+      const hits: CollisionHit[] = [];
+      for (const { target } of pickEnemiesAround(ball, roster, ball.x, ball.y, WELL_SWAP.stakeSwapRadius)) {
+        const dmg = applySkillDamage(target, ball, WELL_SWAP.stakeSwapDamage);
+        if (dmg) {
+          hits.push(dmg);
+        }
+      }
+      spawnWellBurst({
+        kind: 'swapLasso',
+        ownerId: ball.id,
+        x0: ax,
+        y0: ay,
+        x1: bx,
+        y1: by,
+        remain: 0.46,
+        life: 0.46,
+      });
+      return hits;
+    }
+
     const target = roster.find((other) => other.id === targetId && other.inPlay) ?? null;
     if (!target) {
       return [];
@@ -246,8 +322,25 @@ export function createWellCaster(): SkillCaster {
     return hits;
   };
 
-  const resolveStake = (ball: BallBody, markX: number, markY: number): void => {
+  const resolveStake = (
+    ball: BallBody,
+    markX: number,
+    markY: number,
+    roster: readonly BallBody[],
+  ): CollisionHit[] => {
     placeStake(ball, markX, markY);
+    const hits: CollisionHit[] = [];
+    for (const { target, dist } of pickEnemiesAround(ball, roster, markX, markY, WELL_STAKE.slamRadius)) {
+      const dmg = applySkillDamage(target, ball, WELL_STAKE.slamDamage);
+      if (dmg) {
+        hits.push(dmg);
+      }
+      const nx = dist > 1e-6 ? (target.x - markX) / dist : 1;
+      const ny = dist > 1e-6 ? (target.y - markY) / dist : 0;
+      target.vx += nx * WELL_STAKE.slamPush;
+      target.vy += ny * WELL_STAKE.slamPush;
+      target.allowOverCap = true;
+    }
     spawnWellBurst({
       kind: 'stakeSlam',
       ownerId: ball.id,
@@ -258,49 +351,158 @@ export function createWellCaster(): SkillCaster {
       remain: 0.4,
       life: 0.4,
     });
+    return hits;
   };
 
-  const resolveReel = (ball: BallBody, roster: readonly BallBody[]): CollisionHit[] => {
+  const resolveReel = (
+    ball: BallBody,
+    aimX: number,
+    aimY: number,
+    roster: readonly BallBody[],
+  ): CollisionHit[] => {
     const stake = getStake(ball.id);
-    if (!stake) {
+    const halfWidth = WELL_REEL.width / 2 + WELL_REEL.bodyPad;
+    if (stake) {
+      const hits: CollisionHit[] = [];
+      const picked = pickEnemiesOnLine(
+        ball,
+        roster,
+        ball.x,
+        ball.y,
+        stake.x,
+        stake.y,
+        halfWidth,
+      );
+      if (picked.length > 0) {
+        cds[3] = WELL_REEL.cd;
+        const victims: Array<{ x: number; y: number }> = [];
+        for (const item of picked) {
+          const dmg = applySkillDamage(item.target, ball, WELL_REEL.damage);
+          if (dmg) {
+            hits.push(dmg);
+          }
+          const scaled = applyHardCc(item.target, WELL_REEL.duration, now);
+          item.target.vx = 0;
+          item.target.vy = 0;
+          applyPin(item.target, scaled, undefined, true);
+          victims.push({ x: item.target.x, y: item.target.y });
+        }
+        spawnWellBurst({
+          kind: 'reelSnap',
+          ownerId: ball.id,
+          x0: ball.x,
+          y0: ball.y,
+          x1: stake.x,
+          y1: stake.y,
+          halfWidth,
+          victims,
+          remain: 0.42,
+          life: 0.42,
+        });
+        return hits;
+      }
+
+      // 有桩但连线上无敌人：顺索急掠拉向索桩并开主动撞窗（困圈内禁位移）
+      if (isInEnemyTrap(ball)) {
+        punishDisplace(ball, 4);
+        return [];
+      }
+      const dir = unitVec(stake.x - ball.x, stake.y - ball.y) ?? { x: aimX, y: aimY };
+      ball.facingX = dir.x;
+      ball.facingY = dir.y;
+      ball.vx = dir.x * WELL_REEL.dashToStakeSpeed;
+      ball.vy = dir.y * WELL_REEL.dashToStakeSpeed;
+      ball.allowOverCap = true;
+      openActiveRam(ball);
+      cds[3] = WELL_REEL.dashToStakeCd;
+      spawnWellBurst({
+        kind: 'reelSnap',
+        ownerId: ball.id,
+        x0: ball.x,
+        y0: ball.y,
+        x1: stake.x,
+        y1: stake.y,
+        halfWidth,
+        victims: [],
+        remain: 0.36,
+        life: 0.36,
+      });
       return [];
     }
-    const hits: CollisionHit[] = [];
-    const halfWidth = WELL_REEL.width / 2 + WELL_REEL.bodyPad;
-    const picked = pickEnemiesOnLine(
+
+    // 无桩时：挥出猎马套索（扇形抽鞭 20 伤 + 拽拉 1.6 格 / 马球远程勾球）
+    const dir = unitVec(aimX, aimY) ?? unitVec(ball.facingX, ball.facingY) ?? { x: 1, y: 0 };
+    const whipTargets = pickFanEnemiesWithRadius(
       ball,
       roster,
-      ball.x,
-      ball.y,
-      stake.x,
-      stake.y,
-      halfWidth,
+      dir.x,
+      dir.y,
+      (WELL_REEL.whipFanDeg * Math.PI) / 360,
+      WELL_REEL.whipRange,
+      0.5,
+      false,
     );
-    const victims: Array<{ x: number; y: number }> = [];
-    for (const item of picked) {
-      const dmg = applySkillDamage(item.target, ball, WELL_REEL.damage);
-      if (dmg) {
-        hits.push(dmg);
+    if (whipTargets.length > 0) {
+      cds[3] = WELL_REEL.whipCd;
+      const hits: CollisionHit[] = [];
+      const victims: Array<{ x: number; y: number }> = [];
+      for (const { target } of whipTargets) {
+        const dmg = applySkillDamage(target, ball, WELL_REEL.whipDamage);
+        if (dmg) {
+          hits.push(dmg);
+        }
+        lightPullToward(target, ball.x, ball.y, WELL_REEL.whipPullDist);
+        target.gallopCharge = 0;
+        resolveArenaObstacles(target);
+        victims.push({ x: target.x, y: target.y });
       }
-      const scaled = applyHardCc(item.target, WELL_REEL.duration, now);
-      item.target.vx = 0;
-      item.target.vy = 0;
-      applyPin(item.target, scaled, undefined, true);
-      victims.push({ x: item.target.x, y: item.target.y });
+      const tip = whipTargets[0].target;
+      spawnWellBurst({
+        kind: 'reelSnap',
+        ownerId: ball.id,
+        x0: ball.x,
+        y0: ball.y,
+        x1: tip.x,
+        y1: tip.y,
+        halfWidth,
+        victims,
+        remain: 0.38,
+        life: 0.38,
+      });
+      return hits;
     }
+
+    if (tryHookPoloBall(ball, dir.x, dir.y, WELL_REEL.whipRange)) {
+      cds[3] = WELL_REEL.whipCd;
+      spawnWellBurst({
+        kind: 'reelSnap',
+        ownerId: ball.id,
+        x0: ball.x,
+        y0: ball.y,
+        x1: ball.x + dir.x * WELL_REEL.whipRange,
+        y1: ball.y + dir.y * WELL_REEL.whipRange,
+        halfWidth,
+        victims: [],
+        remain: 0.32,
+        life: 0.32,
+      });
+      return [];
+    }
+
+    cds[3] = WELL_REEL.failCd;
     spawnWellBurst({
       kind: 'reelSnap',
       ownerId: ball.id,
       x0: ball.x,
       y0: ball.y,
-      x1: stake.x,
-      y1: stake.y,
+      x1: ball.x + dir.x * (WELL_REEL.whipRange * 0.75),
+      y1: ball.y + dir.y * (WELL_REEL.whipRange * 0.75),
       halfWidth,
-      victims,
-      remain: 0.42,
-      life: 0.42,
+      victims: [],
+      remain: 0.24,
+      life: 0.24,
     });
-    return hits;
+    return [];
   };
 
   let activeUltNet: { x: number; y: number; remain: number } | null = null;
@@ -378,8 +580,8 @@ export function createWellCaster(): SkillCaster {
   const finishWindup = (
     ball: BallBody,
     slot: SkillSlot,
-    _aimX: number,
-    _aimY: number,
+    aimX: number,
+    aimY: number,
     markX: number,
     markY: number,
     targetId: number,
@@ -394,16 +596,15 @@ export function createWellCaster(): SkillCaster {
       return startBlast(ball, roster);
     }
     if (slot === 2) {
-      return resolveSwap(ball, targetId, roster);
+      return resolveSwap(ball, aimX, aimY, targetId, roster);
     }
     if (slot === 3) {
-      resolveStake(ball, markX, markY);
-      return [];
+      return resolveStake(ball, markX, markY, roster);
     }
     if (slot === 5) {
       return resolveUltNetOpen(ball, markX, markY, roster);
     }
-    return resolveReel(ball, roster);
+    return resolveReel(ball, aimX, aimY, roster);
   };
 
   const tryRelease = (ball: BallBody, sample: ActionSample, roster: readonly BallBody[]): void => {
@@ -424,9 +625,6 @@ export function createWellCaster(): SkillCaster {
     }
     if (blockedByTrap(ball, slot)) {
       punishDisplace(ball, slot);
-      return;
-    }
-    if (slot === 4 && !getStake(ball.id)) {
       return;
     }
     if (slot === 5) {
@@ -454,12 +652,26 @@ export function createWellCaster(): SkillCaster {
     }
     if (slot === 2) {
       const picked = pickNearestEnemy(ball, roster, WELL_SWAP.range);
-      if (!picked) {
-        cds[1] = WELL_SWAP.failCd;
-        aimingSlot = 0;
+      if (picked) {
+        commitCast(ball, slot, sample, roster, picked.target.id, picked.target.x, picked.target.y);
         return;
       }
-      commitCast(ball, slot, sample, roster, picked.target.id, picked.target.x, picked.target.y);
+      const stake = getStake(ball.id);
+      if (stake && Math.hypot(stake.x - ball.x, stake.y - ball.y) <= WELL_SWAP.stakeSwapRange) {
+        commitCast(
+          ball,
+          slot,
+          sample,
+          roster,
+          STAKE_SWAP_TARGET_ID,
+          stake.x,
+          stake.y,
+          WELL_SWAP.stakeSwapCd,
+        );
+        return;
+      }
+      cds[1] = WELL_SWAP.failCd;
+      aimingSlot = 0;
       return;
     }
     if (slot === 3) {
@@ -516,7 +728,8 @@ export function createWellCaster(): SkillCaster {
     tickStake(ball.id, step);
     tickBoomFlashes(ball.id, step);
 
-    const hits: CollisionHit[] = [];
+    const hits: CollisionHit[] = pendingHits;
+    pendingHits = [];
     if (activeUltNet) {
       for (const { target, dist } of pickEnemiesAround(
         ball,
@@ -547,6 +760,7 @@ export function createWellCaster(): SkillCaster {
       }
       aimingSlot = 0;
       effect = null;
+      pendingHits = [];
       clearWellActiveFx(ball.id);
       return hits;
     }
@@ -600,6 +814,7 @@ export function createWellCaster(): SkillCaster {
       cds[3] = 0;
       effect = null;
       activeUltNet = null;
+      pendingHits = [];
       now = 0;
       if (ownerId >= 0) {
         clearStake(ownerId);

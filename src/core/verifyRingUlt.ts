@@ -158,7 +158,7 @@ export function verifyRingUlt(): void {
   assert(ultShort('ring') === '沉磁' && ultName('ring') === '沉磁井', '沉磁井：对外暂名');
   assert(ultTip('ring').includes('3') && ultTip('ring').includes('4'), '沉磁井：长按提示应含 3 秒与半径 4');
   assert(HOOK_ULT.damage === 56 && HOOK_SHOVE.damage === 22, '沉磁井：钩刺必杀/盾冲数值回归');
-  assert(RING_TRAP.radius === 2.5 && RING_FIELD.dps === 10, '沉磁井：磁环四技能数值回归');
+  assert(RING_TRAP.radius === 2.5 && RING_FIELD.dps === 12, '沉磁井：磁环四技能数值回归');
 
   const placed = ringUltCenter({ x: 10, y: 6 }, 20, 6, true);
   assert(near(placed.x, 16, 1e-6) && placed.y === 6, '沉磁井：落点应夹在距己 6 格内');

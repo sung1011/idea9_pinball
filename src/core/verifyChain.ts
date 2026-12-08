@@ -129,22 +129,32 @@ function tickPinned(
   }
 }
 
-/** 链生四技能：愈链友HOT/敌DoT、盾脉贴敌吸血、援勾拉友或击退敌、扰锋范围沉默。 */
+import { listChainTotems, resetTacticalMarkers } from './tacticalMarkers';
+
+/** 链生四技能：愈链友HOT/敌DoT吸血/空地圣链信标、盾脉贴敌吸血爆裂/空域圣盾急行、援勾拉友赋盾/锁敌回拽/地形抓钩、扰锋伤害脉冲+沉默。 */
 export function verifyChain(): void {
   resetTrapZones();
-  assert(CHAIN_HEAL.cd === 10 && CHAIN_HEAL.dps === 10 && CHAIN_HEAL.duration === 4, '链生：愈链应为 CD10 / 每秒10 / 4s');
+  resetTacticalMarkers();
+  assert(
+    CHAIN_HEAL.cd === 10 && CHAIN_HEAL.allyDps === 14 && CHAIN_HEAL.dps === 15 && CHAIN_HEAL.duration === 4,
+    '链生：愈链应为 CD10 / 友14 / 敌15 / 4s',
+  );
   assert(CHAIN_HEAL.windup === 0.3 && CHAIN_HEAL.fanDeg === 40 && CHAIN_HEAL.range === 6, '链生：愈链应为前摇0.3 / ±40° / 距6');
-  assert(CHAIN_SHIELD.cd === 12 && CHAIN_SHIELD.dps === 13 && CHAIN_SHIELD.duration === 3, '链生：盾脉应为 CD12 / 每秒13 / 3s');
-  assert(CHAIN_SHIELD.shieldMul === 0.55 && CHAIN_SHIELD.minHoldTime === 0.25, '链生：盾脉应附带 45% 减伤并支持提前脱离');
-  assert(CHAIN_TOW.cd === 8 && CHAIN_TOW.lowHpRatio === 0.4 && CHAIN_TOW.pullDist === 2, '链生：援勾应为 CD8 / 残血40% / 轻拉2');
-  assert(CHAIN_TOW.knockback === 10 && CHAIN_TOW.damage === 16, '链生：援勾对敌击退 10 并造成 16 伤');
+  assert(
+    CHAIN_SHIELD.cd === 12 && CHAIN_SHIELD.dps === 18 && CHAIN_SHIELD.burstDamage === 24 && CHAIN_SHIELD.duration === 3,
+    '链生：盾脉应为 CD12 / 每秒18 / 爆裂24 / 3s',
+  );
+  assert(CHAIN_SHIELD.shieldMul === 0.55 && CHAIN_SHIELD.minHoldTime === 0.25, '链生：盾脉应附带 45% 减伤并支持提前脱离引爆');
+  assert(CHAIN_TOW.cd === 8 && CHAIN_TOW.lowHpRatio === 0.4 && CHAIN_TOW.pullDist === 2.2, '链生：援勾应为 CD8 / 残血40% / 轻拉2.2');
+  assert(CHAIN_TOW.damage === 26 && CHAIN_TOW.enemyPullDist === 1.5, '链生：援勾对敌造成 26 伤并回拽 1.5 格');
   assert(CHAIN_FAIL_CD === 2, '链生：无目标短 CD 应为 2s');
   assert(
-    CHAIN_SCRAMBLE.cd === 15 &&
+    CHAIN_SCRAMBLE.cd === 12 &&
       CHAIN_SCRAMBLE.windup === 0.2 &&
       CHAIN_SCRAMBLE.range === 5 &&
-      CHAIN_SCRAMBLE.duration === 3,
-    '链生：扰锋应为 CD15 / 前摇0.2 / 半径5 / 沉默3s',
+      CHAIN_SCRAMBLE.duration === 2.5 &&
+      CHAIN_SCRAMBLE.damage === 28,
+    '链生：扰锋应为 CD12 / 前摇0.2 / 半径5 / 伤28 / 沉默2.5s',
   );
 
   const [healRed, healAlly, healBlue] = redAllyBlue(8, 6, 10.5, 6, 14, 6);
@@ -162,14 +172,15 @@ export function verifyChain(): void {
   assert(healRed.healRemain === 0, '链生：愈链对友不应再给自己 HOT');
   assert(healBlue.healRemain === 0 && healBlue.burnRemain === 0, '链生：更远的敌不应被选中');
   tickPinned(heal, healRed, [healRed, healAlly, healBlue], 1);
-  assert(Math.abs(healRed.hp - 70) < 0.35, '链生：愈链 1s 己不应回血');
-  assert(Math.abs(healAlly.hp - 80) < 0.45, '链生：愈链 1s 友应回约 10');
+  assert(Math.abs(healRed.hp - 70) < 0.35, '链生：愈链对友 1s 己不应回血');
+  assert(Math.abs(healAlly.hp - (70 + CHAIN_HEAL.allyDps)) < 0.55, '链生：愈链 1s 友应回约 14');
   tickPinned(heal, healRed, [healRed, healAlly, healBlue], CHAIN_HEAL.duration);
   const afterHeal = healAlly.hp;
   tickPinned(heal, healRed, [healRed, healAlly, healBlue], 0.4);
   assert(Math.abs(healAlly.hp - afterHeal) < 1e-6, '链生：HOT 结束后应停回血');
 
   resetTrapZones();
+  resetTacticalMarkers();
   const [burnRed, burnAlly, burnBlue] = redAllyBlue(8, 6, 5, 6, 11, 6);
   burnRed.hp = 70;
   burnAlly.hp = 70;
@@ -178,17 +189,37 @@ export function verifyChain(): void {
   tickPinned(burn, burnRed, [burnRed, burnAlly, burnBlue], CHAIN_HEAL.windup + 0.05);
   assert(burnBlue.burnRemain > CHAIN_HEAL.duration - 0.1, '链生：扇内最近敌应上 DoT');
   assert(burnAlly.healRemain === 0, '链生：扇外友不应 HOT');
-  assert(burnRed.healRemain === 0, '链生：对敌愈链不应给自己 HOT');
+  assert(burnRed.healRemain > CHAIN_HEAL.duration - 0.1, '链生：对敌愈链应同步给予自身 50% 汲取回血');
   const burnHp = burnBlue.hp;
+  const selfHpBefore = burnRed.hp;
   tickPinned(burn, burnRed, [burnRed, burnAlly, burnBlue], 1);
-  assert(Math.abs(burnBlue.hp - (burnHp - 10)) < 0.45, '链生：愈链 1s 敌应掉约 10');
+  assert(Math.abs(burnBlue.hp - (burnHp - CHAIN_HEAL.dps)) < 0.55, '链生：愈链 1s 敌应掉约 15');
+  assert(
+    Math.abs(burnRed.hp - (selfHpBefore + CHAIN_HEAL.dps * CHAIN_HEAL.selfLeechMul)) < 0.55,
+    '链生：对敌愈链 1s 自身应吸回约 7.5 血',
+  );
 
+  // 空地释放 1·愈链：不再废招，落地生成圣链信标（7s CD）持续治疗自身/灼烧敌人
   resetTrapZones();
+  resetTacticalMarkers();
   const missHeal = createSkillCaster('chain');
-  const [missRed] = redAllyBlue(8, 6, 8, 16, 16, 16);
+  const [missRed, , totemFoe] = redAllyBlue(8, 6, 8, 16, 11.6, 6);
+  missRed.hp = 120;
   fire(missHeal, missRed, 1, [missRed], { aimX: 1, aimY: 0 });
-  assert(Math.abs(missHeal.getCds()[0] - CHAIN_FAIL_CD) < 1e-6, '链生：愈链无目标应进 2s 短 CD');
-  assert(!missHeal.getWindup(), '链生：愈链无目标不应走前摇');
+  assert(missHeal.getWindup()?.slot === 1, '链生：空地愈链应走前摇投出圣链信标');
+  tickPinned(missHeal, missRed, [missRed], CHAIN_HEAL.windup + 0.03);
+  assert(missHeal.getCds()[0] <= CHAIN_HEAL.totemCd + 1e-5, '链生：空地圣链信标应享 7s 短 CD');
+  assert(listChainTotems().length === 1, '链生：空地愈链应在前方立起圣链信标');
+  const totem = listChainTotems()[0];
+  missRed.x = totem.x - 1.25;
+  missRed.y = totem.y;
+  missRed.facingX = -1;
+  totemFoe.x = totem.x + 1.25;
+  totemFoe.y = totem.y;
+  totemFoe.facingX = 1;
+  advance(missHeal, missRed, [missRed, totemFoe], 0.5);
+  assert(missRed.hp > 122 && totemFoe.hp < MAX_HP - 2, '链生：圣链信标应治疗己方并灼烧进圈敌人');
+  resetTacticalMarkers();
 
   resetTrapZones();
   const [shieldRed, shieldAlly, shieldFar] = redAllyBlue(8, 6, 6, 6, 11, 6);
@@ -207,8 +238,8 @@ export function verifyChain(): void {
   const leechSelf = shieldRed.hp;
   const leechEnemy = shieldFar.hp;
   advance(shield, shieldRed, [shieldRed, shieldAlly, shieldFar], 1);
-  assert(Math.abs(shieldRed.hp - (leechSelf + 13)) < 0.55, '链生：盾脉 1s 己应回约 13');
-  assert(Math.abs(shieldFar.hp - (leechEnemy - 13)) < 0.55, '链生：盾脉 1s 敌应掉约 13');
+  assert(Math.abs(shieldRed.hp - (leechSelf + CHAIN_SHIELD.dps)) < 0.65, '链生：盾脉 1s 己应回约 18');
+  assert(Math.abs(shieldFar.hp - (leechEnemy - CHAIN_SHIELD.dps)) < 0.65, '链生：盾脉 1s 敌应掉约 18');
   assert(
     Math.hypot(shieldRed.x - shieldFar.x, shieldRed.y - shieldFar.y) < BALL_RADIUS * 2 + 0.25,
     '链生：盾脉期间应贴在敌身侧',
@@ -216,15 +247,25 @@ export function verifyChain(): void {
   advance(shield, shieldRed, [shieldRed, shieldAlly, shieldFar], CHAIN_SHIELD.duration);
   assert(shieldRed.leechRemain === 0 && shieldFar.leechRemain === 0, '链生：盾脉 3s 后应解开');
   assert(shieldRed.shieldRemain === 0 && shieldRed.shieldMul === 1, '链生：盾脉结束后应卸除护盾减伤');
+  assert(
+    shieldFar.hp <= MAX_HP - CHAIN_SHIELD.dps * CHAIN_SHIELD.duration - CHAIN_SHIELD.burstDamage + 1.2,
+    '链生：盾脉期满脱离应追加 24 破脉爆裂伤',
+  );
 
   const [detachRed, , detachBlue] = redAllyBlue(8, 6, 4, 6, 10.5, 6);
   const detach = createSkillCaster('chain');
   fire(detach, detachRed, 2, [detachRed, detachBlue]);
   advance(detach, detachRed, [detachRed, detachBlue], 0.4);
   assert(detachRed.leechRemain > 2.4, '链生：0.4s 时仍在粘附');
-  detach.handleInput(detachRed, sample({ skillPress: 2 }), [detachRed, detachBlue]);
+  const hpBeforeDetach = detachBlue.hp;
+  detach.handleInput(detachRed, sample({ skillPress: 2, aimX: -1, aimY: 0 }), [detachRed, detachBlue]);
   assert(detachRed.leechRemain === 0 && detachRed.shieldRemain === 0, '链生：二段按 2 应提前脱离并卸盾');
+  assert(
+    Math.abs(detachBlue.hp - (hpBeforeDetach - CHAIN_SHIELD.burstDamage)) < 1e-5 && detachRed.activeRamRemain > 0,
+    '链生：二段提前脱离应引爆 24 脉冲伤并开启主动撞窗',
+  );
 
+  // 周围无敌人时放 2·盾脉：开启圣盾急行（1.8s 减伤盾 + 6.8 突进速 + 撞窗 + 6s 短 CD）
   resetTrapZones();
   const lone = createSkillCaster('chain');
   const loneBall = createBallBody({
@@ -236,8 +277,12 @@ export function verifyChain(): void {
     hero: 'chain',
   });
   fire(lone, loneBall, 2, [loneBall]);
-  assert(Math.abs(lone.getCds()[1] - CHAIN_FAIL_CD) < 1e-6, '链生：盾脉无敌人应进 2s 短 CD');
-  assert(loneBall.leechRemain === 0, '链生：无敌人时盾脉不应贴附');
+  assert(Math.abs(lone.getCds()[1] - CHAIN_SHIELD.soloCd) < 1e-6, '链生：盾脉无敌人应进 6s 圣盾急行 CD');
+  assert(loneBall.leechRemain === 0 && loneBall.shieldRemain > 1.7, '链生：无敌人时盾脉应给自身开启 1.8s 减伤护盾');
+  assert(
+    Math.hypot(loneBall.vx, loneBall.vy) >= CHAIN_SHIELD.soloSurgeSpeed - 1e-5 && loneBall.activeRamRemain > 0,
+    '链生：圣盾急行应获得突进速度与主动撞窗',
+  );
 
   resetTrapZones();
   const [towRed, towAlly] = redAllyBlue(8, 6, 12, 6, 16, 6);
@@ -262,32 +307,53 @@ export function verifyChain(): void {
   const pull = createSkillCaster('chain');
   fire(pull, pullRed, 3, [pullRed, pullAlly]);
   assert(!pull.isDisplacing(), '链生：残血勾友应轻拉友而非自己飞');
-  assert(Math.abs(startAllyX - pullAlly.x - CHAIN_TOW.pullDist) < 0.08, '链生：残血友应被轻拉向己约 2 格');
+  assert(Math.abs(startAllyX - pullAlly.x - CHAIN_TOW.pullDist) < 0.08, '链生：残血友应被轻拉向己约 2.2 格');
+  assert(pullAlly.shieldRemain > 1.7 && pullRed.shieldRemain > 1.7, '链生：援勾救友应为双方赋予短时减伤护盾');
   assert(pullRed.activeRamRemain === 0, '链生：残血勾友不算主动撞');
 
   resetTrapZones();
   const [shoveRed, , shoveBlue] = redAllyBlue(8, 6, 4, 6, 12, 6);
+  const enemyStartX = shoveBlue.x;
   const shove = createSkillCaster('chain');
   fire(shove, shoveRed, 3, [shoveRed, shoveBlue]);
   const shoveHits = shove.tick(shoveRed, 0, [shoveRed, shoveBlue]);
-  assert(!shove.isDisplacing(), '链生：援勾对敌应即刻击退而非自己飞');
-  assert(Math.abs(shoveBlue.vx - CHAIN_TOW.knockback) < 0.35, '链生：援勾对敌击退初速应约 10');
-  assert(Math.abs(shoveBlue.hp - (MAX_HP - CHAIN_TOW.damage)) < 1e-6, '链生：援勾对敌应打 16 伤');
+  assert(!shove.isDisplacing(), '链生：援勾对敌应即刻锁拽而非自己飞');
+  assert(
+    shoveBlue.x < enemyStartX - 1.2 && shoveBlue.vx < -CHAIN_TOW.enemyPullSpeed + 0.5,
+    '链生：援勾对敌应将敌骑向自身方向拽拉而非推走救敌',
+  );
+  assert(Math.abs(shoveBlue.hp - (MAX_HP - CHAIN_TOW.damage)) < 1e-6, '链生：援勾对敌应打 26 伤');
   assert(shoveHits.some((h) => h.victimId === shoveBlue.id && Math.abs(h.damage - CHAIN_TOW.damage) < 1e-6), '链生：援勾对敌伤害应入战斗结算');
-  assert(shoveRed.activeRamRemain === 0, '链生：援勾弹敌不算主动撞');
+  assert(shoveRed.activeRamRemain > 0.2, '链生：援勾拽敌应给自身开启主动撞窗衔接连招');
 
+  // 援勾无单位时：朝开阔空域进 2s 短 CD；朝近墙/立柱则触发地形抓钩飞掠（5s CD）
   resetTrapZones();
   const missTow = createSkillCaster('chain');
   const missTowBall = createBallBody({
-    x: 8,
-    y: 6,
+    x: 18,
+    y: 15,
     color: 0xe24a4a,
     team: 'red',
     facingX: 1,
     hero: 'chain',
   });
-  fire(missTow, missTowBall, 3, [missTowBall]);
-  assert(Math.abs(missTow.getCds()[2] - CHAIN_FAIL_CD) < 1e-6, '链生：援勾无目标应进 2s 短 CD');
+  fire(missTow, missTowBall, 3, [missTowBall], { aimX: 1, aimY: 0 });
+  assert(Math.abs(missTow.getCds()[2] - CHAIN_FAIL_CD) < 1e-6, '链生：援勾空旷无目标应进 2s 短 CD');
+
+  const grappleTow = createSkillCaster('chain');
+  const grappleBall = createBallBody({
+    x: 5,
+    y: 6,
+    color: 0xe24a4a,
+    team: 'red',
+    facingX: -1,
+    hero: 'chain',
+  });
+  fire(grappleTow, grappleBall, 3, [grappleBall], { aimX: -1, aimY: 0 });
+  assert(
+    Math.abs(grappleTow.getCds()[2] - CHAIN_TOW.grappleCd) < 1e-6 && grappleTow.isDisplacing(),
+    '链生：援勾射向射程内边墙应触发地形抓钩飞掠（5s CD）',
+  );
 
   resetTrapZones();
   const [scrRed, scrAlly, scrBlue] = redAllyBlue(8, 6, 6, 6, 10.5, 6);
@@ -320,17 +386,17 @@ export function verifyChain(): void {
   assert(victimAim.getAimingSlot() === 1, '链生：扰锋前目标应在短瞄准');
   fire(scramble, scrRed, 4, scrRoster);
   assert(scramble.getWindup()?.slot === 4, '链生：扰锋应走 0.2s 前摇');
-  assert(Math.abs(scramble.getCds()[3] - CHAIN_SCRAMBLE.cd) < 1e-6, '链生：扰锋应进 15s CD');
+  assert(Math.abs(scramble.getCds()[3] - CHAIN_SCRAMBLE.cd) < 1e-6, '链生：扰锋应进 12s CD');
   tickPinned(scramble, scrRed, scrRoster, 0.18);
   assert(scrBlue.silenceRemain === 0 && scrBlue.hp === MAX_HP, '链生：扰锋前摇未结束不应沉默');
   tickPinned(scramble, scrRed, scrRoster, 0.05);
-  assert(scrBlue.hp === MAX_HP, '链生：扰锋不应造成伤害');
+  assert(Math.abs(scrBlue.hp - (MAX_HP - CHAIN_SCRAMBLE.damage)) < 1e-6, '链生：扰锋应造成 28 点圣纹爆震伤害');
   assert(scrBlue.facingX > 0.9 && Math.abs(scrBlue.facingY) < 0.12, '链生：扰锋不应拧朝向');
   assert(scrBlue.stunRemain === 0, '链生：沉默不是硬直');
-  assert(scrBlue.silenceRemain > 2.9 && scrBlue.silenceRemain <= 3, '链生：半径内敌人应沉默 3s');
-  assert(scrNear.silenceRemain > 2.9, '链生：半径内另一敌人也应沉默');
-  assert(scrAlly.silenceRemain === 0, '链生：友军不受扰锋影响');
-  assert(scrFar.silenceRemain === 0, '链生：半径外敌人不应沉默');
+  assert(scrBlue.silenceRemain > 2.4 && scrBlue.silenceRemain <= 2.5, '链生：半径内敌人应沉默 2.5s');
+  assert(scrNear.silenceRemain > 2.4 && scrNear.hp === MAX_HP - CHAIN_SCRAMBLE.damage, '链生：半径内另一敌人也应受创沉默');
+  assert(scrAlly.silenceRemain === 0 && scrAlly.hp === MAX_HP, '链生：友军不受扰锋影响');
+  assert(scrFar.silenceRemain === 0 && scrFar.hp === MAX_HP, '链生：半径外敌人不应受影响');
   victimAim.tick(scrBlue, 1 / 60, scrRoster);
   assert(victimAim.getAimingSlot() === 0, '链生：扰锋应打断短瞄准');
   assert(!scrBlue.aimBreak, '链生：瞄准打断标记应被施放器吃掉');
@@ -341,12 +407,12 @@ export function verifyChain(): void {
   scrBlue.vy = 0;
   stepPhysics([scrBlue], 1 / 20);
   assert(scrBlue.x > slideX + 0.08, '链生：沉默后仍可滑');
-  tickPinned(scramble, scrRed, scrRoster, 2.8);
-  assert(scrBlue.silenceRemain > 0, '链生：沉默约 2.9s 后仍应在');
+  tickPinned(scramble, scrRed, scrRoster, 2.3);
+  assert(scrBlue.silenceRemain > 0, '链生：沉默约 2.4s 后仍应在');
   victimAim.handleInput(scrBlue, sample({ skillPress: 1, aimX: -1, aimY: 0 }), scrRoster);
   assert(victimAim.getAimingSlot() === 0, '链生：沉默未结束仍不能进瞄');
   tickPinned(scramble, scrRed, scrRoster, 0.25);
-  assert(scrBlue.silenceRemain === 0, '链生：沉默 3s 后应结束');
+  assert(scrBlue.silenceRemain === 0, '链生：沉默 2.5s 后应结束');
   victimAim.handleInput(scrBlue, sample({ skillPress: 1, aimX: -1, aimY: 0 }), scrRoster);
   assert(victimAim.getAimingSlot() === 1, '链生：沉默结束后应能再进瞄');
 
@@ -388,4 +454,5 @@ export function verifyChain(): void {
   assert(ringRed.fieldRemain > RING_FIELD.duration - 0.05, '链生：磁环磁场仍应即放');
 
   resetTrapZones();
+  resetTacticalMarkers();
 }

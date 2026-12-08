@@ -1,7 +1,9 @@
 import { openActiveRam, type BallBody, type TeamId } from './ballBody';
+import type { CollisionHit } from './collisionDamage';
 import { MIRROR_WALL } from '../heroes/mirrorKit';
-import { spawnMirrorWallBounce } from './mirrorSkillFx';
-import { distToSegment } from './skillQuery';
+import { spawnMirrorRefractAbsorb, spawnMirrorWallBounce } from './mirrorSkillFx';
+import { applySkillDamage } from './skillHits';
+import { distToSegment, unitVec } from './skillQuery';
 import { bounceAlongInwardNormal } from './wallBounce';
 
 export type MirrorWall = {
@@ -13,13 +15,19 @@ export type MirrorWall = {
   y1: number;
   halfWidth: number;
   remain: number;
+  enemyHitIcds: Map<number, number>;
 };
 
 const EPS = 1e-8;
 const walls = new Map<number, MirrorWall>();
 
-export function setMirrorWall(wall: MirrorWall): void {
-  walls.set(wall.ownerId, wall);
+export function setMirrorWall(
+  wall: Omit<MirrorWall, 'enemyHitIcds'> & { enemyHitIcds?: Map<number, number> },
+): void {
+  walls.set(wall.ownerId, {
+    ...wall,
+    enemyHitIcds: wall.enemyHitIcds ?? new Map(),
+  });
 }
 
 export function clearMirrorWall(ownerId: number): void {
@@ -35,9 +43,19 @@ export function tickMirrorWall(ownerId: number, dt: number): void {
   if (!wall) {
     return;
   }
-  wall.remain -= Math.max(0, dt);
+  const step = Math.max(0, dt);
+  wall.remain -= step;
   if (wall.remain <= 0) {
     walls.delete(ownerId);
+    return;
+  }
+  for (const [id, cd] of [...wall.enemyHitIcds.entries()]) {
+    const next = cd - step;
+    if (next <= 0) {
+      wall.enemyHitIcds.delete(id);
+    } else {
+      wall.enemyHitIcds.set(id, next);
+    }
   }
 }
 
@@ -73,6 +91,7 @@ export function placeMirrorWall(
     y1,
     halfWidth,
     remain: MIRROR_WALL.duration,
+    enemyHitIcds: new Map(),
   };
   setMirrorWall(wall);
   return wall;
@@ -85,8 +104,17 @@ function isWallAlly(ball: Pick<BallBody, 'id' | 'team'>, wall: MirrorWall): bool
   return !!wall.ownerTeam && !!ball.team && wall.ownerTeam === ball.team;
 }
 
-/** 薄胶囊墙：敌方改速度方向反弹；己方反弹并开 0.25s 主动撞窗。 */
-export function resolveMirrorWallHit(ball: BallBody, wall: MirrorWall): boolean {
+/**
+ * 薄胶囊圣镜壁：
+ * - 敌方撞壁：物理反弹 + 受到镜面反震伤害并为镜卫记入圣镜账本；
+ * - 己方撞壁：借力反弹 + 开启 0.25s 主动撞窗 + 获得镜面折跃提速。
+ */
+export function resolveMirrorWallHit(
+  ball: BallBody,
+  wall: MirrorWall,
+  riders: readonly BallBody[] = [],
+  outHits?: CollisionHit[],
+): boolean {
   const minDist = ball.radius + wall.halfWidth;
   const dist = distToSegment(ball.x, ball.y, wall.x0, wall.y0, wall.x1, wall.y1);
   if (dist >= minDist) {
@@ -123,15 +151,44 @@ export function resolveMirrorWallHit(ball: BallBody, wall: MirrorWall): boolean 
   const ally = isWallAlly(ball, wall);
   if (ally) {
     openActiveRam(ball);
+    const spd = Math.hypot(ball.vx, ball.vy);
+    if (spd > 0.2 && spd < MIRROR_WALL.allyBoostSpeed) {
+      const dir = unitVec(ball.vx, ball.vy);
+      if (dir) {
+        ball.vx = dir.x * MIRROR_WALL.allyBoostSpeed;
+        ball.vy = dir.y * MIRROR_WALL.allyBoostSpeed;
+        ball.allowOverCap = true;
+      }
+    }
+  } else if (riders.length > 0 && riders.some((r) => r.id === ball.id)) {
+    const icd = wall.enemyHitIcds.get(ball.id) ?? 0;
+    if (icd <= 0) {
+      wall.enemyHitIcds.set(ball.id, MIRROR_WALL.enemyHitIcd);
+      const owner = riders.find((r) => r.id === wall.ownerId);
+      if (owner) {
+        const dmg = applySkillDamage(ball, owner, MIRROR_WALL.enemyHitDamage, { allowOfflineSource: true });
+        if (dmg && outHits) {
+          outHits.push(dmg);
+        }
+        if (owner.inPlay && ball.invincibleRemain <= 0) {
+          owner.mirrorLedger += MIRROR_WALL.enemyHitLedger;
+          spawnMirrorRefractAbsorb(owner.id, closestX, closestY, MIRROR_WALL.enemyHitLedger);
+        }
+      }
+    }
   }
   spawnMirrorWallBounce(wall.ownerId, closestX, closestY, nx, ny, ally);
   return true;
 }
 
-export function resolveAllMirrorWalls(ball: BallBody): boolean {
+export function resolveAllMirrorWalls(
+  ball: BallBody,
+  riders: readonly BallBody[] = [],
+  outHits?: CollisionHit[],
+): boolean {
   let hit = false;
   for (const wall of listMirrorWalls()) {
-    if (resolveMirrorWallHit(ball, wall)) {
+    if (resolveMirrorWallHit(ball, wall, riders, outHits)) {
       hit = true;
     }
   }

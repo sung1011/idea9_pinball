@@ -1,5 +1,6 @@
 import type { BallBody } from './ballBody';
 import { spawnChainBurst } from './chainSkillFx';
+import type { CollisionHit } from './collisionDamage';
 import type { HealPulse } from './combatFloat';
 import { CHAIN_ULT } from '../heroes/chainKit';
 
@@ -18,10 +19,12 @@ export type EqualizeFlash = {
 
 const flashes: EqualizeFlash[] = [];
 const pendingHeals: HealPulse[] = [];
+const pendingHits: CollisionHit[] = [];
 
 export function resetChainEqualize(): void {
   flashes.length = 0;
   pendingHeals.length = 0;
+  pendingHits.length = 0;
 }
 
 export function listEqualizeFlashes(): EqualizeFlash[] {
@@ -48,6 +51,16 @@ export function takeChainEqualizeHeals(): HealPulse[] {
   }
   const out = pendingHeals.slice();
   pendingHeals.length = 0;
+  return out;
+}
+
+/** 均血神圣裁决对敌实际扣血事件（支持直接斩杀结算击杀/赏金，且标 noUltCredit 不自回充）。 */
+export function takeChainEqualizeHits(): CollisionHit[] {
+  if (pendingHits.length === 0) {
+    return [];
+  }
+  const out = pendingHits.slice();
+  pendingHits.length = 0;
   return out;
 }
 
@@ -102,9 +115,10 @@ function spawnFlash(caster: Pick<BallBody, 'id' | 'x' | 'y'>): void {
 }
 
 /**
- * 以施法者当前位置为圆心立刻结算一次。
- * 先快照百分比再同时调生命，再给圈内我方含本人加 10% 最大生命（截满）。
- * 直接改 hp：不走护盾吸收、不走普通伤害、不触发受击反伤。
+ * 以施法者当前位置为圆心立刻结算一次：
+ * 1. 先快照百分比求均血线：若圈内存在生命比例低于均血线的我方单位，则我方共享均血；若无受援低血友军（单挑/赏金混战），我方绝不自损掉血；
+ * 2. 敌方单位：取「均血下调扣血（上限 90）」与「保底神圣裁决直伤（42）」中的较高扣血量，直接穿盾扣减生命（可直接打到 0 血斩杀并记入击杀归属，不触发受击反伤，不自回充必杀能量）；
+ * 3. 最后为圈内我方含本人回复 10% 最大生命（截满）。
  */
 export function applyChainEqualize(caster: BallBody, roster: readonly BallBody[]): HealPulse[] {
   spawnFlash(caster);
@@ -124,13 +138,33 @@ export function applyChainEqualize(caster: BallBody, roster: readonly BallBody[]
     life: 0.56,
   });
   const avg = chainEqualizeAvg(participants.map(chainHpRatio));
+  const allies = participants.filter((ball) => isAllyOf(caster, ball));
+  const hasLowerAlly = allies.some((ball) => chainHpRatio(ball) + EPS < avg);
+
   for (const ball of participants) {
     const avgHp = Math.min(ball.maxHp, Math.max(0, ball.maxHp * avg));
     if (isAllyOf(caster, ball)) {
-      ball.hp = avgHp;
+      ball.hp = hasLowerAlly ? avgHp : Math.max(ball.hp, avgHp);
     } else {
-      const floorHp = Math.max(0, ball.hp - CHAIN_ULT.maxEnemyDrop);
-      ball.hp = Math.min(ball.hp, Math.max(floorHp, avgHp));
+      const before = ball.hp;
+      const eqDrop = Math.min(CHAIN_ULT.maxEnemyDrop, Math.max(0, before - avgHp));
+      const drop = Math.min(before, Math.max(CHAIN_ULT.minEnemyDamage, eqDrop));
+      ball.hp = Math.max(0, before - drop);
+      const actualLost = before - ball.hp;
+      if (actualLost > 0) {
+        pendingHits.push({
+          victimId: ball.id,
+          sourceId: caster.id,
+          victimLabel: ball.label,
+          sourceLabel: caster.label,
+          damage: actualLost,
+          knockback: 0,
+          relSpeed: 0,
+          threshold: 0,
+          hitKind: 'skill',
+          noUltCredit: true,
+        });
+      }
     }
   }
   const heals: HealPulse[] = [];

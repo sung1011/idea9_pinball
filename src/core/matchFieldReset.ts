@@ -13,12 +13,14 @@ import { resetMirrorWalls } from './mirrorWalls';
 import { resetNailSkillFx } from './nailSkillFx';
 import { resetRingSkillFx } from './ringSkillFx';
 import { resetStakes } from './ropeStakes';
+import { resetTacticalMarkers } from './tacticalMarkers';
 import { resetTrapZones } from './trapZones';
 import { resetWellSkillFx } from './wellSkillFx';
 
 /** 清测试/上一局临时场域。不含存档、roster、技能数值。 */
 export function resetMatchFieldFx(): void {
   resetTrapZones();
+  resetTacticalMarkers();
   resetMagnetWells();
   resetChainEqualize();
   resetChainSkillFx();

@@ -8,7 +8,9 @@ export const RING_FIELD = {
   windup: 0,
   radius: 3.4,
   duration: 5,
-  dps: 10,
+  openDamage: 14,
+  dps: 12,
+  enemyDrag: 0.9,
 } as const;
 
 export const RING_WAVE = {
@@ -18,7 +20,9 @@ export const RING_WAVE = {
   fanDeg: 70,
   range: 4,
   knockback: 9,
-  damage: 18,
+  damage: 24,
+  wallSlamDamage: 16,
+  wallSlamWindow: 0.45,
 } as const;
 
 export const RING_SLIDE = {
@@ -27,7 +31,12 @@ export const RING_SLIDE = {
   windup: 0,
   slideTime: 4,
   minHoldTime: 0.25,
+  cruiseSpeed: 7.4,
   popSpeed: 12.5,
+  wallPopSpeed: 14.2,
+  impactDamage: 22,
+  wallImpactDamage: 30,
+  impactWindow: 0.45,
 } as const;
 
 export const RING_TRAP = {
@@ -38,6 +47,11 @@ export const RING_TRAP = {
   radius: 2.5,
   duration: 3.0,
   punishCd: 2,
+  openDamage: 16,
+  rimShockDamage: 14,
+  maxRimShocks: 2,
+  rimShockIcd: 0.45,
+  allyBoostSpeed: 9.2,
 } as const;
 
 /**

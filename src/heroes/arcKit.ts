@@ -17,10 +17,14 @@ export const ARC_SIDESTEP = {
   windup: 0.15,
   fanDeg: 40,
   range: 6,
-  behindPad: 0.12,
-  minChaseSpeed: 6.2,
+  behindPad: 0.28,
+  minChaseSpeed: 6.5,
   ramWindow: 0.45,
-  /** 无合法目标：2s 短 CD，不进满 CD。 */
+  backstabDamage: 14,
+  freeDashDist: 3.2,
+  freeDashCd: 4.5,
+  beaconBlinkRange: 8,
+  beaconBlinkCd: 5,
   failCd: 2,
 } as const;
 
@@ -29,7 +33,8 @@ export const ARC_GRAZE = {
   cd: 9,
   windup: 0,
   duration: 8,
-  extra: 18,
+  extra: 22,
+  lungeSpeed: 7.2,
 } as const;
 
 export const ARC_MARK = {
@@ -38,7 +43,12 @@ export const ARC_MARK = {
   windup: 0.25,
   range: 5,
   duration: 6,
+  openDamage: 14,
   extra: 28,
+  beaconDist: 4.5,
+  beaconRadius: 2.0,
+  beaconDuration: 4.5,
+  beaconCd: 8,
 } as const;
 
 export const ARC_PHASE = {
@@ -49,6 +59,8 @@ export const ARC_PHASE = {
   minHoldTime: 0.2,
   minSpeed: 6,
   ramWindow: 0.45,
+  passDamage: 18,
+  passBoostSpeed: 7.4,
 } as const;
 
 export const ARC_ULT = {

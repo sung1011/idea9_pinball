@@ -124,14 +124,30 @@ function tickPinned(
   }
 }
 
-/** 磁环四技能：磁场 DoT、推波击退、粘壁滑墙弹出、困圈物理关死 + 禁位移。 */
+/** 磁环四技能：辉环脉冲+磁阻DoT、斥波击退+壁震、壁行平地悬浮/贴墙超导强弹冲击、囚环开阵伤+电震+友军穿环加速。 */
 export function verifyRing(): void {
   resetTrapZones();
-  assert(RING_FIELD.cd === 11 && RING_FIELD.dps === 10 && RING_FIELD.radius === 3.4, '磁环：磁场应为 CD11 / 半径3.4 / 每秒10');
+  assert(
+    RING_FIELD.cd === 11 && RING_FIELD.openDamage === 14 && RING_FIELD.dps === 12 && RING_FIELD.radius === 3.4,
+    '磁环：磁场应为 CD11 / 开场14 / 半径3.4 / 每秒12',
+  );
   assert(RING_FIELD.duration === 5, '磁环：磁场持续应为 5s');
-  assert(RING_WAVE.cd === 9 && RING_WAVE.fanDeg === 70 && RING_WAVE.knockback === 9, '磁环：推波应为 CD9 / 70° / 击退9');
-  assert(RING_SLIDE.cd === 12 && RING_SLIDE.slideTime === 4 && RING_SLIDE.popSpeed === 12.5, '磁环：粘壁应为 CD12 / 4s / 弹出12.5');
-  assert(RING_TRAP.cd === 12 && RING_TRAP.windup === 0.35 && RING_TRAP.radius === 2.5, '磁环：困圈应为 CD12 / 前摇0.35 / 半径2.5');
+  assert(
+    RING_WAVE.cd === 9 && RING_WAVE.fanDeg === 70 && RING_WAVE.damage === 24 && RING_WAVE.wallSlamDamage === 16,
+    '磁环：推波应为 CD9 / 70° / 伤24 / 壁震16',
+  );
+  assert(
+    RING_SLIDE.cd === 12 &&
+      RING_SLIDE.slideTime === 4 &&
+      RING_SLIDE.cruiseSpeed === 7.4 &&
+      RING_SLIDE.popSpeed === 12.5 &&
+      RING_SLIDE.wallPopSpeed === 14.2,
+    '磁环：壁行应为 CD12 / 平地7.4 / 弹出12.5 / 贴墙超导14.2',
+  );
+  assert(
+    RING_TRAP.cd === 12 && RING_TRAP.windup === 0.35 && RING_TRAP.radius === 2.5 && RING_TRAP.openDamage === 16,
+    '磁环：困圈应为 CD12 / 前摇0.35 / 半径2.5 / 开阵16',
+  );
   assert(RING_TRAP.duration === 3.0 && RING_TRAP.punishCd === 2, '磁环：困圈持续 3.0、惩罚 CD 2');
   assert(HARD_CC_DIMINISH_WINDOW === 1.5, '磁环：二次硬控窗仍为 1.5s');
 
@@ -151,8 +167,12 @@ export function verifyRing(): void {
   const field = createSkillCaster('ring');
   fire(field, fieldRed, 1, [fieldRed, fieldBlue, fieldAlly]);
   assert(Math.abs(field.getCds()[0] - RING_FIELD.cd) < 1e-6, '磁环：磁场应即放进 11s CD');
+  assert(Math.abs(fieldBlue.hp - (MAX_HP - RING_FIELD.openDamage)) < 1e-6, '磁环：辉环开启瞬间应对圈内敌爆发 14 伤');
   tickPinned(field, fieldRed, [fieldRed, fieldBlue, fieldAlly], 1);
-  assert(Math.abs(fieldBlue.hp - (MAX_HP - RING_FIELD.dps)) < 0.35, '磁环：磁场 1s 应对敌约 6 伤');
+  assert(
+    Math.abs(fieldBlue.hp - (MAX_HP - RING_FIELD.openDamage - RING_FIELD.dps)) < 0.35,
+    '磁环：磁场 1s 应累计开场14+持续12伤',
+  );
   assert(fieldRed.hp === MAX_HP, '磁环：磁场己免');
   assert(fieldAlly.hp === MAX_HP, '磁环：磁场不伤友军');
   tickPinned(field, fieldRed, [fieldRed, fieldBlue, fieldAlly], RING_FIELD.duration);
@@ -171,9 +191,19 @@ export function verifyRing(): void {
   });
   const wave = createSkillCaster('ring');
   fire(wave, waveRed, 2, [waveRed, waveBlue, waveFar]);
-  assert(Math.abs(waveBlue.hp - (MAX_HP - RING_WAVE.damage)) < 1e-6, '磁环：推波应伤 8');
+  assert(Math.abs(waveBlue.hp - (MAX_HP - RING_WAVE.damage)) < 1e-6, '磁环：推波应伤 24');
   assert(Math.abs(waveBlue.vx - RING_WAVE.knockback) < 0.35, '磁环：推波击退初速应约 9');
   assert(waveFar.hp < MAX_HP, '磁环：推波锥内多人应都吃到');
+
+  // 斥波轰敌撞墙壁震追加伤
+  const [wallWaveRed, wallWaveBlue] = redBlue(3.2, 6, 1.6, 6);
+  const wallWave = createSkillCaster('ring');
+  fire(wallWave, wallWaveRed, 2, [wallWaveRed, wallWaveBlue], { aimX: -1, aimY: 0 });
+  advance(wallWave, wallWaveRed, [wallWaveRed, wallWaveBlue], 0.18);
+  assert(
+    wallWaveBlue.hp <= MAX_HP - RING_WAVE.damage - RING_WAVE.wallSlamDamage + 1e-5,
+    '磁环：斥波将敌轰撞边墙应追加 16 壁震伤害',
+  );
 
   resetTrapZones();
   const slide = createSkillCaster('ring');
@@ -199,16 +229,36 @@ export function verifyRing(): void {
     play(slide, slideBall, [slideBall], dt);
     popLeft -= dt;
     const speed = Math.hypot(slideBall.vx, slideBall.vy);
-    if (speed > 7.4 && !slideBall.slideWalls) {
+    if (speed > 10 && !slideBall.slideWalls) {
       popped = true;
-      assert(Math.abs(speed - RING_SLIDE.popSpeed) < 0.45, '磁环：粘壁结束应按朝向 8 速弹出');
+      assert(Math.abs(speed - RING_SLIDE.wallPopSpeed) < 0.55, '磁环：贴墙超导蓄压结束应按 14.2 速弹出');
       assert(slideBall.activeRamRemain > ACTIVE_RAM_WINDOW - 0.08, '磁环：弹出后应开主动撞窗');
     }
   }
   assert(popped, '磁环：粘壁结束后应弹出');
 
+  // 平地开阔区无墙亦可悬浮疾行 + 二段强弹撞敌追加磁暴伤害
+  const openSlide = createSkillCaster('ring');
+  const [openRed, openBlue] = redBlue(14, 10, 18.2, 10);
+  openRed.vx = 3;
+  fire(openSlide, openRed, 3, [openRed, openBlue], { aimX: 1, aimY: 0 });
+  play(openSlide, openRed, [openRed, openBlue], 1 / 60);
+  assert(
+    Math.hypot(openRed.vx, openRed.vy) >= RING_SLIDE.cruiseSpeed - 0.15,
+    '磁环：平地远离墙壁施放壁行也应立刻获得 7.4 悬浮巡航速',
+  );
+  advance(openSlide, openRed, [openRed, openBlue], 0.25);
+  openSlide.handleInput(openRed, sample({ skillPress: 3, aimX: 1, aimY: 0 }), [openRed, openBlue]);
+  assert(Math.abs(openRed.vx - RING_SLIDE.popSpeed) < 0.45, '磁环：平地二段弹出应为 12.5 速');
+  const hpBeforeImpact = openBlue.hp;
+  advance(openSlide, openRed, [openRed, openBlue], 0.25);
+  assert(
+    openBlue.hp <= hpBeforeImpact - RING_SLIDE.impactDamage + 1e-5,
+    '磁环：壁行强弹窗口内撞敌应追加磁暴冲击伤害',
+  );
+
   resetTrapZones();
-  const [trapRed, trapBlue] = redBlue(10, 6, 12.2, 6);
+  const [trapRed, trapBlue] = redBlue(8.5, 6, 12.2, 6);
   trapBlue.facingX = 1;
   const trap = createSkillCaster('ring');
   const hook = createSkillCaster('hook');
@@ -218,6 +268,7 @@ export function verifyRing(): void {
   assert(!isInEnemyTrap(trapBlue), '磁环：前摇未结束不应出困圈');
   advance(trap, trapRed, [trapRed, trapBlue], 0.05);
   assert(isInEnemyTrap(trapBlue), '磁环：释放后敌应在困圈内');
+  assert(Math.abs(trapBlue.hp - (MAX_HP - RING_TRAP.openDamage)) < 1e-6, '磁环：困圈落地应对圈内敌造成 16 开阵伤');
   assert(!isInEnemyTrap(trapRed), '磁环：友军 / 自己不受困');
 
   fire(hook, trapBlue, 1, [trapRed, trapBlue], { aimX: -1, aimY: 0 });
@@ -273,6 +324,7 @@ export function verifyRing(): void {
   advance(cageCaster, cageRed, [cageRed, cageBlue], RING_TRAP.windup + 0.05);
   const cage = listTrapZones()[0];
   assert(!!cage && isInEnemyTrap(cageBlue), '磁环：关死测应有困圈且敌在圈内');
+  const hpBeforeRim = cageBlue.hp;
   cageRed.x = 2;
   cageRed.y = 2;
   cageRed.vx = 0;
@@ -284,12 +336,13 @@ export function verifyRing(): void {
   cageBlue.allowOverCap = false;
   advance(cageCaster, cageRed, [cageRed, cageBlue], 0.5);
   assert(Math.hypot(cageBlue.x - cage.x, cageBlue.y - cage.y) <= RING_TRAP.radius + 0.06, '磁环：圈内敌应被物理关死夹在边缘');
+  assert(cageBlue.hp <= hpBeforeRim - RING_TRAP.rimShockDamage + 1e-5, '磁环：敌骑冲撞困圈边缘应受电磁反震伤');
   assert(isInEnemyTrap(cageBlue), '磁环：夹边后敌仍算在困圈内');
 
   resetTrapZones();
   const [allyCageRed] = redBlue(10, 6, 16, 6);
   const allyCage = createBallBody({
-    x: 10.2,
+    x: 18,
     y: 6,
     color: 0xc43d3d,
     team: 'red',
@@ -307,9 +360,14 @@ export function verifyRing(): void {
   allyCageRed.vy = 0;
   allyCage.x = allyZone.x + 0.2;
   allyCage.y = allyZone.y;
-  allyCage.vx = 8;
+  allyCage.vx = 4;
   allyCage.vy = 0;
-  advance(allyTrap, allyCageRed, [allyCageRed, allyCage], 0.55);
+  advance(allyTrap, allyCageRed, [allyCageRed, allyCage], 0.08);
+  assert(
+    Math.hypot(allyCage.vx, allyCage.vy) >= RING_TRAP.allyBoostSpeed - 0.6 && allyCage.activeRamRemain > 0,
+    '磁环：移动友军穿过己方囚环应获得电磁弹射加速与主动撞窗',
+  );
+  advance(allyTrap, allyCageRed, [allyCageRed, allyCage], 0.48);
   assert(allyCage.x > allyZone.x + RING_TRAP.radius + 0.3, '磁环：友军应能滑出困圈');
 
   resetTrapZones();
@@ -410,7 +468,7 @@ export function verifyRing(): void {
   assert(earlySlideBall.slideWalls, '磁环：0.4s 时仍在滑墙');
   earlySlide.handleInput(earlySlideBall, sample({ skillPress: 3, aimX: 1, aimY: 0 }), [earlySlideBall]);
   assert(!earlySlideBall.slideWalls && !earlySlide.isDisplacing(), '磁环：二段按 3 应立即结束滑墙');
-  assert(Math.abs(earlySlideBall.vx - RING_SLIDE.popSpeed) < 0.35, '磁环：二段按 3 应按新朝向 12.5 速强弹');
+  assert(Math.abs(earlySlideBall.vx - RING_SLIDE.wallPopSpeed) < 0.45, '磁环：贴墙超导后二段按 3 应按 14.2 速强弹');
   assert(earlySlideBall.activeRamRemain > ACTIVE_RAM_WINDOW - 0.05, '磁环：二段提前弹出也应开主动撞窗');
 
   resetTrapZones();

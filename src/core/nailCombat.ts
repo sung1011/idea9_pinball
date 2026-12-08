@@ -64,17 +64,26 @@ export function applyNailReflect(
   return hit;
 }
 
-/** 定锚期间被钉壳友军主动撞额外 10。 */
-export function applyPinRamBonus(victim: BallBody, source: BallBody): CollisionHit | null {
+/** 定锚期间被我方主动撞或钉壳自身枪尖刺中，触发破锚额外重伤。 */
+export function applyPinRamBonus(
+  victim: BallBody,
+  source: BallBody,
+  allowSoloSpear = false,
+): CollisionHit | null {
   if (victim.pinRemain <= 0) {
     return null;
   }
-  if (!victim.pinnedByTeam || source.team !== victim.pinnedByTeam) {
+  const samePinTeam = Boolean(victim.pinnedByTeam && source.team === victim.pinnedByTeam);
+  const soloNailOwner = !victim.pinnedByTeam && !victim.pinLocked && source.hero === 'nail';
+  if (!samePinTeam && !soloNailOwner) {
     return null;
   }
-  if (source.activeRamRemain <= 0) {
+  const byActiveRam = source.activeRamRemain > 0;
+  const bySoloSpear = allowSoloSpear && source.hero === 'nail' && !victim.pinShattered;
+  if (!byActiveRam && !bySoloSpear) {
     return null;
   }
+  victim.pinShattered = true;
   const hit = applySkillDamage(victim, source, NAIL_PIN.allyRamExtra);
   const dir = unitVec(victim.x - source.x, victim.y - source.y) ?? { x: 1, y: 0 };
   spawnNailBurst({

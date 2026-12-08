@@ -53,6 +53,7 @@ import { grantHookShoveShield } from './hookShield';
 import { clearHookActiveFx, setHookActiveFx, spawnHookBurst } from './hookSkillFx';
 import { HOOK_PULL_TECH } from './hookTech';
 import { tryHookPoloBall } from './poloBall';
+import { raycastTerrainGrapple } from './tacticalMarkers';
 import { copyCombatTechs, EMPTY_COMBAT_TECHS, type CombatTechSnapshot } from './techIds';
 
 const EPS = 1e-8;
@@ -82,6 +83,7 @@ export type AimHint = {
 type Effect =
   | { kind: 'windup'; slot: SkillSlot; remain: number; aimX: number; aimY: number; targetId?: number }
   | { kind: 'hookFly'; targetId: number }
+  | { kind: 'terrainFly'; x: number; y: number; remain: number }
   | { kind: 'stab'; nextIn: number; index: number; aimX: number; aimY: number }
   | {
       kind: 'dash';
@@ -156,7 +158,10 @@ function isHardBusy(effect: Effect | null): boolean {
 }
 
 function isDisplacing(effect: Effect | null): boolean {
-  return !!effect && (effect.kind === 'hookFly' || effect.kind === 'dash' || isUltEffect(effect));
+  return (
+    !!effect &&
+    (effect.kind === 'hookFly' || effect.kind === 'terrainFly' || effect.kind === 'dash' || isUltEffect(effect))
+  );
 }
 
 export type SkillCasterOpts = {
@@ -450,7 +455,33 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     const target = lockedPullTarget(ball, roster, lockId);
     if (!target) {
       cds[0] = Math.min(cds[0], HOOK_PULL.missCd);
-      tryHookPoloBall(ball, fallbackDir.x, fallbackDir.y, HOOK_PULL.range);
+      const hookedPolo = tryHookPoloBall(ball, fallbackDir.x, fallbackDir.y, HOOK_PULL.range);
+      if (!hookedPolo) {
+        const grapple = raycastTerrainGrapple(
+          ball.x,
+          ball.y,
+          fallbackDir.x,
+          fallbackDir.y,
+          HOOK_PULL.range,
+          HOOK_PULL.terrainMinDist,
+        );
+        if (grapple) {
+          cancelBrake();
+          spawnHookBurst({
+            kind: 'hookLatch',
+            ownerId: ball.id,
+            x: grapple.hitX,
+            y: grapple.hitY,
+            dirX: fallbackDir.x,
+            dirY: fallbackDir.y,
+            farTech: false,
+            remain: 0.34,
+            life: 0.34,
+          });
+          effect = { kind: 'terrainFly', x: grapple.x, y: grapple.y, remain: 0.65 };
+          return [];
+        }
+      }
       spawnHookBurst({
         kind: 'hookMiss',
         ownerId: ball.id,
@@ -744,7 +775,25 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     return [];
   };
 
-  const applyHookFly = (ball: BallBody, roster: readonly BallBody[]): void => {
+  const applyHookFly = (ball: BallBody, roster: readonly BallBody[], step = 0): void => {
+    if (effect?.kind === 'terrainFly') {
+      effect.remain -= step;
+      const dist = Math.hypot(effect.x - ball.x, effect.y - ball.y);
+      const dir = unitVec(effect.x - ball.x, effect.y - ball.y);
+      if (!dir || dist <= ARRIVE_PAD + HOOK_PULL.terrainFlySpeed / 60 || effect.remain <= TIME_EPS) {
+        openActiveRam(ball);
+        ball.wallReboundReady = true;
+        effect = null;
+        return;
+      }
+      ball.vx = dir.x * HOOK_PULL.terrainFlySpeed;
+      ball.vy = dir.y * HOOK_PULL.terrainFlySpeed;
+      ball.facingX = dir.x;
+      ball.facingY = dir.y;
+      ball.allowOverCap = true;
+      ball.frictionMul = 0;
+      return;
+    }
     if (effect?.kind !== 'hookFly') {
       return;
     }
@@ -882,7 +931,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       }
     }
 
-    applyHookFly(ball, roster);
+    applyHookFly(ball, roster, step);
     applyDashVel(ball);
     if (effect?.kind === 'ultBack') {
       effect.remain -= step;
@@ -917,6 +966,16 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       effect = null;
       cancelBrake();
       clearHookActiveFx(ball.id);
+      return [];
+    }
+    if (effect?.kind === 'terrainFly') {
+      const dist = Math.hypot(effect.x - ball.x, effect.y - ball.y);
+      if (wallHit || dist <= 0.28) {
+        openActiveRam(ball);
+        ball.wallReboundReady = true;
+        effect = null;
+      }
+      syncVisualFx(ball);
       return [];
     }
     if (effect?.kind === 'hookFly') {

@@ -7,8 +7,17 @@ export const CHAIN_HEAL = {
   windup: 0.3,
   fanDeg: 40,
   range: 6,
-  dps: 10,
+  allyDps: 14,
+  dps: 15,
+  selfLeechMul: 0.5,
+  allyBoostSpeed: 5.8,
   duration: 4,
+  totemDist: 3.6,
+  totemRadius: 2.4,
+  totemDuration: 4,
+  totemHealDps: 10,
+  totemBurnDps: 12,
+  totemCd: 7,
 } as const;
 
 export const CHAIN_SHIELD = {
@@ -19,7 +28,12 @@ export const CHAIN_SHIELD = {
   duration: 3,
   minHoldTime: 0.25,
   shieldMul: 0.55,
-  dps: 13,
+  dps: 18,
+  burstDamage: 24,
+  recoilSpeed: 7.2,
+  soloShieldSec: 1.8,
+  soloSurgeSpeed: 6.8,
+  soloCd: 6,
 } as const;
 
 export const CHAIN_TOW = {
@@ -28,28 +42,35 @@ export const CHAIN_TOW = {
   windup: 0,
   range: 8,
   aimFanDeg: 110,
-  flySpeed: 8,
+  flySpeed: 9.5,
   lowHpRatio: 0.4,
-  pullDist: 2,
+  pullDist: 2.2,
   knockback: 10,
-  damage: 16,
+  damage: 26,
+  enemyPullDist: 1.5,
+  enemyPullSpeed: 7.2,
+  allyShieldMul: 0.65,
+  allyShieldSec: 1.8,
+  grappleCd: 5,
 } as const;
 
-/** 愈链 / 盾脉 / 援勾无合法目标：2s 短 CD，不进满 CD。 */
+/** 援勾空旷处无目标无障碍时的短 CD */
 export const CHAIN_FAIL_CD = 2;
 
-/** 扰锋 / CHAOS：身周范围沉默（orientation scramble） */
+/** 扰锋 / CHAOS：身周圣纹爆震 + 范围沉默 + 断敌冲锋势头 */
 export const CHAIN_SCRAMBLE = {
   slot: 4,
-  cd: 15,
+  cd: 12,
   windup: 0.2,
   range: 5,
-  duration: 3,
+  duration: 2.5,
+  damage: 28,
+  slowMul: 0.65,
 } as const;
 
 /**
- * 链生第五键均血（描述名，未定华丽名）。
- * 以自身为圆心立刻结算一次，不前方选点、不延迟、不持续；禁止反向奶敌并限制单次最大扣敌血量。
+ * 链生第五键均血：
+ * 以自身为圆心立刻结算一次，平衡生命比例并为我方额外回 10%；无残血队友时不自损生命，且对圈内敌骑保底造成神圣裁决直伤（可直接斩杀）。
  */
 export const CHAIN_ULT = {
   slot: 5,
@@ -57,6 +78,7 @@ export const CHAIN_ULT = {
   radius: 4,
   allyHealRatio: 0.1,
   maxEnemyDrop: 90,
+  minEnemyDamage: 42,
 } as const;
 
 /** 对内仍是链生四槽：治疗链 / 护盾脉冲 / 勾友 / 范围沉默 */

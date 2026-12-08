@@ -20,7 +20,8 @@ export const WELL_BLAST = {
   pulses: 4,
   interval: 0.35,
   radius: 3.1,
-  damage: 13,
+  damage: 14,
+  overlapMul: 0.5,
 } as const;
 
 export const WELL_SWAP = {
@@ -29,8 +30,13 @@ export const WELL_SWAP = {
   failCd: 2,
   windup: 0.25,
   range: 5.8,
-  damage: 22,
+  damage: 24,
   speedKeep: 0.5,
+  stakeSwapRange: 12,
+  stakeSwapDamage: 20,
+  stakeSwapRadius: 2.4,
+  stakeSwapSpeed: 6.8,
+  stakeSwapCd: 8,
 } as const;
 
 export const WELL_STAKE = {
@@ -40,6 +46,11 @@ export const WELL_STAKE = {
   range: 6,
   duration: 7,
   radius: 0.32,
+  slamRadius: 2.0,
+  slamDamage: 20,
+  slamPush: 5.5,
+  enemyBounceDamage: 12,
+  enemyBounceIcd: 0.55,
 } as const;
 
 export const WELL_REEL = {
@@ -48,8 +59,16 @@ export const WELL_REEL = {
   windup: 0,
   width: 1,
   bodyPad: 0.55,
-  damage: 18,
+  damage: 22,
   duration: 2,
+  dashToStakeSpeed: 12.5,
+  dashToStakeCd: 6,
+  whipRange: 4.8,
+  whipFanDeg: 65,
+  whipDamage: 20,
+  whipPullDist: 1.6,
+  whipCd: 7,
+  failCd: 2,
 } as const;
 
 export const WELL_ULT = {

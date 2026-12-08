@@ -87,6 +87,8 @@ export type BallBody = {
   armorRemain: number;
   armorMul: number;
   armorBroken: boolean;
+  /** 甲垒主动开启的碎甲铁雨武装标记（破甲或持续结束时迸发范围铁雨） */
+  armorBurstArmed: boolean;
   /** 反击刺反伤窗剩余秒数；>0 且 reflectArmed 时首次被撞反伤 */
   reflectRemain: number;
   reflectDamage: number;
@@ -99,6 +101,8 @@ export type BallBody = {
   pinnedByTeam?: TeamId;
   /** 硬根：速度归零并钉在 pinX/pinY，不能自行离开，仍可碰撞 */
   pinLocked: boolean;
+  /** 本次定锚是否已由常规枪尖触发过破锚重伤 */
+  pinShattered: boolean;
   /** 擦伤刃窗口剩余秒数 */
   grazeRemain: number;
   grazeLocks: Array<{ id: number; remain: number }>;
@@ -109,8 +113,13 @@ export type BallBody = {
   phaseRemain: number;
   /** 折光剩余秒数；>0 时受到的伤害 ×0.5，减免差额入反照账本 */
   refractRemain: number;
-  /** 反照账本：只记折光实际减免与裂镜自伤 */
+  /** 折光一技结束时的棱镜回闪武装标记 */
+  refractNovaArmed: boolean;
+  /** 反照账本：只记折光实际减免、裂镜自伤与镜壁反震 */
   mirrorLedger: number;
+  /** 磁环斥波击退撞墙追加震伤时间窗与施法者归属 */
+  waveSlamRemain: number;
+  waveSlamSourceId: number;
   /** 伤害药水：枪尖与技能伤害 ×1.5 */
   potionDamageRemain: number;
   /** 加速药水：移速上限 8→10 */
@@ -228,6 +237,7 @@ export function createBallBody(init: {
     armorRemain: 0,
     armorMul: 1,
     armorBroken: false,
+    armorBurstArmed: false,
     reflectRemain: 0,
     reflectDamage: 0,
     reflectOnce: false,
@@ -237,13 +247,17 @@ export function createBallBody(init: {
     pinY: 0,
     pinnedByTeam: undefined,
     pinLocked: false,
+    pinShattered: false,
     grazeRemain: 0,
     grazeLocks: [],
     echoMarkRemain: 0,
     echoMarkSourceId: -1,
     phaseRemain: 0,
     refractRemain: 0,
+    refractNovaArmed: false,
     mirrorLedger: 0,
+    waveSlamRemain: 0,
+    waveSlamSourceId: -1,
     potionDamageRemain: 0,
     potionSpeedRemain: 0,
     potionShieldRemain: 0,
@@ -490,6 +504,7 @@ export function clearArmor(ball: BallBody): void {
   ball.armorRemain = 0;
   ball.armorMul = 1;
   ball.armorBroken = false;
+  ball.armorBurstArmed = false;
 }
 
 export function tickArmor(ball: BallBody, dt: number, onIntactEnd?: (ball: BallBody) => void): void {
@@ -551,6 +566,7 @@ export function applyPin(
   ball.pinX = ball.x;
   ball.pinY = ball.y;
   ball.pinnedByTeam = team;
+  ball.pinShattered = false;
   if (locked) {
     ball.pinLocked = true;
   }
@@ -560,6 +576,7 @@ export function clearPin(ball: BallBody): void {
   ball.pinRemain = 0;
   ball.pinnedByTeam = undefined;
   ball.pinLocked = false;
+  ball.pinShattered = false;
 }
 
 export function tickPin(ball: BallBody, dt: number, breakDist: number): void {
@@ -630,12 +647,20 @@ export function applyRefract(ball: BallBody, duration: number): void {
   ball.refractRemain = Math.max(ball.refractRemain, duration);
 }
 
-export function tickRefract(ball: BallBody, dt: number): void {
+export function tickRefract(ball: BallBody, dt: number, onNovaEnd?: (ball: BallBody) => void): void {
   if (ball.refractRemain <= 0) {
     ball.refractRemain = 0;
+    ball.refractNovaArmed = false;
     return;
   }
   ball.refractRemain = Math.max(0, ball.refractRemain - Math.max(0, dt));
+  if (ball.refractRemain <= 0) {
+    const armed = ball.refractNovaArmed;
+    ball.refractNovaArmed = false;
+    if (armed && ball.inPlay) {
+      onNovaEnd?.(ball);
+    }
+  }
 }
 
 export function resetWarhorseGait(ball: BallBody): void {
@@ -667,7 +692,10 @@ export function clearKitAuras(ball: BallBody): void {
   clearGraze(ball);
   ball.phaseRemain = 0;
   ball.refractRemain = 0;
+  ball.refractNovaArmed = false;
   ball.mirrorLedger = 0;
+  ball.waveSlamRemain = 0;
+  ball.waveSlamSourceId = -1;
   ball.hookShoveShieldRemain = 0;
   ball.hookShoveShieldHp = 0;
   ball.hookBrakeConvoyRemain = 0;

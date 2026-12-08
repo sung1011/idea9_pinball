@@ -1,5 +1,9 @@
-import type { BallBody, TeamId } from './ballBody';
+import { openActiveRam, type BallBody, type TeamId } from './ballBody';
+import type { CollisionHit } from './collisionDamage';
+import { RING_TRAP } from '../heroes/ringKit';
 import { spawnTrapRimSlam } from './ringSkillFx';
+import { applySkillDamage } from './skillHits';
+import { unitVec } from './skillQuery';
 
 const RIM_EPS = 1e-8;
 
@@ -12,6 +16,11 @@ export type TrapZone = {
   remain: number;
   /** 已进圈的敌；圈在期间出不去。 */
   containedIds: Set<number>;
+  /** 敌骑撞击圈壁电击冷却与累计次数 */
+  shockIcds: Map<number, number>;
+  shockCounts: Map<number, number>;
+  /** 已享受过本次囚环磁轨弹射加速的我方骑手 */
+  boostedAllyIds: Set<number>;
 };
 
 const zones = new Map<number, TrapZone>();
@@ -26,10 +35,17 @@ function isEnemyOfZone(zone: TrapZone, ball: Pick<BallBody, 'id' | 'team'>): boo
   return true;
 }
 
-export function setTrapZone(zone: Omit<TrapZone, 'containedIds'> & { containedIds?: Set<number> }): void {
+export function setTrapZone(
+  zone: Omit<TrapZone, 'containedIds' | 'shockIcds' | 'shockCounts' | 'boostedAllyIds'> & {
+    containedIds?: Set<number>;
+  },
+): void {
   zones.set(zone.ownerId, {
     ...zone,
     containedIds: zone.containedIds ?? new Set(),
+    shockIcds: new Map(),
+    shockCounts: new Map(),
+    boostedAllyIds: new Set(),
   });
 }
 
@@ -49,6 +65,23 @@ export function tickTrapZone(ownerId: number, dt: number): void {
   zone.remain -= Math.max(0, dt);
   if (zone.remain <= 0) {
     zones.delete(ownerId);
+  }
+}
+
+export function tickAllTrapZoneIcds(dt: number): void {
+  const step = Math.max(0, dt);
+  if (step <= 0) {
+    return;
+  }
+  for (const zone of zones.values()) {
+    for (const [id, cd] of [...zone.shockIcds.entries()]) {
+      const next = cd - step;
+      if (next <= 0) {
+        zone.shockIcds.delete(id);
+      } else {
+        zone.shockIcds.set(id, next);
+      }
+    }
   }
 }
 
@@ -145,18 +178,39 @@ function clampToRim(ball: BallBody, zone: TrapZone): boolean {
 }
 
 /**
- * 物理关死：已进圈的敌不能滑出，位置夹在边缘并削掉向外速度。
- * 友军 / 施放者不受困；圈外仍可滑进。
+ * 物理关死 + 撞环电击 + 己方磁轨弹射跳板：
+ * - 已进圈的敌不能滑出，撞击圈壁时触发紫电反震伤害（每圈对单敌最多 2 次）；
+ * - 己方（含施法者）运动中踏入自家囚环，获得一次性磁轨加速并开启主动撞窗（空圈也有战术跳板价值）。
  */
-export function resolveTrapCages(balls: readonly BallBody[]): boolean {
+export function resolveTrapCages(
+  balls: readonly BallBody[],
+  outHits?: CollisionHit[],
+  outRimHitIds?: Set<number>,
+): boolean {
   markTrapOccupants(balls);
   let hit = false;
   for (const zone of zones.values()) {
     if (zone.remain <= 0) {
       continue;
     }
+    const owner = outHits ? balls.find((b) => b.id === zone.ownerId) : undefined;
     for (const ball of balls) {
-      if (!ball.inPlay || !isEnemyOfZone(zone, ball)) {
+      if (!ball.inPlay) {
+        continue;
+      }
+      if (!isEnemyOfZone(zone, ball)) {
+        if (outHits && !zone.boostedAllyIds.has(ball.id) && isInsideTrap(zone, ball.x, ball.y)) {
+          const spd = Math.hypot(ball.vx, ball.vy);
+          if (spd >= 1.2) {
+            zone.boostedAllyIds.add(ball.id);
+            const dir = unitVec(ball.vx, ball.vy) ?? unitVec(ball.facingX, ball.facingY) ?? { x: 1, y: 0 };
+            const boost = Math.max(spd, RING_TRAP.allyBoostSpeed);
+            ball.vx = dir.x * boost;
+            ball.vy = dir.y * boost;
+            ball.allowOverCap = true;
+            openActiveRam(ball);
+          }
+        }
         continue;
       }
       if (!zone.containedIds.has(ball.id)) {
@@ -164,6 +218,19 @@ export function resolveTrapCages(balls: readonly BallBody[]): boolean {
       }
       if (clampToRim(ball, zone)) {
         hit = true;
+        outRimHitIds?.add(ball.id);
+        if (outHits && owner) {
+          const used = zone.shockCounts.get(ball.id) ?? 0;
+          const icd = zone.shockIcds.get(ball.id) ?? 0;
+          if (used < RING_TRAP.maxRimShocks && icd <= 0) {
+            zone.shockIcds.set(ball.id, RING_TRAP.rimShockIcd);
+            zone.shockCounts.set(ball.id, used + 1);
+            const dmg = applySkillDamage(ball, owner, RING_TRAP.rimShockDamage, { allowOfflineSource: true });
+            if (dmg) {
+              outHits.push(dmg);
+            }
+          }
+        }
       }
     }
   }

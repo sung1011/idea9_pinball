@@ -10,6 +10,8 @@ export const HOOK_PULL = {
   range: 6,
   flySpeed: 10,
   damage: 16,
+  terrainMinDist: 2.1,
+  terrainFlySpeed: 10.5,
 } as const;
 
 export const HOOK_STAB = {

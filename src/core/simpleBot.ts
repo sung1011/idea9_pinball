@@ -18,7 +18,8 @@ import { ULT_ENERGY_MAX } from './ultEnergy';
 import { MIRROR_REFLECT, MIRROR_SHATTER, MIRROR_ULT } from '../heroes/mirrorKit';
 import { NAIL_PIN, NAIL_RAM, NAIL_ULT } from '../heroes/nailKit';
 import { RING_FIELD, RING_TRAP, RING_ULT, RING_WAVE } from '../heroes/ringKit';
-import { WELL_BLAST, WELL_SWAP, WELL_ULT } from '../heroes/wellKit';
+import { WELL_BLAST, WELL_REEL, WELL_SWAP, WELL_ULT } from '../heroes/wellKit';
+import { getMirrorWall } from './mirrorWalls';
 import { getStake } from './ropeStakes';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import type { MatchPhase } from './matchSession';
@@ -236,7 +237,7 @@ function pickRingAction(
   if (enemy && enemyD <= RING_FIELD.radius + 0.6 && cds[0] <= 0) {
     return castSample(1, jx, jy, leadX, leadY);
   }
-  if (cds[2] <= 0 && nearWall(bot)) {
+  if (cds[2] <= 0 && (nearWall(bot) || (enemy && enemyD > 5.0 && enemyD < 13))) {
     return castSample(3, jx, jy, leadX, leadY);
   }
   return null;
@@ -254,11 +255,11 @@ function pickChainAction(
   const enemyD = enemy ? Math.hypot(enemy.x - bot.x, enemy.y - bot.y) : Number.POSITIVE_INFINITY;
   const px = ally?.x ?? enemy?.x ?? bot.x + jx * 2;
   const py = ally?.y ?? enemy?.y ?? bot.y + jy * 2;
-  if (ultReady(bot) && enemy && enemyD <= CHAIN_ULT.radius + 0.4) {
+  if (ultReady(bot) && enemy && enemyD <= CHAIN_ULT.radius + 0.3) {
     const myRatio = bot.hp / Math.max(1, bot.maxHp);
     const enemyRatio = enemy.hp / Math.max(1, enemy.maxHp);
     const allyLow = Boolean(ally && allyD <= CHAIN_ULT.radius && ally.hp / Math.max(1, ally.maxHp) < 0.55);
-    if (myRatio < 0.62 || enemyRatio - myRatio > 0.22 || allyLow) {
+    if (enemy.hp <= CHAIN_ULT.minEnemyDamage || myRatio < 0.65 || enemyRatio - myRatio > 0.18 || allyLow) {
       return castSample(5, jx, jy, px, py);
     }
   }
@@ -280,6 +281,9 @@ function pickChainAction(
   if (enemy && enemyD <= CHAIN_TOW.range && cds[2] <= 0) {
     return castSample(3, (enemy.x - bot.x) || jx, (enemy.y - bot.y) || jy, enemy.x, enemy.y);
   }
+  if (bot.hp < bot.maxHp * 0.78 && cds[0] <= 0) {
+    return castSample(1, jx, jy, px, py);
+  }
   if (ally && allyD <= CHAIN_TOW.range && cds[2] <= 0) {
     return castSample(3, jx, jy, px, py);
   }
@@ -300,13 +304,13 @@ function pickNailAction(
   if (enemy && enemyD <= NAIL_PIN.range && cds[3] <= 0) {
     return castSample(4, jx, jy);
   }
-  if (enemy && enemyD <= NAIL_RAM.dashDist + 0.8 && cds[2] <= 0) {
+  if (enemy && enemyD <= NAIL_RAM.dashDist + 0.9 && cds[2] <= 0) {
     return castSample(3, jx, jy);
   }
-  if (bot.hp < bot.maxHp * 0.7 && cds[0] <= 0) {
+  if ((bot.hp < bot.maxHp * 0.78 || (enemy && enemyD < 2.8)) && cds[0] <= 0) {
     return castSample(1, jx, jy);
   }
-  if (enemy && enemyD < 3.2 && cds[1] <= 0) {
+  if (enemy && enemyD < 3.4 && cds[1] <= 0) {
     return castSample(2, jx, jy);
   }
   return null;
@@ -332,6 +336,9 @@ function pickWellAction(
   if (stake && cds[3] <= 0) {
     return castSample(4, jx, jy, leadX, leadY);
   }
+  if (!stake && enemy && enemyD <= WELL_REEL.whipRange && cds[3] <= 0) {
+    return castSample(4, jx, jy, leadX, leadY);
+  }
   if (enemy && enemyD <= WELL_SWAP.range && cds[1] <= 0) {
     return castSample(2, jx, jy, leadX, leadY);
   }
@@ -355,13 +362,13 @@ function pickArcAction(
   if (enemy && enemyD <= ARC_MARK.range && cds[2] <= 0) {
     return castSample(3, jx, jy);
   }
-  if (enemy && enemyD < 3.4 && cds[1] <= 0) {
+  if (enemy && enemyD < 3.6 && cds[1] <= 0) {
     return castSample(2, jx, jy);
   }
-  if (enemy && enemyD <= ARC_SIDESTEP.range && cds[0] <= 0) {
+  if (enemy && enemyD <= ARC_SIDESTEP.range + 1.8 && cds[0] <= 0) {
     return castSample(1, (enemy.x - bot.x) || jx, (enemy.y - bot.y) || jy);
   }
-  if ((bot.hp < bot.maxHp * 0.55 || enemyD < 1.6) && cds[3] <= 0) {
+  if ((bot.hp < bot.maxHp * 0.55 || enemyD < 2.1) && cds[3] <= 0) {
     return castSample(4, jx, jy);
   }
   return null;
@@ -380,19 +387,21 @@ function pickMirrorAction(
   if (enemy && ultReady(bot) && enemyD <= MIRROR_ULT.beamRange) {
     return castSample(5, toEx, toEy, enemy.x, enemy.y);
   }
-  // 反照账本已蓄积可观伤害且敌在扇形内：优先贯射打出爆发
-  if (enemy && bot.mirrorLedger >= 22 && enemyD <= MIRROR_REFLECT.range && cds[1] <= 0) {
+  const hasWall = getMirrorWall(bot.id) !== null;
+  if (
+    enemy &&
+    enemyD <= MIRROR_REFLECT.range &&
+    cds[1] <= 0 &&
+    (bot.mirrorLedger >= 16 || hasWall || (cds[0] > 0 && cds[2] > 0))
+  ) {
     return castSample(2, toEx, toEy, enemy.x, enemy.y);
   }
-  // 敌近身接战：先开折光减伤并记账
   if (enemy && enemyD <= 4.2 && cds[0] <= 0) {
     return castSample(1, toEx, toEy, enemy.x, enemy.y);
   }
-  // 血量健康且贴脸：裂镜爆破（同时给账本入账）
-  if (enemy && enemyD <= MIRROR_SHATTER.radius + 0.5 && bot.hp > bot.maxHp * 0.42 && cds[2] <= 0) {
+  if (enemy && enemyD <= MIRROR_SHATTER.radius + 0.4 && cds[2] <= 0) {
     return castSample(3, toEx, toEy, enemy.x, enemy.y);
   }
-  // 中近距离立镜壁阻敌冲锋或给友军加速
   if (enemy && enemyD <= 5.2 && enemyD >= 1.8 && cds[3] <= 0) {
     return castSample(4, toEx, toEy, enemy.x, enemy.y);
   }

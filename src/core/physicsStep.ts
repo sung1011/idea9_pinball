@@ -19,7 +19,9 @@ import {
   speedCapOf,
   type BallBody,
 } from './ballBody';
+import { MIRROR_REFRACT } from '../heroes/mirrorKit';
 import { NAIL_ARMOR, NAIL_PIN } from '../heroes/nailKit';
+import { RING_WAVE } from '../heroes/ringKit';
 import type { HealPulse } from './combatFloat';
 import { applyCollisionCombat, applySpearReachCombat, type CollisionHit } from './collisionDamage';
 import { finishHookBrakeConvoy, prepareHookBrakeConvoy, tryHookBrakeConvoyAttach } from './hookBrakeConvoy';
@@ -28,12 +30,16 @@ import { tickHookShoveShield } from './hookShield';
 import { FRICTION } from './constants';
 import { takeChainEqualizeHeals, tickEqualizeFlashes } from './chainEqualize';
 import { applyMagnetWellPull, tickMagnetWellBlasts } from './magnetWells';
+import { spawnMirrorBurst } from './mirrorSkillFx';
 import { spawnNailBurst } from './nailSkillFx';
+import { applySkillDamage } from './skillHits';
+import { pickEnemiesAround, unitVec } from './skillQuery';
 import { applyFloorSpeed } from './skillStub';
 import { resolveAllMirrorWalls, tickAllMirrorWalls } from './mirrorWalls';
-import { resolveAllStakes } from './ropeStakes';
+import { resolveAllStakes, tickAllStakeIcds } from './ropeStakes';
 import { resolveStallInner, stallForBall, type StallFence } from './stallFences';
-import { resolveTrapCages } from './trapZones';
+import { resolveAllNailAnchors, tickTacticalMarkers } from './tacticalMarkers';
+import { resolveTrapCages, tickAllTrapZoneIcds } from './trapZones';
 import { resolveArenaObstacles, resolveBallBall } from './wallBounce';
 
 export type PhysicsExtras = {
@@ -106,7 +112,7 @@ export type PhysicsStepResult = {
   wallHitIds: number[];
 };
 
-/** 每帧：沉磁井吸力 → 积分位移 → 墙/柱/球/困圈夹边 → 枪尖碰撞掉血弹开 → 摩擦 / 保底 → 速度盖帽 → 沉磁井爆炸 / 均血额外回血入账。 */
+/** 每帧：沉磁井吸力 → 积分位移 → 墙/柱/桩/镜壁/路障/球/困圈夹边 → 枪尖碰撞掉血弹开 → 摩擦 / 保底 → 速度盖帽 → 场地信标 / 沉磁井爆炸 / 均血入账。 */
 export function stepPhysics(
   balls: readonly BallBody[],
   dt: number,
@@ -114,6 +120,8 @@ export function stepPhysics(
 ): PhysicsStepResult {
   const stepDt = Math.min(Math.max(dt, 0), MAX_DT);
   tickAllMirrorWalls(stepDt);
+  tickAllStakeIcds(stepDt);
+  tickAllTrapZoneIcds(stepDt);
   applyMagnetWellPull(balls, stepDt);
   prepareHookBrakeConvoy(balls, stepDt);
   const live = balls.filter((ball) => ball.inPlay);
@@ -131,6 +139,8 @@ export function stepPhysics(
   const seen = new Set<string>();
   const collided = new Set<number>();
   const wallHits = new Set<number>();
+  const trapRimHitIds = new Set<number>();
+  const obstacleHits: CollisionHit[] = [];
   const pending: Array<{
     a: BallBody;
     b: BallBody;
@@ -146,10 +156,13 @@ export function stepPhysics(
   for (let i = 0; i < COLLISION_ITERS; i += 1) {
     for (const ball of live) {
       let blocked = resolveArenaObstacles(ball);
-      if (resolveAllStakes(ball)) {
+      if (resolveAllStakes(ball, balls, obstacleHits)) {
         blocked = true;
       }
-      if (resolveAllMirrorWalls(ball)) {
+      if (resolveAllNailAnchors(ball, balls, obstacleHits)) {
+        blocked = true;
+      }
+      if (resolveAllMirrorWalls(ball, balls, obstacleHits)) {
         blocked = true;
       }
       const fence = extras.stalls && extras.stalls.length > 0 ? stallForBall(ball, extras.stalls) : null;
@@ -161,7 +174,7 @@ export function stepPhysics(
         wallHits.add(ball.id);
       }
     }
-    resolveTrapCages(live);
+    resolveTrapCages(live, obstacleHits, trapRimHitIds);
     for (let a = 0; a < live.length; a += 1) {
       for (let b = a + 1; b < live.length; b += 1) {
         tryHookBrakeConvoyAttach(live[a], live[b], balls);
@@ -189,10 +202,10 @@ export function stepPhysics(
         });
       }
     }
-    resolveTrapCages(live);
+    resolveTrapCages(live, obstacleHits, trapRimHitIds);
   }
 
-  const hits: CollisionHit[] = [];
+  const hits: CollisionHit[] = [...obstacleHits];
   const heals: HealPulse[] = [];
   finishHookBrakeConvoy(balls, stepDt, wallHits);
   for (const contact of pending) {
@@ -225,6 +238,28 @@ export function stepPhysics(
   }
 
   for (const ball of live) {
+    if (ball.waveSlamRemain > 0) {
+      if (wallHits.has(ball.id) || trapRimHitIds.has(ball.id)) {
+        const srcId = ball.waveSlamSourceId;
+        ball.waveSlamRemain = 0;
+        ball.waveSlamSourceId = -1;
+        const src = balls.find((b) => b.id === srcId);
+        if (src) {
+          const slam = applySkillDamage(ball, src, RING_WAVE.wallSlamDamage, {
+            allowOfflineSource: true,
+          });
+          if (slam) {
+            hits.push(slam);
+          }
+        }
+      } else {
+        ball.waveSlamRemain = Math.max(0, ball.waveSlamRemain - stepDt);
+        if (ball.waveSlamRemain <= 0) {
+          ball.waveSlamSourceId = -1;
+        }
+      }
+    }
+
     applyFrictionAndFacing(ball, stepDt);
     capSpeed(ball);
     tickActiveRam(ball, stepDt);
@@ -250,6 +285,9 @@ export function stepPhysics(
       hits.push(burned);
     }
     tickShield(ball, stepDt);
+
+    const hadArmorBurst = ball.armorBurstArmed;
+    const armorBrokeNow = hadArmorBurst && ball.armorBroken;
     tickArmor(ball, stepDt, (item) => {
       const before = item.hp;
       item.hp = Math.min(item.maxHp, item.hp + NAIL_ARMOR.heal);
@@ -272,11 +310,59 @@ export function stepPhysics(
         });
       }
     });
+    if (hadArmorBurst && (armorBrokeNow || ball.armorRemain <= 0)) {
+      ball.armorBurstArmed = false;
+      if (ball.inPlay) {
+        for (const { target } of pickEnemiesAround(ball, live, ball.x, ball.y, NAIL_ARMOR.burstRadius)) {
+          const ironHit = applySkillDamage(target, ball, NAIL_ARMOR.burstDamage);
+          if (ironHit) {
+            hits.push(ironHit);
+          }
+        }
+        if (armorBrokeNow) {
+          spawnNailBurst({
+            kind: 'pinShatter',
+            ownerId: ball.id,
+            x: ball.x,
+            y: ball.y,
+            dirX: ball.facingX,
+            dirY: ball.facingY,
+            remain: 0.42,
+            life: 0.42,
+          });
+        }
+      }
+    }
+
     tickReflect(ball, stepDt);
     tickPin(ball, stepDt, NAIL_PIN.breakDist);
     tickGraze(ball, stepDt);
     tickEchoMark(ball, stepDt);
-    tickRefract(ball, stepDt);
+    tickRefract(ball, stepDt, (item) => {
+      for (const { target } of pickEnemiesAround(item, live, item.x, item.y, MIRROR_REFRACT.endSplashRadius)) {
+        const prismHit = applySkillDamage(target, item, MIRROR_REFRACT.endSplashDamage);
+        if (prismHit) {
+          hits.push(prismHit);
+        }
+      }
+      item.gallopCharge = Math.max(item.gallopCharge, 0.55);
+      const curSpd = Math.hypot(item.vx, item.vy);
+      if (curSpd > 0.1 && curSpd < MIRROR_REFRACT.endBoostSpeed) {
+        const dir = unitVec(item.vx, item.vy) ?? unitVec(item.facingX, item.facingY);
+        if (dir) {
+          item.vx = dir.x * MIRROR_REFRACT.endBoostSpeed;
+          item.vy = dir.y * MIRROR_REFRACT.endBoostSpeed;
+        }
+      }
+      spawnMirrorBurst({
+        kind: 'refractOpen',
+        ownerId: item.id,
+        x: item.x,
+        y: item.y,
+        remain: 0.36,
+        life: 0.36,
+      });
+    });
     tickPotionBuffs(ball, stepDt);
     tickHookShoveShield(ball, stepDt);
     if (collided.has(ball.id)) {
@@ -287,6 +373,7 @@ export function stepPhysics(
     }
   }
 
+  hits.push(...tickTacticalMarkers(balls, stepDt));
   hits.push(...tickHookBleeds(stepDt, balls));
   hits.push(...tickMagnetWellBlasts(balls, stepDt));
   heals.push(...takeChainEqualizeHeals());

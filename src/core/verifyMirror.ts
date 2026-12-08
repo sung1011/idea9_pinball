@@ -106,15 +106,18 @@ function advance(
   }
 }
 
-/** 镜卫四技能：折光入账、反照扇伤、裂镜自伤/溅射分账、镜壁敌弹己开窗。 */
+/** 镜卫四技能：折光入账+结束回闪、反照0账本激发+镜壁棱镜群爆、裂镜溅射回血+残血免自损、镜壁敌撞反震入账+己方提速开窗。 */
 export function verifyMirror(): void {
   resetTrapZones();
   resetMirrorWalls();
-  assert(MIRROR_REFRACT.cd === 9 && MIRROR_REFRACT.duration === 2.2 && MIRROR_REFRACT.seedLedger === 14, '镜卫：折光应为 CD9 / 2.2s / 保底账本14');
-  assert(MIRROR_REFRACT.takenMul === 0.5, '镜卫：折光受伤应为 ×0.5');
-  assert(MIRROR_REFLECT.cd === 8 && MIRROR_REFLECT.baseDamage === 16 && MIRROR_REFLECT.cap === 75, '镜卫：反照应为 CD8 / 保底16 / cap75');
+  assert(
+    MIRROR_REFRACT.cd === 9 && MIRROR_REFRACT.duration === 2.2 && MIRROR_REFRACT.seedLedger === 16,
+    '镜卫：折光应为 CD9 / 2.2s / 保底账本16',
+  );
+  assert(MIRROR_REFRACT.takenMul === 0.5 && MIRROR_REFRACT.endSplashDamage === 18, '镜卫：折光受伤×0.5 且结束迸发 18 棱镜回闪');
+  assert(MIRROR_REFLECT.cd === 8 && MIRROR_REFLECT.baseDamage === 24 && MIRROR_REFLECT.cap === 78, '镜卫：反照应为 CD8 / 保底24 / cap78');
   assert(MIRROR_SHATTER.cd === 10 && MIRROR_SHATTER.selfDamage === 16 && MIRROR_SHATTER.ledgerCredit === 28, '镜卫：裂镜应为 CD10 / 自伤16 / 入账28');
-  assert(MIRROR_SHATTER.splash === 30 && MIRROR_SHATTER.radius === 3.3, '镜卫：裂镜溅射应为 30 / 半径3.3');
+  assert(MIRROR_SHATTER.splash === 34 && MIRROR_SHATTER.radius === 3.3 && MIRROR_SHATTER.healPerHit === 10, '镜卫：裂镜溅射应为 34 / 半径3.3 / 命中回10');
   assert(MIRROR_WALL.cd === 12 && MIRROR_WALL.duration === 3.4 && MIRROR_WALL.length === 3.5 && MIRROR_WALL.offset === 1.95, '镜卫：镜壁应为 CD12 / 3.4s / 长3.5 / 前置1.95');
   assert(nextHero('well') === 'mirror' && nextHero('mirror') === 'hook', '镜卫：英雄循环井绳→镜卫→钩刺');
 
@@ -125,11 +128,21 @@ export function verifyMirror(): void {
   fire(refract, refRed, 1, [refRed, refBlue]);
   assert(Math.abs(refract.getCds()[0] - MIRROR_REFRACT.cd) < 1e-6, '镜卫：折光应进 9s CD');
   assert(refRed.refractRemain > MIRROR_REFRACT.duration - 0.05, '镜卫：折光应开 2.2s 窗');
-  assert(Math.abs(refRed.mirrorLedger - MIRROR_REFRACT.seedLedger) < 1e-6, '镜卫：折光开启即获 14 保底账本');
+  assert(Math.abs(refRed.mirrorLedger - MIRROR_REFRACT.seedLedger) < 1e-6, '镜卫：折光开启即获 16 保底账本');
   const hit = applySkillDamage(refRed, refBlue, 20);
   assert(hit !== null && Math.abs(hit.damage - 10) < 1e-6, '镜卫：折光中技能伤 20 应实掉 10 并出字');
   assert(Math.abs(refRed.hp - (MAX_HP - 10)) < 1e-6, '镜卫：折光中应只掉一半血');
   assert(Math.abs(refRed.mirrorLedger - (MIRROR_REFRACT.seedLedger + 10)) < 1e-6, '镜卫：折光应把减免的 10 累加记入账本');
+
+  // 折光期满结束：向 3 格内敌人迸发 18 点棱镜回闪（敌人不打也绝不空过）
+  refBlue.x = 10.6;
+  refBlue.y = 6;
+  refRed.refractRemain = 0.01;
+  stepPhysics([refRed, refBlue], 0.02);
+  assert(
+    Math.abs(refBlue.hp - (MAX_HP - MIRROR_REFRACT.endSplashDamage)) < 1e-5,
+    '镜卫：折光期满应对 3 格内敌骑迸发 18 点棱镜回闪',
+  );
 
   resetTrapZones();
   resetMirrorWalls();
@@ -152,22 +165,40 @@ export function verifyMirror(): void {
   assert(Math.abs((selfHit?.damage ?? 0) - expected) < 1e-6, '镜卫：折光应按盾/甲之后的差额入账');
   assert(Math.abs(shRed.mirrorLedger - (MIRROR_REFRACT.seedLedger + (incoming - expected))) < 1e-6, '镜卫：账本只记折光减免，不把盾/甲再算一遍');
 
+  // 账本为 0 时 2·反照亦可随时主动激发（打出 24 点保底光束，彻底告别死锁键）
   resetTrapZones();
   resetMirrorWalls();
   const empty = createSkillCaster('mirror');
-  const [emptyRed, emptyBlue] = redBlue(8, 6, 16, 6);
+  const [emptyRed, emptyBlue] = redBlue(8, 6, 11, 6);
   fire(empty, emptyRed, 2, [emptyRed, emptyBlue]);
-  assert(empty.getCds()[1] === 0, '镜卫：账本为 0 时反照不应进 CD');
-  assert(emptyBlue.hp === MAX_HP, '镜卫：空账反照不应出伤');
+  assert(Math.abs(empty.getCds()[1] - MIRROR_REFLECT.cd) < 1e-6, '镜卫：0 账本反照也应正常激发并进 8s CD');
+  assert(Math.abs(emptyBlue.hp - (MAX_HP - MIRROR_REFLECT.baseDamage)) < 1e-6, '镜卫：0 账本反照应对扇内敌打出 24 保底伤');
 
+  // 2·反照照射己方 4·镜壁：触发 3.8 格广域棱镜折射群爆并延长镜壁寿命
   resetTrapZones();
   resetMirrorWalls();
-  const miss = createSkillCaster('mirror');
-  const [missRed, missBlue] = redBlue(8, 6, 16, 6);
-  missRed.mirrorLedger = 30;
-  fire(miss, missRed, 2, [missRed, missBlue]);
-  assert(miss.getCds()[1] === 0, '镜卫：无目标时反照不应进 CD');
-  assert(Math.abs(missRed.mirrorLedger - 30) < 1e-6, '镜卫：空放反照不应吞账本');
+  const prism = createSkillCaster('mirror');
+  const [prismRed, prismB1] = redBlue(8, 6, 10.6, 8.2);
+  const prismB2 = createBallBody({
+    x: 10.6,
+    y: 3.8,
+    color: 0x3d7cf0,
+    label: '蓝2',
+    team: 'blue',
+    facingX: -1,
+    hero: 'hook',
+  });
+  prismRed.mirrorLedger = 20;
+  fire(prism, prismRed, 4, [prismRed, prismB1, prismB2], { aimX: 1, aimY: 0 });
+  const wallBefore = getMirrorWall(prismRed.id)?.remain ?? 0;
+  fire(prism, prismRed, 2, [prismRed, prismB1, prismB2], { aimX: 1, aimY: 0 });
+  const prismDmg = MIRROR_REFLECT.baseDamage + 20;
+  assert(
+    Math.abs(prismB1.hp - (MAX_HP - prismDmg)) < 1e-5 &&
+      Math.abs(prismB2.hp - (MAX_HP - prismDmg)) < 1e-5 &&
+      (getMirrorWall(prismRed.id)?.remain ?? 0) > wallBefore + 0.8,
+    '镜卫：反照射向己方镜壁应触发 3.8 格棱镜折射群爆（命中扇外两侧敌人）并延长镜壁持续时间',
+  );
 
   resetTrapZones();
   resetMirrorWalls();
@@ -178,7 +209,7 @@ export function verifyMirror(): void {
   const bounceHits = bounce.tick(bounceRed, 0, [bounceRed, bounceBlue]);
   const expectedReflect = MIRROR_REFLECT.baseDamage + 40;
   assert(Math.abs(bounce.getCds()[1] - MIRROR_REFLECT.cd) < 1e-6, '镜卫：反照命中应进 8s CD');
-  assert(Math.abs(bounceBlue.hp - (MAX_HP - expectedReflect)) < 1e-6, '镜卫：反照应按保底16+账本40打 56');
+  assert(Math.abs(bounceBlue.hp - (MAX_HP - expectedReflect)) < 1e-6, '镜卫：反照应按保底24+账本40打 64');
   assert(bounceHits.some((item) => item.victimId === bounceBlue.id && Math.abs(item.damage - expectedReflect) < 1e-6), '镜卫：反照扇伤应出飘字');
   assert(bounceRed.mirrorLedger === 0, '镜卫：反照打出后应清空账本');
   assert(bounceRed.hp === MAX_HP, '镜卫：反照打出的伤害不应记回自己账本');
@@ -189,7 +220,7 @@ export function verifyMirror(): void {
   const [capRed, capBlue] = redBlue(8, 6, 11, 6);
   capRed.mirrorLedger = 90;
   fire(cap, capRed, 2, [capRed, capBlue]);
-  assert(Math.abs(capBlue.hp - (MAX_HP - 75)) < 1e-6, '镜卫：反照伤害应 cap 75');
+  assert(Math.abs(capBlue.hp - (MAX_HP - MIRROR_REFLECT.cap)) < 1e-6, '镜卫：反照伤害应 cap 78');
   assert(capRed.mirrorLedger === 0, '镜卫：反照仍应耗尽账本');
 
   resetTrapZones();
@@ -208,12 +239,15 @@ export function verifyMirror(): void {
   fire(shatter, shatRed, 3, [shatRed, shatBlue, shatAlly]);
   const shatterHits = shatter.tick(shatRed, 0, [shatRed, shatBlue, shatAlly]);
   assert(Math.abs(shatter.getCds()[2] - MIRROR_SHATTER.cd) < 1e-6, '镜卫：裂镜应进 10s CD');
-  assert(Math.abs(shatRed.hp - (MAX_HP - 16)) < 1e-6, '镜卫：裂镜应对自己只打 16');
-  assert(Math.abs(shatBlue.hp - (MAX_HP - 30)) < 1e-6, '镜卫：裂镜应对 3.3 半径内敌溅 30');
+  assert(
+    Math.abs(shatRed.hp - (MAX_HP - MIRROR_SHATTER.selfDamage + MIRROR_SHATTER.healPerHit)) < 1e-6,
+    '镜卫：裂镜自损 16 且命中 1 名敌人汲取回 10 血（净损仅 6）',
+  );
+  assert(Math.abs(shatBlue.hp - (MAX_HP - MIRROR_SHATTER.splash)) < 1e-6, '镜卫：裂镜应对 3.3 半径内敌溅 34');
   assert(shatAlly.hp === MAX_HP, '镜卫：裂镜溅射不应打友军');
   assert(shatterHits.some((item) => item.victimId === shatRed.id && Math.abs(item.damage - 16) < 1e-6), '镜卫：裂镜自伤应出红橙飘字');
-  assert(shatterHits.some((item) => item.victimId === shatBlue.id && Math.abs(item.damage - 30) < 1e-6), '镜卫：裂镜溅射应出飘字');
-  assert(Math.abs(shatRed.mirrorLedger - 28) < 1e-6, '镜卫：自伤 16 仍满额入账 28，溅射 30 不入');
+  assert(shatterHits.some((item) => item.victimId === shatBlue.id && Math.abs(item.damage - MIRROR_SHATTER.splash) < 1e-6), '镜卫：裂镜溅射应出飘字');
+  assert(Math.abs(shatRed.mirrorLedger - 28) < 1e-6, '镜卫：自伤 16 仍满额入账 28，溅射不入');
 
   resetTrapZones();
   resetMirrorWalls();
@@ -221,18 +255,22 @@ export function verifyMirror(): void {
   const [bothRed, bothBlue] = redBlue(8, 6, 9.4, 6);
   fire(both, bothRed, 1, [bothRed, bothBlue]);
   fire(both, bothRed, 3, [bothRed, bothBlue]);
-  assert(Math.abs(bothRed.hp - (MAX_HP - 16)) < 1e-6, '镜卫：裂镜自伤不吃折光，避免和入账双算');
-  assert(Math.abs(bothRed.mirrorLedger - (MIRROR_REFRACT.seedLedger + 28)) < 1e-6, '镜卫：折光保底 14 + 裂镜入账 28 共 42');
-  assert(Math.abs(bothBlue.hp - (MAX_HP - 30)) < 1e-6, '镜卫：折光窗内溅射仍打敌 30 且不入己账');
+  assert(
+    Math.abs(bothRed.hp - (MAX_HP - MIRROR_SHATTER.selfDamage + MIRROR_SHATTER.healPerHit)) < 1e-6,
+    '镜卫：裂镜自伤不吃折光，命中 1 敌回 10 血',
+  );
+  assert(Math.abs(bothRed.mirrorLedger - (MIRROR_REFRACT.seedLedger + 28)) < 1e-6, '镜卫：折光保底 16 + 裂镜入账 28 共 44');
+  assert(Math.abs(bothBlue.hp - (MAX_HP - MIRROR_SHATTER.splash)) < 1e-6, '镜卫：折光窗内溅射仍打敌 34 且不入己账');
 
+  // 残血 ≤25%（≤75 血）保护锁：裂镜免除自损，绝不自杀，且依然满额入账 28！
   resetTrapZones();
   resetMirrorWalls();
   const ko = createSkillCaster('mirror');
   const [koRed] = redBlue(8, 6, 16, 6);
   koRed.hp = 12;
   fire(ko, koRed, 3, [koRed]);
-  assert(koRed.hp === 0, '镜卫：裂镜自伤应能把自己打到 0 血');
-  assert(Math.abs(koRed.mirrorLedger - 28) < 1e-6, '镜卫：自伤入账按技能 28，不按剩余血量打折');
+  assert(koRed.hp === 12, '镜卫：残血 ≤25% 施放裂镜应免除自损血量绝不自杀');
+  assert(Math.abs(koRed.mirrorLedger - 28) < 1e-6, '镜卫：残血免自损下仍满额入账 28');
 
   resetTrapZones();
   resetMirrorWalls();
@@ -284,6 +322,11 @@ export function verifyMirror(): void {
   ewBlue.activeRamRemain = 0;
   advance(enemyWall, ewRed, [ewRed, ewBlue], 0.2);
   assert(ewBlue.vx > 0, '镜卫：敌方撞镜壁应反弹');
+  assert(
+    Math.abs(ewBlue.hp - (MAX_HP - MIRROR_WALL.enemyHitDamage)) < 1e-5 &&
+      Math.abs(ewRed.mirrorLedger - MIRROR_WALL.enemyHitLedger) < 1e-5,
+    '镜卫：敌骑撞击镜壁应受到 22 点震伤并为镜卫记入 14 点账本',
+  );
   assert(ewBlue.activeRamRemain === 0, '镜卫：敌方撞镜壁不应开主动撞窗');
 
   resetTrapZones();

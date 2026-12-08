@@ -9,6 +9,14 @@ import type { FireRingSnapshot } from '../core/matchSession';
 import { POTION_KIND_COLOR, type PotionPickup, type PotionWarning } from '../core/potionField';
 import type { RiftSnapshot } from '../core/riftHazard';
 import { listStakes, type RopeStake } from '../core/ropeStakes';
+import {
+  listArcBeacons,
+  listChainTotems,
+  listNailAnchors,
+  type ArcBeacon,
+  type ChainTotem,
+  type NailAnchorHazard,
+} from '../core/tacticalMarkers';
 import { teamMetaOf } from '../core/teamMeta';
 import { listTrapZones, type TrapZone } from '../core/trapZones';
 import { RING_FIELD } from '../heroes/ringKit';
@@ -516,6 +524,87 @@ function paintRespawnWarning(g: Graphics, ball: BallBody, remain: number): void 
   g.stroke({ color: BRONZE_HI, width: 0.055, cap: 'round', alpha: 0.72 + 0.25 * progress });
 }
 
+/** 链生 1 技能空地「圣链信标」：翠金誓约圣盘 + 环绕锁链柱 */
+function paintChainTotem(g: Graphics, totem: ChainTotem): void {
+  const ratio = Math.min(1, totem.remain / Math.max(totem.duration, 1e-6));
+  const r = totem.radius;
+  const spin = (1 - ratio) * Math.PI * 1.4;
+
+  g.circle(totem.x, totem.y, r);
+  g.fill({ color: EQUALIZE, alpha: 0.1 + 0.08 * ratio });
+  g.circle(totem.x, totem.y, r);
+  g.stroke({ color: 0x205735, width: 0.09, alpha: 0.72 });
+  g.circle(totem.x, totem.y, r);
+  g.stroke({ color: GOLD, width: 0.048, alpha: 0.88 });
+
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i / 6) * Math.PI * 2 + spin;
+    const cx = totem.x + Math.cos(a) * (r * 0.94);
+    const cy = totem.y + Math.sin(a) * (r * 0.94);
+    g.circle(cx, cy, 0.09);
+    g.fill({ color: i % 2 === 0 ? GOLD : EQUALIZE, alpha: 0.9 });
+  }
+
+  g.circle(totem.x, totem.y, 0.34);
+  g.fill({ color: 0x1e4d30, alpha: 0.92 });
+  g.stroke({ color: BRONZE_HI, width: 0.06, alpha: 0.95 });
+  g.circle(totem.x, totem.y, 0.14);
+  g.fill({ color: EQUALIZE, alpha: 0.95 });
+}
+
+/** 钉壳 4 技能落地「铁锚路障」：乌铁十字抓地重锚 */
+function paintNailAnchor(g: Graphics, anchor: NailAnchorHazard): void {
+  const r = anchor.radius;
+  g.ellipse(anchor.x + 0.08, anchor.y + 0.11, r * 1.1, r * 0.86);
+  g.fill({ color: 0x160f0a, alpha: 0.45 });
+
+  g.circle(anchor.x, anchor.y, r * 1.35);
+  g.stroke({ color: GOLD, width: 0.042, alpha: 0.65 });
+
+  g.circle(anchor.x, anchor.y, r);
+  g.fill({ color: 0x374151, alpha: 0.96 });
+  g.stroke({ color: 0x111827, width: 0.07, alpha: 0.96 });
+
+  for (let i = 0; i < 4; i += 1) {
+    const a = (i * Math.PI) / 2 + Math.PI / 4;
+    const ox = Math.cos(a);
+    const oy = Math.sin(a);
+    g.moveTo(anchor.x + ox * (r * 0.45), anchor.y + oy * (r * 0.45));
+    g.lineTo(anchor.x + ox * (r * 1.25), anchor.y + oy * (r * 1.25));
+  }
+  g.stroke({ color: BRONZE_HI, width: 0.065, cap: 'round', alpha: 0.92 });
+
+  g.circle(anchor.x, anchor.y, r * 0.36);
+  g.fill({ color: GOLD });
+}
+
+/** 闪弧 3 技能空地「雷影信标」：青金四芒雷剑残影法阵 */
+function paintArcBeacon(g: Graphics, beacon: ArcBeacon): void {
+  const ratio = Math.min(1, beacon.remain / Math.max(beacon.duration, 1e-6));
+  const r = beacon.radius;
+  const rot = (1 - ratio) * Math.PI * 2.2;
+
+  g.circle(beacon.x, beacon.y, r);
+  g.fill({ color: 0x38bdf8, alpha: 0.09 + 0.07 * ratio });
+  g.circle(beacon.x, beacon.y, r);
+  g.stroke({ color: 0x0ea5e9, width: 0.055, alpha: 0.78 });
+
+  for (let i = 0; i < 4; i += 1) {
+    const a = rot + (i * Math.PI) / 2;
+    const ox = Math.cos(a);
+    const oy = Math.sin(a);
+    const px = -oy;
+    const py = ox;
+    g.moveTo(beacon.x + ox * 0.48, beacon.y + oy * 0.48);
+    g.lineTo(beacon.x + ox * 0.14 + px * 0.1, beacon.y + oy * 0.14 + py * 0.1);
+    g.lineTo(beacon.x + ox * 0.14 - px * 0.1, beacon.y + oy * 0.14 - py * 0.1);
+    g.closePath();
+    g.fill({ color: i % 2 === 0 ? 0x7dd3fc : 0xfacc15, alpha: 0.92 });
+  }
+  g.circle(beacon.x, beacon.y, 0.16);
+  g.fill({ color: 0xf8fafc, alpha: 0.96 });
+}
+
 export function createFieldOverlay(): FieldOverlay {
   const root = new Container();
   root.eventMode = 'none';
@@ -559,6 +648,12 @@ export function createFieldOverlay(): FieldOverlay {
       paintMagnetWell(gfx, well);
       labels.addChild(makeWellCountdown(well));
     }
+    for (const totem of listChainTotems()) {
+      paintChainTotem(gfx, totem);
+    }
+    for (const beacon of listArcBeacons()) {
+      paintArcBeacon(gfx, beacon);
+    }
     for (const ball of balls) {
       if (!ball.inPlay || ball.fieldRemain <= 0) {
         continue;
@@ -583,6 +678,9 @@ export function createFieldOverlay(): FieldOverlay {
     }
     for (const stake of listStakes()) {
       paintRopeStake(gfx, stake);
+    }
+    for (const anchor of listNailAnchors()) {
+      paintNailAnchor(gfx, anchor);
     }
     for (const wall of listMirrorWalls()) {
       paintMirrorWall(gfx, wall);
