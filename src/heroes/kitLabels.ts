@@ -153,8 +153,8 @@ export type SkillTipCopy = {
 
 export const ULT_TODO_COPY = 'todo';
 
-export function heroHasUlt(hero: HeroId): boolean {
-  return hero === 'hook' || hero === 'ring' || hero === 'chain';
+export function heroHasUlt(_hero: HeroId): boolean {
+  return true;
 }
 
 export function ultShort(hero: HeroId): string {
@@ -166,6 +166,18 @@ export function ultShort(hero: HeroId): string {
   }
   if (hero === 'chain') {
     return '均血';
+  }
+  if (hero === 'nail') {
+    return '撼地';
+  }
+  if (hero === 'arc') {
+    return '雷穿';
+  }
+  if (hero === 'well') {
+    return '天罗';
+  }
+  if (hero === 'mirror') {
+    return '棱光';
   }
   return '必杀';
 }
@@ -180,6 +192,18 @@ export function ultName(hero: HeroId): string {
   if (hero === 'chain') {
     return '均血';
   }
+  if (hero === 'nail') {
+    return '铁壁撼地';
+  }
+  if (hero === 'arc') {
+    return '千雷穿影';
+  }
+  if (hero === 'well') {
+    return '天罗绞杀';
+  }
+  if (hero === 'mirror') {
+    return '圣镜棱光';
+  }
   return '必杀';
 }
 
@@ -192,6 +216,18 @@ export function ultTip(hero: HeroId): string {
   }
   if (hero === 'chain') {
     return '以自身为圆心半径4格立刻均血，我方再回10%';
+  }
+  if (hero === 'nail') {
+    return '重锤撼地 4.2 格定锚敌人并叠铁壁重甲 3 秒';
+  }
+  if (hero === 'arc') {
+    return '化身雷影三段瞬移穿刺斩击，末段引爆或挂回印';
+  }
+  if (hero === 'well') {
+    return '选点立桩张开 4 格天罗绳阵拉敌，2.2 秒后收网定身';
+  }
+  if (hero === 'mirror') {
+    return '赋予友军折光并向 6.2 格内全敌齐射圣镜棱光束';
   }
   return ULT_TODO_COPY;
 }
@@ -221,16 +257,16 @@ export function kitHelpSkills(hero: HeroId): string {
     return '技能 1–4：1 愈链（治疗链） / 2 盾脉 / 3 援勾 / 4 扰锋（范围沉默）。第五键均血（以自身为圆心半径 4，立刻按百分比算术平均调血，我方再回 10%）。';
   }
   if (hero === 'nail') {
-    return '技能 1–4：1 甲垒（叠甲） / 2 刺盾 / 3 顶冲 / 4 钉锚（定锚）。第五键必杀占位。';
+    return '技能 1–4：1 甲垒（叠甲） / 2 刺盾 / 3 顶冲 / 4 钉锚（定锚）。第五键铁壁撼地（半径 4.2 格重锤震击定锚敌人，自身获 3 秒铁壁减伤）。';
   }
   if (hero === 'arc') {
-    return '技能 1–4：1 侧闪（侧移闪） / 2 掠刃 / 3 回印（标记回响） / 4 虚影（虚晃）。第五键必杀占位。';
+    return '技能 1–4：1 侧闪（侧移闪） / 2 掠刃 / 3 回印（标记回响） / 4 虚影（虚晃）。第五键千雷穿影（半径 6.5 格内三段雷电瞬移斩击，末段引爆或补挂回印）。';
   }
   if (hero === 'well') {
-    return '技能 1–4：1 索爆（身周四脉冲，有桩则同步炸） / 2 易位 / 3 索桩 / 4 回索。第五键必杀占位。';
+    return '技能 1–4：1 索爆（身周四脉冲，有桩则同步炸） / 2 易位 / 3 索桩 / 4 回索。第五键天罗绞杀（选点立桩展开 4 格绳阵向心拉敌，2.2 秒收网重击并定身）。';
   }
   if (hero === 'mirror') {
-    return '技能 1–4：1 折光（受伤减半入账） / 2 反照 / 3 裂镜 / 4 镜壁。第五键必杀占位。';
+    return '技能 1–4：1 折光（受伤减半入账） / 2 反照 / 3 裂镜 / 4 镜壁。第五键圣镜棱光（赋予周围友军 2.2 秒折光，并按账本增幅向 6.2 格全敌齐射激光）。';
   }
   return '技能 1–4：1 钩矛 / 2 连刺×3 / 3 盾冲 / 4 蓄势（点亮科技后弹出可携带接触友军）。第五键无畏冲锋（满能量后退三步，每步 0.4 秒 / 0.8 格，再沿枪尖穿刺）。';
 }
@@ -243,16 +279,16 @@ export function kitSettingsHint(hero: HeroId): string {
     return '技能 1 愈链 / 2 盾脉 / 3 援勾 / 4 扰锋 / 5 均血。按下进瞄，再按同键或左键释放。';
   }
   if (hero === 'nail') {
-    return '技能 1 甲垒 / 2 刺盾 / 3 顶冲 / 4 钉锚 / 5 必杀。按下进瞄，再按同键或左键释放。';
+    return '技能 1 甲垒 / 2 刺盾 / 3 顶冲 / 4 钉锚 / 5 铁壁撼地。按下进瞄，再按同键或左键释放。';
   }
   if (hero === 'arc') {
-    return '技能 1 侧闪 / 2 掠刃 / 3 回印 / 4 虚影 / 5 必杀。按下进瞄，再按同键或左键释放。';
+    return '技能 1 侧闪 / 2 掠刃 / 3 回印 / 4 虚影 / 5 千雷穿影。按下进瞄，再按同键或左键释放。';
   }
   if (hero === 'well') {
-    return '技能 1 索爆 / 2 易位 / 3 索桩 / 4 回索 / 5 必杀。按下进瞄，再按同键或左键释放。';
+    return '技能 1 索爆 / 2 易位 / 3 索桩 / 4 回索 / 5 天罗绞杀。按下进瞄，再按同键或左键释放。';
   }
   if (hero === 'mirror') {
-    return '技能 1 折光 / 2 反照 / 3 裂镜 / 4 镜壁 / 5 必杀。按下进瞄，再按同键或左键释放。';
+    return '技能 1 折光 / 2 反照 / 3 裂镜 / 4 镜壁 / 5 圣镜棱光。按下进瞄，再按同键或左键释放。';
   }
   return '技能 1 钩矛 / 2 连刺 / 3 盾冲 / 4 蓄势 / 5 无畏冲锋。按下进瞄，再按同键或左键释放。';
 }

@@ -398,6 +398,32 @@ function paintBurstOver(g: Graphics, burst: NailBurstFx): void {
     g.fill({ color: GOLD, alpha: 0.88 * fade });
     g.circle(burst.x, burst.y, 0.32 * fade + 0.06);
     g.fill({ color: WHITE, alpha: 0.98 * fade });
+    return;
+  }
+
+  if (burst.kind === 'ultQuake') {
+    // 5·铁壁撼地：乌铁裂地双环震波 + 8 向破土玄铁地刺 + 黄金重锤余辉
+    const r = burst.radius * (0.28 + 0.72 * Math.sin(prog * Math.PI * 0.5));
+    g.circle(burst.x, burst.y, r);
+    g.fill({ color: IRON_BLACK, alpha: 0.16 * fade });
+    g.stroke({ color: GOLD, width: 0.22 * fade + 0.04, alpha: 0.96 * fade });
+    g.circle(burst.x, burst.y, r * 0.72);
+    g.stroke({ color: IRON_SHARD, width: 0.14 * fade + 0.03, alpha: 0.88 * fade });
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * Math.PI * 2 + 0.2;
+      const sx = burst.x + Math.cos(a) * (r * 0.82);
+      const sy = burst.y + Math.sin(a) * (r * 0.82);
+      const tipX = burst.x + Math.cos(a) * (r * 1.12);
+      const tipY = burst.y + Math.sin(a) * (r * 1.12);
+      const px = -Math.sin(a) * 0.24 * fade;
+      const py = Math.cos(a) * 0.24 * fade;
+      g.moveTo(sx + px, sy + py);
+      g.lineTo(tipX, tipY);
+      g.lineTo(sx - px, sy - py);
+      g.closePath();
+      g.fill({ color: IRON_SHARD, alpha: 0.95 * fade });
+      g.stroke({ color: GOLD, width: 0.04, join: 'round', alpha: 0.9 * fade });
+    }
   }
 }
 

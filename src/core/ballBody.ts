@@ -136,6 +136,8 @@ export type BallBody = {
   ultCombatCredit: number;
   /** 当前存活期内连续击破数（阵亡或重开归零；≥2 头顶金冠悬赏） */
   killStreak: number;
+  /** 撞墙/撞桩后的强拧窗可触发一次「借力折返」轻提速 */
+  wallReboundReady: boolean;
 };
 
 export function createBallBody(init: {
@@ -234,6 +236,7 @@ export function createBallBody(init: {
     ultEnergy: 0,
     ultCombatCredit: 0,
     killStreak: 0,
+    wallReboundReady: false,
   };
 }
 
@@ -302,9 +305,13 @@ export function openFineTune(ball: BallBody): void {
 export function tickFineTune(ball: BallBody, dt: number): void {
   if (ball.fineTuneRemain <= 0) {
     ball.fineTuneRemain = 0;
+    ball.wallReboundReady = false;
     return;
   }
   ball.fineTuneRemain = Math.max(0, ball.fineTuneRemain - dt);
+  if (ball.fineTuneRemain <= 0) {
+    ball.wallReboundReady = false;
+  }
 }
 
 export function tickInvincible(ball: BallBody, dt: number): void {

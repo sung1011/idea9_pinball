@@ -187,7 +187,7 @@ export function verifySkillIcons(): void {
   assert(!ultBtn?.classList.contains('isCd'), '技能图标：钉壳必杀不应走技能 CD');
   assert(!ultBtn?.querySelector('.touchSkillCdWipe'), '技能图标：钉壳必杀不应有 CD 径向遮罩');
   assert(ultRing?.style.getPropertyValue('--ult-energy') === '0.4200', '技能图标：钉壳能量环应按能量比例');
-  assert(ultBtn?.getAttribute('aria-label') === '必杀', '技能图标：钉壳第五键无障碍名应为必杀');
+  assert(ultBtn?.getAttribute('aria-label') === '铁壁撼地', '技能图标：钉壳第五键无障碍名应为铁壁撼地');
   assert(
     nailImgs.every(
       (img) =>
@@ -218,7 +218,7 @@ export function verifySkillIcons(): void {
   assert(!ultBtn?.classList.contains('isCd'), '技能图标：闪弧必杀不应走技能 CD');
   assert(!ultBtn?.querySelector('.touchSkillCdWipe'), '技能图标：闪弧必杀不应有 CD 径向遮罩');
   assert(ultRing?.style.getPropertyValue('--ult-energy') === '0.4200', '技能图标：闪弧能量环应按能量比例');
-  assert(ultBtn?.getAttribute('aria-label') === '必杀', '技能图标：闪弧第五键无障碍名应为必杀');
+  assert(ultBtn?.getAttribute('aria-label') === '千雷穿影', '技能图标：闪弧第五键无障碍名应为千雷穿影');
   assert(
     arcImgs.every(
       (img) =>
@@ -249,7 +249,7 @@ export function verifySkillIcons(): void {
   assert(!ultBtn?.classList.contains('isCd'), '技能图标：井绳必杀不应走技能 CD');
   assert(!ultBtn?.querySelector('.touchSkillCdWipe'), '技能图标：井绳必杀不应有 CD 径向遮罩');
   assert(ultRing?.style.getPropertyValue('--ult-energy') === '0.4200', '技能图标：井绳能量环应按能量比例');
-  assert(ultBtn?.getAttribute('aria-label') === '必杀', '技能图标：井绳第五键无障碍名应为必杀');
+  assert(ultBtn?.getAttribute('aria-label') === '天罗绞杀', '技能图标：井绳第五键无障碍名应为天罗绞杀');
   assert(
     wellImgs.every(
       (img) =>
@@ -286,7 +286,7 @@ export function verifySkillIcons(): void {
   assert(!ultBtn?.classList.contains('isCd'), '技能图标：镜卫必杀不应走技能 CD');
   assert(!ultBtn?.querySelector('.touchSkillCdWipe'), '技能图标：镜卫必杀不应有 CD 径向遮罩');
   assert(ultRing?.style.getPropertyValue('--ult-energy') === '0.4200', '技能图标：镜卫能量环应按能量比例');
-  assert(ultBtn?.getAttribute('aria-label') === '必杀', '技能图标：镜卫第五键无障碍名应为必杀');
+  assert(ultBtn?.getAttribute('aria-label') === '圣镜棱光', '技能图标：镜卫第五键无障碍名应为圣镜棱光');
   assert(
     mirrorImgs.every(
       (img) =>

@@ -48,6 +48,20 @@ export const MIRROR_WALL = {
   offset: 1.15,
 } as const;
 
+export const MIRROR_ULT = {
+  slot: 5,
+  energyCost: 100,
+  windup: 0,
+  auraRadius: 4.4,
+  beamRange: 6.2,
+  refractDuration: 2.2,
+  baseLedger: 30,
+  baseDamage: 36,
+  ledgerScale: 0.5,
+  maxDamage: 68,
+  knockback: 3.5,
+} as const;
+
 /** 对内仍是镜卫四槽：折光 / 反照 / 裂镜 / 镜壁 */
 export const MIRROR_SKILL_INTERNAL = ['折光', '反照', '裂镜', '镜壁'] as const;
 /** 骑士镜卫对外显示名 */
@@ -77,14 +91,17 @@ export function mirrorWindup(slot: SkillSlot): number {
   if (slot === 3) {
     return MIRROR_SHATTER.windup;
   }
+  if (slot === 5) {
+    return MIRROR_ULT.windup;
+  }
   return MIRROR_WALL.windup;
 }
 
 export function mirrorSkillCd(slot: SkillSlot): number {
-  return MIRROR_CDS[slot - 1];
+  return MIRROR_CDS[slot - 1] ?? 0;
 }
 
-/** 镜卫四技能都不是位移技。 */
+/** 镜卫技能都不是位移技。 */
 export function mirrorIsDisplace(_slot: SkillSlot): boolean {
   return false;
 }
@@ -109,7 +126,7 @@ export function mirrorWallSegment(
   };
 }
 
-/** 瞄准预览：折光/裂镜用身周圆，反照用扇，镜壁画身前短墙。 */
+/** 瞄准预览：折光/裂镜/圣镜棱光用身周圆，反照用扇，镜壁画身前短墙。 */
 export function mirrorAimShape(
   slot: SkillSlot,
   ball: Pick<BallBody, 'x' | 'y' | 'facingX' | 'facingY'>,
@@ -128,6 +145,9 @@ export function mirrorAimShape(
   }
   if (slot === 3) {
     return { kind: 'circle', radius: MIRROR_SHATTER.radius, offsetX: 0, offsetY: 0 };
+  }
+  if (slot === 5) {
+    return { kind: 'circle', radius: MIRROR_ULT.beamRange, offsetX: 0, offsetY: 0 };
   }
   const wall = mirrorWallSegment(ball, aimX, aimY);
   return { kind: 'wall', ...wall };

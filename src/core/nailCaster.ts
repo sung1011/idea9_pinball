@@ -14,6 +14,7 @@ import {
   NAIL_PIN,
   NAIL_RAM,
   NAIL_THORN,
+  NAIL_ULT,
   nailIsDisplace,
   nailSkillCd,
   nailWindup,
@@ -26,9 +27,10 @@ import { applyHardCc, scaleHardCc } from './hardCc';
 import { convoyBlocksSkillRelease } from './hookBrakeConvoy';
 import type { SkillCaster, SkillCds, WindupInfo } from './skillCaster';
 import { applySkillDamage } from './skillHits';
-import { pickFanEnemy, unitVec } from './skillQuery';
+import { pickEnemiesAround, pickFanEnemy, unitVec } from './skillQuery';
 import { setFacingFrom } from './skillStub';
 import { flashEnemyTrapBlock, isInEnemyTrap } from './trapZones';
+import { canSpendUlt, spendUltEnergy } from './ultEnergy';
 
 const EPS = 1e-8;
 const TIME_EPS = 1e-7;
@@ -201,6 +203,40 @@ export function createNailCaster(): SkillCaster {
     return hit ? [hit] : [];
   };
 
+  const resolveUltQuake = (ball: BallBody, roster: readonly BallBody[]): CollisionHit[] => {
+    const hits: CollisionHit[] = [];
+    applyArmor(ball, NAIL_ULT.armorMul, NAIL_ULT.armorDuration);
+    const enemies = pickEnemiesAround(ball, roster, ball.x, ball.y, NAIL_ULT.radius);
+    for (const { target } of enemies) {
+      const dmg = applySkillDamage(target, ball, NAIL_ULT.damage, { noUltCredit: true });
+      if (dmg) {
+        hits.push(dmg);
+      }
+      const scaled = applyHardCc(target, NAIL_ULT.pinDuration, now);
+      const dx = target.x - ball.x;
+      const dy = target.y - ball.y;
+      const len = Math.hypot(dx, dy);
+      if (len > EPS) {
+        target.vx = (dx / len) * (NAIL_ULT.pushSpeed * 0.35);
+        target.vy = (dy / len) * (NAIL_ULT.pushSpeed * 0.35);
+      } else {
+        target.vx = 0;
+        target.vy = 0;
+      }
+      applyPin(target, scaled, ball.team);
+    }
+    spawnNailBurst({
+      kind: 'ultQuake',
+      ownerId: ball.id,
+      x: ball.x,
+      y: ball.y,
+      radius: NAIL_ULT.radius,
+      remain: 0.62,
+      life: 0.62,
+    });
+    return hits;
+  };
+
   const finishWindup = (
     ball: BallBody,
     slot: SkillSlot,
@@ -224,6 +260,9 @@ export function createNailCaster(): SkillCaster {
       startDash(ball, aimX, aimY);
       return [];
     }
+    if (slot === 5) {
+      return resolveUltQuake(ball, roster);
+    }
     return resolvePin(ball, aimX, aimY, roster);
   };
 
@@ -238,7 +277,12 @@ export function createNailCaster(): SkillCaster {
     if (convoyBlocksSkillRelease(ball, slot)) {
       return;
     }
-    if (cds[slot - 1] > 0) {
+    if (slot === 5) {
+      if (!canSpendUlt(ball, NAIL_ULT.energyCost)) {
+        aimingSlot = 0;
+        return;
+      }
+    } else if (cds[slot - 1] > 0) {
       return;
     }
     const aim = aimOf(ball, sample);
@@ -249,7 +293,14 @@ export function createNailCaster(): SkillCaster {
       punishDisplace(slot, ball);
       return;
     }
-    startCd(slot);
+    if (slot === 5) {
+      if (!spendUltEnergy(ball, NAIL_ULT.energyCost)) {
+        aimingSlot = 0;
+        return;
+      }
+    } else {
+      startCd(slot);
+    }
     aimingSlot = 0;
     const delay = nailWindup(slot);
     if (delay <= 0) {
@@ -291,11 +342,14 @@ export function createNailCaster(): SkillCaster {
     if (sample.skillPress) {
       if (aimingSlot === sample.skillPress) {
         tryRelease(ball, sample, roster);
-      } else if (
-        cds[sample.skillPress - 1] <= 0 &&
-        !(effect && (effect.kind === 'windup' || effect.kind === 'dash'))
-      ) {
-        aimingSlot = sample.skillPress;
+      } else {
+        const ready =
+          sample.skillPress === 5
+            ? canSpendUlt(ball, NAIL_ULT.energyCost)
+            : cds[sample.skillPress - 1] <= 0;
+        if (ready && !(effect && (effect.kind === 'windup' || effect.kind === 'dash'))) {
+          aimingSlot = sample.skillPress;
+        }
       }
     }
     if (sample.confirmRelease && aimingSlot !== 0) {

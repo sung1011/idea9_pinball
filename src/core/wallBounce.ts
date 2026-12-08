@@ -1,4 +1,4 @@
-import type { BallBody } from './ballBody';
+import { speedCapOf, type BallBody } from './ballBody';
 import {
   ARENA_CORNER_RADIUS,
   BALL_RADIUS,
@@ -320,6 +320,7 @@ export function resolveBallBall(a: BallBody, b: BallBody): BallOverlap | null {
   if (rel > 0) {
     return { nx, ny, relSpeed, approaching, relVx, relVy, netForwardA, netForwardB };
   }
+  const sameTeam = Boolean(a.team && b.team && a.team === b.team);
   if (aLocked && !bLocked) {
     const vn = b.vx * nx + b.vy * ny;
     if (vn < 0) {
@@ -336,6 +337,32 @@ export function resolveBallBall(a: BallBody, b: BallBody): BallOverlap | null {
     }
     b.vx = 0;
     b.vy = 0;
+  } else if (sameTeam) {
+    // 2v2 友军互擦：降低法向弹开系数防卡位/弹飞，同向并骑顺滑提速（受速度上限封顶）
+    const soften = 0.62;
+    a.vx += rel * nx * soften;
+    a.vy += rel * ny * soften;
+    b.vx -= rel * nx * soften;
+    b.vy -= rel * ny * soften;
+    const spdA = hypot2(a.vx, a.vy);
+    const spdB = hypot2(b.vx, b.vy);
+    if (spdA > 0.5 && spdB > 0.5) {
+      const align = (a.vx * b.vx + a.vy * b.vy) / (spdA * spdB);
+      if (align > 0.35) {
+        const capA = speedCapOf(a);
+        const capB = speedCapOf(b);
+        const mulA = Math.min(1.07, capA / spdA);
+        const mulB = Math.min(1.07, capB / spdB);
+        if (mulA > 1) {
+          a.vx *= mulA;
+          a.vy *= mulA;
+        }
+        if (mulB > 1) {
+          b.vx *= mulB;
+          b.vy *= mulB;
+        }
+      }
+    }
   } else {
     a.vx += rel * nx;
     a.vy += rel * ny;

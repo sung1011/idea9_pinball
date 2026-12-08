@@ -395,6 +395,28 @@ function paintBurstOver(g: Graphics, burst: WellBurstFx): void {
       g.circle(v.x, v.y, BALL_RADIUS * (0.85 + 0.55 * prog));
       g.stroke({ color: GOLD, width: 0.13 * fade + 0.02, alpha: 0.94 * fade });
     }
+    return;
+  }
+
+  if (burst.kind === 'ultNet') {
+    // 5·天罗绞杀：六股放射火麻绳结界网，到期收网紧缩金焰爆发
+    const r = burst.closing
+      ? burst.radius * (1 - 0.55 * prog)
+      : burst.radius * (1 - 0.12 * prog);
+    const alpha = burst.closing ? fade : 0.78 + 0.22 * Math.sin(prog * Math.PI * 6);
+    g.circle(burst.x, burst.y, r);
+    g.fill({ color: burst.closing ? GOLD : AMBER, alpha: (burst.closing ? 0.24 : 0.1) * alpha });
+    g.stroke({ color: HEMP_DARK, width: 0.2 * alpha, alpha: 0.9 * alpha });
+    g.circle(burst.x, burst.y, r);
+    g.stroke({ color: burst.closing ? GOLD : HEMP_LIGHT, width: 0.11 * alpha, alpha: 0.95 * alpha });
+    for (let i = 0; i < 6; i += 1) {
+      const a = (i / 6) * Math.PI * 2 + prog * (burst.closing ? 1.4 : 0.6);
+      const ex = burst.x + Math.cos(a) * r;
+      const ey = burst.y + Math.sin(a) * r;
+      g.moveTo(burst.x, burst.y);
+      g.lineTo(ex, ey);
+      g.stroke({ color: burst.closing ? WHITE : HEMP_LIGHT, width: 0.075 * alpha, cap: 'round', alpha: 0.86 * alpha });
+    }
   }
 }
 

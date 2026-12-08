@@ -378,6 +378,39 @@ function paintBurstOver(g: Graphics, burst: MirrorBurstFx): void {
       }
       g.stroke({ color: GOLD_PALE, width: 0.11 * fade + 0.025, cap: 'round', alpha: 0.96 * fade });
     }
+    return;
+  }
+
+  if (burst.kind === 'ultPrism') {
+    // 5·圣镜棱光：巨型八角圣晶穹域 + 多目标金白七彩贯射激光
+    const r = burst.auraRadius * (0.45 + 0.55 * Math.sin(prog * Math.PI * 0.5));
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * Math.PI * 2 + Math.PI / 8 + prog * 0.35;
+      const px = burst.x + Math.cos(a) * r;
+      const py = burst.y + Math.sin(a) * r;
+      if (i === 0) {
+        g.moveTo(px, py);
+      } else {
+        g.lineTo(px, py);
+      }
+    }
+    g.closePath();
+    g.fill({ color: PRISM_CYAN, alpha: 0.18 * fade });
+    g.stroke({ color: GOLD, width: 0.18 * fade + 0.03, join: 'round', alpha: 0.95 * fade });
+
+    for (const target of burst.beams) {
+      g.moveTo(burst.x, burst.y);
+      g.lineTo(target.x, target.y);
+      g.stroke({ color: PRISM_CYAN, width: 0.34 * fade + 0.05, cap: 'round', alpha: 0.72 * fade });
+      g.moveTo(burst.x, burst.y);
+      g.lineTo(target.x, target.y);
+      g.stroke({ color: GOLD, width: 0.2 * fade + 0.03, cap: 'round', alpha: 0.94 * fade });
+      g.moveTo(burst.x, burst.y);
+      g.lineTo(target.x, target.y);
+      g.stroke({ color: 0xffffff, width: 0.09 * fade + 0.02, cap: 'round', alpha: 0.98 * fade });
+      g.circle(target.x, target.y, 0.5 + 0.55 * prog);
+      g.stroke({ color: GOLD_PALE, width: 0.13 * fade + 0.02, alpha: 0.95 * fade });
+    }
   }
 }
 

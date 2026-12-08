@@ -12,6 +12,7 @@ import {
 export type CombatFloatView = {
   root: Container;
   spawn: (events: readonly CombatFloatEvent[]) => void;
+  spawnTag: (x: number, y: number, text: string, color?: number) => void;
   tick: (dt: number) => void;
   clear: () => void;
 };
@@ -26,16 +27,19 @@ type FloatItem = {
 const TEXT_SCALE = 0.018;
 
 function makeLabel(event: CombatFloatEvent, stack: number): Text {
-  const heavy = event.kind === 'damage' && event.amount >= 25;
-  const light = event.kind === 'damage' && event.amount < 13;
-  const scaleMul = heavy ? 1.26 : light ? 0.88 : 1;
+  const tagged = Boolean(event.tag);
+  const heavy = tagged || (event.kind === 'damage' && event.amount >= 25);
+  const light = !tagged && event.kind === 'damage' && event.amount < 13;
+  const scaleMul = tagged ? 1.32 : heavy ? 1.26 : light ? 0.88 : 1;
+  const numText = formatCombatFloat(event.kind, event.amount);
+  const bodyText = event.tag ? `${event.tag} ${numText}` : numText;
   const label = new Text({
-    text: formatCombatFloat(event.kind, event.amount),
+    text: bodyText,
     style: {
       fontFamily: 'ui-rounded, ui-sans-serif, system-ui, sans-serif',
       fontSize: 48,
       fontWeight: '800',
-      fill: heavy ? 0xffb703 : combatFloatColor(event.kind),
+      fill: event.tag === '破势!' ? 0xffe066 : heavy ? 0xffb703 : combatFloatColor(event.kind),
       stroke: { color: 0x140808, width: heavy ? 7 : 6, join: 'round' },
     },
   });
@@ -67,6 +71,28 @@ export function createCombatFloatView(): CombatFloatView {
     }
   };
 
+  const spawnTag = (x: number, y: number, textStr: string, color = 0xffe066): void => {
+    if (!textStr) {
+      return;
+    }
+    const label = new Text({
+      text: textStr,
+      style: {
+        fontFamily: 'ui-rounded, ui-sans-serif, system-ui, sans-serif',
+        fontSize: 44,
+        fontWeight: '800',
+        fill: color,
+        stroke: { color: 0x140808, width: 6, join: 'round' },
+      },
+    });
+    label.anchor.set(0.5, 1);
+    label.scale.set(TEXT_SCALE * 1.05);
+    label.position.set(x, y - BALL_RADIUS * 1.56);
+    label.eventMode = 'none';
+    root.addChild(label);
+    items.push({ text: label, age: 0, x: label.x, y: label.y });
+  };
+
   const tick = (dt: number): void => {
     const step = Math.max(0, dt);
     for (let i = items.length - 1; i >= 0; i -= 1) {
@@ -90,5 +116,5 @@ export function createCombatFloatView(): CombatFloatView {
     items.length = 0;
   };
 
-  return { root, spawn, tick, clear };
+  return { root, spawn, spawnTag, tick, clear };
 }

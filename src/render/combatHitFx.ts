@@ -55,7 +55,7 @@ export function skillHitPalette(hero?: HeroId): SkillHitPalette {
   return hero ? SKILL_HIT_PALETTES[hero] : ENV_SKILL_PALETTE;
 }
 
-type BurstVariant = 'basic' | 'skillBurst' | 'skillDot';
+type BurstVariant = 'basic' | 'skillBurst' | 'skillDot' | 'joustClash' | 'knockout';
 
 type ImpactBurst = {
   live: boolean;
@@ -99,6 +99,7 @@ type ImpactMote = {
 export type CombatHitFxView = {
   root: Container;
   spawnFromHits: (hits: readonly CollisionHit[], balls: readonly BallBody[]) => void;
+  spawnKnockouts: (notices: readonly { x: number; y: number; victimTeam?: 'red' | 'blue'; bountyShutdown?: boolean }[]) => void;
   tick: (dt: number) => void;
   clear: () => void;
   liveCounts: () => { basic: number; skill: number; motes: number };
@@ -571,13 +572,84 @@ export function createCombatHitFxView(): CombatHitFxView {
     }
   };
 
+  const paintJoustClash = (g: Graphics, b: ImpactBurst): void => {
+    const t = clamp01(b.age / Math.max(1e-6, b.life));
+    const fade = 1 - t * t;
+    const ease = 1 - Math.pow(1 - t, 3);
+    const r = BALL_RADIUS * (0.55 + 1.05 * ease);
+
+    // 双层金白破势交锋圆环
+    g.circle(b.x, b.y, r);
+    g.stroke({ color: BASIC_HIT_PALETTE.outlineDark, width: 0.14 * fade + 0.02, alpha: 0.72 * fade });
+    g.circle(b.x, b.y, r);
+    g.stroke({ color: BASIC_HIT_PALETTE.sparkGold, width: 0.085 * fade + 0.015, alpha: 0.96 * fade });
+
+    // 十字金白破势长锋芒
+    const arm = BALL_RADIUS * (0.9 + 0.85 * Math.sin(t * Math.PI * 0.65));
+    const waist = arm * 0.14 * fade;
+    for (let i = 0; i < 4; i += 1) {
+      const a = b.seed + (i * Math.PI) / 2;
+      drawDiamond(g, b.x, b.y, arm, waist, a);
+      g.fill({ color: BASIC_HIT_PALETTE.sparkGold, alpha: 0.94 * fade });
+      drawDiamond(g, b.x, b.y, arm * 0.72, waist * 0.55, a);
+      g.fill({ color: BASIC_HIT_PALETTE.coreHot, alpha: 0.98 * fade });
+    }
+  };
+
+  const paintKnockoutBurst = (g: Graphics, b: ImpactBurst): void => {
+    const t = clamp01(b.age / Math.max(1e-6, b.life));
+    const fade = 1 - t * t;
+    const ease = 1 - Math.pow(1 - t, 3);
+    const r = BALL_RADIUS * (0.75 + 1.85 * ease);
+
+    // 阵营色破甲冲击波 + 竖直收束光柱
+    g.circle(b.x, b.y, r);
+    g.stroke({ color: b.deep, width: 0.18 * fade + 0.02, alpha: 0.7 * fade });
+    g.circle(b.x, b.y, r);
+    g.stroke({ color: b.primary, width: 0.11 * fade + 0.02, alpha: 0.95 * fade });
+    g.circle(b.x, b.y, r * 0.64);
+    g.stroke({ color: b.accent, width: 0.07 * fade + 0.015, alpha: 0.92 * fade });
+
+    const pillarH = BALL_RADIUS * (1.8 + 1.4 * ease);
+    const pillarW = BALL_RADIUS * 0.42 * fade;
+    g.roundRect(b.x - pillarW, b.y - pillarH, pillarW * 2, pillarH * 1.15, pillarW);
+    g.fill({ color: b.accent, alpha: 0.48 * fade });
+    g.roundRect(b.x - pillarW * 0.5, b.y - pillarH * 0.92, pillarW, pillarH * 1.05, pillarW * 0.5);
+    g.fill({ color: BASIC_HIT_PALETTE.coreHot, alpha: 0.75 * fade });
+  };
+
+  const spawnJoustClash = (victim: BallBody, source: BallBody | undefined): void => {
+    const mx = source ? (victim.x + source.x) * 0.5 : victim.x;
+    const my = source ? (victim.y + source.y) * 0.5 : victim.y;
+    stamp += 1;
+    const b = allocBurst();
+    b.live = true;
+    b.kind = 'basic';
+    b.variant = 'joustClash';
+    b.x = mx;
+    b.y = my;
+    b.dirX = 1;
+    b.dirY = 0;
+    b.age = 0;
+    b.life = 0.36;
+    b.power = 1;
+    b.primary = BASIC_HIT_PALETTE.sparkGold;
+    b.accent = BASIC_HIT_PALETTE.coreHot;
+    b.deep = BASIC_HIT_PALETTE.outlineDark;
+    b.seed = Math.PI / 4;
+  };
+
   const paintAll = (): void => {
     gfx.clear();
     for (const b of bursts) {
       if (!b.live) {
         continue;
       }
-      if (b.kind === 'basic') {
+      if (b.variant === 'joustClash') {
+        paintJoustClash(gfx, b);
+      } else if (b.variant === 'knockout') {
+        paintKnockoutBurst(gfx, b);
+      } else if (b.kind === 'basic') {
         paintBasicBurst(gfx, b);
       } else {
         paintSkillBurst(gfx, b);
@@ -607,6 +679,9 @@ export function createCombatHitFxView(): CombatHitFxView {
       const kind = resolveHitAttackKind(hit);
       if (kind === 'basic') {
         spawnBasicHit(victim, source, hit.damage);
+        if (hit.joustResult === 'win') {
+          spawnJoustClash(victim, source);
+        }
       } else {
         spawnSkillHit(victim, source, hit.damage, hit.environment);
       }
@@ -615,6 +690,57 @@ export function createCombatHitFxView(): CombatHitFxView {
     if (dirty) {
       paintAll();
     }
+  };
+
+  const spawnKnockouts = (
+    notices: readonly { x: number; y: number; victimTeam?: 'red' | 'blue'; bountyShutdown?: boolean }[],
+  ): void => {
+    if (notices.length === 0) {
+      return;
+    }
+    for (const n of notices) {
+      stamp += 1;
+      const b = allocBurst();
+      b.live = true;
+      b.kind = 'skill';
+      b.variant = 'knockout';
+      b.x = n.x;
+      b.y = n.y;
+      b.dirX = 0;
+      b.dirY = -1;
+      b.age = 0;
+      b.life = n.bountyShutdown ? 0.62 : 0.5;
+      b.power = 1;
+      b.primary = n.victimTeam === 'red' ? 0xe24a4a : 0x3d7cf0;
+      b.accent = n.bountyShutdown ? 0xffe066 : 0xfff3c4;
+      b.deep = 0x26140a;
+      b.seed = hash01(stamp * 47) * Math.PI * 2;
+
+      for (let i = 0; i < 14; i += 1) {
+        stamp += 1;
+        const m = allocMote();
+        const ang = (i / 14) * Math.PI * 2 + hash01(stamp * 53) * 0.25;
+        const spd = 3.2 + 4.4 * hash01(stamp * 59);
+        m.live = true;
+        m.kind = 'basic';
+        m.shape = i % 2 === 0 ? 'splinter' : 'spark';
+        m.x = n.x + Math.cos(ang) * 0.2;
+        m.y = n.y + Math.sin(ang) * 0.2;
+        m.vx = Math.cos(ang) * spd;
+        m.vy = Math.sin(ang) * spd;
+        m.swirl = 0;
+        m.cx = n.x;
+        m.cy = n.y;
+        m.size = 0.16 + 0.07 * hash01(stamp * 61);
+        m.rot = ang;
+        m.spin = (i % 2 === 0 ? 1 : -1) * 11;
+        m.age = 0;
+        m.life = 0.36 + 0.14 * hash01(stamp * 67);
+        m.color = i % 3 === 0 ? b.accent : i % 2 === 0 ? b.primary : BASIC_HIT_PALETTE.splinterWood;
+        m.stroke = BASIC_HIT_PALETTE.outlineDark;
+      }
+    }
+    paintAll();
   };
 
   const tick = (dt: number): void => {
@@ -691,9 +817,9 @@ export function createCombatHitFxView(): CombatHitFxView {
       if (!b.live) {
         continue;
       }
-      if (b.kind === 'basic') {
+      if (b.variant === 'basic') {
         basic += 1;
-      } else {
+      } else if (b.variant === 'skillBurst' || b.variant === 'skillDot') {
         skill += 1;
       }
     }
@@ -705,5 +831,5 @@ export function createCombatHitFxView(): CombatHitFxView {
     return { basic, skill, motes: liveMotes };
   };
 
-  return { root, spawnFromHits, tick, clear, liveCounts };
+  return { root, spawnFromHits, spawnKnockouts, tick, clear, liveCounts };
 }

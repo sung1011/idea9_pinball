@@ -404,7 +404,7 @@ export function createAimPreview(): AimPreview {
         return;
       }
 
-      if (slot === 4 && shape) {
+      if (slot === 4 && shape && shape.kind !== 'circle') {
         // 4·钉锚：45°×5格定身重楔扇形 + 交叉锁钉十字标
         drawCone(root, dir.x, dir.y, shape.halfRad, shape.radius, nailAmber, alpha);
         const cx = dir.x * (shape.radius * 0.68);
@@ -415,6 +415,17 @@ export function createAimPreview(): AimPreview {
         root.lineTo(cx - 0.38, cy + 0.28);
         root.stroke({ color: nailGold, width: 0.06, cap: 'round', alpha: 0.85 });
         drawAimArrow(root, dir.x, dir.y, nailGold, 2.75);
+        return;
+      }
+
+      if (shape?.kind === 'circle') {
+        drawCircle(root, 0, 0, shape.radius, nailAmber, alpha);
+        for (let i = 0; i < 8; i += 1) {
+          const a = (i / 8) * Math.PI * 2;
+          root.moveTo(Math.cos(a) * (shape.radius * 0.84), Math.sin(a) * (shape.radius * 0.84));
+          root.lineTo(Math.cos(a) * (shape.radius * 1.04), Math.sin(a) * (shape.radius * 1.04));
+        }
+        root.stroke({ color: nailGold, width: 0.06, cap: 'round', alpha: 0.86 });
         return;
       }
 

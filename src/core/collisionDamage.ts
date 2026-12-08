@@ -24,6 +24,7 @@ import {
 } from './constants';
 
 export type HitAttackKind = 'basic' | 'skill';
+export type JoustResult = 'win' | 'lose';
 
 export type CollisionHit = {
   victimId: number;
@@ -36,6 +37,12 @@ export type CollisionHit = {
   threshold: number;
   /** 伤害来源分类：枪尖普攻为 basic，英雄技能/持续灼烧/反伤/环境为 skill */
   hitKind?: HitAttackKind;
+  /** 同帧拼枪压制结果：win 为动量占优破势方，lose 为被压制方 */
+  joustResult?: JoustResult;
+  /** 主动撞窗内破限重击标记 */
+  activeRamCrit?: boolean;
+  /** 独立枪尖中距先手穿刺标记（非身体圆互撞） */
+  spearReach?: boolean;
   /** 地裂矛阵等环境伤害：击破不计任何一方击杀 */
   environment?: boolean;
   /** 必杀直伤：不给施法者回充能量 */
@@ -52,6 +59,8 @@ export function resolveHitAttackKind(
 }
 
 const EPS = 1e-8;
+/** 枪刃有效穿刺胶囊起点距圆心（格）；与枪尖 2.24 形成 0.82 格枪刃前段，根治贴身穿模漏判 */
+export const SPEAR_BLADE_START = 1.42;
 
 export type SpearAim = Pick<BallBody, 'x' | 'y' | 'facingX' | 'facingY' | 'aimX' | 'aimY' | 'hasAim'>;
 export type SpearVictim = Pick<BallBody, 'x' | 'y' | 'radius'>;
@@ -84,10 +93,18 @@ export function spearTipPos(ball: SpearAim): { x: number; y: number } {
   };
 }
 
-/** 攻击方枪尖小圆是否碰到受击方身体圆。 */
+/** 攻击方枪刃前段胶囊（1.42..2.24）是否碰到受击方身体圆：兼顾中距穿刺与贴身防穿模。 */
 export function spearTipHitsBody(attacker: SpearAim, victim: SpearVictim): boolean {
-  const tip = spearTipPos(attacker);
-  const dist = Math.hypot(tip.x - victim.x, tip.y - victim.y);
+  const dir = spearAimDir(attacker);
+  const ax = attacker.x + dir.x * SPEAR_BLADE_START;
+  const ay = attacker.y + dir.y * SPEAR_BLADE_START;
+  const segLen = SPEAR_TIP_DIST - SPEAR_BLADE_START;
+  const vx = victim.x - ax;
+  const vy = victim.y - ay;
+  const proj = Math.max(0, Math.min(segLen, vx * dir.x + vy * dir.y));
+  const cx = ax + dir.x * proj;
+  const cy = ay + dir.y * proj;
+  const dist = Math.hypot(victim.x - cx, victim.y - cy);
   return dist <= victim.radius + SPEAR_TIP_RADIUS + EPS;
 }
 
@@ -139,8 +156,13 @@ function hitVictim(
   effectiveSpeed: number,
   joustDmgMul: number,
   joustKbMul: number,
+  joustResult?: JoustResult,
+  spearReach = false,
 ): CollisionHit | null {
   if (!canSpearStrike(source, victim)) {
+    return null;
+  }
+  if (spearReach && !canReachSpearStrike(source, victim)) {
     return null;
   }
   const shieldMul = victim.shieldRemain > 0 ? victim.shieldMul : 1;
@@ -176,6 +198,9 @@ function hitVictim(
     relSpeed,
     threshold: 0,
     hitKind: 'basic',
+    joustResult,
+    activeRamCrit: activeRam && total >= 24 ? true : undefined,
+    spearReach: spearReach || undefined,
   };
 }
 
@@ -236,6 +261,7 @@ export function applyCollisionCombat(
   _relVy = a.vy - b.vy,
   preNetForwardA?: number,
   preNetForwardB?: number,
+  spearReach = false,
 ): CollisionHit[] {
   if (relSpeed <= EPS) {
     return [];
@@ -258,6 +284,8 @@ export function applyCollisionCombat(
   let bDmgMul = 1;
   let aVictimKbMul = 1;
   let bVictimKbMul = 1;
+  let aJoust: JoustResult | undefined;
+  let bJoust: JoustResult | undefined;
   if (canSpearStrike(a, b) && canSpearStrike(b, a)) {
     const powerA = netA + (a.activeRamRemain > 0 ? JOUST_RAM_POWER_BONUS : 0);
     const powerB = netB + (b.activeRamRemain > 0 ? JOUST_RAM_POWER_BONUS : 0);
@@ -265,16 +293,20 @@ export function applyCollisionCombat(
       bDmgMul = JOUST_LOSER_DAMAGE_MUL;
       bVictimKbMul = 1.3;
       aVictimKbMul = 0.5;
+      aJoust = 'win';
+      bJoust = 'lose';
     } else if (powerB - powerA >= JOUST_WIN_MARGIN) {
       aDmgMul = JOUST_LOSER_DAMAGE_MUL;
       aVictimKbMul = 1.3;
       bVictimKbMul = 0.5;
+      bJoust = 'win';
+      aJoust = 'lose';
     }
   }
 
   const hits: CollisionHit[] = [];
-  const hitA = hitVictim(a, b, -nx, -ny, relSpeed, effB, bDmgMul, aVictimKbMul);
-  const hitB = hitVictim(b, a, nx, ny, relSpeed, effA, aDmgMul, bVictimKbMul);
+  const hitA = hitVictim(a, b, -nx, -ny, relSpeed, effB, bDmgMul, aVictimKbMul, bJoust, spearReach);
+  const hitB = hitVictim(b, a, nx, ny, relSpeed, effA, aDmgMul, bVictimKbMul, aJoust, spearReach);
   if (hitA) {
     hits.push(hitA);
   }
@@ -305,6 +337,50 @@ export function applyCollisionCombat(
   }
   hits.push(...applyArcOnCollision(a, b));
   return hits;
+}
+
+/** 独立中距枪尖先手穿刺的速度门槛（高速冲刺或主动撞窗才可隔身先手扎刺，慢速巡航仍需贴身碰撞） */
+export const SPEAR_REACH_MIN_SPEED = 4.5;
+
+function canReachSpearStrike(source: BallBody, victim: BallBody): boolean {
+  if (!canSpearStrike(source, victim)) {
+    return false;
+  }
+  return source.activeRamRemain > 0 || Math.hypot(source.vx, source.vy) >= SPEAR_REACH_MIN_SPEED;
+}
+
+/**
+ * 独立枪尖先手穿刺：当两球身体尚未相撞（圆心距 2.0..3.44）但高速冲刺方的枪刃前段已扎入敌方身体圆时，
+ * 直接结算中距长枪穿刺/掠刺，消除高速掠身“枪尖已穿身却不掉血”的盲区。
+ */
+export function applySpearReachCombat(a: BallBody, b: BallBody): CollisionHit[] {
+  if (a.phaseRemain > 0 || b.phaseRemain > 0) {
+    return [];
+  }
+  if (a.invincibleRemain > 0 || b.invincibleRemain > 0) {
+    return [];
+  }
+  if (a.suppressCombat || b.suppressCombat) {
+    return [];
+  }
+  if (a.team && b.team && a.team === b.team) {
+    return [];
+  }
+  if (!canReachSpearStrike(a, b) && !canReachSpearStrike(b, a)) {
+    return [];
+  }
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const dist = Math.hypot(dx, dy);
+  const nx = dist > EPS ? dx / dist : 1;
+  const ny = dist > EPS ? dy / dist : 0;
+  const relVx = a.vx - b.vx;
+  const relVy = a.vy - b.vy;
+  const relSpeed = Math.hypot(relVx, relVy);
+  if (relSpeed <= EPS) {
+    return [];
+  }
+  return applyCollisionCombat(a, b, nx, ny, relSpeed, relVx, relVy, undefined, undefined, true);
 }
 
 /** 锁点公式自检：启动时跑一遍，验证非对称冲刺、散步降伤、主动撞破限与拼枪压制。 */

@@ -81,6 +81,15 @@ export type NailBurstFx =
       life: number;
     }
   | {
+      kind: 'ultQuake';
+      ownerId: number;
+      x: number;
+      y: number;
+      radius: number;
+      remain: number;
+      life: number;
+    }
+  | {
       kind: 'pinLaunch';
       ownerId: number;
       x0: number;

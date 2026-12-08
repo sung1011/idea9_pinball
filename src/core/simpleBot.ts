@@ -5,18 +5,20 @@ import {
   BOT_AIM_JITTER_RAD,
   BOT_INTERVAL_JITTER_SEC,
   BOT_INTERVAL_SEC,
+  BOUNTY_STREAK_MIN,
   CONTROL_POINT,
   MAP_HEIGHT,
   MAP_WIDTH,
 } from './constants';
 import type { HeroId } from '../heroes/heroIds';
-import { ARC_MARK, ARC_SIDESTEP } from '../heroes/arcKit';
-import { CHAIN_HEAL, CHAIN_SCRAMBLE, CHAIN_SHIELD, CHAIN_TOW } from '../heroes/chainKit';
+import { ARC_MARK, ARC_SIDESTEP, ARC_ULT } from '../heroes/arcKit';
+import { CHAIN_HEAL, CHAIN_SCRAMBLE, CHAIN_SHIELD, CHAIN_TOW, CHAIN_ULT } from '../heroes/chainKit';
 import { HOOK_PULL } from '../heroes/hookKit';
 import { ULT_ENERGY_MAX } from './ultEnergy';
-import { NAIL_PIN, NAIL_RAM } from '../heroes/nailKit';
-import { RING_FIELD, RING_TRAP, RING_WAVE } from '../heroes/ringKit';
-import { WELL_BLAST, WELL_STAKE, WELL_SWAP } from '../heroes/wellKit';
+import { MIRROR_REFLECT, MIRROR_SHATTER, MIRROR_ULT } from '../heroes/mirrorKit';
+import { NAIL_PIN, NAIL_RAM, NAIL_ULT } from '../heroes/nailKit';
+import { RING_FIELD, RING_TRAP, RING_ULT, RING_WAVE } from '../heroes/ringKit';
+import { WELL_BLAST, WELL_SWAP, WELL_ULT } from '../heroes/wellKit';
 import { getStake } from './ropeStakes';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import type { MatchPhase } from './matchSession';
@@ -57,6 +59,10 @@ function nextWait(random: () => number): number {
   return BOT_INTERVAL_SEC + random() * BOT_INTERVAL_JITTER_SEC;
 }
 
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}
+
 function nearestAlly(bot: BallBody, roster: readonly BallBody[]): BallBody | null {
   let best: BallBody | null = null;
   let bestD = Number.POSITIVE_INFINITY;
@@ -73,20 +79,38 @@ function nearestAlly(bot: BallBody, roster: readonly BallBody[]): BallBody | nul
   return best;
 }
 
-function nearestEnemy(bot: BallBody, roster: readonly BallBody[]): BallBody | null {
+/** 战术优先选敌：综合距离 + 残血斩杀倾向 + 连杀金冠高悬赏加权 */
+function pickPriorityEnemy(bot: BallBody, roster: readonly BallBody[]): BallBody | null {
   let best: BallBody | null = null;
-  let bestD = Number.POSITIVE_INFINITY;
+  let bestScore = Number.POSITIVE_INFINITY;
   for (const other of roster) {
     if (!other.inPlay || other.id === bot.id || other.team === bot.team) {
       continue;
     }
     const d = Math.hypot(other.x - bot.x, other.y - bot.y);
-    if (d < bestD) {
-      bestD = d;
+    const hpRatio = other.maxHp > 0 ? other.hp / other.maxHp : 1;
+    const executeBonus = hpRatio < 0.35 ? 3.2 : hpRatio < 0.6 ? 1.4 : 0;
+    const bountyBonus = other.killStreak >= BOUNTY_STREAK_MIN ? 2.6 : 0;
+    const score = d - executeBonus - bountyBonus;
+    if (score < bestScore) {
+      bestScore = score;
       best = other;
     }
   }
   return best;
+}
+
+/** 计算远程/指向技能的速度提前量落点，夹紧在场地安全范围内 */
+export function leadTargetPos(
+  bot: Pick<BallBody, 'x' | 'y'>,
+  enemy: Pick<BallBody, 'x' | 'y' | 'vx' | 'vy'>,
+): { x: number; y: number } {
+  const dist = Math.hypot(enemy.x - bot.x, enemy.y - bot.y);
+  const leadSec = clamp(dist / 13.5, 0, 0.34);
+  return {
+    x: clamp(enemy.x + enemy.vx * leadSec, 1.5, MAP_WIDTH - 1.5),
+    y: clamp(enemy.y + enemy.vy * leadSec, 1.5, MAP_HEIGHT - 1.5),
+  };
 }
 
 function idleSample(aimX: number, aimY: number, pointerX?: number, pointerY?: number): ActionSample {
@@ -150,6 +174,10 @@ function nearWall(bot: BallBody): boolean {
   return bot.x < 2.2 || bot.x > MAP_WIDTH - 2.2 || bot.y < 2.2 || bot.y > MAP_HEIGHT - 2.2;
 }
 
+function ultReady(bot: BallBody): boolean {
+  return bot.ultEnergy + 1e-6 >= ULT_ENERGY_MAX;
+}
+
 function pickHookAction(
   cds: SkillCds,
   speed: number,
@@ -186,20 +214,23 @@ function pickRingAction(
   cds: SkillCds,
   jx: number,
   jy: number,
+  leadX: number,
+  leadY: number,
 ): ActionSample | null {
-  const px = enemy?.x ?? bot.x + jx * 2;
-  const py = enemy?.y ?? bot.y + jy * 2;
+  if (enemy && ultReady(bot) && enemyD <= RING_ULT.placeRange + 1.8) {
+    return castSample(5, jx, jy, leadX, leadY);
+  }
   if (enemy && enemyD <= RING_WAVE.range && cds[1] <= 0) {
-    return castSample(2, jx, jy, px, py);
+    return castSample(2, jx, jy, leadX, leadY);
   }
   if (enemy && enemyD <= RING_TRAP.placeRange + 1 && cds[3] <= 0) {
-    return castSample(4, jx, jy, px, py);
+    return castSample(4, jx, jy, leadX, leadY);
   }
   if (enemy && enemyD <= RING_FIELD.radius + 0.6 && cds[0] <= 0) {
-    return castSample(1, jx, jy, px, py);
+    return castSample(1, jx, jy, leadX, leadY);
   }
   if (cds[2] <= 0 && nearWall(bot)) {
-    return castSample(3, jx, jy, px, py);
+    return castSample(3, jx, jy, leadX, leadY);
   }
   return null;
 }
@@ -216,6 +247,14 @@ function pickChainAction(
   const enemyD = enemy ? Math.hypot(enemy.x - bot.x, enemy.y - bot.y) : Number.POSITIVE_INFINITY;
   const px = ally?.x ?? enemy?.x ?? bot.x + jx * 2;
   const py = ally?.y ?? enemy?.y ?? bot.y + jy * 2;
+  if (ultReady(bot) && enemy && enemyD <= CHAIN_ULT.radius + 0.4) {
+    const myRatio = bot.hp / Math.max(1, bot.maxHp);
+    const enemyRatio = enemy.hp / Math.max(1, enemy.maxHp);
+    const allyLow = Boolean(ally && allyD <= CHAIN_ULT.radius && ally.hp / Math.max(1, ally.maxHp) < 0.55);
+    if (myRatio < 0.62 || enemyRatio - myRatio > 0.22 || allyLow) {
+      return castSample(5, jx, jy, px, py);
+    }
+  }
   if (enemy && enemyD <= CHAIN_SCRAMBLE.range && cds[3] <= 0) {
     return castSample(4, jx, jy, px, py);
   }
@@ -248,6 +287,9 @@ function pickNailAction(
   jx: number,
   jy: number,
 ): ActionSample | null {
+  if (enemy && ultReady(bot) && enemyD <= NAIL_ULT.radius + 0.3) {
+    return castSample(5, jx, jy);
+  }
   if (enemy && enemyD <= NAIL_PIN.range && cds[3] <= 0) {
     return castSample(4, jx, jy);
   }
@@ -270,21 +312,24 @@ function pickWellAction(
   cds: SkillCds,
   jx: number,
   jy: number,
+  leadX: number,
+  leadY: number,
 ): ActionSample | null {
-  const px = enemy?.x ?? bot.x + jx * WELL_STAKE.range;
-  const py = enemy?.y ?? bot.y + jy * WELL_STAKE.range;
+  if (enemy && ultReady(bot) && enemyD <= WELL_ULT.range + 1.4) {
+    return castSample(5, jx, jy, leadX, leadY);
+  }
   const stake = getStake(bot.id);
   if (!stake && cds[2] <= 0) {
-    return castSample(3, jx, jy, px, py);
+    return castSample(3, jx, jy, leadX, leadY);
   }
   if (stake && cds[3] <= 0) {
-    return castSample(4, jx, jy, px, py);
+    return castSample(4, jx, jy, leadX, leadY);
   }
   if (enemy && enemyD <= WELL_SWAP.range && cds[1] <= 0) {
-    return castSample(2, jx, jy, px, py);
+    return castSample(2, jx, jy, leadX, leadY);
   }
   if (enemy && enemyD <= WELL_BLAST.radius + 0.4 && cds[0] <= 0) {
-    return castSample(1, jx, jy, px, py);
+    return castSample(1, jx, jy, leadX, leadY);
   }
   return null;
 }
@@ -297,10 +342,13 @@ function pickArcAction(
   jx: number,
   jy: number,
 ): ActionSample | null {
+  if (enemy && ultReady(bot) && enemyD <= ARC_ULT.range) {
+    return castSample(5, (enemy.x - bot.x) || jx, (enemy.y - bot.y) || jy);
+  }
   if (enemy && enemyD <= ARC_MARK.range && cds[2] <= 0) {
     return castSample(3, jx, jy);
   }
-  if (enemy && enemyD < 3 && cds[1] <= 0) {
+  if (enemy && enemyD < 3.4 && cds[1] <= 0) {
     return castSample(2, jx, jy);
   }
   if (enemy && enemyD <= ARC_SIDESTEP.range && cds[0] <= 0) {
@@ -312,8 +360,41 @@ function pickArcAction(
   return null;
 }
 
+function pickMirrorAction(
+  bot: BallBody,
+  enemy: BallBody | null,
+  enemyD: number,
+  cds: SkillCds,
+  jx: number,
+  jy: number,
+): ActionSample | null {
+  const toEx = enemy ? (enemy.x - bot.x) || jx : jx;
+  const toEy = enemy ? (enemy.y - bot.y) || jy : jy;
+  if (enemy && ultReady(bot) && enemyD <= MIRROR_ULT.beamRange) {
+    return castSample(5, toEx, toEy, enemy.x, enemy.y);
+  }
+  // 反照账本已蓄积可观伤害且敌在扇形内：优先贯射打出爆发
+  if (enemy && bot.mirrorLedger >= 22 && enemyD <= MIRROR_REFLECT.range && cds[1] <= 0) {
+    return castSample(2, toEx, toEy, enemy.x, enemy.y);
+  }
+  // 敌近身接战：先开折光减伤并记账
+  if (enemy && enemyD <= 4.2 && cds[0] <= 0) {
+    return castSample(1, toEx, toEy, enemy.x, enemy.y);
+  }
+  // 血量健康且贴脸：裂镜爆破（同时给账本入账）
+  if (enemy && enemyD <= MIRROR_SHATTER.radius + 0.5 && bot.hp > bot.maxHp * 0.42 && cds[2] <= 0) {
+    return castSample(3, toEx, toEy, enemy.x, enemy.y);
+  }
+  // 中近距离立镜壁阻敌冲锋或给友军加速
+  if (enemy && enemyD <= 5.2 && enemyD >= 1.8 && cds[3] <= 0) {
+    return castSample(4, toEx, toEy, enemy.x, enemy.y);
+  }
+  return null;
+}
+
 /**
- * 简化 AI（红2 / 两蓝共用）：钩刺保底冲靠近 + 急停 + 偶勾；磁环推波 / 困圈 / 磁场 / 近壁粘壁；链生扰锋 / 愈链 / 盾脉 / 援勾；钉壳定锚 / 短冲顶 / 叠甲；闪弧标记 / 掠刃 / 侧闪；井绳桩 / 收索 / 换位 / 索爆。
+ * 全七英雄战斗 AI（红2 / 两蓝共用）：
+ * 支持提前量预判、残血/高悬赏优先集火、全七英雄 1–4 技能与 5 键必杀择机释放。
  */
 export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): SimpleBot {
   const random = opts.random ?? Math.random;
@@ -336,7 +417,7 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
         return caster.tick(bot, dt, roster);
       }
 
-      const enemy = nearestEnemy(bot, roster);
+      const enemy = pickPriorityEnemy(bot, roster);
       const ally = nearestAlly(bot, roster);
       const approach = pickApproachAim(bot, enemy, seekMid);
       const aimLen = Math.hypot(approach.x, approach.y);
@@ -347,12 +428,28 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
         aimY = approach.y / aimLen;
       }
       if (enemy && (!seekMid || approach.enemyD < approach.midD || approach.midD < 2.2)) {
-        const toEx = enemy.x - bot.x;
-        const toEy = enemy.y - bot.y;
+        const lead = leadTargetPos(bot, enemy);
+        const toEx = lead.x - bot.x;
+        const toEy = lead.y - bot.y;
         const elen = Math.hypot(toEx, toEy);
         if (elen > 1e-6) {
           aimX = toEx / elen;
           aimY = toEy / elen;
+        }
+      }
+      // 残血且友军为链生治疗在附近时，适度向治疗队友靠拢
+      if (
+        ally &&
+        ally.hero === 'chain' &&
+        bot.hp < bot.maxHp * 0.42 &&
+        approach.enemyD > 3.2
+      ) {
+        const adx = ally.x - bot.x;
+        const ady = ally.y - bot.y;
+        const alen = Math.hypot(adx, ady);
+        if (alen > 2.2 && alen < 10) {
+          aimX = adx / alen;
+          aimY = ady / alen;
         }
       }
       const rune =
@@ -425,8 +522,9 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
       }
 
       wait -= dt;
-      const pointerX = enemy?.x;
-      const pointerY = enemy?.y;
+      const leadPos = enemy ? leadTargetPos(bot, enemy) : { x: bot.x + aimX * 2, y: bot.y + aimY * 2 };
+      const pointerX = enemy ? leadPos.x : undefined;
+      const pointerY = enemy ? leadPos.y : undefined;
       let sample = idleSample(aimX, aimY, pointerX, pointerY);
       const cds = caster.getCds();
       const speed = Math.hypot(bot.vx, bot.vy);
@@ -440,7 +538,7 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
         const jy = Math.sin(ang);
         const picked =
           bot.hero === 'ring'
-            ? pickRingAction(bot, enemy, approach.enemyD, cds, jx, jy)
+            ? pickRingAction(bot, enemy, approach.enemyD, cds, jx, jy, leadPos.x, leadPos.y)
             : bot.hero === 'chain'
               ? pickChainAction(bot, ally, enemy, cds, jx, jy)
               : bot.hero === 'nail'
@@ -448,18 +546,20 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
                 : bot.hero === 'arc'
                   ? pickArcAction(bot, enemy, approach.enemyD, cds, jx, jy)
                   : bot.hero === 'well'
-                    ? pickWellAction(bot, enemy, approach.enemyD, cds, jx, jy)
-            : pickHookAction(
-                cds,
-                speed,
-                !!enemy && approach.enemyD <= HOOK_PULL.range && approach.enemyD > 0.8,
-                hookChance,
-                random,
-                jx,
-                jy,
-                bot.ultEnergy,
-                !!enemy,
-              );
+                    ? pickWellAction(bot, enemy, approach.enemyD, cds, jx, jy, leadPos.x, leadPos.y)
+                    : bot.hero === 'mirror'
+                      ? pickMirrorAction(bot, enemy, approach.enemyD, cds, jx, jy)
+                      : pickHookAction(
+                          cds,
+                          speed,
+                          !!enemy && approach.enemyD <= HOOK_PULL.range && approach.enemyD > 0.8,
+                          hookChance,
+                          random,
+                          jx,
+                          jy,
+                          bot.ultEnergy,
+                          !!enemy,
+                        );
         if (picked) {
           sample = picked;
         }

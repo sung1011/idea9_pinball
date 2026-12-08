@@ -50,6 +50,19 @@ export const WELL_REEL = {
   duration: 2,
 } as const;
 
+export const WELL_ULT = {
+  slot: 5,
+  energyCost: 100,
+  windup: 0.25,
+  range: 6,
+  radius: 4,
+  duration: 2.2,
+  openDamage: 24,
+  closeDamage: 32,
+  pullSpeed: 4.8,
+  pinDuration: 1.2,
+} as const;
+
 /** 对内仍是井绳四槽：索爆 / 换位 / 弹索桩 / 收索 */
 export const WELL_SKILL_INTERNAL = ['索爆', '换位', '弹索桩', '收索'] as const;
 /** 骑士井绳对外显示名 */
@@ -76,14 +89,17 @@ export function wellWindup(slot: SkillSlot): number {
   if (slot === 3) {
     return WELL_STAKE.windup;
   }
+  if (slot === 5) {
+    return WELL_ULT.windup;
+  }
   return WELL_REEL.windup;
 }
 
 export function wellSkillCd(slot: SkillSlot): number {
-  return WELL_CDS[slot - 1];
+  return WELL_CDS[slot - 1] ?? 0;
 }
 
-/** 换位是位移技；索爆 / 弹索桩 / 收索不是。 */
+/** 换位是位移技；索爆 / 弹索桩 / 收索 / 必杀不是。 */
 export function wellIsDisplace(slot: SkillSlot): boolean {
   return slot === 2;
 }
@@ -176,6 +192,18 @@ export function wellAimShape(
     return {
       kind: 'circle',
       radius: WELL_STAKE.radius,
+      offsetX: mark.x - ball.x,
+      offsetY: mark.y - ball.y,
+    };
+  }
+  if (slot === 5) {
+    const mark =
+      markX !== undefined && markY !== undefined
+        ? { x: markX, y: markY }
+        : wellPoint(ball, WELL_ULT.range, pointerX, pointerY, hasPointer);
+    return {
+      kind: 'circle',
+      radius: WELL_ULT.radius,
       offsetX: mark.x - ball.x,
       offsetY: mark.y - ball.y,
     };

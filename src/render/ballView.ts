@@ -32,6 +32,10 @@ export type BallViewSyncOpts = {
   runDt?: number;
   /** 预览放大时可隐藏编号/血条；正式入口不传。 */
   hideChrome?: boolean;
+  /** 受击瞬间暖白闪光与轻抖强度 0..1 */
+  hurtFlash?: number;
+  /** 枪尖 1.5s CD 刚转好时的矛尖寒光十字强度 0..1 */
+  spearReady?: number;
 };
 
 export type BallView = {
@@ -858,6 +862,33 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
       drawPlume(body, dir.x, dir.y, next.color);
     }
     drawUnitStatusFx(body, next);
+
+    // 受击瞬间暖白闪光与轻抖（仅 hurtFlash > 0 时绘制，静置与单测零影响）
+    const hurt = Math.max(0, Math.min(1, opts.hurtFlash ?? 0));
+    if (hurt > 0.01) {
+      const jitter = Math.sin(hurt * Math.PI * 5) * 0.09 * hurt;
+      root.position.set(next.x + jitter, next.y - Math.abs(jitter) * 0.45);
+      body.circle(0, 0, BALL_RADIUS * (0.95 + 0.16 * (1 - hurt)));
+      body.fill({ color: 0xfff8e6, alpha: 0.42 * hurt });
+      body.stroke({ color: 0xffd166, width: 0.09 * hurt + 0.02, alpha: 0.88 * hurt });
+    }
+
+    // 枪尖 1.5s CD 刚刚转好：矛尖闪烁金白寒光十字（Glint）
+    const glint = Math.max(0, Math.min(1, opts.spearReady ?? 0));
+    if (glint > 0.01) {
+      const gx = dir.x * SPEAR_TIP_DIST;
+      const gy = dir.y * SPEAR_TIP_DIST;
+      const env = Math.sin(glint * Math.PI);
+      const arm = (0.36 + 0.24 * env) * (0.55 + 0.45 * glint);
+      for (const a of [0, Math.PI / 2, Math.PI / 4, -Math.PI / 4]) {
+        const len = a === 0 || a === Math.PI / 2 ? arm : arm * 0.56;
+        body.moveTo(gx - Math.cos(a) * len, gy - Math.sin(a) * len);
+        body.lineTo(gx + Math.cos(a) * len, gy + Math.sin(a) * len);
+      }
+      body.stroke({ color: SPEAR_GOLD, width: 0.08 * env + 0.02, cap: 'round', alpha: 0.9 * env });
+      body.circle(gx, gy, 0.16 * env + 0.04);
+      body.fill({ color: 0xfffdf5, alpha: 0.95 * env });
+    }
 
     hpBar.clear();
     hpBar.visible = !hideChrome;

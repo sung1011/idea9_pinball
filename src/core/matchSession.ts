@@ -65,6 +65,19 @@ export type MatchEvent = {
   points?: number;
 };
 
+export type KnockoutNotice = {
+  victimId: number;
+  victimLabel: string;
+  victimTeam?: TeamId;
+  x: number;
+  y: number;
+  sourceId: number;
+  sourceLabel: string;
+  sourceTeam?: TeamId;
+  bountyShutdown: boolean;
+  killerStreak: number;
+};
+
 export type MatchSnapshot = {
   phase: MatchPhase;
   timeLeft: number;
@@ -327,6 +340,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   const recent: MatchEvent[] = [];
   const potionHeals: HealPulse[] = [];
   const extraHits: CollisionHit[] = [];
+  const knockouts: KnockoutNotice[] = [];
   const openingStalls = stallsForBalls(balls);
   let openingChargeRemain = 0;
 
@@ -585,19 +599,57 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     }
     seen.add(victim.id);
     const victimStreak = victim.killStreak;
+    const koX = victim.x;
+    const koY = victim.y;
+    const bountyShutdown = Boolean(source && teamOf(source) && teamOf(victim) && teamOf(source) !== teamOf(victim) && victimStreak >= BOUNTY_STREAK_MIN);
     parkOut(victim);
     if (!source) {
+      knockouts.push({
+        victimId: victim.id,
+        victimLabel: victim.label,
+        victimTeam: victim.team,
+        x: koX,
+        y: koY,
+        sourceId: -1,
+        sourceLabel: '',
+        bountyShutdown: false,
+        killerStreak: 0,
+      });
       pushEvent({ kind: 'knockout', text: `${victim.label}被击破` });
       return;
     }
     const killerTeam = teamOf(source);
     const victimTeam = teamOf(victim);
     if (!killerTeam || !victimTeam || killerTeam === victimTeam) {
+      knockouts.push({
+        victimId: victim.id,
+        victimLabel: victim.label,
+        victimTeam: victim.team,
+        x: koX,
+        y: koY,
+        sourceId: source.id,
+        sourceLabel: source.label,
+        sourceTeam: source.team,
+        bountyShutdown: false,
+        killerStreak: source.killStreak,
+      });
       pushEvent({ kind: 'knockout', text: `${source.label}击破${victim.label}` });
       return;
     }
 
     source.killStreak += 1;
+    knockouts.push({
+      victimId: victim.id,
+      victimLabel: victim.label,
+      victimTeam: victim.team,
+      x: koX,
+      y: koY,
+      sourceId: source.id,
+      sourceLabel: source.label,
+      sourceTeam: source.team,
+      bountyShutdown,
+      killerStreak: source.killStreak,
+    });
 
     if (isEightKill(mode)) {
       if (killerTeam === 'red') {
@@ -1098,6 +1150,11 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     takeExtraHits(): CollisionHit[] {
       const out = extraHits.slice();
       extraHits.length = 0;
+      return out;
+    },
+    takeKnockouts(): KnockoutNotice[] {
+      const out = knockouts.slice();
+      knockouts.length = 0;
       return out;
     },
     setMode(next: MatchModeId): void {

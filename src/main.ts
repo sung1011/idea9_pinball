@@ -64,6 +64,8 @@ import { verifyWellSkillFx } from './core/verifyWellSkillFx';
 import { verifyMirrorSkillFx } from './core/verifyMirrorSkillFx';
 import { verifyHeroAppearances } from './core/verifyHeroAppearances';
 import { verifyCombatVfx } from './core/verifyCombatVfx';
+import { verifyCombatOverhaul } from './core/verifyCombatOverhaul';
+import { createCombatAudio } from './audio/combatAudio';
 import { creditUltCombat } from './core/ultEnergy';
 import { type HeroId } from './heroes/heroIds';
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
@@ -93,6 +95,7 @@ import { createNailSkillFxView } from './render/nailSkillFxView';
 import { createArcSkillFxView } from './render/arcSkillFxView';
 import { createWellSkillFxView } from './render/wellSkillFxView';
 import { createMirrorSkillFxView } from './render/mirrorSkillFxView';
+import { createCombatFeel } from './render/combatFeel';
 import { createCombatFloatView } from './render/combatFloatView';
 import { createCombatHitFxView } from './render/combatHitFx';
 import { createVisibleLockGate, createWorldViewSession, shiftWorldViewLayout } from './render/worldViewLock';
@@ -157,6 +160,7 @@ async function boot(): Promise<void> {
   verifyMatchFieldReset();
   verifyHoofDust();
   verifyCombatVfx();
+  verifyCombatOverhaul();
   document.documentElement.dataset.verifyBoot = 'ok';
 
   const host = document.querySelector<HTMLDivElement>('#app');
@@ -256,6 +260,8 @@ async function boot(): Promise<void> {
   world.addChild(combatHitFx.root);
   const combatFloats = createCombatFloatView();
   world.addChild(combatFloats.root);
+  const combatFeel = createCombatFeel();
+  const combatAudio = createCombatAudio();
   app.stage.addChild(world);
 
   const standalone = isStandaloneDisplay();
@@ -399,6 +405,7 @@ async function boot(): Promise<void> {
     resetMatchFieldFx();
     combatHitFx.clear();
     combatFloats.clear();
+    combatFeel.clear();
     hoofDust.clear();
     hookSkillFx.clear();
     poloView.clear();
@@ -517,6 +524,7 @@ async function boot(): Promise<void> {
   };
 
   window.addEventListener('keydown', (ev) => {
+    combatAudio.unlock();
     if (ev.key !== 'Escape') {
       return;
     }
@@ -530,6 +538,7 @@ async function boot(): Promise<void> {
     trySkipOpening();
   });
   window.addEventListener('pointerdown', (ev) => {
+    combatAudio.unlock();
     if (isAimUiTarget(ev.target)) {
       return;
     }
@@ -545,64 +554,107 @@ async function boot(): Promise<void> {
     trySkipOpening();
   });
 
+  const prevStatus = new Map<number, { stun: boolean; silence: boolean; pin: boolean; ultFull: boolean }>();
+
   app.ticker.add((ticker) => {
-    const dt = ticker.deltaMS / 1000;
+    const rawDt = ticker.deltaMS / 1000;
+    const { simDt, shakeX, shakeY } = combatFeel.tick(rawDt);
+    world.position.set(
+      transform.offsetX + shakeX * transform.scale,
+      transform.offsetY + shakeY * transform.scale,
+    );
+    const dt = simDt;
     const snap = match.snapshot();
     if (snap.phase === 'playing' || snap.phase === 'overtime') {
       freezeCombatTechs();
     }
     const sample = bus.sample(player.x, player.y);
-    const charging = snap.openingChargeRemain > 0;
-    const stalled = snap.phase === 'countdown';
-    const skillHits = charging
-      ? control.tick(player, sample, dt, balls, { skills: false, steer: false })
-      : stalled
-        ? control.tick(player, sample, dt, balls, { skills: false, steer: true })
-        : control.tick(player, sample, dt, balls);
-    if (charging) {
-      applyOpeningCharge(player, dt, snap.openingChargeRemain);
-    }
-    for (const { ai } of botHandles) {
-      skillHits.push(
-        ...ai.tick(dt, balls, snap.phase, snap.openingChargeRemain, isControlPointMode(matchMode), {
-          potion: snap.potion,
-          potionWarn: snap.potionWarn,
-          poloBall: snap.poloBall,
-        }),
-      );
-    }
-    const step = stepPhysics(balls, dt, { stalls: snap.stallsOn ? snap.stalls : [] });
-    if (charging) {
-      applyOpeningCharge(player, 0, snap.openingChargeRemain);
-      for (const ball of balls) {
-        if (ball !== player) {
-          applyOpeningCharge(ball, 0, snap.openingChargeRemain);
+    if (dt > 0) {
+      const charging = snap.openingChargeRemain > 0;
+      const stalled = snap.phase === 'countdown';
+      const skillHits = charging
+        ? control.tick(player, sample, dt, balls, { skills: false, steer: false })
+        : stalled
+          ? control.tick(player, sample, dt, balls, { skills: false, steer: true })
+          : control.tick(player, sample, dt, balls);
+      if (charging) {
+        applyOpeningCharge(player, dt, snap.openingChargeRemain);
+      }
+      for (const { ai } of botHandles) {
+        skillHits.push(
+          ...ai.tick(dt, balls, snap.phase, snap.openingChargeRemain, isControlPointMode(matchMode), {
+            potion: snap.potion,
+            potionWarn: snap.potionWarn,
+            poloBall: snap.poloBall,
+          }),
+        );
+      }
+      const step = stepPhysics(balls, dt, { stalls: snap.stallsOn ? snap.stalls : [] });
+      if (charging) {
+        applyOpeningCharge(player, 0, snap.openingChargeRemain);
+        for (const ball of balls) {
+          if (ball !== player) {
+            applyOpeningCharge(ball, 0, snap.openingChargeRemain);
+          }
         }
       }
+      skillHits.push(...control.afterPhysics(player, dt, balls, step.wallHitIds.includes(player.id)));
+      for (const { ball, ai } of botHandles) {
+        skillHits.push(...ai.afterPhysics(dt, balls, step.wallHitIds.includes(ball.id)));
+      }
+      if (step.wallHitIds.includes(player.id)) {
+        const pSpd = Math.hypot(player.vx, player.vy);
+        if (pSpd > 3.2) {
+          combatAudio.playWallBounce(pSpd > 6.5);
+          combatFeel.onWallBounce(pSpd > 6.5 ? 0.09 : 0.05);
+        }
+      }
+      const frameHits = [...step.hits, ...skillHits];
+      match.tick(dt, frameHits);
+      const extraHits = match.takeExtraHits();
+      const potionHeals = match.takePotionHeals();
+      const knockouts = match.takeKnockouts();
+      combatStats.applyHits(frameHits);
+      combatStats.applyHits(extraHits);
+      combatStats.applyHeals(step.heals);
+      const allHits = [...frameHits, ...extraHits];
+      creditUltCombat(balls, allHits, step.heals);
+      combatHitFx.spawnFromHits(allHits, balls);
+      combatHitFx.spawnKnockouts(knockouts);
+      combatFeel.onCombatFrame(allHits, knockouts, balls);
+      combatFeel.trackSpearReady(balls);
+      combatAudio.playHits(allHits, balls);
+      combatAudio.playKnockouts(knockouts);
+
+      for (const ball of balls) {
+        const prev = prevStatus.get(ball.id) ?? { stun: false, silence: false, pin: false, ultFull: false };
+        const stunNow = ball.inPlay && ball.stunRemain > 0.05;
+        const silenceNow = ball.inPlay && ball.silenceRemain > 0.05;
+        const pinNow = ball.inPlay && ball.pinRemain > 0.05;
+        const ultFullNow = ball.ultEnergy >= 99.5;
+        if (stunNow && !prev.stun) {
+          combatFloats.spawnTag(ball.x, ball.y, '眩晕', 0xffd166);
+        } else if (silenceNow && !prev.silence) {
+          combatFloats.spawnTag(ball.x, ball.y, '沉默', 0xc084fc);
+        } else if (pinNow && !prev.pin) {
+          combatFloats.spawnTag(ball.x, ball.y, '定身', 0xf59e0b);
+        }
+        if (prev.ultFull && ball.ultEnergy < 1 && ball.inPlay) {
+          combatAudio.playUltCast();
+        }
+        prevStatus.set(ball.id, { stun: stunNow, silence: silenceNow, pin: pinNow, ultFull: ultFullNow });
+      }
+
+      combatFloats.spawn([
+        ...floatsFromHits(allHits, balls),
+        ...takeHealFloats([...step.heals, ...potionHeals]),
+        ...floatsFromShield([...takeShieldAbsorbs(), ...takeHookShieldGrants()]),
+      ]);
+      hoofDust.sync(balls, dt);
+      combatStatsPanel.sync(balls, player.id);
     }
-    skillHits.push(...control.afterPhysics(player, dt, balls, step.wallHitIds.includes(player.id)));
-    for (const { ball, ai } of botHandles) {
-      skillHits.push(...ai.afterPhysics(dt, balls, step.wallHitIds.includes(ball.id)));
-    }
-    const frameHits = [...step.hits, ...skillHits];
-    match.tick(dt, frameHits);
-    const extraHits = match.takeExtraHits();
-    const potionHeals = match.takePotionHeals();
-    combatStats.applyHits(frameHits);
-    combatStats.applyHits(extraHits);
-    combatStats.applyHeals(step.heals);
-    const allHits = [...frameHits, ...extraHits];
-    creditUltCombat(balls, allHits, step.heals);
-    combatHitFx.spawnFromHits(allHits, balls);
-    combatHitFx.tick(dt);
-    combatFloats.spawn([
-      ...floatsFromHits(allHits, balls),
-      ...takeHealFloats([...step.heals, ...potionHeals]),
-      ...floatsFromShield([...takeShieldAbsorbs(), ...takeHookShieldGrants()]),
-    ]);
-    combatFloats.tick(dt);
-    hoofDust.sync(balls, dt);
-    combatStatsPanel.sync(balls, player.id);
+    combatHitFx.tick(rawDt);
+    combatFloats.tick(rawDt);
     const next = match.snapshot();
     if (next.phase === 'playing' || next.phase === 'overtime') {
       freezeCombatTechs();
@@ -646,7 +698,12 @@ async function boot(): Promise<void> {
       energy: player.ultEnergy,
       stickEnabled: player.inPlay && next.phase !== 'result',
     });
-    fields.sync(balls, { potion: next.potion, potionWarn: next.potionWarn, rift: next.rift });
+    fields.sync(balls, {
+      potion: next.potion,
+      potionWarn: next.potionWarn,
+      rift: next.rift,
+      respawns: next.respawns,
+    });
     hookSkillFx.sync(balls, dt);
     ringSkillFx.sync(balls, dt);
     chainSkillFx.sync(balls, dt);
@@ -660,6 +717,8 @@ async function boot(): Promise<void> {
         charging: next.openingChargeRemain > 0,
         selfMark: balls[i].id === player.id,
         runDt: dt,
+        hurtFlash: combatFeel.hurtFlashOf(balls[i].id),
+        spearReady: combatFeel.spearReadyOf(balls[i].id),
       });
     }
   });

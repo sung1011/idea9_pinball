@@ -48,6 +48,17 @@ export const ARC_PHASE = {
   ramWindow: 0.2,
 } as const;
 
+export const ARC_ULT = {
+  slot: 5,
+  energyCost: 100,
+  windup: 0.15,
+  range: 6.5,
+  strikes: 3,
+  interval: 0.18,
+  damage: 24,
+  echoBonus: 20,
+} as const;
+
 /** 对内仍是闪弧四槽：侧移闪 / 擦伤刃 / 标记回响 / 虚晃 */
 export const ARC_SKILL_INTERNAL = ['侧移闪', '擦伤刃', '标记回响', '虚晃'] as const;
 /** 骑士闪弧对外显示名 */
@@ -71,14 +82,17 @@ export function arcWindup(slot: SkillSlot): number {
   if (slot === 3) {
     return ARC_MARK.windup;
   }
+  if (slot === 5) {
+    return ARC_ULT.windup;
+  }
   return ARC_PHASE.windup;
 }
 
 export function arcSkillCd(slot: SkillSlot): number {
-  return ARC_CDS[slot - 1];
+  return ARC_CDS[slot - 1] ?? 0;
 }
 
-/** 侧移闪 / 虚晃是位移技；掠刃 / 标记回响不是。 */
+/** 侧移闪 / 虚晃 / 必杀雷穿是位移技；掠刃 / 标记回响不是。 */
 export function arcIsDisplace(slot: SkillSlot): boolean {
   return slot === 1 || slot === 4;
 }
@@ -102,7 +116,7 @@ export function behindEnemyPos(
   };
 }
 
-/** 瞄准预览：侧闪用搜敌扇，回印用搜敌圆，掠刃/虚影只画箭头。 */
+/** 瞄准预览：侧闪用搜敌扇，回印/千雷穿影用搜敌圆，掠刃/虚影只画箭头。 */
 export function arcAimShape(slot: SkillSlot): ArcAimShape | null {
   if (slot === 1) {
     return {
@@ -113,6 +127,9 @@ export function arcAimShape(slot: SkillSlot): ArcAimShape | null {
   }
   if (slot === 3) {
     return { kind: 'circle', radius: ARC_MARK.range, offsetX: 0, offsetY: 0 };
+  }
+  if (slot === 5) {
+    return { kind: 'circle', radius: ARC_ULT.range, offsetX: 0, offsetY: 0 };
   }
   return null;
 }

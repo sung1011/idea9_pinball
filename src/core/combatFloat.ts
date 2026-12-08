@@ -9,6 +9,8 @@ export type CombatFloatEvent = {
   x: number;
   y: number;
   unitId: number;
+  /** 可选战斗徽标短词（如拼枪压制「破势!」、主动撞破限「重击!」） */
+  tag?: string;
 };
 
 export type HealPulse = {
@@ -84,12 +86,15 @@ export function floatsFromHits(
     if (!victim) {
       continue;
     }
+    const tag =
+      hit.joustResult === 'win' ? '破势!' : hit.activeRamCrit ? '重击!' : undefined;
     events.push({
       kind: 'damage',
       amount: hit.damage,
       x: victim.x,
       y: victim.y,
       unitId: victim.id,
+      tag,
     });
   }
   return events;

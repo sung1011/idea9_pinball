@@ -83,6 +83,17 @@ export type ArcBurstFx =
       dirY: number;
       remain: number;
       life: number;
+    }
+  | {
+      kind: 'ultBolt';
+      ownerId: number;
+      x0: number;
+      y0: number;
+      x1: number;
+      y1: number;
+      strikeIndex: number;
+      remain: number;
+      life: number;
     };
 
 const MAX_BURSTS = 120;

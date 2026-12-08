@@ -642,6 +642,8 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     const touch = ball.radius + target.radius;
     if (dist <= touch + HOOK_PULL.flySpeed / 60 + ARRIVE_PAD) {
       openActiveRam(ball);
+    } else {
+      ball.suppressCombat = true;
     }
   };
 

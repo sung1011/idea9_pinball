@@ -8,6 +8,7 @@ import {
   WELL_REEL,
   WELL_STAKE,
   WELL_SWAP,
+  WELL_ULT,
   wellIsDisplace,
   wellPoint,
   wellSkillCd,
@@ -22,6 +23,7 @@ import { setFacingFrom } from './skillStub';
 import { clearStake, getStake, placeStake, tickStake } from './ropeStakes';
 import { convoyBlocksSkillRelease } from './hookBrakeConvoy';
 import { flashEnemyTrapBlock, isInEnemyTrap } from './trapZones';
+import { canSpendUlt, spendUltEnergy } from './ultEnergy';
 import { resolveArenaObstacles } from './wallBounce';
 import { clearWellActiveFx, setWellActiveFx, spawnWellBurst } from './wellSkillFx';
 
@@ -302,6 +304,78 @@ export function createWellCaster(): SkillCaster {
     return hits;
   };
 
+  let activeUltNet: { x: number; y: number; remain: number } | null = null;
+
+  const resolveUltNetOpen = (
+    ball: BallBody,
+    markX: number,
+    markY: number,
+    roster: readonly BallBody[],
+  ): CollisionHit[] => {
+    placeStake(ball, markX, markY);
+    activeUltNet = { x: markX, y: markY, remain: WELL_ULT.duration };
+    const hits: CollisionHit[] = [];
+    const picked = pickEnemiesAround(ball, roster, markX, markY, WELL_ULT.radius);
+    for (const { target } of picked) {
+      const dmg = applySkillDamage(target, ball, WELL_ULT.openDamage, { noUltCredit: true });
+      if (dmg) {
+        hits.push(dmg);
+      }
+      const dx = markX - target.x;
+      const dy = markY - target.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 1e-6) {
+        target.vx = (dx / dist) * WELL_ULT.pullSpeed;
+        target.vy = (dy / dist) * WELL_ULT.pullSpeed;
+      }
+    }
+    spawnWellBurst({
+      kind: 'ultNet',
+      ownerId: ball.id,
+      x: markX,
+      y: markY,
+      radius: WELL_ULT.radius,
+      closing: false,
+      remain: WELL_ULT.duration,
+      life: WELL_ULT.duration,
+    });
+    return hits;
+  };
+
+  const resolveUltNetClose = (
+    ball: BallBody,
+    nx: number,
+    ny: number,
+    roster: readonly BallBody[],
+  ): CollisionHit[] => {
+    const hits: CollisionHit[] = [];
+    const picked = pickEnemiesAround(ball, roster, nx, ny, WELL_ULT.radius);
+    for (const { target } of picked) {
+      const dmg = applySkillDamage(target, ball, WELL_ULT.closeDamage, {
+        noUltCredit: true,
+        allowOfflineSource: true,
+      });
+      if (dmg) {
+        hits.push(dmg);
+      }
+      const scaled = applyHardCc(target, WELL_ULT.pinDuration, now);
+      target.vx = 0;
+      target.vy = 0;
+      applyPin(target, scaled, undefined, true);
+    }
+    spawnWellBurst({
+      kind: 'ultNet',
+      ownerId: ball.id,
+      x: nx,
+      y: ny,
+      radius: WELL_ULT.radius,
+      closing: true,
+      remain: 0.52,
+      life: 0.52,
+    });
+    return hits;
+  };
+
   const finishWindup = (
     ball: BallBody,
     slot: SkillSlot,
@@ -327,6 +401,9 @@ export function createWellCaster(): SkillCaster {
       resolveStake(ball, markX, markY);
       return [];
     }
+    if (slot === 5) {
+      return resolveUltNetOpen(ball, markX, markY, roster);
+    }
     return resolveReel(ball, roster);
   };
 
@@ -338,7 +415,12 @@ export function createWellCaster(): SkillCaster {
     if (convoyBlocksSkillRelease(ball, slot)) {
       return;
     }
-    if (cds[slot - 1] > 0) {
+    if (slot === 5) {
+      if (!canSpendUlt(ball, WELL_ULT.energyCost)) {
+        aimingSlot = 0;
+        return;
+      }
+    } else if (cds[slot - 1] > 0) {
       return;
     }
     if (blockedByTrap(ball, slot)) {
@@ -346,6 +428,29 @@ export function createWellCaster(): SkillCaster {
       return;
     }
     if (slot === 4 && !getStake(ball.id)) {
+      return;
+    }
+    if (slot === 5) {
+      if (!spendUltEnergy(ball, WELL_ULT.energyCost)) {
+        aimingSlot = 0;
+        return;
+      }
+      const mark = wellPoint(ball, WELL_ULT.range, sample.pointerX, sample.pointerY, sample.hasPointer);
+      const aim = aimOf(ball, sample);
+      setFacingFrom(ball, aim.x, aim.y);
+      aimingSlot = 0;
+      const delay = wellWindup(5);
+      effect = {
+        kind: 'windup',
+        slot: 5,
+        remain: delay,
+        aimX: ball.facingX,
+        aimY: ball.facingY,
+        markX: mark.x,
+        markY: mark.y,
+        targetId: -1,
+      };
+      syncActiveFx(ball);
       return;
     }
     if (slot === 2) {
@@ -382,8 +487,14 @@ export function createWellCaster(): SkillCaster {
     if (sample.skillPress) {
       if (aimingSlot === sample.skillPress) {
         tryRelease(ball, sample, roster);
-      } else if (cds[sample.skillPress - 1] <= 0 && !effect) {
-        aimingSlot = sample.skillPress;
+      } else {
+        const ready =
+          sample.skillPress === 5
+            ? canSpendUlt(ball, WELL_ULT.energyCost)
+            : cds[sample.skillPress - 1] <= 0;
+        if (ready && !effect) {
+          aimingSlot = sample.skillPress;
+        }
       }
     }
     if (sample.confirmRelease && aimingSlot !== 0) {
@@ -406,6 +517,16 @@ export function createWellCaster(): SkillCaster {
     tickStake(ball.id, step);
     tickBoomFlashes(ball.id, step);
 
+    const hits: CollisionHit[] = [];
+    if (activeUltNet) {
+      activeUltNet.remain -= step;
+      if (activeUltNet.remain <= TIME_EPS) {
+        const { x, y } = activeUltNet;
+        activeUltNet = null;
+        hits.push(...resolveUltNetClose(ball, x, y, roster));
+      }
+    }
+
     if (!ball.inPlay) {
       if (effect?.kind === 'blast') {
         finishBlast(ball, effect.stakeX);
@@ -413,10 +534,9 @@ export function createWellCaster(): SkillCaster {
       aimingSlot = 0;
       effect = null;
       clearWellActiveFx(ball.id);
-      return [];
+      return hits;
     }
 
-    const hits: CollisionHit[] = [];
     if (effect?.kind === 'windup') {
       effect.remain -= step;
       if (effect.remain <= TIME_EPS) {
@@ -465,6 +585,7 @@ export function createWellCaster(): SkillCaster {
       cds[2] = 0;
       cds[3] = 0;
       effect = null;
+      activeUltNet = null;
       now = 0;
       if (ownerId >= 0) {
         clearStake(ownerId);

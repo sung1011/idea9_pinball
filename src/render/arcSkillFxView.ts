@@ -342,6 +342,39 @@ function paintBurstOver(g: Graphics, burst: ArcBurstFx, clock: number): void {
     );
     g.circle(burst.x, burst.y, 0.34 * fade + 0.06);
     g.fill({ color: WHITE, alpha: 0.98 * fade });
+    return;
+  }
+
+  if (burst.kind === 'ultBolt') {
+    // 5·千雷穿影：天青金雷锯齿折返链 + 目标十字雷闪
+    const dx = burst.x1 - burst.x0;
+    const dy = burst.y1 - burst.y0;
+    const len = Math.hypot(dx, dy);
+    const px = len > 1e-5 ? -dy / len : 0;
+    const py = len > 1e-5 ? dx / len : 1;
+    const segs = 5;
+    const drawZig = (): void => {
+      g.moveTo(burst.x0, burst.y0);
+      for (let i = 1; i < segs; i += 1) {
+        const t = i / segs;
+        const side = (i + burst.strikeIndex) % 2 === 0 ? 1 : -1;
+        const off = side * Math.min(0.45, len * 0.12);
+        g.lineTo(burst.x0 + dx * t + px * off, burst.y0 + dy * t + py * off);
+      }
+      g.lineTo(burst.x1, burst.y1);
+    };
+    drawZig();
+    g.stroke({ color: GOLD, width: 0.24 * fade + 0.04, cap: 'round', join: 'round', alpha: 0.9 * fade });
+    drawZig();
+    g.stroke({ color: WHITE, width: 0.1 * fade + 0.02, cap: 'round', join: 'round', alpha: 0.98 * fade });
+    drawFourPointMark(
+      g,
+      burst.x1,
+      burst.y1,
+      BALL_RADIUS * (1.1 + 0.45 * prog),
+      Math.PI / 4 + burst.strikeIndex * 0.45,
+      0.96 * fade,
+    );
   }
 }
 

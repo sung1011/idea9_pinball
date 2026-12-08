@@ -69,6 +69,16 @@ export type WellBurstFx =
       victims: Array<{ x: number; y: number }>;
       remain: number;
       life: number;
+    }
+  | {
+      kind: 'ultNet';
+      ownerId: number;
+      x: number;
+      y: number;
+      radius: number;
+      closing: boolean;
+      remain: number;
+      life: number;
     };
 
 const MAX_BURSTS = 120;

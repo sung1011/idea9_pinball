@@ -6,6 +6,7 @@ import {
   ARC_MARK,
   ARC_PHASE,
   ARC_SIDESTEP,
+  ARC_ULT,
   arcIsDisplace,
   arcSkillCd,
   arcWindup,
@@ -15,22 +16,32 @@ import { RING_TRAP } from '../heroes/ringKit';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import { clearArcActiveFx, setArcActiveFx, spawnArcBurst, spawnPhaseEcho } from './arcSkillFx';
 import type { SkillCaster, SkillCds, WindupInfo } from './skillCaster';
-import { pickFanEnemy, pickNearestEnemy, unitVec } from './skillQuery';
+import { applySkillDamage } from './skillHits';
+import { pickEnemiesAround, pickFanEnemy, pickNearestEnemy, unitVec } from './skillQuery';
 import { setFacingFrom } from './skillStub';
 import { convoyBlocksSkillRelease } from './hookBrakeConvoy';
 import { flashEnemyTrapBlock, isInEnemyTrap } from './trapZones';
+import { canSpendUlt, spendUltEnergy } from './ultEnergy';
 import { resolveArenaObstacles } from './wallBounce';
 
 const TIME_EPS = 1e-7;
 
-type Effect = {
-  kind: 'windup';
-  slot: SkillSlot;
-  remain: number;
-  aimX: number;
-  aimY: number;
-  targetId?: number;
-};
+type Effect =
+  | {
+      kind: 'windup';
+      slot: SkillSlot;
+      remain: number;
+      aimX: number;
+      aimY: number;
+      targetId?: number;
+    }
+  | {
+      kind: 'ultChain';
+      remainStrikes: number;
+      nextIn: number;
+      strikeIndex: number;
+      hitIds: number[];
+    };
 
 function emptyCds(): SkillCds {
   return [0, 0, 0, 0];
@@ -185,6 +196,81 @@ export function createArcCaster(): SkillCaster {
     spawnPhaseEcho(ball.id, ball.x, ball.y, dir.x, dir.y);
   };
 
+  const resolveUltStrike = (
+    ball: BallBody,
+    roster: readonly BallBody[],
+    strikeIndex: number,
+    hitIds: number[],
+    isFinal: boolean,
+  ): CollisionHit[] => {
+    const around = pickEnemiesAround(ball, roster, ball.x, ball.y, ARC_ULT.range);
+    if (around.length === 0) {
+      return [];
+    }
+    const fresh = around.find((item) => !hitIds.includes(item.target.id));
+    const chosen = (fresh ?? around[0]).target;
+    hitIds.push(chosen.id);
+
+    const startX = ball.x;
+    const startY = ball.y;
+    const behind = behindEnemyPos(
+      chosen.x,
+      chosen.y,
+      chosen.facingX,
+      chosen.facingY,
+      ball.radius,
+      chosen.radius,
+    );
+    ball.x = behind.x;
+    ball.y = behind.y;
+    ball.facingX = behind.faceX;
+    ball.facingY = behind.faceY;
+    const spd = Math.max(6.2, Math.hypot(ball.vx, ball.vy));
+    ball.vx = behind.faceX * spd;
+    ball.vy = behind.faceY * spd;
+    ball.phaseRemain = Math.max(ball.phaseRemain, ARC_ULT.interval + 0.08);
+    resolveArenaObstacles(ball);
+
+    const hits: CollisionHit[] = [];
+    const main = applySkillDamage(chosen, ball, ARC_ULT.damage, { noUltCredit: true });
+    if (main) {
+      hits.push(main);
+    }
+    if (isFinal) {
+      if (chosen.echoMarkRemain > 0) {
+        chosen.echoMarkRemain = 0;
+        const det = applySkillDamage(chosen, ball, ARC_ULT.echoBonus, { noUltCredit: true });
+        if (det) {
+          hits.push(det);
+        }
+        spawnArcBurst({
+          kind: 'echoDetonate',
+          ownerId: ball.id,
+          x: chosen.x,
+          y: chosen.y,
+          dirX: behind.faceX,
+          dirY: behind.faceY,
+          remain: 0.48,
+          life: 0.48,
+        });
+      } else {
+        applyEchoMark(chosen, 4, ball.id);
+      }
+    }
+    spawnArcBurst({
+      kind: 'ultBolt',
+      ownerId: ball.id,
+      x0: startX,
+      y0: startY,
+      x1: chosen.x,
+      y1: chosen.y,
+      strikeIndex,
+      remain: 0.46,
+      life: 0.46,
+    });
+    return hits;
+  };
+
   const finishWindup = (
     ball: BallBody,
     slot: SkillSlot,
@@ -216,6 +302,20 @@ export function createArcCaster(): SkillCaster {
       resolveMark(ball, roster);
       return [];
     }
+    if (slot === 5) {
+      const hitIds: number[] = [];
+      const firstHits = resolveUltStrike(ball, roster, 1, hitIds, ARC_ULT.strikes <= 1);
+      if (ARC_ULT.strikes > 1) {
+        effect = {
+          kind: 'ultChain',
+          remainStrikes: ARC_ULT.strikes - 1,
+          nextIn: ARC_ULT.interval,
+          strikeIndex: 1,
+          hitIds,
+        };
+      }
+      return firstHits;
+    }
     startPhase(ball);
     return [];
   };
@@ -228,7 +328,12 @@ export function createArcCaster(): SkillCaster {
     if (convoyBlocksSkillRelease(ball, slot)) {
       return;
     }
-    if (cds[slot - 1] > 0) {
+    if (slot === 5) {
+      if (!canSpendUlt(ball, ARC_ULT.energyCost)) {
+        aimingSlot = 0;
+        return;
+      }
+    } else if (cds[slot - 1] > 0) {
       return;
     }
     if (blockedByTrap(ball, slot)) {
@@ -248,7 +353,14 @@ export function createArcCaster(): SkillCaster {
       }
       targetId = target.id;
     }
-    startCd(slot);
+    if (slot === 5) {
+      if (!spendUltEnergy(ball, ARC_ULT.energyCost)) {
+        aimingSlot = 0;
+        return;
+      }
+    } else {
+      startCd(slot);
+    }
     aimingSlot = 0;
     const delay = arcWindup(slot);
     if (delay <= 0) {
@@ -292,8 +404,14 @@ export function createArcCaster(): SkillCaster {
     if (sample.skillPress) {
       if (aimingSlot === sample.skillPress) {
         tryRelease(ball, sample, roster);
-      } else if (cds[sample.skillPress - 1] <= 0 && !effect && phaseRemain <= 0) {
-        aimingSlot = sample.skillPress;
+      } else {
+        const ready =
+          sample.skillPress === 5
+            ? canSpendUlt(ball, ARC_ULT.energyCost)
+            : cds[sample.skillPress - 1] <= 0;
+        if (ready && !effect && phaseRemain <= 0) {
+          aimingSlot = sample.skillPress;
+        }
       }
     }
     if (sample.confirmRelease && aimingSlot !== 0) {
@@ -303,7 +421,9 @@ export function createArcCaster(): SkillCaster {
 
   const tickPhase = (ball: BallBody, dt: number): void => {
     if (phaseRemain <= 0) {
-      ball.phaseRemain = 0;
+      if (effect?.kind !== 'ultChain') {
+        ball.phaseRemain = 0;
+      }
       return;
     }
     phaseRemain -= dt;
@@ -370,10 +490,24 @@ export function createArcCaster(): SkillCaster {
           targetId: effect.targetId,
         });
       }
+    } else if (effect?.kind === 'ultChain') {
+      effect.nextIn -= step;
+      while (effect?.kind === 'ultChain' && effect.nextIn <= TIME_EPS) {
+        effect.strikeIndex += 1;
+        effect.remainStrikes -= 1;
+        const isFinal = effect.remainStrikes <= 0;
+        hits.push(...resolveUltStrike(ball, roster, effect.strikeIndex, effect.hitIds, isFinal));
+        if (isFinal) {
+          effect = null;
+          ball.activeRamRemain = Math.max(ball.activeRamRemain, 0.25);
+          break;
+        }
+        effect.nextIn += ARC_ULT.interval;
+      }
     }
 
     tickPhase(ball, step);
-    if (phaseRemain > 0) {
+    if (phaseRemain > 0 || effect?.kind === 'ultChain') {
       ball.frictionMul = 0;
     }
     return hits;
@@ -414,7 +548,10 @@ export function createArcCaster(): SkillCaster {
     getWindup: (): WindupInfo | null =>
       effect?.kind === 'windup' ? { slot: effect.slot, remain: effect.remain } : null,
     isHardBusy: () => !!effect || phaseRemain > 0,
-    isDisplacing: () => phaseRemain > 0 || (!!effect && effect.slot === 1),
+    isDisplacing: () =>
+      phaseRemain > 0 ||
+      effect?.kind === 'ultChain' ||
+      (effect?.kind === 'windup' && effect.slot === 1),
     getHero: (): HeroId => 'arc',
   };
 }

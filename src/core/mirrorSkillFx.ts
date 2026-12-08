@@ -60,6 +60,16 @@ export type MirrorBurstFx =
       isAlly: boolean;
       remain: number;
       life: number;
+    }
+  | {
+      kind: 'ultPrism';
+      ownerId: number;
+      x: number;
+      y: number;
+      auraRadius: number;
+      beams: Array<{ x: number; y: number }>;
+      remain: number;
+      life: number;
     };
 
 const MAX_BURSTS = 120;

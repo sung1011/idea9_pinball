@@ -42,6 +42,18 @@ export const NAIL_PIN = {
   allyRamExtra: 24,
 } as const;
 
+export const NAIL_ULT = {
+  slot: 5,
+  energyCost: 100,
+  windup: 0.25,
+  radius: 4.2,
+  damage: 42,
+  pinDuration: 1.1,
+  armorDuration: 3.0,
+  armorMul: 0.5,
+  pushSpeed: 5.5,
+} as const;
+
 /** 对内仍是钉壳四槽：叠甲 / 反击刺 / 短冲顶 / 定锚 */
 export const NAIL_SKILL_INTERNAL = ['叠甲', '反击刺', '短冲顶', '定锚'] as const;
 /** 骑士钉壳对外显示名 */
@@ -51,10 +63,9 @@ export const NAIL_KIT_DISPLAY_NAME = '骑士钉壳';
 
 export const NAIL_CDS = [NAIL_ARMOR.cd, NAIL_THORN.cd, NAIL_RAM.cd, NAIL_PIN.cd] as const;
 
-export type NailAimShape = {
-  halfRad: number;
-  radius: number;
-};
+export type NailAimShape =
+  | { kind?: 'cone'; halfRad: number; radius: number }
+  | { kind: 'circle'; radius: number };
 
 export function nailWindup(slot: SkillSlot): number {
   if (slot === 1) {
@@ -66,25 +77,31 @@ export function nailWindup(slot: SkillSlot): number {
   if (slot === 3) {
     return NAIL_RAM.windup;
   }
+  if (slot === 5) {
+    return NAIL_ULT.windup;
+  }
   return NAIL_PIN.windup;
 }
 
 export function nailSkillCd(slot: SkillSlot): number {
-  return NAIL_CDS[slot - 1];
+  return NAIL_CDS[slot - 1] ?? 0;
 }
 
-/** 短冲顶是位移技；叠甲 / 反击刺 / 定锚不是。 */
+/** 短冲顶是位移技；叠甲 / 反击刺 / 定锚 / 必杀不是。 */
 export function nailIsDisplace(slot: SkillSlot): boolean {
   return slot === 3;
 }
 
-/** 瞄准预览：顶冲用冲刺线段，钉锚用扇，甲/刺只画箭头。 */
+/** 瞄准预览：顶冲用冲刺线段，钉锚用扇，铁壁撼地用身周震圈，甲/刺只画箭头。 */
 export function nailAimShape(slot: SkillSlot): NailAimShape | null {
   if (slot === 3) {
-    return { halfRad: (8 * Math.PI) / 360, radius: NAIL_RAM.dashDist };
+    return { kind: 'cone', halfRad: (8 * Math.PI) / 360, radius: NAIL_RAM.dashDist };
   }
   if (slot === 4) {
-    return { halfRad: (NAIL_PIN.fanDeg * Math.PI) / 360, radius: NAIL_PIN.range };
+    return { kind: 'cone', halfRad: (NAIL_PIN.fanDeg * Math.PI) / 360, radius: NAIL_PIN.range };
+  }
+  if (slot === 5) {
+    return { kind: 'circle', radius: NAIL_ULT.radius };
   }
   return null;
 }

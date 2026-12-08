@@ -109,12 +109,10 @@ export function verifyUlt(): void {
   assert(ultShort('hook') === '无畏' && ultName('hook') === '无畏冲锋', '必杀：钩刺第五键文案应为无畏/无畏冲锋');
   assert(ultShort('ring') === '沉磁' && ultName('ring') === '沉磁井', '必杀：磁环第五键文案应为沉磁/沉磁井');
   assert(ultShort('chain') === '均血' && ultName('chain') === '均血', '必杀：链生第五键文案应为均血');
-  for (const hero of HERO_IDS) {
-    if (hero === 'hook' || hero === 'ring' || hero === 'chain') {
-      continue;
-    }
-    assert(ultShort(hero) === '必杀' && ultName(hero) === '必杀', `必杀：${hero} 第五键文案应为必杀`);
-  }
+  assert(ultShort('nail') === '撼地' && ultName('nail') === '铁壁撼地', '必杀：钉壳第五键文案应为撼地/铁壁撼地');
+  assert(ultShort('arc') === '雷穿' && ultName('arc') === '千雷穿影', '必杀：闪弧第五键文案应为雷穿/千雷穿影');
+  assert(ultShort('well') === '天罗' && ultName('well') === '天罗绞杀', '必杀：井绳第五键文案应为天罗/天罗绞杀');
+  assert(ultShort('mirror') === '棱光' && ultName('mirror') === '圣镜棱光', '必杀：镜卫第五键文案应为棱光/圣镜棱光');
 
   const idle = createBallBody({ x: 10, y: 10, color: 1, facingX: 1, facingY: 0 });
   tickUltEnergy(idle, 1);
@@ -267,17 +265,21 @@ export function verifyUlt(): void {
   advance(shove, sRed, [sRed, sBlue], 0.4);
   assert(!shove.isDisplacing() || sBlue.hp < sBlue.maxHp, '必杀：盾冲仍应碰敌结算，不与无畏共用');
 
-  let todoHits = 0;
-  const other = createPlayerControl('nail', { onUltTodo: () => (todoHits += 1) });
-  const nailBall = createBallBody({ x: 8, y: 8, color: 1, hero: 'nail' });
-  nailBall.ultEnergy = 0;
-  other.tick(nailBall, sample({ skillPress: 5 }), 0, [nailBall]);
-  assert(todoHits === 1, '必杀：其他英雄点第五键应出 todo');
-  assert(other.getAimingSlot() === 0, '必杀：其他英雄第五键不应进瞄');
+  const nailCtl = createPlayerControl('nail');
+  const nailBall = createBallBody({ x: 8, y: 8, color: 1, hero: 'nail', team: 'red', facingX: 1 });
+  const nailFoe = createBallBody({ x: 10.5, y: 8, color: 2, hero: 'hook', team: 'blue', facingX: -1 });
+  nailBall.ultEnergy = 40;
+  nailCtl.tick(nailBall, sample({ skillPress: 5 }), 0, [nailBall, nailFoe]);
+  assert(nailCtl.getAimingSlot() === 0 && nailBall.ultEnergy === 40, '必杀：钉壳能量不足不能进瞄也不扣能');
   nailBall.ultEnergy = 100;
-  other.tick(nailBall, sample({ skillPress: 5 }), 0, [nailBall]);
-  assert(todoHits === 2, '必杀：其他英雄能量不足也不得禁用第五键');
-  assert(nailBall.ultEnergy === 100, '必杀：其他英雄不得扣能量');
+  nailCtl.tick(nailBall, sample({ skillPress: 5 }), 0, [nailBall, nailFoe]);
+  assert(nailCtl.getAimingSlot() === 5, '必杀：钉壳满能量点第五键应进瞄');
+  nailCtl.tick(nailBall, sample({ skillPress: 5 }), 0, [nailBall, nailFoe]);
+  assert(nailBall.ultEnergy === 0, '必杀：钉壳确认应消耗 100 能量');
+  for (let i = 0; i < 20; i += 1) {
+    nailCtl.tick(nailBall, sample(), 1 / 60, [nailBall, nailFoe]);
+  }
+  assert(nailFoe.hp < nailFoe.maxHp && nailBall.armorRemain > 0, '必杀：铁壁撼地应对周边敌军造成伤害并叠甲');
 
   const low = createSkillCaster('hook');
   const lowBall = createBallBody({ x: 9, y: 9, color: 1, facingX: 1 });
@@ -299,15 +301,9 @@ export function verifyUlt(): void {
     pad.sync({ aimingSlot: 0, skillCds: [0, 0, 0, 0], fineTuneOn: false, hero, energy: 55 });
     assert(!!ultBtn?.textContent?.includes(ultShort(hero)), `必杀 UI：${hero} 第五键短名应对上`);
     assert(ultBtn?.disabled !== true, `必杀 UI：${hero} 第五键不可因能量禁用`);
+    pad.sync({ aimingSlot: 0, skillCds: [0, 0, 0, 0], fineTuneOn: false, hero, energy: 100 });
+    assert(ultBtn?.classList.contains('isReady') === true, `必杀 UI：${hero} 满能量应标就绪`);
   }
-  pad.sync({ aimingSlot: 0, skillCds: [0, 0, 0, 0], fineTuneOn: false, hero: 'hook', energy: 100 });
-  assert(ultBtn?.classList.contains('isReady') === true, '必杀 UI：钩刺满能量应标就绪');
-  pad.sync({ aimingSlot: 0, skillCds: [0, 0, 0, 0], fineTuneOn: false, hero: 'ring', energy: 100 });
-  assert(ultBtn?.classList.contains('isReady') === true, '必杀 UI：磁环满能量应标就绪');
-  pad.sync({ aimingSlot: 0, skillCds: [0, 0, 0, 0], fineTuneOn: false, hero: 'chain', energy: 100 });
-  assert(ultBtn?.classList.contains('isReady') === true, '必杀 UI：链生满能量应标就绪');
-  pad.sync({ aimingSlot: 0, skillCds: [0, 0, 0, 0], fineTuneOn: false, hero: 'nail', energy: 100 });
-  assert(ultBtn?.classList.contains('isReady') !== true, '必杀 UI：未实装英雄满能量也不标就绪');
   pad.showTodo();
   assert(!!todo && todo.classList.contains('isOn') && todo.textContent === 'todo', '必杀 UI：todo 必须精确小写');
 

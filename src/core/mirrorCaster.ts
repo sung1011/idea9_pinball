@@ -5,6 +5,7 @@ import {
   MIRROR_REFLECT,
   MIRROR_REFRACT,
   MIRROR_SHATTER,
+  MIRROR_ULT,
   mirrorIsDisplace,
   mirrorSkillCd,
   mirrorWallSegment,
@@ -21,6 +22,7 @@ import { setFacingFrom } from './skillStub';
 import { convoyBlocksSkillRelease } from './hookBrakeConvoy';
 import { spawnMirrorBurst } from './mirrorSkillFx';
 import { isInEnemyTrap } from './trapZones';
+import { canSpendUlt, spendUltEnergy } from './ultEnergy';
 
 const TIME_EPS = 1e-7;
 
@@ -172,6 +174,54 @@ export function createMirrorCaster(): SkillCaster {
     });
   };
 
+  const resolveUltPrism = (ball: BallBody, roster: readonly BallBody[]): CollisionHit[] => {
+    // 为自身及半径 auraRadius 内友军赋予折光护佑
+    applyRefract(ball, MIRROR_ULT.refractDuration);
+    for (const other of roster) {
+      if (!other.inPlay || other.id === ball.id) {
+        continue;
+      }
+      if (other.team && ball.team && other.team === ball.team) {
+        if (Math.hypot(other.x - ball.x, other.y - ball.y) <= MIRROR_ULT.auraRadius + other.radius) {
+          applyRefract(other, MIRROR_ULT.refractDuration);
+        }
+      }
+    }
+    const spent = consumeMirrorLedger(ball, MIRROR_REFLECT.cap) + MIRROR_ULT.baseLedger;
+    const damage = Math.min(
+      MIRROR_ULT.maxDamage,
+      MIRROR_ULT.baseDamage + spent * MIRROR_ULT.ledgerScale,
+    );
+    const enemies = pickEnemiesAround(ball, roster, ball.x, ball.y, MIRROR_ULT.beamRange);
+    const hits: CollisionHit[] = [];
+    const beams: Array<{ x: number; y: number }> = [];
+    for (const { target } of enemies) {
+      const hit = applySkillDamage(target, ball, damage, { noUltCredit: true });
+      if (hit) {
+        hits.push(hit);
+      }
+      const dx = target.x - ball.x;
+      const dy = target.y - ball.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 1e-6) {
+        target.vx += (dx / dist) * MIRROR_ULT.knockback;
+        target.vy += (dy / dist) * MIRROR_ULT.knockback;
+      }
+      beams.push({ x: target.x, y: target.y });
+    }
+    spawnMirrorBurst({
+      kind: 'ultPrism',
+      ownerId: ball.id,
+      x: ball.x,
+      y: ball.y,
+      auraRadius: MIRROR_ULT.auraRadius,
+      beams,
+      remain: 0.62,
+      life: 0.62,
+    });
+    return hits;
+  };
+
   const finishWindup = (
     ball: BallBody,
     slot: SkillSlot,
@@ -192,6 +242,9 @@ export function createMirrorCaster(): SkillCaster {
     }
     if (slot === 3) {
       return resolveShatter(ball, roster);
+    }
+    if (slot === 5) {
+      return resolveUltPrism(ball, roster);
     }
     resolveWall(ball, aimX, aimY);
     return [];
@@ -222,7 +275,12 @@ export function createMirrorCaster(): SkillCaster {
     if (convoyBlocksSkillRelease(ball, slot)) {
       return;
     }
-    if (cds[slot - 1] > 0) {
+    if (slot === 5) {
+      if (!canSpendUlt(ball, MIRROR_ULT.energyCost)) {
+        aimingSlot = 0;
+        return;
+      }
+    } else if (cds[slot - 1] > 0) {
       return;
     }
     if (blockedByTrap(ball, slot)) {
@@ -237,7 +295,14 @@ export function createMirrorCaster(): SkillCaster {
     if (!setFacingFrom(ball, aim.x, aim.y)) {
       return;
     }
-    startCd(slot);
+    if (slot === 5) {
+      if (!spendUltEnergy(ball, MIRROR_ULT.energyCost)) {
+        aimingSlot = 0;
+        return;
+      }
+    } else {
+      startCd(slot);
+    }
     aimingSlot = 0;
     const delay = mirrorWindup(slot);
     if (delay <= 0) {
@@ -264,8 +329,14 @@ export function createMirrorCaster(): SkillCaster {
     if (sample.skillPress) {
       if (aimingSlot === sample.skillPress) {
         tryRelease(ball, sample, roster);
-      } else if (cds[sample.skillPress - 1] <= 0 && !effect) {
-        aimingSlot = sample.skillPress;
+      } else {
+        const ready =
+          sample.skillPress === 5
+            ? canSpendUlt(ball, MIRROR_ULT.energyCost)
+            : cds[sample.skillPress - 1] <= 0;
+        if (ready && !effect) {
+          aimingSlot = sample.skillPress;
+        }
       }
     }
     if (sample.confirmRelease && aimingSlot !== 0) {

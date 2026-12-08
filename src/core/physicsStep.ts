@@ -21,7 +21,7 @@ import {
 } from './ballBody';
 import { NAIL_ARMOR, NAIL_PIN } from '../heroes/nailKit';
 import type { HealPulse } from './combatFloat';
-import { applyCollisionCombat, type CollisionHit } from './collisionDamage';
+import { applyCollisionCombat, applySpearReachCombat, type CollisionHit } from './collisionDamage';
 import { finishHookBrakeConvoy, prepareHookBrakeConvoy, tryHookBrakeConvoyAttach } from './hookBrakeConvoy';
 import { tickHookBleeds } from './hookBleed';
 import { tickHookShoveShield } from './hookShield';
@@ -192,6 +192,19 @@ export function stepPhysics(
       ),
     );
   }
+  // 独立枪尖先手穿刺：对本帧尚未发生身体圆碰撞的敌对活球对检测枪刃胶囊穿刺（2.0..3.44 中距掠刺）
+  for (let a = 0; a < live.length; a += 1) {
+    for (let b = a + 1; b < live.length; b += 1) {
+      const key = pairKey(live[a], live[b]);
+      if (seen.has(key)) {
+        continue;
+      }
+      const reachHits = applySpearReachCombat(live[a], live[b]);
+      if (reachHits.length > 0) {
+        hits.push(...reachHits);
+      }
+    }
+  }
 
   for (const ball of live) {
     applyFrictionAndFacing(ball, stepDt);
@@ -250,6 +263,9 @@ export function stepPhysics(
     tickHookShoveShield(ball, stepDt);
     if (collided.has(ball.id)) {
       openFineTune(ball);
+      if (wallHits.has(ball.id)) {
+        ball.wallReboundReady = true;
+      }
     }
   }
 

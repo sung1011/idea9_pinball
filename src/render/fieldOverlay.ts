@@ -17,7 +17,10 @@ export type FieldOverlayExtras = {
   potion?: PotionPickup | null;
   potionWarn?: PotionWarning | null;
   rift?: RiftSnapshot | null;
+  respawns?: Record<number, number>;
 };
+
+export const RESPAWN_WARN_SEC = 1.4;
 
 export type FieldOverlay = {
   root: Container;
@@ -442,6 +445,29 @@ function paintEqualizeFlash(g: Graphics, flash: EqualizeFlash): void {
 }
 
 /** 磁场身周圈 + 困圈落点圈 + 沉磁井场地圈与倒计时 + 均血短暂结算圈。 */
+function paintRespawnWarning(g: Graphics, ball: BallBody, remain: number): void {
+  const progress = Math.max(0, Math.min(1, 1 - remain / RESPAWN_WARN_SEC));
+  const teamCol = ball.team === 'red' ? 0xe24a4a : 0x3d7cf0;
+  const outerR = ball.radius * (1.55 - 0.42 * progress);
+  const innerR = ball.radius * (0.45 + 0.55 * progress);
+
+  g.circle(ball.spawnX, ball.spawnY, outerR);
+  g.fill({ color: teamCol, alpha: 0.1 + 0.12 * progress });
+  g.stroke({ color: teamCol, width: 0.085, alpha: 0.65 + 0.3 * progress });
+
+  g.circle(ball.spawnX, ball.spawnY, innerR);
+  g.stroke({ color: GOLD, width: 0.06, alpha: 0.55 + 0.4 * progress });
+
+  // 四向旋转收缩骑士十字准星
+  const rot = progress * Math.PI * 1.25;
+  for (let i = 0; i < 4; i += 1) {
+    const a = rot + (i * Math.PI) / 2;
+    g.moveTo(ball.spawnX + Math.cos(a) * (outerR * 0.62), ball.spawnY + Math.sin(a) * (outerR * 0.62));
+    g.lineTo(ball.spawnX + Math.cos(a) * (outerR * 1.1), ball.spawnY + Math.sin(a) * (outerR * 1.1));
+  }
+  g.stroke({ color: BRONZE_HI, width: 0.055, cap: 'round', alpha: 0.72 + 0.25 * progress });
+}
+
 export function createFieldOverlay(): FieldOverlay {
   const root = new Container();
   root.eventMode = 'none';
@@ -466,6 +492,17 @@ export function createFieldOverlay(): FieldOverlay {
     }
     if (extras.potion) {
       paintPotion(gfx, extras.potion);
+    }
+    if (extras.respawns) {
+      for (const ball of balls) {
+        if (ball.inPlay) {
+          continue;
+        }
+        const remain = extras.respawns[ball.id] ?? 0;
+        if (remain > 0 && remain <= RESPAWN_WARN_SEC) {
+          paintRespawnWarning(gfx, ball, remain);
+        }
+      }
     }
     for (const well of listMagnetWells()) {
       paintMagnetWell(gfx, well);
