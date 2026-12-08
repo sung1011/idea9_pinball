@@ -2,7 +2,7 @@ import { createBallBody, type BallBody } from './ballBody';
 import { applyPotionToBall } from './potionField';
 import { applyHpLoss } from './hpLoss';
 import { HOOK_BRAKE, HOOK_PULL, HOOK_SHOVE, HOOK_STAB } from '../heroes/hookKit';
-import { HERO_IDS, heroZh, type HeroId } from '../heroes/heroIds';
+import { HERO_IDS, heroZh } from '../heroes/heroIds';
 import { skillNames } from '../heroes/kitLabels';
 import { SKILL_ICON_FILES } from '../heroes/skillIcons';
 import { allHeroTechSlots, heroTechSlots, isBuyableTechId, todoSlotId } from './heroTechSlots';
@@ -522,25 +522,19 @@ export function verifyTechTree(): void {
 
   const lockHost = document.createElement('div');
   document.body.appendChild(lockHost);
-  const lockState = { hero: 'hook' as HeroId };
   const lockSet = createSettingsPanel(lockHost, {
     ...settingsActs(),
-    getHero: () => lockState.hero,
-    onPickHero: (id) => {
-      lockState.hero = id;
-    },
+    getHero: () => 'hook',
     getUnlockedHeroes: () => ['hook'],
   });
   lockSet.open();
-  const lockPick = lockHost.querySelector<HTMLSelectElement>('select.settingsHeroPick');
-  assert(!!lockPick, '科技：设置应有英雄下拉');
-  const ringOpt = [...(lockPick?.options ?? [])].find((opt) => opt.value === 'ring');
-  assert(!!ringOpt?.disabled, '科技：未解锁英雄应禁用');
-  if (lockPick) {
-    lockPick.value = 'ring';
-    lockPick.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-  assert(lockState.hero === 'hook', '科技：正式路径不能选未解锁英雄');
+  assert(
+    !lockHost.querySelector('select.settingsHeroPick') &&
+      !lockHost.querySelector('.settingsHeroRow') &&
+      !lockHost.querySelector('select.settingsModePick') &&
+      !lockHost.querySelector('.settingsModeRow'),
+    '训练：设置常规页不应再提供英雄与玩法选择',
+  );
   const drillBtn = [...lockHost.querySelectorAll('button')].find(
     (btn) => btn.textContent === '练习' || btn.textContent === '结束练习',
   );

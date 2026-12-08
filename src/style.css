@@ -2982,13 +2982,19 @@ canvas {
 .lobbyTurfModeRow {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 5px;
+  column-gap: 5px;
+  row-gap: 8px;
   width: min(316px, 100%);
 }
 
 .lobbyModePill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3.5px;
   min-height: 29px;
-  padding: 0 8px;
+  padding: 0 7px;
   border-radius: 999px;
   border: 2px solid #221409;
   background: rgba(42, 31, 18, 0.86);
@@ -2999,8 +3005,52 @@ canvas {
     inset 0 1px 0 rgba(255, 240, 200, 0.14),
     0 3px 6px rgba(12, 18, 6, 0.45);
   white-space: nowrap;
+}
+
+.lobbyModeLabel {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.lobbyModeIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #FFD772;
+  filter: drop-shadow(0 1px 0 rgba(24, 10, 4, 0.75));
+}
+
+.lobbyModePill.isMulti {
+  border-color: #D4972A;
+  background: linear-gradient(180deg, rgba(110, 36, 74, 0.95) 0%, rgba(64, 19, 45, 0.97) 100%);
+  color: #FFE9AE;
+  padding: 0 6px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 162, 0.34),
+    0 0 0 1px rgba(34, 20, 9, 0.9),
+    0 3px 7px rgba(14, 10, 6, 0.55);
+}
+
+.lobbyModePill.isMulti.is-bounty8 {
+  background: linear-gradient(180deg, rgba(124, 46, 24, 0.95) 0%, rgba(74, 24, 14, 0.97) 100%);
+}
+
+.lobbyModeMultiTag {
+  position: absolute;
+  top: -6px;
+  right: 3px;
+  padding: 1px 4.5px;
+  border-radius: 999px;
+  border: 1.5px solid #261308;
+  background: linear-gradient(180deg, #FFE48A 0%, #DF9B22 100%);
+  color: #2A1406;
+  font-size: 8.8px;
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.2px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.48);
+  pointer-events: none;
 }
 
 .lobbyModePill:hover {
@@ -3013,6 +3063,27 @@ canvas {
   box-shadow:
     inset 0 2px 0 #FFFDF4,
     0 4px 8px rgba(12, 18, 6, 0.5);
+}
+
+.lobbyModePill.isMulti.isOn {
+  border-color: #2A1508;
+  background: linear-gradient(180deg, #FFF1B8 0%, #F2BE49 52%, #D4881B 100%);
+  color: #291306;
+  box-shadow:
+    inset 0 2px 0 #FFFDF4,
+    0 0 10px rgba(245, 186, 62, 0.46),
+    0 4px 9px rgba(12, 18, 6, 0.55);
+}
+
+.lobbyModePill.isMulti.isOn .lobbyModeIcon {
+  color: #6B1D14;
+  filter: none;
+}
+
+.lobbyModePill.isMulti.isOn .lobbyModeMultiTag {
+  background: linear-gradient(180deg, #8F223A 0%, #5D1224 100%);
+  border-color: #2A1208;
+  color: #FFEBB3;
 }
 
 /* 厚橡木外框 + 鎏金金属内匾【开始匹配】按钮 */

@@ -368,7 +368,13 @@ export function createResultPanel(
   overlay.addEventListener('pointerdown', (ev) => {
     if (ev.target === overlay) {
       ev.preventDefault();
-      close();
+      ev.stopPropagation();
+    }
+  });
+  overlay.addEventListener('click', (ev) => {
+    if (ev.target === overlay) {
+      ev.preventDefault();
+      ev.stopPropagation();
     }
   });
 

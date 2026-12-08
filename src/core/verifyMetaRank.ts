@@ -222,6 +222,17 @@ export function verifyMetaRank(): void {
     });
     lobby.show('play');
     assert(lobby.isVisible() && host.querySelectorAll('.lobbyModePill').length === 6, '大厅应展示 6 玩法胶囊');
+    const fourPill = host.querySelector<HTMLElement>('.lobbyModePill[data-lobby-mode="fourTeams"]');
+    const bountyPill = host.querySelector<HTMLElement>('.lobbyModePill[data-lobby-mode="bounty8"]');
+    const eightPill = host.querySelector<HTMLElement>('.lobbyModePill[data-lobby-mode="eightKill"]');
+    assert(
+      !!fourPill?.classList.contains('isMulti') &&
+        !!fourPill.querySelector('.lobbyModeIcon svg') &&
+        !!bountyPill?.classList.contains('isMulti') &&
+        !!bountyPill.querySelector('.lobbyModeIcon svg') &&
+        !eightPill?.classList.contains('isMulti'),
+      '四军争霸与八骑赏金胶囊应展示多人专属图标与配色样式',
+    );
     assert(!(host.textContent ?? '').includes('科技'), '匹配出战页不应残留“科技”文案');
     assert(
       host.querySelector('[data-lobby-nav="knights"]')?.textContent?.includes('骑士与训练') ?? false,
@@ -333,7 +344,11 @@ export function verifyMetaRank(): void {
       },
     });
     rp.sync(dummyResultSnap(), { rank: w4 });
-    assert(host.querySelector('.resultRankBox.isOn') !== null, '结算板应展示段位与奖杯变动区');
+    const resOverlay = host.querySelector<HTMLElement>('.resultOverlay');
+    assert(!!resOverlay?.classList.contains('isOn') && host.querySelector('.resultRankBox.isOn') !== null, '结算板应展示段位与奖杯变动区');
+    resOverlay?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+    resOverlay?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    assert(resOverlay?.classList.contains('isOn') === true, '战斗结束后点击弹框外侧遮罩不得使结算弹框消失');
     host.querySelector<HTMLButtonElement>('[data-result-action="lobby"]')?.click();
     assert(returnedLobby, '结算板应支持一键返回大厅');
 

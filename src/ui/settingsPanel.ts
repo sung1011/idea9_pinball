@@ -1,12 +1,6 @@
-import {
-  DEFAULT_MATCH_MODE,
-  isMatchModeId,
-  MATCH_MODE_IDS,
-  MATCH_MODE_LABEL,
-  type MatchModeId,
-} from '../core/matchMode';
+import type { MatchModeId } from '../core/matchMode';
 import { GM_TECH_GRANT_COPY } from '../core/techSave';
-import { HERO_IDS, heroZh, isHeroId, type HeroId } from '../heroes/heroIds';
+import type { HeroId } from '../heroes/heroIds';
 import { kitSettingsHint } from '../heroes/kitLabels';
 import { APP_VERSION, CHANGE_LOG, type AppVersions } from './appVersion';
 
@@ -142,75 +136,10 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
 
   const isOpen = (): boolean => overlay.classList.contains('isOn');
 
-  const renderGeneral = (): void => {
-    const currentMode = actions.getMode?.() ?? DEFAULT_MATCH_MODE;
-    const modeRow = el('label', 'settingsModeRow');
-    modeRow.appendChild(el('span', 'settingsModeLabel', '玩法'));
-    const modePick = document.createElement('select');
-    modePick.className = 'settingsModePick';
-    modePick.setAttribute('data-touch-control', 'mode');
-    modePick.setAttribute('aria-label', '切换对局模式');
-    for (const id of MATCH_MODE_IDS) {
-      const option = document.createElement('option');
-      option.value = id;
-      option.textContent = MATCH_MODE_LABEL[id];
-      modePick.appendChild(option);
-    }
-    modePick.value = currentMode;
-    for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'touchstart', 'keydown', 'keyup'] as const) {
-      modePick.addEventListener(type, (ev) => {
-        ev.stopPropagation();
-      });
-    }
-    modePick.addEventListener('change', (ev) => {
-      ev.stopPropagation();
-      if (!isMatchModeId(modePick.value)) {
-        modePick.value = actions.getMode?.() ?? DEFAULT_MATCH_MODE;
-        return;
-      }
-      actions.onPickMode?.(modePick.value);
-    });
-    modeRow.appendChild(modePick);
-    body.appendChild(modeRow);
+  let currentHero: HeroId = actions.getHero?.() ?? 'hook';
 
-    const currentHero = actions.getHero?.() ?? 'hook';
-    const practice = !!actions.getPractice?.();
-    const unlocked = new Set<HeroId>(['hook', ...(actions.getUnlockedHeroes?.() ?? [])]);
-    const heroRow = el('label', 'settingsHeroRow');
-    heroRow.appendChild(el('span', 'settingsHeroLabel', '我的英雄'));
-    const heroPick = document.createElement('select');
-    heroPick.className = 'settingsHeroPick';
-    heroPick.setAttribute('data-touch-control', 'hero');
-    heroPick.setAttribute('aria-label', '我的英雄');
-    for (const id of HERO_IDS) {
-      const option = document.createElement('option');
-      option.value = id;
-      const open = practice || unlocked.has(id);
-      option.disabled = !open;
-      option.textContent = open ? heroZh(id) : `${heroZh(id)} · 未解锁`;
-      heroPick.appendChild(option);
-    }
-    heroPick.value = currentHero;
-    for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'touchstart', 'keydown', 'keyup'] as const) {
-      heroPick.addEventListener(type, (ev) => {
-        ev.stopPropagation();
-      });
-    }
-    heroPick.addEventListener('change', (ev) => {
-      ev.stopPropagation();
-      if (!isHeroId(heroPick.value)) {
-        heroPick.value = actions.getHero?.() ?? 'hook';
-        return;
-      }
-      const allow = !!actions.getPractice?.() || heroPick.value === 'hook' || (actions.getUnlockedHeroes?.() ?? []).includes(heroPick.value);
-      if (!allow) {
-        heroPick.value = actions.getHero?.() ?? 'hook';
-        return;
-      }
-      actions.onPickHero?.(heroPick.value);
-    });
-    heroRow.appendChild(heroPick);
-    body.appendChild(heroRow);
+  const renderGeneral = (): void => {
+    currentHero = actions.getHero?.() ?? currentHero;
 
     if (actions.onReturnLobby) {
       const lobbyBtn = el('button', 'settingsWide', '返回皇家比武大厅');
@@ -252,7 +181,7 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
     addHint(body, '点地 / 鼠标只纠偏方向，不加油门。瞄准中触屏点空白即瞄向并释放，滑动只改朝向。右键 / Esc 取消瞄准。');
     addHint(
       body,
-      '本机固定 2v2。常规页「玩法」可切八杀 / 占点 / 皇家马球；英雄与技能训练通过排位荣耀杯段位解锁。进度保存在本机，设置 GM 页可调段位与初始化。',
+      '出战英雄与对局玩法统一在皇家比武主大厅切换；英雄与技能训练通过排位荣耀杯段位解锁。进度保存在本机，设置 GM 页可调段位与初始化。',
     );
   };
 
@@ -518,19 +447,12 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
     close,
     isOpen,
     setHero(hero) {
-      const pick = body.querySelector<HTMLSelectElement>('select.settingsHeroPick');
-      if (pick) {
-        pick.value = hero;
-      }
+      currentHero = hero;
       if (tab === 'general') {
         render();
       }
     },
-    setMode(mode) {
-      const pick = body.querySelector<HTMLSelectElement>('select.settingsModePick');
-      if (pick) {
-        pick.value = mode;
-      }
+    setMode(_mode) {
       if (tab === 'general') {
         render();
       }

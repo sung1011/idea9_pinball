@@ -662,17 +662,57 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     }
     bannerBox.append(svgHolder, ribbon);
 
-    // 草地悬浮玩法胶囊排
+    // 草地悬浮玩法胶囊排（四军争霸 / 八骑赏金带多人纹章图标、专属紫金配色与 8人 角标）
     const modeRow = el('div', 'lobbyTurfModeRow');
-    const choices: readonly { id: LobbyModeChoice; label: string }[] = [
-      ...MATCH_MODE_IDS.map((id) => ({ id, label: MATCH_MODE_LABEL[id] })),
+    const choices: readonly { id: LobbyModeChoice; label: string; multiKind?: 'fourTeams' | 'bounty8' }[] = [
+      ...MATCH_MODE_IDS.map((id) => ({
+        id,
+        label: MATCH_MODE_LABEL[id],
+        multiKind: id === 'fourTeams' ? ('fourTeams' as const) : id === 'bounty8' ? ('bounty8' as const) : undefined,
+      })),
       { id: 'random', label: '随机' },
     ];
+    const multiIconSvg = (kind: 'fourTeams' | 'bounty8'): string =>
+      kind === 'fourTeams'
+        ? `<svg viewBox="0 0 20 18" width="14" height="13" aria-hidden="true">
+            <circle cx="5" cy="6.2" r="2.3" fill="currentColor" opacity="0.82"/>
+            <path d="M1.4 14.5 C1.4 11.4 3 9.8 5 9.8 C6.3 9.8 7.4 10.4 8 11.5" fill="currentColor" opacity="0.82"/>
+            <circle cx="15" cy="6.2" r="2.3" fill="currentColor" opacity="0.82"/>
+            <path d="M18.6 14.5 C18.6 11.4 17 9.8 15 9.8 C13.7 9.8 12.6 10.4 12 11.5" fill="currentColor" opacity="0.82"/>
+            <circle cx="10" cy="4.8" r="2.7" fill="currentColor"/>
+            <path d="M5.2 15.6 C5.2 12 7.2 10 10 10 C12.8 10 14.8 12 14.8 15.6 Z" fill="currentColor"/>
+          </svg>`
+        : `<svg viewBox="0 0 20 18" width="14" height="13" aria-hidden="true">
+            <path d="M6.4 3.4 L8.3 1.2 L10 3 L11.7 1.2 L13.6 3.4 Z" fill="currentColor"/>
+            <circle cx="4.8" cy="7.2" r="2.1" fill="currentColor" opacity="0.82"/>
+            <path d="M1.4 15.2 C1.4 12.2 2.9 10.6 4.8 10.6 C6.1 10.6 7.1 11.2 7.7 12.2" fill="currentColor" opacity="0.82"/>
+            <circle cx="15.2" cy="7.2" r="2.1" fill="currentColor" opacity="0.82"/>
+            <path d="M18.6 15.2 C18.6 12.2 17.1 10.6 15.2 10.6 C13.9 10.6 12.9 11.2 12.3 12.2" fill="currentColor" opacity="0.82"/>
+            <circle cx="10" cy="6.3" r="2.5" fill="currentColor"/>
+            <path d="M5.4 16 C5.4 12.6 7.3 10.8 10 10.8 C12.7 10.8 14.6 12.6 14.6 16 Z" fill="currentColor"/>
+          </svg>`;
+
     for (const item of choices) {
-      const pill = el('button', 'lobbyModePill', item.label);
+      const pill = el('button', 'lobbyModePill');
       pill.type = 'button';
       pill.dataset.lobbyMode = item.id;
       pill.classList.toggle('isOn', state.preferredMode === item.id);
+      if (item.multiKind) {
+        pill.classList.add('isMulti', `is-${item.multiKind}`);
+        pill.dataset.multiplayer = '8';
+        pill.title =
+          item.multiKind === 'fourTeams'
+            ? '四军争霸 · 8人四队大地图多人混战'
+            : '八骑赏金 · 8人各自为战大地图多人猎赏';
+        const iconSpan = el('span', 'lobbyModeIcon');
+        iconSpan.innerHTML = multiIconSvg(item.multiKind);
+        const labelSpan = el('span', 'lobbyModeLabel', item.label);
+        const tagSpan = el('span', 'lobbyModeMultiTag', '8人');
+        tagSpan.setAttribute('aria-hidden', 'true');
+        pill.append(iconSpan, labelSpan, tagSpan);
+      } else {
+        pill.appendChild(el('span', 'lobbyModeLabel', item.label));
+      }
       pill.addEventListener('click', (ev) => {
         ev.preventDefault();
         opts.meta.setPreferredMode(item.id);

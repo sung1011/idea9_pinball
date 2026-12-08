@@ -36,7 +36,7 @@ import {
   SPEED_CAP,
 } from './constants';
 import { LAST_MODE_STORAGE_KEY, loadLastModeId, saveLastModeId } from './lastModeId';
-import { DEFAULT_MATCH_MODE, isMatchModeId, MATCH_MODE_IDS, MATCH_MODE_LABEL, type MatchModeId } from './matchMode';
+import { DEFAULT_MATCH_MODE, isMatchModeId, MATCH_MODE_IDS, MATCH_MODE_LABEL } from './matchMode';
 import { createMatchSession } from './matchSession';
 import { applyPotionToBall, createPotionField, potionCorners, potionFocalSpots } from './potionField';
 import { createRiftHazard } from './riftHazard';
@@ -553,19 +553,9 @@ export function verifyEightKill(): void {
 
   const host = document.createElement('div');
   const hud = createMatchHud(host);
-  const modeState = { mode: 'eightKill' as MatchModeId };
-  let modePicks = 0;
   const settings = createSettingsPanel(host, {
     onRestart: () => {},
     onReload: () => {},
-    getMode: () => modeState.mode,
-    onPickMode: (mode) => {
-      modePicks += 1;
-      if (modeState.mode === mode) {
-        return;
-      }
-      modeState.mode = mode;
-    },
     versions: dummyVersions(),
   });
   const redVal = host.querySelector<HTMLElement>('.matchHudRed .matchHudScoreVal');
@@ -577,34 +567,16 @@ export function verifyEightKill(): void {
   assert(!host.querySelector('select.matchHudMode'), '八杀：左上不应再有玩法下拉');
   assert(!host.querySelector('.matchHudHeroRow'), '八杀：左上不应再有我/队友下拉');
   settings.open();
-  const modePick = host.querySelector<HTMLSelectElement>('select.settingsModePick');
-  if (!modePick) {
-    throw new Error('八杀：设置常规页应有玩法下拉');
-  }
   assert(
     MATCH_MODE_IDS.join('/') === 'eightKill/controlPoint/royalPolo/fourTeams/bounty8',
     '八杀：玩法顺序应为八杀/占点/皇家马球/四军争霸/八骑赏金',
   );
   assert(
-    [...modePick.options].map((opt) => opt.textContent).join('/') === '八杀/占点/皇家马球/四军争霸/八骑赏金',
-    '八杀：玩法文案应为八杀/占点/皇家马球/四军争霸/八骑赏金',
-  );
-  assert(modePick.value === 'eightKill', '八杀：玩法缺省应为八杀');
-  modePick.value = 'controlPoint';
-  modePick.dispatchEvent(new Event('change', { bubbles: true }));
-  assert(modeState.mode === 'controlPoint' && modePicks === 1, '八杀：选占点应立刻切换');
-  modePick.value = 'eightKill';
-  modePick.dispatchEvent(new Event('change', { bubbles: true }));
-  assert(modeState.mode === 'eightKill' && modePicks === 2, '八杀：选八杀应立刻切回');
-  const samePicks = modePicks;
-  modePick.value = 'eightKill';
-  modePick.dispatchEvent(new Event('change', { bubbles: true }));
-  assert(modeState.mode === 'eightKill' && modePicks === samePicks + 1, '八杀：再选当前玩法应是空操作');
-  modeState.mode = 'controlPoint';
-  settings.setMode('controlPoint');
-  assert(
-    host.querySelector<HTMLSelectElement>('select.settingsModePick')?.value === 'controlPoint',
-    '八杀：当前值应同步到常规页',
+    !host.querySelector('select.settingsModePick') &&
+      !host.querySelector('.settingsModeRow') &&
+      !host.querySelector('select.settingsHeroPick') &&
+      !host.querySelector('.settingsHeroRow'),
+    '八杀：设置常规页不应再提供英雄与玩法选择',
   );
   hud.sync(
     {

@@ -1,5 +1,5 @@
 import { IPHONE_LANDSCAPE_LOGICAL_HEIGHT, IPHONE_LANDSCAPE_LOGICAL_WIDTH, MAP_HEIGHT, MAP_WIDTH } from './constants';
-import { createActionBus, isAimUiTarget } from '../input/actionBus';
+import { createActionBus } from '../input/actionBus';
 import { bindPcInput } from '../input/pcInput';
 import { createTouchPad } from '../input/touchPad';
 import { fitWorldToBox, screenToLogical } from '../render/worldTransform';
@@ -22,7 +22,6 @@ import {
   type SafeInsets,
   type StageRect,
 } from '../ui/stageLayout';
-import type { MatchModeId } from './matchMode';
 import type { MatchSnapshot } from './matchSession';
 
 function assert(cond: boolean, message: string): void {
@@ -352,8 +351,6 @@ export function verifyHudLayout(): void {
   const help = createHelpCard(host);
   let restarts = 0;
   let reloads = 0;
-  let modePicks = 0;
-  const modeState = { mode: 'eightKill' as MatchModeId };
   const settings = createSettingsPanel(host, {
     onOpen: () => help.close(),
     onOpenHelp: () => help.open(),
@@ -362,14 +359,6 @@ export function verifyHudLayout(): void {
     },
     onReload: () => {
       reloads += 1;
-    },
-    getMode: () => modeState.mode,
-    onPickMode: (mode) => {
-      modePicks += 1;
-      if (modeState.mode === mode) {
-        return;
-      }
-      modeState.mode = mode;
     },
     versions: dummyVersions(),
   });
@@ -392,32 +381,13 @@ export function verifyHudLayout(): void {
   const helpCopy = host.querySelector('.helpCardBody')?.textContent ?? '';
   help.close();
   settings.open();
-  const modePick = host.querySelector<HTMLSelectElement>('select.settingsModePick');
-  const modeLabel = host.querySelector('.settingsModeLabel')?.textContent;
-  const heroPick = host.querySelector<HTMLSelectElement>('select.settingsHeroPick');
-  const heroLabel = host.querySelector('.settingsHeroLabel')?.textContent;
-  if (!modePick) {
-    throw new Error('HUD：设置常规页应有玩法选择');
-  }
-  if (!heroPick) {
-    throw new Error('HUD：设置常规页应有我的英雄选择');
-  }
-  assert(modeLabel === '玩法', 'HUD：常规页选择标签应为玩法');
   assert(
-    [...modePick.options].map((opt) => opt.textContent).join('/') ===
-      '八杀/占点/皇家马球/四军争霸/八骑赏金',
-    'HUD：玩法选项应为八杀/占点/皇家马球/四军争霸/八骑赏金',
+    !host.querySelector('select.settingsModePick') &&
+      !host.querySelector('.settingsModeRow') &&
+      !host.querySelector('select.settingsHeroPick') &&
+      !host.querySelector('.settingsHeroRow'),
+    'HUD：设置常规页不再提供英雄与玩法选择',
   );
-  assert(modePick.value === 'eightKill', 'HUD：玩法缺省应为八杀');
-  assert(modePick.getAttribute('data-touch-control') === 'mode', 'HUD：玩法下拉应标 data-touch-control');
-  assert(isAimUiTarget(modePick), 'HUD：点设置玩法选择不应抢 Aim');
-  modePick.value = 'controlPoint';
-  modePick.dispatchEvent(new Event('change', { bubbles: true }));
-  assert(modeState.mode === 'controlPoint' && modePicks === 1, 'HUD：选占点应立刻切玩法');
-  modePick.value = 'eightKill';
-  modePick.dispatchEvent(new Event('change', { bubbles: true }));
-  assert(modeState.mode === 'eightKill' && modePicks === 2, 'HUD：选八杀应立刻切回');
-  const beforeGm = modePicks;
   const gmTab = [...host.querySelectorAll<HTMLElement>('.settingsTab')].find((el) => el.dataset.tab === 'gm');
   gmTab?.click();
   const gmGrant = host.querySelector<HTMLButtonElement>('[data-gm-grant="tech-plus-one"]');
@@ -434,11 +404,6 @@ export function verifyHudLayout(): void {
   gmGrant.click();
   const generalTab = [...host.querySelectorAll<HTMLElement>('.settingsTab')].find((el) => el.dataset.tab === 'general');
   generalTab?.click();
-  const modeAfterGm = host.querySelector<HTMLSelectElement>('select.settingsModePick');
-  assert(modeAfterGm?.value === 'eightKill' && modePicks === beforeGm, 'HUD：点 GM 加点不应重置玩法');
-  assert(heroPick.options.length === 7, 'HUD：设置常规页应有我的英雄七人选择');
-  assert(heroLabel === '我的英雄', 'HUD：常规页选择标签应为我的英雄');
-  assert(isAimUiTarget(heroPick), 'HUD：点设置英雄选择不应抢 Aim');
   const settingsHint = [...host.querySelectorAll('.settingsHint')].map((el) => el.textContent ?? '').join('\n');
   const generalBtns = [...host.querySelectorAll('button')].map((btn) => btn.textContent ?? '');
   assert(!generalBtns.some((text) => text.includes('重开本局')), 'HUD：常规页不应再有重开本局');
@@ -447,8 +412,6 @@ export function verifyHudLayout(): void {
   assert(!!reloadBtn, 'HUD：设置常规应有刷新游戏');
   reloadBtn?.click();
   assert(reloads === 1 && restarts === 0, 'HUD：刷新游戏应硬刷新当前页，不重开本局、不清存档');
-  const liveMode = host.querySelector<HTMLSelectElement>('select.settingsModePick');
-  assert(liveMode?.value === 'eightKill' && modePicks === beforeGm, 'HUD：刷新游戏按钮不应改玩法');
   const howTo = [...host.querySelectorAll('button')].find((btn) => btn.textContent === '怎么玩');
   howTo?.click();
   const helpOpenedBySettings = help.isOpen();
@@ -466,7 +429,7 @@ export function verifyHudLayout(): void {
   assert(!helpCopy.includes('练习可试用'), 'HUD：说明卡不应再写已删除的练习入口');
   assert(!helpCopy.includes('顶右「科」') && !helpCopy.includes('顶右「训」'), 'HUD：说明卡不应再写训练细则');
   assert(!settingsHint.includes('左上可换自己或队友'), 'HUD：常规页提示不应再写左上换队友');
-  assert(settingsHint.includes('常规页「玩法」可切八杀 / 占点'), 'HUD：常规页提示应写玩法入口');
+  assert(settingsHint.includes('主大厅') && !settingsHint.includes('常规页「玩法」'), 'HUD：常规页提示应写主大厅切换入口');
   assert(skillsDisplay === 'flex' && skillsDir === 'row', 'HUD：四键应一行横排');
   assertCornerHud(host, skills, cluster, helpFab, settingsFab, 'HUD：横窗', techFab);
   const skillSize = skillBtns[0].getBoundingClientRect();
@@ -545,18 +508,22 @@ export function verifyHudLayout(): void {
     });
     fitSettings.open();
     const panel = fitHost.querySelector<HTMLElement>('.settingsPanel');
-    const pick = fitHost.querySelector<HTMLSelectElement>('select.settingsModePick');
+    const wideBtn = fitHost.querySelector<HTMLButtonElement>('button.settingsWide');
     const overlay = fitHost.querySelector<HTMLElement>('.settingsOverlay');
-    if (!panel || !pick || !overlay) {
+    if (!panel || !wideBtn || !overlay) {
       fitHost.remove();
-      throw new Error(`${label}：设置常规应有玩法选择`);
+      throw new Error(`${label}：设置常规应有操作按钮`);
     }
+    assert(
+      !fitHost.querySelector('select.settingsModePick') && !fitHost.querySelector('select.settingsHeroPick'),
+      `${label}：设置常规不应残留英雄或玩法下拉`,
+    );
     const panelBox = localBox(panel, fitHost);
-    const pickBox = localBox(pick, fitHost);
+    const btnBox = localBox(wideBtn, fitHost);
     assert(panelBox.left >= -1 && panelBox.top >= -1, `${label}：设置面板不应溢出左上`);
     assert(panelBox.right <= viewW + 1 && panelBox.bottom <= viewH + 1, `${label}：设置面板不应溢出右下`);
-    assert(pickBox.left >= panelBox.left && pickBox.right <= panelBox.right, `${label}：玩法下拉不应溢出面板`);
-    assert(pickBox.top >= panelBox.top && pickBox.bottom <= panelBox.bottom, `${label}：玩法下拉应完整可见`);
+    assert(btnBox.left >= panelBox.left && btnBox.right <= panelBox.right, `${label}：设置按钮不应溢出面板`);
+    assert(btnBox.top >= panelBox.top && btnBox.bottom <= panelBox.bottom, `${label}：设置按钮应完整可见`);
     overlay.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
     assert(!fitSettings.isOpen(), `${label}：点空白应关闭设置`);
     assert(!fitHost.querySelector('.matchHudLeft') && !fitHost.querySelector('select.matchHudMode'), `${label}：左上不应残留玩法入口`);

@@ -63,8 +63,6 @@ export function verifyHeroPick(): void {
   const host = document.createElement('div');
   document.body.appendChild(host);
   const state = { hero: 'hook' as HeroId, ally: 'chain' as HeroId };
-  let picks = 0;
-  const unlocked: HeroId[] = ['hook'];
   createMatchHud(host);
   const pad = createTouchPad(host, createActionBus());
   pad.sync({ aimingSlot: 0, skillCds: [0, 0, 0, 0], fineTuneOn: false, hero: state.hero });
@@ -72,14 +70,6 @@ export function verifyHeroPick(): void {
     onRestart: () => {},
     onReload: () => {},
     getHero: () => state.hero,
-    getUnlockedHeroes: () => unlocked,
-    onPickHero: (next) => {
-      picks += 1;
-      if (state.hero === next) {
-        return;
-      }
-      state.hero = next;
-    },
     versions: dummyVersions(),
   });
   assert(!host.querySelector('.matchHudHeroRow'), '换英雄：左上不应再有我/队友下拉');
@@ -90,26 +80,19 @@ export function verifyHeroPick(): void {
 
   settings.open();
   const overlay = host.querySelector<HTMLElement>('.settingsOverlay');
-  const pick = host.querySelector<HTMLSelectElement>('select.settingsHeroPick');
-  if (!overlay || !pick) {
+  if (!overlay) {
     host.remove();
-    throw new Error('换英雄：常规页应有我的英雄选择');
+    throw new Error('换英雄：设置遮罩应存在');
   }
-  assert(pick.getAttribute('data-touch-control') === 'hero', '换英雄：下拉应标 data-touch-control');
-  assert(isAimUiTarget(pick) && isAimUiTarget(overlay), '换英雄：点设置选择不应抢 Aim');
-  assert(pick.options.length === 7, '换英雄：下拉应列出 7 人');
   assert(
-    [...pick.options].map((opt) => opt.value).join('/') === 'hook/ring/chain/nail/arc/well/mirror',
-    '换英雄：选项应为七英雄 id',
+    !host.querySelector('select.settingsHeroPick') &&
+      !host.querySelector('.settingsHeroRow') &&
+      !host.querySelector('select.settingsModePick') &&
+      !host.querySelector('.settingsModeRow'),
+    '换英雄：设置常规页不应再可选英雄或玩法',
   );
-  assert(pick.value === 'hook', '换英雄：自己默认应选钩刺');
-  const lockedRing = [...pick.options].find((opt) => opt.value === 'ring');
-  assert(!!lockedRing?.disabled && (lockedRing.textContent ?? '').includes('未解锁'), '换英雄：未解锁应禁用');
-  pick.value = 'ring';
-  pick.dispatchEvent(new Event('change', { bubbles: true }));
-  assert(state.hero === 'hook' && picks === 0, '换英雄：正式路径不能选未解锁英雄');
-  unlocked.splice(0, unlocked.length, ...HERO_IDS);
-  settings.setHero('hook');
+  assert(isAimUiTarget(overlay), '换英雄：点设置浮层不应抢 Aim');
+  const reloadBtn = host.querySelector<HTMLButtonElement>('button.settingsWide');
   const canvas = document.createElement('canvas');
   host.appendChild(canvas);
   const bus = createActionBus();
@@ -119,7 +102,7 @@ export function verifyHeroPick(): void {
     getTransform: () => ({ scale: 1, offsetX: 0, offsetY: 0 }),
     getAimingSlot: () => 0,
   });
-  pick.dispatchEvent(
+  (reloadBtn ?? overlay).dispatchEvent(
     new PointerEvent('pointerdown', {
       bubbles: true,
       cancelable: true,
@@ -132,20 +115,14 @@ export function verifyHeroPick(): void {
     }),
   );
   const blocked = bus.sample(0, 0);
-  assert(!blocked.confirmRelease && blocked.skillPress === 0, '换英雄：点设置选择不应误触技能');
+  assert(!blocked.confirmRelease && blocked.skillPress === 0, '换英雄：点设置控件不应误触技能');
   unbind();
 
   const skillBtns = [...host.querySelectorAll<HTMLButtonElement>('button.touchSkillBtn')];
   assert(skillBtns.length === 4, '换英雄：四技能键应仍在');
   for (const id of HERO_IDS) {
-    const livePick = host.querySelector<HTMLSelectElement>('select.settingsHeroPick');
-    if (!livePick) {
-      host.remove();
-      throw new Error('换英雄：切换中应保持我的英雄选择');
-    }
-    livePick.value = id;
-    livePick.dispatchEvent(new Event('change', { bubbles: true }));
-    assert(state.hero === id, `换英雄：选 ${heroZh(id)} 应只改自己`);
+    state.hero = id;
+    settings.setHero(id);
     assert(state.ally === 'chain', `换英雄：选 ${heroZh(id)} 不应改队友`);
     pad.sync({ aimingSlot: 0, skillCds: [0, 0, 0, 0], fineTuneOn: false, hero: state.hero });
     const names = skillNames(state.hero);
@@ -160,24 +137,10 @@ export function verifyHeroPick(): void {
       assert(btn.getAttribute('aria-label') === names[i], `换英雄：${heroZh(id)} 技能名应跟着换`);
     }
   }
-  assert(picks === HERO_IDS.length, '换英雄：七英雄都应能切换');
-
-  const before = picks;
-  const samePick = host.querySelector<HTMLSelectElement>('select.settingsHeroPick');
-  if (!samePick) {
-    host.remove();
-    throw new Error('换英雄：再选当前英雄时选择应仍在');
-  }
-  samePick.value = 'mirror';
-  samePick.dispatchEvent(new Event('change', { bubbles: true }));
-  assert(state.hero === 'mirror' && picks === before + 1, '换英雄：再选当前英雄应是空操作');
-  assert(state.ally === 'chain', '换英雄：再选自己仍不应改队友');
 
   state.hero = nextHero(state.hero);
   settings.setHero(state.hero);
-  const afterSwap = host.querySelector<HTMLSelectElement>('select.settingsHeroPick');
-  assert(state.hero === 'hook' && afterSwap?.value === 'hook', '换英雄：外部改英雄后选择应跟到钩刺');
-  assert(state.ally === 'chain', '换英雄：改自己不应改队友');
+  assert(state.hero === 'hook' && state.ally === 'chain', '换英雄：改自己不应改队友');
   assert(!host.querySelector('[aria-label="切换队友英雄"]'), '换英雄：不应提供队友选择');
   host.remove();
 

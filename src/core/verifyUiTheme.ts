@@ -278,32 +278,13 @@ export function verifyUiTheme(): void {
   assert(sameCssColor(getComputedStyle(wide).borderTopColor, UI_THEME.woodFrame), '设置按钮：木框');
   assert(sameCssColor(color(wide, 'color'), UI_THEME.ink), '设置按钮：ink');
   assert(!cssColorHasGold(getComputedStyle(wide).borderTopColor) && !cssColorHasGold(color(wide, 'color')), '设置按钮：无金闪');
-  const modeRow = host.querySelector<HTMLElement>('.settingsModeRow');
-  const modePick = host.querySelector<HTMLElement>('select.settingsModePick');
-  const heroRow = host.querySelector<HTMLElement>('.settingsHeroRow');
-  const heroPick = host.querySelector<HTMLElement>('select.settingsHeroPick');
-  if (!modeRow || !modePick) {
-    host.remove();
-    throw new Error('设置换皮：常规页应有玩法选择');
-  }
-  if (!heroRow || !heroPick) {
-    host.remove();
-    throw new Error('设置换皮：常规页应有我的英雄选择');
-  }
-  const modeRowCs = getComputedStyle(modeRow);
-  assert(sameCssColor(modeRowCs.backgroundColor, UI_THEME.parchmentBase), '玩法：羊皮纸底');
-  assert(sameCssColor(modeRowCs.borderTopColor, UI_THEME.woodFrame), '玩法：木框');
-  assert(sameCssColor(color(modePick, 'backgroundColor'), UI_THEME.buttonIdle), '玩法选择：button_idle');
-  assert(sameCssColor(getComputedStyle(modePick).borderTopColor, UI_THEME.woodFrame), '玩法选择：木框');
-  assert(sameCssColor(color(modePick, 'color'), UI_THEME.ink), '玩法选择：ink');
-  assert(!cssColorHasGold(modeRowCs.borderTopColor) && !cssColorHasGold(color(modePick, 'color')), '玩法：无金闪');
-  const heroRowCs = getComputedStyle(heroRow);
-  assert(sameCssColor(heroRowCs.backgroundColor, UI_THEME.parchmentBase), '我的英雄：羊皮纸底');
-  assert(sameCssColor(heroRowCs.borderTopColor, UI_THEME.woodFrame), '我的英雄：木框');
-  assert(sameCssColor(color(heroPick, 'backgroundColor'), UI_THEME.buttonIdle), '我的英雄选择：button_idle');
-  assert(sameCssColor(getComputedStyle(heroPick).borderTopColor, UI_THEME.woodFrame), '我的英雄选择：木框');
-  assert(sameCssColor(color(heroPick, 'color'), UI_THEME.ink), '我的英雄选择：ink');
-  assert(!cssColorHasGold(heroRowCs.borderTopColor) && !cssColorHasGold(color(heroPick, 'color')), '我的英雄：无金闪');
+  assert(
+    !host.querySelector('.settingsModeRow') &&
+      !host.querySelector('select.settingsModePick') &&
+      !host.querySelector('.settingsHeroRow') &&
+      !host.querySelector('select.settingsHeroPick'),
+    '设置换皮：常规页不再提供英雄与玩法选择',
+  );
   assert(sameCssColor(color(hint, 'color'), UI_THEME.inkMuted), '设置次要文：ink_muted');
 
   const versionTab = [...host.querySelectorAll<HTMLElement>('.settingsTab')].find((el) => el.dataset.tab === 'version');
@@ -352,6 +333,7 @@ export function verifyUiTheme(): void {
   settings.close();
 
   resultUi.sync(dummyResultSnap({ winner: 'red' }));
+  const resultOverlay = host.querySelector<HTMLElement>('.resultOverlay');
   const resultPanel = host.querySelector<HTMLElement>('.resultPanel');
   const resultTitle = host.querySelector<HTMLElement>('.resultPanelTitle');
   const resultClose = host.querySelector<HTMLElement>('.resultPanelClose');
@@ -360,10 +342,13 @@ export function verifyUiTheme(): void {
   const resultRed = host.querySelector<HTMLElement>('.resultPanelRed');
   const resultBlue = host.querySelector<HTMLElement>('.resultPanelBlue');
   const resultShard = host.querySelector<HTMLElement>('.resultPanelShard');
-  if (!resultPanel || !resultTitle || !resultClose || !resultAgain || !resultReason || !resultRed || !resultBlue || !resultShard) {
+  if (!resultOverlay || !resultPanel || !resultTitle || !resultClose || !resultAgain || !resultReason || !resultRed || !resultBlue || !resultShard) {
     host.remove();
     throw new Error('结算板换皮：应有标题、关闭、再来一局、比分与金矛碎片');
   }
+  resultOverlay.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+  resultOverlay.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  assert(resultOverlay.classList.contains('isOn'), '结算板：点击弹框外侧遮罩不得关闭结算弹框');
   const resultCs = getComputedStyle(resultPanel);
   assert(sameCssColor(resultCs.backgroundColor, UI_THEME.parchmentBase), `结算板：羊皮纸底（实际 ${resultCs.backgroundColor}）`);
   assert(resultCs.borderTopStyle === 'solid', '结算板：实线木框');

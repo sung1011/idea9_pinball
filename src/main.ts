@@ -618,9 +618,7 @@ async function boot(): Promise<void> {
     onReload: hardReload,
     onReturnLobby: () => returnToLobby(),
     getHero: () => player.hero,
-    onPickHero: applyPlayerHero,
     getMode: () => matchMode,
-    onPickMode: (mode) => applyMatchMode(mode),
     getUnlockedHeroes: () => metaStore.unlockedHeroes(),
     getPractice: () => practice,
     onPractice: () => {
