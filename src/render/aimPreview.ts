@@ -705,20 +705,21 @@ export function createAimPreview(): AimPreview {
     }
 
     if (slot === 2) {
-      // 2·连刺：40°×2.2格近战扇形 + 左/中/右三道枪线导引
+      // 2·连刺：74°×3.4格宽扇近战横扫 + 左/右/中（终结3.85格）三道枪线导引
       const shape = hookAimShape(2);
       if (shape) {
         drawCone(root, dir.x, dir.y, shape.halfRad, shape.radius, 0xe87b48, alpha);
         const baseAng = Math.atan2(dir.y, dir.x);
+        const sideAng = shape.halfRad * 0.64;
         for (const [offAng, lenMul, col, w] of [
-          [-0.22, 0.92, hookGold, 0.05],
-          [0.22, 0.92, hookGold, 0.05],
-          [0, 1.04, 0xff6b6b, 0.072],
+          [-sideAng, 0.96, hookGold, 0.055],
+          [sideAng, 0.96, hookGold, 0.055],
+          [0, 1.13, 0xff6b6b, 0.078],
         ] as const) {
           const a = baseAng + offAng;
           root.moveTo(Math.cos(a) * 0.85, Math.sin(a) * 0.85);
           root.lineTo(Math.cos(a) * (shape.radius * lenMul), Math.sin(a) * (shape.radius * lenMul));
-          root.stroke({ color: col, width: w, cap: 'round', alpha: 0.78 });
+          root.stroke({ color: col, width: w, cap: 'round', alpha: 0.8 });
         }
       }
       return;

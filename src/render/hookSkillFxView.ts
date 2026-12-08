@@ -324,50 +324,52 @@ function drawUltWindCone(
   }
 }
 
-/** 绘制 2·连刺 单发枪影（投射在马头前沿 1.35→3.1/3.5 真实受击包络区间，避免被马颈遮挡） */
+/** 绘制 2·连刺 单发枪影（严格贴合 74°×3.4/3.85 真实连刺扇面与终结前探包络） */
 function drawStabThrustBurst(g: Graphics, burst: Extract<HookBurstFx, { kind: 'stabThrust' }>): void {
   const t = Math.max(0, Math.min(1, burst.remain / Math.max(burst.life, 1e-6)));
   const fade = Math.min(1, t * 1.45);
   const baseAng = Math.atan2(burst.dirY, burst.dirX);
   const isFinisher = burst.stepIndex === 2;
-  const offAng = burst.stepIndex === 0 ? -0.24 : burst.stepIndex === 1 ? 0.24 : 0;
+  const offAng = burst.stepIndex === 0 ? -0.36 : burst.stepIndex === 1 ? 0.36 : 0;
   const ang = baseAng + offAng;
   const ux = Math.cos(ang);
   const uy = Math.sin(ang);
   const nx = -uy;
   const ny = ux;
 
-  const latOff = burst.stepIndex === 0 ? -0.42 : burst.stepIndex === 1 ? 0.42 : 0;
-  const pop = 1 - Math.pow(1 - Math.min(1, (1 - t) * 4.5), 2);
-  const maxReach = isFinisher ? HOOK_STAB.range + 1.25 : HOOK_STAB.range + 0.85;
-  const reach = 1.45 + (maxReach - 1.45) * (0.35 + 0.65 * pop);
+  const latOff = burst.stepIndex === 0 ? -0.46 : burst.stepIndex === 1 ? 0.46 : 0;
+  const pop = 1 - Math.pow(1 - Math.min(1, (1 - t) * 4.8), 2);
+  const maxReach = isFinisher
+    ? HOOK_STAB.range + HOOK_STAB.finisherBonusRange + 0.2
+    : HOOK_STAB.range + 0.12;
+  const reach = 1.4 + (maxReach - 1.4) * (0.35 + 0.65 * pop);
 
-  const startX = burst.x + ux * 1.28 + nx * (latOff * 0.65);
-  const startY = burst.y + uy * 1.28 + ny * (latOff * 0.65);
+  const startX = burst.x + ux * 1.24 + nx * (latOff * 0.62);
+  const startY = burst.y + uy * 1.24 + ny * (latOff * 0.62);
   const tipX = burst.x + ux * reach + nx * latOff;
   const tipY = burst.y + uy * reach + ny * latOff;
 
   // 突刺锥形气浪尾羽
-  const wakeW = isFinisher ? 0.44 : 0.26;
+  const wakeW = isFinisher ? 0.52 : 0.32;
   g.moveTo(tipX, tipY);
   g.lineTo(startX + nx * wakeW, startY + ny * wakeW);
   g.lineTo(startX - nx * wakeW, startY - ny * wakeW);
   g.closePath();
-  g.fill({ color: isFinisher ? CRIMSON : GOLD_MAIN, alpha: (isFinisher ? 0.52 : 0.38) * fade });
+  g.fill({ color: isFinisher ? CRIMSON : GOLD_MAIN, alpha: (isFinisher ? 0.54 : 0.4) * fade });
 
   // 枪杆实体残影
-  const neckX = tipX - ux * (isFinisher ? 0.66 : 0.46);
-  const neckY = tipY - uy * (isFinisher ? 0.66 : 0.46);
+  const neckX = tipX - ux * (isFinisher ? 0.7 : 0.48);
+  const neckY = tipY - uy * (isFinisher ? 0.7 : 0.48);
   g.moveTo(startX, startY);
   g.lineTo(neckX, neckY);
-  g.stroke({ color: OUTLINE, width: isFinisher ? 0.16 : 0.105, cap: 'round', alpha: 0.95 * fade });
+  g.stroke({ color: OUTLINE, width: isFinisher ? 0.17 : 0.11, cap: 'round', alpha: 0.95 * fade });
   g.moveTo(startX, startY);
   g.lineTo(neckX, neckY);
-  g.stroke({ color: isFinisher ? 0xb91c1c : GOLD_MAIN, width: isFinisher ? 0.095 : 0.06, cap: 'round', alpha: fade });
+  g.stroke({ color: isFinisher ? 0xb91c1c : GOLD_MAIN, width: isFinisher ? 0.1 : 0.064, cap: 'round', alpha: fade });
 
   // 实体矛头
-  const headW = isFinisher ? 0.29 : 0.16;
-  const headL = isFinisher ? 0.68 : 0.46;
+  const headW = isFinisher ? 0.31 : 0.18;
+  const headL = isFinisher ? 0.72 : 0.48;
   g.moveTo(tipX, tipY);
   g.lineTo(tipX - ux * headL + nx * headW, tipY - uy * headL + ny * headW);
   g.lineTo(tipX - ux * (headL * 0.78), tipY - uy * (headL * 0.78));
@@ -378,7 +380,18 @@ function drawStabThrustBurst(g: Graphics, burst: Extract<HookBurstFx, { kind: 's
 
   g.moveTo(tipX - ux * 0.04, tipY - uy * 0.04);
   g.lineTo(tipX - ux * (headL * 0.74), tipY - uy * (headL * 0.74));
-  g.stroke({ color: GOLD_HI, width: isFinisher ? 0.042 : 0.028, cap: 'round', alpha: fade });
+  g.stroke({ color: GOLD_HI, width: isFinisher ? 0.044 : 0.03, cap: 'round', alpha: fade });
+
+  // 命中瞬间刺穿冲击环（每一刺中敌都有清晰反馈）
+  if (burst.hit) {
+    const prog = 1 - t;
+    g.circle(burst.hitX, burst.hitY, (isFinisher ? 0.55 : 0.36) + prog * (isFinisher ? 0.95 : 0.55));
+    g.stroke({
+      color: isFinisher ? GOLD_HI : GOLD_MAIN,
+      width: (isFinisher ? 0.085 : 0.055) * fade,
+      alpha: 0.72 * fade,
+    });
+  }
 
   // 第三下重刺命中：五角眩晕金星 + 飞溅血珠（对应 Demo 2·连刺）
   if (isFinisher && burst.hit) {

@@ -37,7 +37,7 @@ import { createMirrorCaster } from './mirrorCaster';
 import { createWellCaster } from './wellCaster';
 import { applyPinRamBonus } from './nailCombat';
 import { applySkillDamage } from './skillHits';
-import { pickFanEnemy, segmentBlocked, unitVec } from './skillQuery';
+import { pickFanEnemiesWithRadius, pickFanEnemy, segmentBlocked, unitVec } from './skillQuery';
 import { setFacingFrom } from './skillStub';
 import { isInEnemyTrap } from './trapZones';
 import { resolveArenaObstacles } from './wallBounce';
@@ -213,6 +213,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
   let pullFullCd: number = HOOK_PULL.cd;
   let pullFarDone = false;
   const stabLanded = [false, false, false];
+  const stabHitCounts = new Map<number, number>();
   let now = 0;
   let lastBallId = -1;
 
@@ -487,29 +488,114 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     return hits;
   };
 
+  /** 连刺微追：若当前瞄准扇面内已有 2+ 敌骑，保持/取中轴横扫群刺；否则允许最多 ±trackMaxDeg 锁住侧滑单敌。 */
+  const steerStabDir = (
+    ball: BallBody,
+    baseDir: { x: number; y: number },
+    reach: number,
+    roster: readonly BallBody[],
+  ): { x: number; y: number } => {
+    const inCone = pickFanEnemiesWithRadius(
+      ball,
+      roster,
+      baseDir.x,
+      baseDir.y,
+      (HOOK_STAB.fanDeg * Math.PI) / 360,
+      reach,
+      HOOK_STAB.bodyPad,
+      false,
+    );
+    if (inCone.length >= 2) {
+      let sx = 0;
+      let sy = 0;
+      for (const item of inCone) {
+        const u = unitVec(item.target.x - ball.x, item.target.y - ball.y);
+        if (u) {
+          sx += u.x;
+          sy += u.y;
+        }
+      }
+      const mid = unitVec(sx, sy);
+      return mid ?? baseDir;
+    }
+
+    const searchRange = reach + HOOK_STAB.bodyPad + 0.9;
+    const maxCos = Math.cos((56 * Math.PI) / 180);
+    let best: BallBody | null = null;
+    let bestScore = Number.POSITIVE_INFINITY;
+    for (const other of roster) {
+      if (!other.inPlay || other.id === ball.id || other.invincibleRemain > 0) {
+        continue;
+      }
+      if (other.team && ball.team && other.team === ball.team) {
+        continue;
+      }
+      const dx = other.x - ball.x;
+      const dy = other.y - ball.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > searchRange || dist < 1e-4) {
+        continue;
+      }
+      const dot = Math.max(-1, Math.min(1, (dx * baseDir.x + dy * baseDir.y) / dist));
+      if (dot < maxCos) {
+        continue;
+      }
+      const ang = Math.acos(dot);
+      const score = dist * (1 + ang * 1.6);
+      if (score < bestScore) {
+        bestScore = score;
+        best = other;
+      }
+    }
+    if (!best) {
+      return baseDir;
+    }
+    const baseAng = Math.atan2(baseDir.y, baseDir.x);
+    const wantAng = Math.atan2(best.y - ball.y, best.x - ball.x);
+    let delta = wantAng - baseAng;
+    while (delta > Math.PI) delta -= Math.PI * 2;
+    while (delta < -Math.PI) delta += Math.PI * 2;
+    const maxTurn = (HOOK_STAB.trackMaxDeg * Math.PI) / 180;
+    const clamped = Math.max(-maxTurn, Math.min(maxTurn, delta));
+    const finalAng = baseAng + clamped;
+    return { x: Math.cos(finalAng), y: Math.sin(finalAng) };
+  };
+
   const doStab = (
     ball: BallBody,
     index: number,
     aimX: number,
     aimY: number,
     roster: readonly BallBody[],
-  ): CollisionHit[] => {
-    const dir = unitVec(aimX, aimY) ?? { x: ball.facingX, y: ball.facingY };
+  ): { hits: CollisionHit[]; dir: { x: number; y: number } } => {
+    const isFinisher = index === HOOK_STAB.hits - 1;
+    const reach = HOOK_STAB.range + (isFinisher ? HOOK_STAB.finisherBonusRange : 0);
+    const baseDir = unitVec(aimX, aimY) ?? { x: ball.facingX, y: ball.facingY };
+    const dir = steerStabDir(ball, baseDir, reach, roster);
+
+    // 顺势踏前追刺：同步朝向与前冲动量，避免侧漂/后退把敌骑甩出枪距
+    setFacingFrom(ball, dir.x, dir.y);
     ball.x += dir.x * HOOK_STAB.selfPush;
     ball.y += dir.y * HOOK_STAB.selfPush;
+    const curSpd = Math.hypot(ball.vx, ball.vy);
+    const targetSpd = Math.max(curSpd, HOOK_STAB.lungeSpeed);
+    ball.vx = ball.vx * 0.35 + dir.x * targetSpd * 0.65;
+    ball.vy = ball.vy * 0.35 + dir.y * targetSpd * 0.65;
     resolveArenaObstacles(ball);
-    const picked = pickFanEnemy(
+
+    const pickedList = pickFanEnemiesWithRadius(
       ball,
       roster,
       dir.x,
       dir.y,
       (HOOK_STAB.fanDeg * Math.PI) / 360,
-      HOOK_STAB.range,
+      reach,
+      HOOK_STAB.bodyPad,
       false,
     );
     const stepIdx = (index === 0 || index === 1 ? index : 2) as 0 | 1 | 2;
-    const thrustLife = stepIdx === 2 ? 0.42 : 0.36;
-    if (!picked) {
+    const thrustLife = stepIdx === 2 ? 0.44 : 0.36;
+    if (pickedList.length === 0) {
       spawnHookBurst({
         kind: 'stabThrust',
         ownerId: ball.id,
@@ -519,30 +605,44 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
         dirY: dir.y,
         stepIndex: stepIdx,
         hit: false,
-        hitX: ball.x + dir.x * HOOK_STAB.range,
-        hitY: ball.y + dir.y * HOOK_STAB.range,
+        hitX: ball.x + dir.x * reach,
+        hitY: ball.y + dir.y * reach,
         bleedTech: false,
         remain: thrustLife,
         life: thrustLife,
       });
-      return [];
+      return { hits: [], dir };
     }
-    if (isValidTechEnemy(ball, picked.target) && index >= 0 && index < stabLanded.length) {
-      stabLanded[index] = true;
-    }
+
     const hits: CollisionHit[] = [];
-    const dmg = applySkillDamage(picked.target, ball, HOOK_STAB.damages[index] ?? 0);
-    if (dmg) {
-      hits.push(dmg);
-    }
     let appliedBleed = false;
-    if (index === HOOK_STAB.hits - 1) {
-      applyHardCc(picked.target, HOOK_STAB.thirdStun, now);
-      if (techsOf().stab && stabLanded[0] && stabLanded[1] && stabLanded[2]) {
-        applyHookBleed(picked.target, ball);
-        appliedBleed = true;
+    for (const picked of pickedList) {
+      const target = picked.target;
+      const validEnemy = isValidTechEnemy(ball, target);
+      if (validEnemy && index >= 0 && index < stabLanded.length) {
+        stabLanded[index] = true;
+        stabHitCounts.set(target.id, (stabHitCounts.get(target.id) ?? 0) + 1);
+      }
+      const dmg = applySkillDamage(target, ball, HOOK_STAB.damages[index] ?? 0);
+      if (dmg) {
+        hits.push(dmg);
+      }
+      if (!isFinisher) {
+        // 前两刺命中轻滞敌骑并微敛外逃惯性，提升三连刺接满稳定性
+        target.vx *= HOOK_STAB.hitSlowMul;
+        target.vy *= HOOK_STAB.hitSlowMul;
+      } else {
+        applyHardCc(target, HOOK_STAB.thirdStun, now);
+        if (
+          techsOf().stab &&
+          ((stabHitCounts.get(target.id) ?? 0) >= 3 || (stabLanded[0] && stabLanded[1] && stabLanded[2]))
+        ) {
+          applyHookBleed(target, ball);
+          appliedBleed = true;
+        }
       }
     }
+    const primary = pickedList[0].target;
     spawnHookBurst({
       kind: 'stabThrust',
       ownerId: ball.id,
@@ -552,13 +652,13 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       dirY: dir.y,
       stepIndex: stepIdx,
       hit: true,
-      hitX: picked.target.x,
-      hitY: picked.target.y,
+      hitX: primary.x,
+      hitY: primary.y,
       bleedTech: appliedBleed,
       remain: thrustLife,
       life: thrustLife,
     });
-    return hits;
+    return { hits, dir };
   };
 
   const startDash = (ball: BallBody, aimX: number, aimY: number): void => {
@@ -606,9 +706,10 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       stabLanded[0] = false;
       stabLanded[1] = false;
       stabLanded[2] = false;
-      const hits = doStab(ball, 0, aimX, aimY, roster);
-      effect = { kind: 'stab', nextIn: HOOK_STAB.interval, index: 1, aimX, aimY };
-      return hits;
+      stabHitCounts.clear();
+      const first = doStab(ball, 0, aimX, aimY, roster);
+      effect = { kind: 'stab', nextIn: HOOK_STAB.interval, index: 1, aimX: first.dir.x, aimY: first.dir.y };
+      return first.hits;
     }
     if (slot === 3) {
       startDash(ball, aimX, aimY);
@@ -725,7 +826,10 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     } else if (effect?.kind === 'stab') {
       effect.nextIn -= step;
       while (effect?.kind === 'stab' && effect.nextIn <= TIME_EPS) {
-        hits.push(...doStab(ball, effect.index, effect.aimX, effect.aimY, roster));
+        const stepRes = doStab(ball, effect.index, effect.aimX, effect.aimY, roster);
+        hits.push(...stepRes.hits);
+        effect.aimX = stepRes.dir.x;
+        effect.aimY = stepRes.dir.y;
         effect.index += 1;
         if (effect.index >= HOOK_STAB.hits) {
           effect = null;
@@ -971,6 +1075,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       stabLanded[0] = false;
       stabLanded[1] = false;
       stabLanded[2] = false;
+      stabHitCounts.clear();
       now = 0;
     },
     getAimingSlot: () => aimingSlot,

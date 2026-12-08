@@ -15,14 +15,19 @@ export const HOOK_PULL = {
 export const HOOK_STAB = {
   slot: 2,
   cd: 6,
-  windup: 0.25,
-  fanDeg: 40,
-  range: 2.2,
-  interval: 0.15,
+  windup: 0.14,
+  fanDeg: 74,
+  range: 3.4,
+  finisherBonusRange: 0.45,
+  bodyPad: 0.72,
+  interval: 0.12,
   hits: 3,
   damages: [14, 14, 22] as const,
-  selfPush: 0.4,
-  thirdStun: 0.25,
+  selfPush: 0.45,
+  lungeSpeed: 6.8,
+  trackMaxDeg: 32,
+  hitSlowMul: 0.72,
+  thirdStun: 0.4,
 } as const;
 
 export const HOOK_SHOVE = {

@@ -170,6 +170,71 @@ export function pickFanEnemies(
   return fanCandidates(caster, roster, aimX, aimY, halfRad, range, needLos);
 }
 
+/** 计入受击圆半径的扇形命中判定：贴身零距或扇刃扫到敌方马身圆即判中。 */
+export function inFanBody(
+  ox: number,
+  oy: number,
+  aimX: number,
+  aimY: number,
+  tx: number,
+  ty: number,
+  halfRad: number,
+  range: number,
+  bodyRadius: number,
+): boolean {
+  const dx = tx - ox;
+  const dy = ty - oy;
+  const dist = Math.hypot(dx, dy);
+  if (dist > range + bodyRadius) {
+    return false;
+  }
+  if (dist <= bodyRadius + EPS) {
+    return true;
+  }
+  const aimLen = Math.hypot(aimX, aimY);
+  if (aimLen < EPS) {
+    return false;
+  }
+  const dot = Math.max(-1, Math.min(1, (dx * aimX + dy * aimY) / (dist * aimLen)));
+  const ang = Math.acos(dot);
+  const angPad = Math.asin(Math.min(0.95, bodyRadius / dist));
+  return ang <= halfRad + angPad;
+}
+
+/** 返回扇形范围内所有命中敌人（计入马身半径容差，按距离由近到远排序）。 */
+export function pickFanEnemiesWithRadius(
+  caster: BallBody,
+  roster: readonly BallBody[],
+  aimX: number,
+  aimY: number,
+  halfRad: number,
+  range: number,
+  bodyRadius: number,
+  needLos: boolean,
+): FanPick[] {
+  const out: FanPick[] = [];
+  for (const other of roster) {
+    if (!other.inPlay || other.id === caster.id) {
+      continue;
+    }
+    if (other.team && caster.team && other.team === caster.team) {
+      continue;
+    }
+    if (other.invincibleRemain > 0) {
+      continue;
+    }
+    if (!inFanBody(caster.x, caster.y, aimX, aimY, other.x, other.y, halfRad, range, bodyRadius)) {
+      continue;
+    }
+    if (needLos && segmentBlocked(caster.x, caster.y, other.x, other.y)) {
+      continue;
+    }
+    out.push({ target: other, dist: Math.hypot(other.x - caster.x, other.y - caster.y) });
+  }
+  out.sort((a, b) => a.dist - b.dist);
+  return out;
+}
+
 function allyCandidates(
   caster: BallBody,
   roster: readonly BallBody[],

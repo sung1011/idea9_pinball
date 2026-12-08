@@ -231,4 +231,45 @@ export function verifyCombatOverhaul(): void {
   const overlayGfx = overlay.root.children[0] as Graphics;
   assert(overlayGfx.context.instructions.length > 0, '战斗升级：复活剩余 <=1.4s 应绘制落点预告法阵');
   assert(SPEAR_TIP_CD === 1.5, '战斗升级：枪尖普攻 CD 锁定 1.5s 不变');
+
+  // 7a. 钩刺 2·连刺 实战命中升级：真实非重叠枪距(3.2格) + 侧滑敌骑智能微追吃满三连刺
+  const stabCaster = createSkillCaster('hook');
+  const stabHero = createBallBody({ x: 16, y: 14, color: 0xe24a4a, team: 'red', hero: 'hook', facingX: 1 });
+  const stabFoe = createBallBody({ x: 19.2, y: 14.3, color: 0x3d7cf0, team: 'blue', hero: 'hook', facingX: -1 });
+  stabHero.suppressCombat = true;
+  stabFoe.suppressCombat = true;
+  stabFoe.vx = 0.6;
+  stabFoe.vy = 2.4;
+  const stabAim = sample({ skillPress: 2, aimX: 1, aimY: 0 });
+  stabCaster.handleInput(stabHero, stabAim, [stabHero, stabFoe]);
+  stabCaster.handleInput(stabHero, stabAim, [stabHero, stabFoe]);
+  for (let i = 0; i < 36; i += 1) {
+    stabCaster.tick(stabHero, 1 / 60, [stabHero, stabFoe]);
+    stepPhysics([stabHero, stabFoe], 1 / 60);
+    stabCaster.afterPhysics(stabHero, 1 / 60, [stabHero, stabFoe], false);
+  }
+  assert(
+    stabFoe.hp <= stabFoe.maxHp - 50 + 1e-6,
+    `连刺升级：3.2 格侧滑敌骑应吃满三连刺 50 伤（当前剩血 ${stabFoe.hp}）`,
+  );
+
+  // 7b. 2v2 扇面多目标横扫：同时命中前方扇区两名非重叠敌骑
+  const cleaveCaster = createSkillCaster('hook');
+  const cleaveHero = createBallBody({ x: 16, y: 14, color: 0xe24a4a, team: 'red', hero: 'hook', facingX: 1 });
+  const cleaveA = createBallBody({ x: 18.6, y: 15.05, color: 0x3d7cf0, team: 'blue', hero: 'hook', facingX: -1 });
+  const cleaveB = createBallBody({ x: 18.6, y: 12.95, color: 0x3d7cf0, team: 'blue', hero: 'nail', facingX: -1 });
+  cleaveHero.suppressCombat = true;
+  cleaveA.suppressCombat = true;
+  cleaveB.suppressCombat = true;
+  cleaveCaster.handleInput(cleaveHero, stabAim, [cleaveHero, cleaveA, cleaveB]);
+  cleaveCaster.handleInput(cleaveHero, stabAim, [cleaveHero, cleaveA, cleaveB]);
+  for (let i = 0; i < 36; i += 1) {
+    cleaveCaster.tick(cleaveHero, 1 / 60, [cleaveHero, cleaveA, cleaveB]);
+    stepPhysics([cleaveHero, cleaveA, cleaveB], 1 / 60);
+    cleaveCaster.afterPhysics(cleaveHero, 1 / 60, [cleaveHero, cleaveA, cleaveB], false);
+  }
+  assert(
+    cleaveA.hp < cleaveA.maxHp && cleaveB.hp < cleaveB.maxHp,
+    `连刺升级：2v2 扇面横扫应同时命中两名近敌（A=${cleaveA.hp}, B=${cleaveB.hp}）`,
+  );
 }
