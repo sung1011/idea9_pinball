@@ -3,6 +3,7 @@ import {
   isBounty8Mode,
   isEightKill,
   isFourTeamsMode,
+  isPveMode,
   isRoyalPoloMode,
   type MatchModeId,
 } from '../core/matchMode';
@@ -34,6 +35,8 @@ export const HELP_FOUR_TEAMS_LINE =
   '四军争霸：大地图 4 队混战（视角不缩放），战鼓烈焰缩圈，击破与圣物先夺 12 分获胜。';
 export const HELP_BOUNTY8_LINE =
   '八骑赏金：8 骑各自为战（开局头顶 100 赏金），按双方赏金差 Elo 猎杀掠金并回血充能，先达 300 夺魁（前 3 获胜）。';
+export const HELP_PVE_CH1_LINE =
+  '战役·第一章（铁索断关）：指定满训钩刺出战，冲阵撞飞步卒，依次拔除 3 座帅旗、推爆炎火油车轰开玄铁营门，诱使重锤督军撞柱或钩断铁链破防斩首！';
 
 export function helpLines(mode: MatchModeId): readonly [string, string, string, string, string] {
   const modeLine = isEightKill(mode)
@@ -44,7 +47,9 @@ export function helpLines(mode: MatchModeId): readonly [string, string, string, 
         ? HELP_FOUR_TEAMS_LINE
         : isBounty8Mode(mode)
           ? HELP_BOUNTY8_LINE
-          : HELP_CONTROL_POINT_LINE;
+          : isPveMode(mode)
+            ? HELP_PVE_CH1_LINE
+            : HELP_CONTROL_POINT_LINE;
   return [
     HELP_SHARED_LINES[0],
     HELP_SHARED_LINES[1],

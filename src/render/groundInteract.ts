@@ -100,6 +100,7 @@ const GRASS_BLADE_COLORS = {
   eightKill: [0x31541e, 0x4b772e, 0x7ba846] as const,
   fourTeams: [0x234619, 0x3b6d28, 0x6ba141] as const,
   bounty8: [0x3b4d1b, 0x627c28, 0xa8a83e] as const,
+  pveCh1: [0x283e1c, 0x43622a, 0x739240] as const,
 } as const;
 
 const GRASS_FLECK_COLORS = [0x4c8630, 0x6da642, 0x366423] as const;
@@ -116,7 +117,7 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 function modeDimensions(mode: MatchModeId): { w: number; h: number } {
-  if (mode === 'fourTeams' || mode === 'bounty8') {
+  if (mode === 'fourTeams' || mode === 'bounty8' || mode === 'pveCh1') {
     return { w: 84, h: 46 };
   }
   return { w: MAP_WIDTH, h: MAP_HEIGHT };
@@ -127,6 +128,17 @@ export function surfaceKindAt(mode: MatchModeId, x: number, y: number): GroundSu
   const dims = modeDimensions(mode);
   const cx = dims.w / 2;
   const cy = dims.h / 2;
+
+  if (mode === 'pveCh1') {
+    // 第一章·赤壁铁索关隘：东侧玄铁将台石城（x >= 63.5），中轴黄土战道，南北山脊苍苔野草坡
+    if (x >= 63.2) {
+      return 'stone';
+    }
+    if (Math.abs(y - cy) <= 7.2) {
+      return 'sand';
+    }
+    return 'grass';
+  }
 
   if (mode === 'fourTeams') {
     // 四方王座古战场：中央日冕石坛 + 十字石板驰道，四象限广袤苍翠高地草坪
@@ -211,7 +223,7 @@ function insideModeInner(mode: MatchModeId, x: number, y: number, pad = 0.52): b
 }
 
 function overlapsObstacle(mode: MatchModeId, x: number, y: number): boolean {
-  if (mode === 'fourTeams' || mode === 'bounty8') {
+  if (mode === 'fourTeams' || mode === 'bounty8' || mode === 'pveCh1') {
     for (const [px, py] of [
       [26, 15],
       [58, 15],
@@ -248,9 +260,19 @@ function overlapsObstacle(mode: MatchModeId, x: number, y: number): boolean {
 function buildTuftsForMode(mode: MatchModeId): GrassTuft[] {
   const tufts: GrassTuft[] = [];
   const { w, h } = modeDimensions(mode);
-  const isLarge = mode === 'fourTeams' || mode === 'bounty8';
+  const isLarge = mode === 'fourTeams' || mode === 'bounty8' || mode === 'pveCh1';
   const modeSalt =
-    mode === 'royalPolo' ? 11 : mode === 'controlPoint' ? 29 : mode === 'fourTeams' ? 71 : mode === 'bounty8' ? 89 : 53;
+    mode === 'royalPolo'
+      ? 11
+      : mode === 'controlPoint'
+        ? 29
+        : mode === 'fourTeams'
+          ? 71
+          : mode === 'bounty8'
+            ? 89
+            : mode === 'pveCh1'
+              ? 107
+              : 53;
   const stepX = isLarge ? 2.75 : mode === 'royalPolo' ? 1.56 : mode === 'controlPoint' ? 1.5 : 1.24;
   const stepY = isLarge ? 2.45 : mode === 'royalPolo' ? 1.38 : mode === 'controlPoint' ? 1.32 : 1.12;
 
@@ -389,6 +411,7 @@ export function createGroundInteractView(initialMode: MatchModeId = 'eightKill')
     royalPolo: buildTuftsForMode('royalPolo'),
     fourTeams: buildTuftsForMode('fourTeams'),
     bounty8: buildTuftsForMode('bounty8'),
+    pveCh1: buildTuftsForMode('pveCh1'),
   };
 
   let currentMode: MatchModeId = initialMode;
@@ -730,7 +753,7 @@ export function createGroundInteractView(initialMode: MatchModeId = 'eightKill')
 
       // 2. 骑士与马球经过时的草丛拨伏、蹄痕与微草叶溅起
       for (const ball of balls) {
-        if (!ball.inPlay) {
+        if (!ball.inPlay || ball.pveRole === 'minion' || ball.pveRole === 'flag') {
           prevPos.delete(ball.id);
           continue;
         }

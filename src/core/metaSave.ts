@@ -1,5 +1,6 @@
 import { HERO_IDS, isHeroId, type HeroId } from '../heroes/heroIds';
-import { isMatchModeId, type MatchModeId } from './matchMode';
+import { isMatchModeId, isPveMode, type MatchModeId } from './matchMode';
+import type { CampaignChapterId, PveGrade } from './pveTypes';
 import {
   ARENA_TIERS,
   CHEST_BONUS_TITLES,
@@ -26,6 +27,13 @@ import { TECH_SAVE_KEY, type TechStorage } from './techSave';
 
 export const META_SAVE_KEY = 'ks.metaSave';
 export const META_SAVE_VERSION = 2;
+
+export type PveChapterRecord = {
+  clears: number;
+  bestGrade: PveGrade | '';
+  bestTimeSec: number;
+  urgentClears: number;
+};
 
 export type MatchHistoryItem = {
   matchId: string;
@@ -57,6 +65,7 @@ export type MetaState = {
   preferredMode: LobbyModeChoice;
   history: readonly MatchHistoryItem[];
   lastSettledMatchId: string;
+  pveRecords: Readonly<Record<string, PveChapterRecord>>;
 };
 
 export type MetaActionResult = {
@@ -73,6 +82,15 @@ export type RecordMatchInput = {
   placement?: number;
   practice: boolean;
   scoreText: string;
+};
+
+export type RecordPveInput = {
+  matchId: string;
+  chapterId: CampaignChapterId;
+  cleared: boolean;
+  grade: PveGrade;
+  elapsedSec: number;
+  urgentCompleted: boolean;
 };
 
 export type MetaMatchSettlement = {
@@ -115,6 +133,7 @@ export type MetaStore = {
   equipTitle: (title: string) => MetaActionResult;
   openCrownChest: () => OpenChestResult;
   recordMatch: (input: RecordMatchInput) => MetaMatchSettlement;
+  recordPveRun: (input: RecordPveInput) => PveChapterRecord;
   gmAdjustTrophies: (delta: number) => MetaActionResult;
   gmUnlockAll: () => MetaActionResult;
   resetToNewSave: () => MetaActionResult;
@@ -139,6 +158,7 @@ type RawMetaSave = {
   preferredMode?: unknown;
   history?: unknown;
   lastSettledMatchId?: unknown;
+  pveRecords?: unknown;
 };
 
 function defaultMetaState(): MetaState {
@@ -161,6 +181,7 @@ function defaultMetaState(): MetaState {
     preferredMode: 'eightKill',
     history: [],
     lastSettledMatchId: '',
+    pveRecords: {},
   };
 }
 
@@ -184,6 +205,28 @@ export function memoryMetaStorage(initial: Record<string, string> = {}): TechSto
 
 function nonNegInt(v: unknown, fallback = 0): number {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : fallback;
+}
+
+function parsePveRecords(raw: unknown): Record<string, PveChapterRecord> {
+  if (!raw || typeof raw !== 'object') {
+    return {};
+  }
+  const out: Record<string, PveChapterRecord> = {};
+  for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (!val || typeof val !== 'object') {
+      continue;
+    }
+    const r = val as Record<string, unknown>;
+    const g = r.bestGrade;
+    const bestGrade: PveGrade | '' = g === 'S' || g === 'A' || g === 'B' || g === 'F' ? g : '';
+    out[key] = {
+      clears: nonNegInt(r.clears, 0),
+      bestGrade,
+      bestTimeSec: nonNegInt(r.bestTimeSec, 0),
+      urgentClears: nonNegInt(r.urgentClears, 0),
+    };
+  }
+  return out;
 }
 
 function parseModeChoice(v: unknown): LobbyModeChoice {
@@ -276,6 +319,7 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
     preferredMode: parseModeChoice(raw.preferredMode),
     history: parseHistory(raw.history),
     lastSettledMatchId: typeof raw.lastSettledMatchId === 'string' ? raw.lastSettledMatchId : '',
+    pveRecords: parsePveRecords(raw.pveRecords),
   };
 }
 
@@ -567,7 +611,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       } else if (input.mode === 'bounty8' && input.placement !== undefined) {
         outcome = input.placement <= 3 ? 'win' : input.placement === 4 ? 'draw' : 'loss';
       }
-      if (input.practice) {
+      if (input.practice || isPveMode(input.mode)) {
         const fake = computeMatchTrophyDelta({
           trophies: state.trophies,
           bestTrophies: state.bestTrophies,
@@ -584,7 +628,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
           crownProgress: state.crownProgress,
           chestReady: state.crownProgress >= CROWN_CHEST_TARGET,
           newlyClaimable: 0,
-          note: '练习模式不结算荣耀杯',
+          note: isPveMode(input.mode) ? '英雄战役不计排位荣耀杯' : '练习模式不结算荣耀杯',
         };
       }
       if (input.matchId && input.matchId === state.lastSettledMatchId) {
@@ -673,6 +717,39 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         newlyClaimable,
         note: parts.join(' · '),
       };
+    },
+    recordPveRun(input) {
+      const prev = state.pveRecords[input.chapterId] ?? {
+        clears: 0,
+        bestGrade: '',
+        bestTimeSec: 0,
+        urgentClears: 0,
+      };
+      if (!input.cleared || (input.matchId && input.matchId === state.lastSettledMatchId)) {
+        return prev;
+      }
+      const gradeRank = (g: PveGrade | ''): number =>
+        g === 'S' ? 4 : g === 'A' ? 3 : g === 'B' ? 2 : g === 'F' ? 1 : 0;
+      const bestGrade: PveGrade | '' =
+        gradeRank(input.grade) >= gradeRank(prev.bestGrade) ? input.grade : prev.bestGrade;
+      const sec = Math.max(1, Math.round(input.elapsedSec));
+      const bestTimeSec = prev.bestTimeSec > 0 ? Math.min(prev.bestTimeSec, sec) : sec;
+      const nextRec: PveChapterRecord = {
+        clears: prev.clears + 1,
+        bestGrade,
+        bestTimeSec,
+        urgentClears: prev.urgentClears + (input.urgentCompleted ? 1 : 0),
+      };
+      persist({
+        ...state,
+        crownProgress: state.crownProgress + 1,
+        lastSettledMatchId: input.matchId,
+        pveRecords: {
+          ...state.pveRecords,
+          [input.chapterId]: nextRec,
+        },
+      });
+      return nextRec;
     },
     gmAdjustTrophies(delta) {
       const nextTrophies = Math.max(0, Math.floor(state.trophies + delta));

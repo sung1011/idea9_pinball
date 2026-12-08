@@ -29,6 +29,7 @@ import {
   isEightKill,
   isFourTeamsMode,
   isLargeMapMode,
+  isPveMode,
   isRoyalPoloMode,
   type MatchModeId,
 } from '../core/matchMode';
@@ -836,6 +837,75 @@ function drawBounty8Terrain(): Graphics {
   return g;
 }
 
+/** 6) 英雄战役第一章大地图（84×46）：赤壁铁索关隘（南北山脊苍苔坡 + 中轴黄土攻城战道 + 东侧玄铁将台石堡）。 */
+function drawPveCh1Terrain(): Graphics {
+  const g = new Graphics();
+  const w = LARGE_MAP_WIDTH;
+  const h = LARGE_MAP_HEIGHT;
+  const cy = h / 2;
+  const gateX = 63.5;
+
+  // 南北山脊苍苔野草基底
+  g.rect(0, 0, w, h);
+  g.fill({ color: 0x354d23 });
+  const bandH = 4.2;
+  for (let y = 0, idx = 0; y < h; y += bandH, idx += 1) {
+    if (idx % 2 === 1) {
+      g.rect(0, y, gateX, Math.min(bandH, h - y));
+      g.fill({ color: 0x3e5829, alpha: 0.55 });
+    }
+  }
+
+  // 中轴攻城黄土主战道（西门出征营直抵东侧玄铁锁链门）
+  g.roundRect(1.2, cy - 7.4, gateX - 0.6, 14.8, 2.2);
+  g.fill({ color: SAND_DARK, alpha: 0.92 });
+  g.roundRect(1.6, cy - 7.0, gateX - 1.0, 14.0, 2.0);
+  g.fill({ color: SAND_BASE, alpha: 0.95 });
+  g.stroke({ color: 0x6f5531, width: 0.14, alpha: 0.75 });
+
+  // 战车车辙压痕与推进导向虚线
+  for (const ry of [cy - 3.6, cy + 3.6]) {
+    g.moveTo(4, ry);
+    g.lineTo(gateX - 1.0, ry);
+    g.stroke({ color: SAND_RUT, width: 0.34, alpha: 0.38 });
+  }
+  g.moveTo(4, cy);
+  g.lineTo(gateX - 1.0, cy);
+  g.stroke({ color: SAND_LIGHT, width: 0.1, alpha: 0.35 });
+
+  // 东侧玄铁督军将台石堡（x = 63.5 .. 84）
+  g.rect(gateX - 0.3, 0, w - gateX + 0.3, h);
+  g.fill({ color: 0x3d3b38 });
+  const tileW = 3.2;
+  const tileH = 2.6;
+  for (let row = 0, y = 0.6; y < h - 0.6; y += tileH, row += 1) {
+    const xStart = gateX + 0.4 + (row % 2 === 1 ? tileW * 0.5 : 0);
+    for (let x = xStart; x < w - 1.2; x += tileW) {
+      g.roundRect(x, y, Math.min(tileW - 0.14, w - 0.8 - x), tileH - 0.14, 0.14);
+      g.fill({ color: (row + Math.floor(x)) % 2 === 0 ? 0x4b4843 : 0x44413c, alpha: 0.9 });
+    }
+  }
+
+  // 主帅铁屠将台血色重锤纹章圈
+  const bx = 73.0;
+  g.circle(bx, cy, 6.4);
+  g.fill({ color: 0x2a1816, alpha: 0.55 });
+  g.stroke({ color: 0xb83b2e, width: 0.16, alpha: 0.82 });
+  g.circle(bx, cy, 4.9);
+  g.stroke({ color: ROYAL_GOLD, width: 0.09, alpha: 0.72 });
+
+  // 南北山坡静态野草肌理
+  paintStaticGrassGrain(g, 'pveCh1', 0x233816, 0x739440, 2.2);
+
+  // 玄铁铆钉石墙内沿
+  g.roundRect(0.16, 0.16, w - 0.32, h - 0.32, Math.max(0.45, ARENA_CORNER_RADIUS - 0.14));
+  g.stroke({ color: 0x3b3630, width: 0.26, alpha: 0.96 });
+  g.roundRect(0.24, 0.24, w - 0.48, h - 0.48, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
+  g.stroke({ color: 0xd99b26, width: 0.06, alpha: 0.76 });
+
+  return g;
+}
+
 /** 模式专属外扩底座围栏（宽屏/扩窗留白区自然延伸） */
 function drawPerimeterWall(mode: MatchModeId): Graphics {
   const wall = new Graphics();
@@ -843,14 +913,18 @@ function drawPerimeterWall(mode: MatchModeId): Graphics {
   const w = large ? LARGE_MAP_WIDTH : MAP_WIDTH;
   const h = large ? LARGE_MAP_HEIGHT : MAP_HEIGHT;
 
-  if (mode === 'controlPoint' || mode === 'fourTeams') {
+  if (mode === 'controlPoint' || mode === 'fourTeams' || mode === 'pveCh1') {
     wall.roundRect(-0.72, -0.72, w + 1.44, h + 1.44, ARENA_CORNER_RADIUS + 0.62);
     wall.fill({ color: 0x2c2a25 });
     wall.roundRect(-0.52, -0.52, w + 1.04, h + 1.04, ARENA_CORNER_RADIUS + 0.44);
-    wall.fill({ color: 0x625e55 });
+    wall.fill({ color: mode === 'pveCh1' ? 0x4b443c : 0x625e55 });
     wall.stroke({ color: 0x36332e, width: 0.08 });
     wall.roundRect(-0.24, -0.24, w + 0.48, h + 0.48, ARENA_CORNER_RADIUS + 0.2);
-    wall.stroke({ color: mode === 'fourTeams' ? ROYAL_GOLD : 0x9d978b, width: 0.1, alpha: 0.85 });
+    wall.stroke({
+      color: mode === 'fourTeams' || mode === 'pveCh1' ? ROYAL_GOLD : 0x9d978b,
+      width: 0.1,
+      alpha: 0.85,
+    });
     return wall;
   }
 
@@ -1005,6 +1079,7 @@ export function createArenaView(): ArenaView {
     royalPolo: drawPerimeterWall('royalPolo'),
     fourTeams: drawPerimeterWall('fourTeams'),
     bounty8: drawPerimeterWall('bounty8'),
+    pveCh1: drawPerimeterWall('pveCh1'),
   };
   root.addChild(
     outerWalls.eightKill,
@@ -1012,6 +1087,7 @@ export function createArenaView(): ArenaView {
     outerWalls.royalPolo,
     outerWalls.fourTeams,
     outerWalls.bounty8,
+    outerWalls.pveCh1,
   );
 
   const clip = new Graphics();
@@ -1024,6 +1100,7 @@ export function createArenaView(): ArenaView {
     royalPolo: drawRoyalPoloTerrain(),
     fourTeams: drawFourTeamsTerrain(),
     bounty8: drawBounty8Terrain(),
+    pveCh1: drawPveCh1Terrain(),
   };
 
   const groundInteract = createGroundInteractView('eightKill');
@@ -1049,6 +1126,7 @@ export function createArenaView(): ArenaView {
     terrains.royalPolo,
     terrains.fourTeams,
     terrains.bounty8,
+    terrains.pveCh1,
   );
   inner.addChild(groundInteract.root);
   inner.addChild(focalPads, largeFocalPads);
@@ -1080,6 +1158,7 @@ export function createArenaView(): ArenaView {
     const poloOn = isRoyalPoloMode(mode);
     const fourOn = isFourTeamsMode(mode);
     const bountyOn = isBounty8Mode(mode);
+    const pveOn = isPveMode(mode);
     const large = isLargeMapMode(mode);
 
     apronClassic.visible = !large;
@@ -1100,12 +1179,14 @@ export function createArenaView(): ArenaView {
     outerWalls.royalPolo.visible = poloOn;
     outerWalls.fourTeams.visible = fourOn;
     outerWalls.bounty8.visible = bountyOn;
+    outerWalls.pveCh1.visible = pveOn;
 
     terrains.eightKill.visible = eightOn;
     terrains.controlPoint.visible = controlOn;
     terrains.royalPolo.visible = poloOn;
     terrains.fourTeams.visible = fourOn;
     terrains.bounty8.visible = bountyOn;
+    terrains.pveCh1.visible = pveOn;
 
     leftPillar.visible = controlOn;
     rightPillar.visible = controlOn;

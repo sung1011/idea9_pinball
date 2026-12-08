@@ -1,4 +1,4 @@
-import { isBounty8Mode, isFourTeamsMode, isLargeMapMode } from '../core/matchMode';
+import { isBounty8Mode, isFourTeamsMode, isLargeMapMode, isPveMode } from '../core/matchMode';
 import type { MatchSnapshot } from '../core/matchSession';
 import type { MetaMatchSettlement } from '../core/metaSave';
 import { CROWN_CHEST_TARGET } from '../core/rankSystem';
@@ -143,7 +143,48 @@ export function createResultPanel(
     burst.classList.add('isBurst');
   };
 
+  const addTextRow = (labelStr: string, valStr: string, strong = false): void => {
+    const row = document.createElement('div');
+    row.className = strong ? 'resultPanelRow isTotal' : 'resultPanelRow';
+    const nameEl = document.createElement('span');
+    nameEl.className = 'resultPanelLabel';
+    nameEl.textContent = labelStr;
+    const midEl = document.createElement('span');
+    midEl.className = 'resultPanelRed';
+    midEl.textContent = '';
+    const valEl = document.createElement('span');
+    valEl.className = 'resultPanelBlue';
+    valEl.textContent = valStr;
+    row.append(nameEl, midEl, valEl);
+    scores.appendChild(row);
+  };
+
   const fill = (snap: MatchSnapshot): void => {
+    if (isPveMode(snap.mode) && snap.pve) {
+      const pve = snap.pve;
+      const win = snap.winner === 'red' || pve.cleared;
+      again.textContent = '再次挑战本章';
+      title.textContent = win ? `破阵大捷 · ${pve.grade}级战功` : '闯关惜败';
+      title.classList.toggle('isWin', win);
+      title.classList.toggle('isLose', !win);
+      card.classList.toggle('isWin', win);
+      card.classList.toggle('isLose', !win);
+      reason.textContent = `${pve.chapterTitle}（指定英雄：钩刺） · ${snap.finishReason || (win ? '全歼敌帅' : '重整旗鼓')}`;
+
+      scores.replaceChildren();
+      addTextRow('战功评级', win ? `${pve.grade} 级` : '未通关', true);
+      addTextRow('推进幕次', win ? '3 / 3 幕全破' : `第 ${pve.actIndex} / 3 幕`);
+      addTextRow(
+        '紧急军令·截杀传令骑',
+        pve.urgent?.completed ? '★ 已达成' : pve.urgent ? '未达成' : '未触发',
+      );
+      addTextRow('总计斩敌 / 最高连破', `${pve.kills} 斩 / ${pve.maxCombo} 连`);
+      addTextRow('剩余复活战旗', `♥ ${pve.livesLeft} / ${pve.maxLives}`);
+
+      elapsed.textContent = `通关用时 ${formatElapsed(snap.elapsedSec)}`;
+      return;
+    }
+    again.textContent = '再来一局';
     if (isLargeMapMode(snap.mode)) {
       const standings = snap.standings ?? [];
       const myEntry = standings.find((s) => s.isPlayerTeam);
@@ -333,6 +374,13 @@ export function createResultPanel(
   };
 
   const fillTech = (snap: MatchSnapshot, tech: ResultTechInfo | null | undefined): void => {
+    if (isPveMode(snap.mode)) {
+      rankBox.replaceChildren();
+      rankBox.classList.remove('isOn');
+      techLine.textContent =
+        snap.winner === 'red' ? '首通/破关战绩已记入英雄战役卷宗（王冠宝箱进度 +1）' : '战役试炼不扣除排位荣耀杯';
+      return;
+    }
     const hasRank = fillRank(tech?.rank);
     if (hasRank) {
       techLine.textContent = '';

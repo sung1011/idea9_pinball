@@ -1,6 +1,6 @@
 import { LARGE_MAP_HEIGHT, LARGE_MAP_POSTS, LARGE_MAP_WIDTH } from '../core/arenaBounds';
 import type { BallBody } from '../core/ballBody';
-import { isBounty8Mode, isLargeMapMode } from '../core/matchMode';
+import { isBounty8Mode, isLargeMapMode, isPveMode } from '../core/matchMode';
 import type { MatchSnapshot } from '../core/matchSession';
 import { teamMetaOf } from '../core/teamMeta';
 import type { BattleCameraSnapshot } from '../render/battleCamera';
@@ -100,11 +100,29 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
 
     ctx.clearRect(0, 0, MINIMAP_W, MINIMAP_H);
 
-    // 底图：四军高地绿茵 vs 赏金金秋猎场
-    ctx.fillStyle = isBounty8Mode(snap.mode) ? '#3b491e' : '#28451e';
+    // 底图：四军高地绿茵 vs 赏金金秋猎场 vs 战役赤壁关隘
+    ctx.fillStyle = isPveMode(snap.mode)
+      ? '#2d3f1d'
+      : isBounty8Mode(snap.mode)
+        ? '#3b491e'
+        : '#28451e';
     ctx.fillRect(0, 0, MINIMAP_W, MINIMAP_H);
 
-    if (isBounty8Mode(snap.mode)) {
+    if (isPveMode(snap.mode)) {
+      const gx = (snap.pve?.gateX ?? 63.5) * sx;
+      ctx.fillStyle = 'rgba(196, 166, 112, 0.45)';
+      ctx.fillRect(2, cy - 7.0 * sy, gx - 2, 14.0 * sy);
+      ctx.fillStyle = 'rgba(78, 74, 68, 0.72)';
+      ctx.fillRect(gx, 0, MINIMAP_W - gx, MINIMAP_H);
+      if (snap.pve?.gateIntact) {
+        ctx.strokeStyle = '#ffb830';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(gx, 2);
+        ctx.lineTo(gx, MINIMAP_H - 2);
+        ctx.stroke();
+      }
+    } else if (isBounty8Mode(snap.mode)) {
       ctx.strokeStyle = 'rgba(214, 176, 104, 0.42)';
       ctx.lineWidth = 3.2;
       ctx.beginPath();
@@ -178,13 +196,28 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
     ctx.lineWidth = 1.25;
     ctx.strokeRect(vx, vy, vw, vh);
 
-    // 场上存活骑士点位（先画敌骑与友骑，最后画自己置顶）
+    // 场上存活单位点位
     for (const b of balls) {
       if (!b.inPlay || b.id === player.id) {
         continue;
       }
       const bx = b.x * sx;
       const by = b.y * sy;
+      if (b.pveRole) {
+        const rDot = b.pveRole === 'boss' ? 3.8 : b.pveRole === 'minion' ? 1.5 : 2.4;
+        ctx.beginPath();
+        ctx.arc(bx, by, rDot, 0, Math.PI * 2);
+        ctx.fillStyle =
+          b.pveRole === 'cart'
+            ? '#ff922b'
+            : b.pveRole === 'boss'
+              ? '#ff4d4f'
+              : b.pveRole === 'scout'
+                ? '#ffd43b'
+                : '#e03131';
+        ctx.fill();
+        continue;
+      }
       const isAlly = b.team === player.team;
       const meta = teamMetaOf(b.team);
 
@@ -205,6 +238,23 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
       ctx.strokeStyle = isAlly ? '#ffffff' : 'rgba(20, 12, 6, 0.85)';
       ctx.lineWidth = isAlly ? 1.1 : 0.85;
       ctx.stroke();
+    }
+
+    // PvE 关键军令目标点金色菱形高亮
+    if (snap.pve) {
+      for (const m of snap.pve.markers) {
+        const mx = m.x * sx;
+        const my = m.y * sy;
+        ctx.save();
+        ctx.translate(mx, my);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = m.urgent ? '#ff6b6b' : '#ffe066';
+        ctx.strokeStyle = '#241409';
+        ctx.lineWidth = 1;
+        ctx.fillRect(-2.4, -2.4, 4.8, 4.8);
+        ctx.strokeRect(-2.4, -2.4, 4.8, 4.8);
+        ctx.restore();
+      }
     }
 
     if (player.inPlay) {
@@ -241,6 +291,55 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
       return;
     }
 
+    const hostW = host.clientWidth || window.innerWidth || 956;
+    const hostH = host.clientHeight || window.innerHeight || 440;
+    const padX = Math.min(56, Math.max(30, hostW * 0.055));
+    const padTop = 52;
+    const padBottom = 56;
+    const halfW = Math.max(80, hostW * 0.5 - padX);
+    const halfHTop = Math.max(50, hostH * 0.5 - padTop);
+    const halfHBot = Math.max(50, hostH * 0.5 - padBottom);
+
+    if (isPveMode(snap.mode) && snap.pve) {
+      const offMarkers = snap.pve.markers
+        .filter(
+          (m) =>
+            m.x < cam.viewMinX - 2.6 ||
+            m.x > cam.viewMaxX + 2.6 ||
+            m.y < cam.viewMinY - 2.6 ||
+            m.y > cam.viewMaxY + 2.6,
+        )
+        .slice(0, MAX_THREAT_ARROWS);
+
+      for (let i = 0; i < MAX_THREAT_ARROWS; i += 1) {
+        const slot = arrows[i];
+        const m = offMarkers[i];
+        if (!m) {
+          slot.el.classList.remove('isOn', 'isUrgent');
+          continue;
+        }
+        const dx = m.x - cam.camX;
+        const dy = m.y - cam.camY;
+        const absDx = Math.abs(dx) || 1e-4;
+        const absDy = Math.abs(dy) || 1e-4;
+        const t = Math.min(halfW / absDx, (dy < 0 ? halfHTop : halfHBot) / absDy);
+        let sx = hostW * 0.5 + dx * t;
+        let sy = hostH * 0.5 + dy * t;
+        if (sx < MINIMAP_W + 45 && sy < MINIMAP_H + 115) {
+          sy = Math.max(sy, MINIMAP_H + 115);
+        }
+        const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+        slot.el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
+        slot.el.style.opacity = '0.94';
+        slot.el.style.setProperty('--threat-col', m.urgent ? '#ff595e' : '#f4b41a');
+        slot.chevron.style.transform = `rotate(${angleDeg.toFixed(1)}deg)`;
+        slot.badge.textContent = m.label;
+        slot.el.classList.add('isOn');
+        slot.el.classList.toggle('isUrgent', Boolean(m.urgent));
+      }
+      return;
+    }
+
     const candidates: ThreatCandidate[] = [];
     for (const b of balls) {
       if (!b.inPlay || b.team === player.team) {
@@ -272,15 +371,6 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
     }
 
     candidates.sort((a, b) => a.edgeDist - a.closing * 0.45 - (b.edgeDist - b.closing * 0.45));
-
-    const hostW = host.clientWidth || window.innerWidth || 956;
-    const hostH = host.clientHeight || window.innerHeight || 440;
-    const padX = Math.min(56, Math.max(30, hostW * 0.055));
-    const padTop = 52;
-    const padBottom = 56;
-    const halfW = Math.max(80, hostW * 0.5 - padX);
-    const halfHTop = Math.max(50, hostH * 0.5 - padTop);
-    const halfHBot = Math.max(50, hostH * 0.5 - padBottom);
 
     for (let i = 0; i < MAX_THREAT_ARROWS; i += 1) {
       const slot = arrows[i];
@@ -335,10 +425,14 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
       if (ctx) {
         paintMinimap(ctx, snap, balls, player, cam);
       }
-      const rankStr = snap.playerRank ? `第${snap.playerRank}名` : '';
-      const ringStr =
-        snap.fireRing && snap.fireRing.active ? ` · 焰圈${Math.round(snap.fireRing.radius)}` : '';
-      tag.textContent = `${isBounty8Mode(snap.mode) ? '八骑赏金' : '四军争霸'} ${rankStr}${ringStr}`.trim();
+      if (isPveMode(snap.mode)) {
+        tag.textContent = snap.pve ? `${snap.pve.chapterTitle}` : '战役·第一章';
+      } else {
+        const rankStr = snap.playerRank ? `第${snap.playerRank}名` : '';
+        const ringStr =
+          snap.fireRing && snap.fireRing.active ? ` · 焰圈${Math.round(snap.fireRing.radius)}` : '';
+        tag.textContent = `${isBounty8Mode(snap.mode) ? '八骑赏金' : '四军争霸'} ${rankStr}${ringStr}`.trim();
+      }
       syncThreats(snap, balls, player, cam);
     },
     dispose() {

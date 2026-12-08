@@ -4,6 +4,7 @@ import {
   isBounty8Mode,
   isEightKill,
   isLargeMapMode,
+  isPveMode,
   isRoyalPoloMode,
 } from '../core/matchMode';
 import { teamMetaOf } from '../core/teamMeta';
@@ -31,6 +32,9 @@ function formatClock(snap: MatchSnapshot): string {
     return snap.practice ? `练习 ${n}` : n;
   }
   if (snap.phase === 'result') {
+    if (isPveMode(snap.mode)) {
+      return snap.winner === 'red' ? '破阵大捷' : '闯关惜败';
+    }
     if (!isLargeMapMode(snap.mode)) {
       if (snap.winner === 'red') {
         return snap.practice ? '练习 红方胜' : '红方胜';
@@ -118,7 +122,10 @@ export function createMatchHud(host: HTMLElement): MatchHud {
       const large = isLargeMapMode(snap.mode);
       let redVal: number;
       let blueVal: number;
-      if (large && snap.standings && snap.standings.length > 0) {
+      if (isPveMode(snap.mode)) {
+        redVal = snap.pve ? snap.pve.kills : snap.redKills;
+        blueVal = snap.pve ? snap.pve.livesLeft : snap.blueScore;
+      } else if (large && snap.standings && snap.standings.length > 0) {
         const myEntry = snap.standings.find((s) => s.isPlayerTeam);
         const topRival = snap.standings.find((s) => !s.isPlayerTeam);
         redVal = myEntry ? myEntry.score : snap.redScore;

@@ -86,6 +86,7 @@ const MODE_GOAL_TAG: Record<MatchModeId, string> = {
   royalPolo: '战球先入 3 球获胜',
   fourTeams: '大地图四军夺 12 分 · 烈焰缩圈',
   bounty8: '大地图八骑 Elo 猎赏 · 先达 300 夺魁',
+  pveCh1: '英雄战役 · 第一章：铁索断关',
 };
 
 /** 匹配队列 + 战书对战卡浮层：支持经典 2v2（4 骑）与大地图四军/八骑（8 骑）。 */

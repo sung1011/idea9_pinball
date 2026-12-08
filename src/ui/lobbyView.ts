@@ -25,8 +25,13 @@ import {
   type LobbyModeChoice,
   type TrophyMilestone,
 } from '../core/rankSystem';
+import {
+  CAMPAIGN_CHAPTERS,
+  campaignChapterById,
+  type CampaignChapterId,
+} from '../core/pveTypes';
 
-export type LobbyTabId = 'play' | 'knights' | 'road';
+export type LobbyTabId = 'play' | 'campaign' | 'knights' | 'road';
 
 export type LobbyView = {
   show: (tab?: LobbyTabId) => void;
@@ -43,6 +48,7 @@ export type LobbyViewOpts = {
   getHero: () => HeroId;
   onPickHero: (hero: HeroId) => void;
   onStartMatch: (choice: LobbyModeChoice) => void;
+  onStartCampaign?: (chapterId: CampaignChapterId) => void;
   onOpenHelp: () => void;
   onOpenSettings: () => void;
   onChanged?: () => void;
@@ -213,6 +219,7 @@ function hangingArenaBannerSvg(arena: ArenaTier): string {
 export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyView {
   let activeTab: LobbyTabId = 'play';
   let inspectHero: HeroId = opts.getHero();
+  let selectedChapterId: CampaignChapterId = 'ch1_hook';
   let openSkillSlot: SkillSlot | null = null;
   let visible = false;
   let toastMsg = '';
@@ -738,7 +745,24 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       opts.onStartMatch(state.preferredMode);
     });
 
-    rightCol.append(bannerBox, modeRow, startFrame);
+    const pveQuickBtn = el('button', 'lobbyPveQuickBtn');
+    pveQuickBtn.type = 'button';
+    pveQuickBtn.dataset.lobbyAction = 'open-campaign';
+    const ch1Rec = state.pveRecords['ch1_hook'];
+    const recBadgeText = ch1Rec?.bestGrade ? `${ch1Rec.bestGrade}级通关` : '新玩法 · 免解锁出战';
+    pveQuickBtn.append(
+      el('span', 'lobbyPveQuickTag', 'PvE 战役'),
+      el('strong', 'lobbyPveQuickTitle', '第一章 · 铁索断关（钩刺篇）'),
+      el('span', 'lobbyPveQuickBadge', recBadgeText),
+    );
+    pveQuickBtn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      openSkillSlot = null;
+      activeTab = 'campaign';
+      render();
+    });
+
+    rightCol.append(bannerBox, modeRow, startFrame, pveQuickBtn);
     grid.append(leftCol, rightCol);
     stageBody.appendChild(grid);
   };
@@ -1110,10 +1134,166 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     stageBody.appendChild(board);
   };
 
+  const formatClearSec = (sec: number): string => {
+    if (!sec || sec <= 0) {
+      return '--:--';
+    }
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+  };
+
+  const renderCampaignTab = (): void => {
+    const state = opts.meta.getState();
+    const chapter = campaignChapterById(selectedChapterId);
+    const rec = state.pveRecords[chapter.id];
+
+    const board = el('div', 'lobbyOakBoard');
+    const sheet = el('div', 'lobbyParchmentInner isCampaign');
+
+    // 左列：英雄传记章节目录（第一章钩刺 / 第二章磁环 / 第三章钉壳）
+    const listCol = el('aside', 'campaignListCol');
+    listCol.appendChild(el('div', 'armoryColTitle', '英雄列传战役 · 免解锁试炼'));
+
+    const chList = el('div', 'campaignChapterList');
+    for (const item of CAMPAIGN_CHAPTERS) {
+      const itemRec = state.pveRecords[item.id];
+      const row = el('button', 'campaignChapterItem');
+      row.type = 'button';
+      row.dataset.campaignChapter = item.id;
+      row.classList.toggle('isSelected', item.id === chapter.id);
+      row.classList.toggle('isLocked', !item.available);
+
+      const avWrap = el('span', 'armoryAvatarWrap');
+      avWrap.appendChild(makeImg(heroAvatarUrl(item.hero), 'armoryAvatarImg', heroZh(item.hero)));
+
+      const meta = el('span', 'campaignItemMeta');
+      meta.append(
+        el('strong', 'campaignItemTitle', `${item.chapterNum} · ${item.title}`),
+        el('span', 'campaignItemSub', `指定英雄：${heroZh(item.hero)}`),
+      );
+
+      const statusChip = el(
+        'span',
+        item.available
+          ? itemRec?.bestGrade
+            ? 'campaignStatusChip isCleared'
+            : 'campaignStatusChip isOpen'
+          : 'campaignStatusChip isSoon',
+        item.available ? (itemRec?.bestGrade ? `${itemRec.bestGrade}级` : '可出征') : '筹备中',
+      );
+
+      row.append(avWrap, meta, statusChip);
+      row.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        selectedChapterId = item.id;
+        render();
+      });
+      chList.appendChild(row);
+    }
+    listCol.appendChild(chList);
+
+    // 右列：当前章节三幕新颖关卡说明、指定英雄特质与出征按钮
+    const detailCol = el('section', 'campaignDetailCol');
+
+    const heroHeader = el('div', 'campaignHeroHeader');
+    const standeeBox = el('div', 'campaignStandeeBox');
+    standeeBox.appendChild(
+      makeImg(heroStandeeUrl(chapter.hero), 'campaignStandeeImg', heroZh(chapter.hero)),
+    );
+
+    const headInfo = el('div', 'campaignHeadInfo');
+    const topLine = el('div', 'campaignTitleRow');
+    topLine.append(
+      el('span', 'campaignChapterBadge', chapter.chapterNum),
+      el('h2', 'campaignDetailTitle', chapter.title),
+      el('span', 'campaignHeroDesignation', `指定出战：${heroZh(chapter.hero)}`),
+    );
+
+    const subtitleEl = el('p', 'campaignDetailSub', chapter.subtitle);
+    const traitBanner = el('div', 'campaignTraitRibbon', `★ ${chapter.traitNote}`);
+
+    const recLine = el(
+      'div',
+      'campaignRecordRow',
+      rec && rec.clears > 0
+        ? `最佳评级：${rec.bestGrade} 级 · 最快用时 ${formatClearSec(rec.bestTimeSec)} · 累计破关 ${rec.clears} 次`
+        : '最佳战绩：尚未破关（通关不扣荣耀杯，胜利推进皇冠宝箱）',
+    );
+
+    headInfo.append(topLine, subtitleEl, traitBanner, recLine);
+    heroHeader.append(standeeBox, headInfo);
+
+    // 三幕不重复关卡机制卡片排
+    const actsGrid = el('div', 'campaignActsGrid');
+    for (const act of chapter.acts) {
+      const actCard = el('div', 'campaignActCard');
+      actCard.append(
+        el('span', 'campaignActBadge', act.badge),
+        el('strong', 'campaignActTitle', act.title),
+        el('p', 'campaignActDesc', act.desc),
+      );
+      actsGrid.appendChild(actCard);
+    }
+
+    // 本章默认指定英雄五技能特配一览条（直观展现关卡如何呼应英雄特质）
+    const loadoutBar = el('div', 'campaignLoadoutStrip');
+    loadoutBar.appendChild(
+      el(
+        'span',
+        'campaignLoadoutLabel',
+        `本章特配战技（${heroZh(chapter.hero)} · 免解锁满训）：`,
+      ),
+    );
+    const loadoutPills = el('div', 'campaignLoadoutPills');
+    const cSlots: readonly SkillSlot[] = [1, 2, 3, 4, 5];
+    for (const sNum of cSlots) {
+      const ov = lobbySkillOverview(chapter.hero, sNum);
+      const pill = el('span', sNum === 5 ? 'campaignSkillChip isUlt' : 'campaignSkillChip');
+      pill.append(
+        makeImg(skillIconUrl(chapter.hero, sNum), 'campaignSkillChipImg', ov.name),
+        el('strong', 'campaignSkillChipName', `${sNum === 5 ? '必杀' : `${sNum}技`}·${ov.name}`),
+      );
+      if (sNum <= 4 && chapter.hero === 'hook') {
+        pill.appendChild(el('span', 'campaignSkillChipStar', '★满训'));
+      }
+      loadoutPills.appendChild(pill);
+    }
+    loadoutBar.appendChild(loadoutPills);
+
+    // 底部出征操作栏
+    const footerBar = el('div', 'campaignActionRow');
+    const launchBtn = el(
+      'button',
+      chapter.available ? 'campaignLaunchBtn' : 'campaignLaunchBtn isDisabled',
+    );
+    launchBtn.type = 'button';
+    launchBtn.dataset.lobbyAction = 'start-campaign';
+    launchBtn.dataset.campaignId = chapter.id;
+    launchBtn.textContent = chapter.available
+      ? `单骑出征 · ${chapter.chapterNum}（${heroZh(chapter.hero)}）`
+      : `${chapter.chapterNum}（${heroZh(chapter.hero)}篇）筹备中 · 请先挑战第一章`;
+    launchBtn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      if (!chapter.available) {
+        showToast(`${chapter.chapterNum}「${chapter.title}」正在筹备，请先体验第一章·钩刺篇！`);
+        return;
+      }
+      opts.onStartCampaign?.(chapter.id);
+    });
+    footerBar.appendChild(launchBtn);
+
+    detailCol.append(heroHeader, actsGrid, loadoutBar, footerBar);
+    sheet.append(listCol, detailCol);
+    board.appendChild(sheet);
+    stageBody.appendChild(board);
+  };
+
   const renderBottomTabs = (): void => {
     const claimCount = opts.meta.claimableMilestones().length;
     const tabs: readonly { id: LobbyTabId; label: string; badge?: number }[] = [
       { id: 'play', label: '匹配出战' },
+      { id: 'campaign', label: '英雄战役' },
       { id: 'knights', label: '骑士与训练' },
       { id: 'road', label: '荣耀大道', badge: claimCount },
     ];
@@ -1146,6 +1326,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     stageBody.replaceChildren();
     if (activeTab === 'play') {
       renderPlayTab();
+    } else if (activeTab === 'campaign') {
+      renderCampaignTab();
     } else if (activeTab === 'knights') {
       renderKnightsTab();
     } else {

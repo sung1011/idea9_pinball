@@ -3750,7 +3750,7 @@ canvas {
   border: 2px solid #24150B;
 }
 
-/* ==================== 底部橡木横梁 + 物理凸起羊皮纸三页签 ==================== */
+/* ==================== 底部橡木横梁 + 物理凸起羊皮纸四页签 ==================== */
 .lobbyBottomBeam {
   position: relative;
   flex: none;
@@ -3761,15 +3761,15 @@ canvas {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 0 18px;
+  padding: 0 14px;
   z-index: 3;
 }
 
 .lobbyTabsRow {
-  width: min(760px, 100%);
+  width: min(860px, 100%);
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 11px;
   align-items: end;
 }
 
@@ -3781,12 +3781,13 @@ canvas {
   border-radius: 11px 11px 0 0;
   background: linear-gradient(180deg, #DFCA9F 0%, #C7AE80 100%);
   color: #3D2917;
-  font: 900 15.5px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  font: 900 14.5px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  white-space: nowrap;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   box-shadow:
     inset 0 2px 0 rgba(255, 248, 226, 0.65),
     0 -3px 8px rgba(14, 10, 4, 0.35);
@@ -3800,7 +3801,7 @@ canvas {
   height: 48px;
   background: linear-gradient(180deg, #FAF0D4 0%, #ECD7AD 100%);
   color: #26170B;
-  font-size: 17px;
+  font-size: 16px;
   box-shadow:
     inset 0 2.5px 0 #FFFDF5,
     0 -5px 12px rgba(14, 10, 4, 0.48);
@@ -4548,4 +4549,641 @@ canvas {
 }
 .combatStatsRow[data-team='silver'] .combatStatsBarFill {
   background: #7c8ca1;
+}
+
+/* ==================== PvE 英雄战役大厅入口与章节卷宗 (v0.0.105) ==================== */
+.lobbyPveQuickBtn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 2px solid #2b170b;
+  background: linear-gradient(180deg, #5a221b 0%, #3d1410 100%);
+  color: #fff3d6;
+  box-shadow:
+    0 3px 0 #1f0d06,
+    inset 0 1px 0 rgba(255, 224, 130, 0.42);
+  cursor: pointer;
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+
+.lobbyPveQuickBtn:hover {
+  filter: brightness(1.08);
+}
+
+.lobbyPveQuickBtn:active {
+  transform: translateY(1px);
+}
+
+.lobbyPveQuickTag {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #ffd866 0%, #d9931a 100%);
+  color: #261408;
+  font-size: 10px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.lobbyPveQuickTitle {
+  flex: 1;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffe9b5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lobbyPveQuickBadge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 232, 168, 0.16);
+  border: 1px solid rgba(255, 214, 102, 0.55);
+  color: #ffd970;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.lobbyParchmentInner.isCampaign {
+  display: grid;
+  grid-template-columns: 230px 1fr;
+  gap: 12px;
+  padding: 9px 12px;
+}
+
+.campaignListCol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  border-right: 1.5px solid rgba(138, 98, 52, 0.38);
+  padding-right: 9px;
+}
+
+.campaignChapterList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.campaignChapterItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 2px solid #7d562d;
+  background: rgba(255, 246, 224, 0.72);
+  color: #2d1b0e;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.campaignChapterItem.isSelected {
+  background: linear-gradient(180deg, #fff6db 0%, #f5dc9c 100%);
+  border-color: #b56517;
+  box-shadow: 0 2px 0 rgba(78, 43, 14, 0.25);
+}
+
+.campaignChapterItem.isLocked {
+  opacity: 0.78;
+}
+
+.campaignItemMeta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.campaignItemTitle {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #2b190c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.campaignItemSub {
+  font-size: 10.5px;
+  color: #6b4b2a;
+  font-weight: 700;
+}
+
+.campaignStatusChip {
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.campaignStatusChip.isOpen {
+  background: #2f7a34;
+  color: #f4ffe8;
+}
+
+.campaignStatusChip.isCleared {
+  background: linear-gradient(180deg, #ffda66 0%, #d68d14 100%);
+  color: #281406;
+  border: 1px solid #593608;
+}
+
+.campaignStatusChip.isSoon {
+  background: rgba(88, 66, 44, 0.18);
+  color: #6c5136;
+}
+
+.campaignDetailCol {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.campaignHeroHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: rgba(124, 83, 39, 0.11);
+  border: 1.5px solid rgba(135, 92, 46, 0.34);
+}
+
+.campaignStandeeBox {
+  width: 78px;
+  height: 78px;
+  flex: 0 0 78px;
+  border-radius: 9px;
+  background: radial-gradient(circle, #fff8e3 0%, #dfc493 100%);
+  border: 2px solid #5c3a1b;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.campaignStandeeImg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.campaignHeadInfo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.campaignTitleRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.campaignChapterBadge {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #6b241d;
+  color: #ffe8b8;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.campaignDetailTitle {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 900;
+  color: #261509;
+}
+
+.campaignHeroDesignation {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe37e 0%, #dda024 100%);
+  border: 1.5px solid #4d2f0a;
+  color: #261406;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.campaignDetailSub {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #5c3e20;
+}
+
+.campaignTraitRibbon {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #7d2519;
+}
+
+.campaignRecordRow {
+  font-size: 11px;
+  font-weight: 700;
+  color: #4f3822;
+}
+
+.campaignActsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+}
+
+.campaignActCard {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 9px;
+  border-radius: 8px;
+  background: rgba(255, 250, 236, 0.84);
+  border: 1.5px solid #a67c49;
+  box-shadow: inset 0 1px 0 #ffffff;
+}
+
+.campaignActBadge {
+  align-self: flex-start;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #4b3119;
+  color: #ffe7b0;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.campaignActTitle {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #2b180b;
+}
+
+.campaignActDesc {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.38;
+  color: #4e3620;
+}
+
+.campaignLoadoutStrip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(114, 76, 36, 0.13);
+  border: 1.5px solid rgba(128, 86, 42, 0.36);
+}
+
+.campaignLoadoutLabel {
+  font-size: 11px;
+  font-weight: 900;
+  color: #4f2f12;
+  white-space: nowrap;
+}
+
+.campaignLoadoutPills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.campaignSkillChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px 2px 3px;
+  border-radius: 999px;
+  background: #fdf4dc;
+  border: 1.5px solid #7d562d;
+  color: #2b180a;
+  font-size: 10.5px;
+}
+
+.campaignSkillChip.isUlt {
+  background: linear-gradient(180deg, #fff3bd 0%, #f1cc6b 100%);
+  border-color: #5c380b;
+}
+
+.campaignSkillChipImg {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid #2b180a;
+  object-fit: cover;
+}
+
+.campaignSkillChipName {
+  font-weight: 800;
+}
+
+.campaignSkillChipStar {
+  color: #b45309;
+  font-size: 9.5px;
+  font-weight: 900;
+}
+
+.campaignActionRow {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.campaignLaunchBtn {
+  width: 100%;
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: 2.5px solid #261408;
+  background: linear-gradient(180deg, #ffda68 0%, #e09819 55%, #b8700b 100%);
+  color: #241205;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  box-shadow:
+    0 3px 0 #261408,
+    inset 0 1.5px 0 #fff6c8;
+  cursor: pointer;
+}
+
+.campaignLaunchBtn.isDisabled {
+  background: linear-gradient(180deg, #b8ab96 0%, #8c7e6a 100%);
+  color: #362c22;
+  cursor: not-allowed;
+}
+
+@media (max-height: 500px) {
+  .lobbyParchmentInner.isCampaign {
+    grid-template-columns: 196px 1fr;
+    gap: 8px;
+    padding: 6px 8px;
+  }
+  .campaignStandeeBox {
+    width: 56px;
+    height: 56px;
+    flex-basis: 56px;
+  }
+  .campaignDetailTitle {
+    font-size: 15px;
+  }
+  .campaignActCard {
+    padding: 5px 7px;
+    gap: 2px;
+  }
+  .campaignActDesc {
+    font-size: 10px;
+    line-height: 1.26;
+  }
+  .campaignLaunchBtn {
+    padding: 6px 12px;
+    font-size: 13.5px;
+  }
+}
+
+/* ==================== 局内 PvE 战场军令卡与主帅 Boss 架势血条 ==================== */
+.pveHudRoot {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 16;
+  display: none;
+}
+
+.pveHudRoot.isOn {
+  display: block;
+}
+
+.pveOrderCard {
+  position: absolute;
+  left: calc(var(--hud-safe-left) + var(--hud-pad));
+  top: calc(var(--hud-safe-top) + var(--hud-pad) + 108px);
+  width: min(248px, 34vw);
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 2px solid #2a180c;
+  background: rgba(36, 22, 12, 0.86);
+  color: #f9ebd0;
+  box-shadow:
+    0 4px 10px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 226, 152, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pveOrderHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.pveActChip {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #ffd966 0%, #cf8b16 100%);
+  color: #241306;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+
+.pveLivesChip {
+  font-size: 11px;
+  font-weight: 900;
+  color: #ff8787;
+}
+
+.pveObjectiveTitle {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #fff5d6;
+  line-height: 1.25;
+}
+
+.pveProgTrack {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+}
+
+.pveProgFill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59f00 0%, #ffe066 100%);
+  transition: width 0.18s ease;
+}
+
+.pveHookTip {
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: #e6cfa3;
+}
+
+.pveUrgentStrip {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: rgba(186, 42, 32, 0.88);
+  border: 1px solid #ffad66;
+  color: #fff4d6;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.pveUrgentStrip.isOn {
+  display: flex;
+}
+
+.pveUrgentStrip.isDone {
+  background: rgba(39, 118, 52, 0.9);
+  border-color: #a9e34b;
+}
+
+.pveUrgentStrip.isFail {
+  background: rgba(73, 80, 87, 0.85);
+  border-color: #adb5bd;
+}
+
+.pveComboPill {
+  display: none;
+  align-self: flex-start;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #d9480f 0%, #f59f00 100%);
+  color: #fff9db;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+
+.pveComboPill.isOn {
+  display: inline-block;
+}
+
+.pveBossBar {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--hud-safe-top) + var(--hud-pad) + 36px);
+  transform: translateX(-50%);
+  width: min(336px, 52vw);
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 2px solid #261409;
+  background: rgba(34, 18, 14, 0.9);
+  color: #fff3db;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
+  display: none;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pveBossBar.isOn {
+  display: flex;
+}
+
+.pveBossBar.isBroken {
+  border-color: #ffe066;
+  box-shadow:
+    0 0 14px rgba(255, 212, 59, 0.65),
+    0 4px 12px rgba(0, 0, 0, 0.42);
+}
+
+.pveBossTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pveBossName {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #ffd8a8;
+}
+
+.pveBossHpNum {
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffc9c9;
+}
+
+.pveBossHpTrack {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255, 200, 150, 0.35);
+  overflow: hidden;
+}
+
+.pveBossHpFill {
+  height: 100%;
+  background: linear-gradient(90deg, #c92a2a 0%, #ff6b6b 100%);
+  transition: width 0.12s ease;
+}
+
+.pveBossPostureRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pveBossPostureLabel {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #dee2e6;
+}
+
+.pveBossPostureTrack {
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.pveBossPostureFill {
+  height: 100%;
+  background: linear-gradient(90deg, #ced4da 0%, #ffffff 100%);
+  transition: width 0.12s ease;
+}
+
+.pveBossStateTag {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-align: center;
+  color: #ffe066;
+}
+
+@media (max-height: 480px) {
+  .pveOrderCard {
+    top: calc(var(--hud-safe-top) + var(--hud-pad) + 104px);
+    width: min(216px, 31vw);
+    padding: 5px 7px;
+    gap: 2px;
+  }
+  .pveHookTip {
+    font-size: 9.5px;
+    line-height: 1.2;
+  }
 }

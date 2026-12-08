@@ -323,6 +323,7 @@ export function pickFanEnemyConeBody(
   bodyPad = FAN_CONE_BODY_PAD,
 ): FanPick | null {
   let best: FanPick | null = null;
+  let bestPrio = Number.NEGATIVE_INFINITY;
   for (const other of roster) {
     if (!other.inPlay || other.id === caster.id) {
       continue;
@@ -340,8 +341,10 @@ export function pickFanEnemyConeBody(
       continue;
     }
     const dist = Math.hypot(other.x - caster.x, other.y - caster.y);
-    if (!best || dist < best.dist) {
+    const prio = other.pveHookPriority ?? 0;
+    if (!best || prio > bestPrio || (prio === bestPrio && dist < best.dist)) {
       best = { target: other, dist };
+      bestPrio = prio;
     }
   }
   return best;

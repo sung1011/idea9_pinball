@@ -166,6 +166,20 @@ export type BallBody = {
   bountyRank: number;
   /** 兼容星级档位（0 表示非赏金模式；赏金模式下按实时赏金映射档位） */
   bountyStars: number;
+  /** PvE 战役敌军/机关阶位（未设则为常规骑士，PvP 逻辑零侵入） */
+  pveRole?: import('./pveTypes').PveUnitRole;
+  /** PvE 钩矛扇面锁定优先级（战鼓官/铁链卫/传令骑/火油车优先于普通步卒杂兵） */
+  pveHookPriority?: number;
+  /** PvE 正面玄铁塔盾完好标记（重盾卫正面受普通冲撞大幅减伤，盾冲/背刺可破盾） */
+  pveShieldIntact?: boolean;
+  /** PvE 战鼓士气金环加持标记 */
+  pveMoraleBuff?: boolean;
+  /** PvE 被铁骑践踏或盾冲踹飞的翻滚保龄球状态剩余秒数 */
+  pveTumbleRemain?: number;
+  /** PvE 爆炎火油车被击出后的烈焰冲城状态剩余秒数 */
+  pveBlazeRemain?: number;
+  /** PvE Boss 破防虚弱状态标记 */
+  pveBossBroken?: boolean;
 };
 
 export function createBallBody(init: {

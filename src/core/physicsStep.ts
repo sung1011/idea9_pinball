@@ -40,11 +40,22 @@ import { resolveAllStakes, tickAllStakeIcds } from './ropeStakes';
 import { resolveStallInner, stallForBall, type StallFence } from './stallFences';
 import { resolveAllNailAnchors, tickTacticalMarkers } from './tacticalMarkers';
 import { resolveTrapCages, tickAllTrapZoneIcds } from './trapZones';
-import { resolveArenaObstacles, resolveBallBall } from './wallBounce';
+import { bounceAlongInwardNormal, resolveArenaObstacles, resolveBallBall } from './wallBounce';
 
 export type PhysicsExtras = {
   stalls?: readonly StallFence[];
+  /** PvE 第二幕未轰破前的玄铁锁链营门 X 坐标屏障 */
+  pveGateX?: number | null;
 };
+
+function isPveTramplePair(a: BallBody, b: BallBody): boolean {
+  const rider = !a.pveRole && b.pveRole === 'minion' ? a : !b.pveRole && a.pveRole === 'minion' ? b : null;
+  if (!rider) {
+    return false;
+  }
+  const spd = Math.hypot(rider.vx, rider.vy);
+  return spd >= 3.3 || rider.activeRamRemain > 0 || rider.suppressCombat;
+}
 
 const MAX_DT = 1 / 20;
 const COLLISION_ITERS = 3;
@@ -169,6 +180,16 @@ export function stepPhysics(
       if (fence && resolveStallInner(ball, fence)) {
         blocked = true;
       }
+      if (
+        extras.pveGateX != null &&
+        ball.pveRole !== 'boss' &&
+        ball.x + ball.radius > extras.pveGateX
+      ) {
+        ball.x = extras.pveGateX - ball.radius;
+        if (bounceAlongInwardNormal(ball, -1, 0)) {
+          blocked = true;
+        }
+      }
       if (blocked) {
         collided.add(ball.id);
         wallHits.add(ball.id);
@@ -177,6 +198,9 @@ export function stepPhysics(
     resolveTrapCages(live, obstacleHits, trapRimHitIds);
     for (let a = 0; a < live.length; a += 1) {
       for (let b = a + 1; b < live.length; b += 1) {
+        if (isPveTramplePair(live[a], live[b])) {
+          continue;
+        }
         tryHookBrakeConvoyAttach(live[a], live[b], balls);
         const contact = resolveBallBall(live[a], live[b]);
         if (!contact || !contact.approaching) {
@@ -226,6 +250,9 @@ export function stepPhysics(
   // 独立枪尖先手穿刺：对本帧尚未发生身体圆碰撞的敌对活球对检测枪刃胶囊穿刺（2.0..3.44 中距掠刺）
   for (let a = 0; a < live.length; a += 1) {
     for (let b = a + 1; b < live.length; b += 1) {
+      if (isPveTramplePair(live[a], live[b])) {
+        continue;
+      }
       const key = pairKey(live[a], live[b]);
       if (seen.has(key)) {
         continue;
