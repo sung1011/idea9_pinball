@@ -691,6 +691,12 @@ async function boot(): Promise<void> {
       lobbySync();
       return res.ok;
     },
+    onUnlockAllHeroes: () => {
+      const res = metaStore.gmUnlockAllHeroes();
+      settings.setHero(player.hero);
+      lobbySync();
+      return res.ok;
+    },
     onUnlockAllRanks: () => {
       const res = metaStore.gmUnlockAll();
       syncBotsRankTier();

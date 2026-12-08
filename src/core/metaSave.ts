@@ -151,6 +151,7 @@ export type MetaStore = {
   recordMatch: (input: RecordMatchInput) => MetaMatchSettlement;
   recordPveRun: (input: RecordPveInput) => PveChapterRecord;
   gmAdjustTrophies: (delta: number) => MetaActionResult;
+  gmUnlockAllHeroes: () => MetaActionResult;
   gmUnlockAll: () => MetaActionResult;
   resetToNewSave: () => MetaActionResult;
 };
@@ -188,7 +189,7 @@ function defaultMetaState(): MetaState {
     wins: 0,
     losses: 0,
     draws: 0,
-    unlockedHeroes: [],
+    unlockedHeroes: ['hook'],
     claimedIds: ['m_0_title'],
     disabledTechs: [],
     crownProgress: 0,
@@ -282,7 +283,6 @@ function parseHistory(raw: unknown): MatchHistoryItem[] {
 }
 
 function sanitizeMetaState(raw: RawMetaSave): MetaState {
-  const rawVer = nonNegInt(raw.version, 1);
   const trophies = nonNegInt(raw.trophies, 0);
   const bestTrophies = Math.max(trophies, nonNegInt(raw.bestTrophies, trophies));
   const wins = nonNegInt(raw.wins, 0);
@@ -290,18 +290,16 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
   const draws = nonNegInt(raw.draws, 0);
   const pveRecords = parsePveRecords(raw.pveRecords);
 
-  const unlockedHeroSet = new Set<HeroId>();
-  const rawHeroList: HeroId[] = [];
+  const unlockedHeroSet = new Set<HeroId>(['hook']);
   if (Array.isArray(raw.unlockedHeroes)) {
     for (const h of raw.unlockedHeroes) {
       if (typeof h === 'string' && isHeroId(h)) {
-        rawHeroList.push(h);
+        unlockedHeroSet.add(h);
       }
     }
   }
 
   const claimedSet = new Set<string>(['m_0_title']);
-  const legacyClaimedHeroes: HeroId[] = [];
   if (Array.isArray(raw.claimedIds)) {
     for (const id of raw.claimedIds) {
       if (typeof id !== 'string') {
@@ -312,31 +310,7 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
       }
       const legacyHero = LEGACY_CLAIMED_HERO_MAP[id];
       if (legacyHero) {
-        legacyClaimedHeroes.push(legacyHero);
-      }
-    }
-  }
-
-  if (rawVer >= 4) {
-    for (const h of rawHeroList) {
-      unlockedHeroSet.add(h);
-    }
-  } else {
-    // v1..v3 旧存档迁移：若玩家已有 PvP 战绩/奖杯或已解锁除初始钩刺外的其他英雄，保留其全部已解锁骑士；
-    // 若仅为 0 战绩 0 通关的全新初始档，则按 v4 新规要求先通关第一章 PvE 解锁钩刺。
-    const hasVeteranProgress =
-      trophies > 0 ||
-      bestTrophies > 0 ||
-      wins + losses + draws > 0 ||
-      rawHeroList.some((h) => h !== 'hook') ||
-      legacyClaimedHeroes.some((h) => h !== 'hook');
-    if (hasVeteranProgress) {
-      unlockedHeroSet.add('hook');
-      for (const h of rawHeroList) {
-        unlockedHeroSet.add(h);
-      }
-      for (const h of legacyClaimedHeroes) {
-        unlockedHeroSet.add(h);
+        unlockedHeroSet.add(legacyHero);
       }
     }
   }
@@ -521,7 +495,8 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
   const claimableMilestones = (): TrophyMilestone[] =>
     TROPHY_MILESTONES.filter((m) => state.bestTrophies >= m.trophies && !state.claimedIds.includes(m.id));
 
-  const isHeroUnlocked = (hero: HeroId): boolean => state.unlockedHeroes.includes(hero);
+  const isHeroUnlocked = (hero: HeroId): boolean =>
+    hero === 'hook' || state.unlockedHeroes.includes(hero);
 
   const isTechUnlocked = (techId: HookTechId): boolean => {
     const m = milestoneForTech(techId);
@@ -846,6 +821,28 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       });
       return ok
         ? { ok: true, message: `荣耀杯调整为 ${nextTrophies}` }
+        : { ok: false, message: statusMessage || '保存失败' };
+    },
+    gmUnlockAllHeroes() {
+      const nextPveRecords: Record<string, PveChapterRecord> = { ...state.pveRecords };
+      for (const ch of CAMPAIGN_CHAPTERS) {
+        const prev = nextPveRecords[ch.id];
+        if (!prev || prev.clears <= 0) {
+          nextPveRecords[ch.id] = {
+            clears: 1,
+            bestGrade: prev?.bestGrade || 'S',
+            bestTimeSec: prev?.bestTimeSec && prev.bestTimeSec > 0 ? prev.bestTimeSec : 90,
+            urgentClears: Math.max(1, prev?.urgentClears ?? 0),
+          };
+        }
+      }
+      const ok = persist({
+        ...state,
+        unlockedHeroes: [...HERO_IDS],
+        pveRecords: nextPveRecords,
+      });
+      return ok
+        ? { ok: true, message: '已通关PVE，解锁全部 7 位骑士英雄' }
         : { ok: false, message: statusMessage || '保存失败' };
     },
     gmUnlockAll() {

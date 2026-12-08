@@ -56,7 +56,7 @@ export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
     subtitle: '越阵拔旗 · 爆炎轰门 · 智破重锤督军',
     hero: 'hook',
     available: true,
-    traitNote: '指定出战：钩刺（通关永久解锁骑士【钩刺】并开启 PvP 玩法 · 关卡内全技能强化免费激活）',
+    traitNote: '指定出战：钩刺（钩刺初始已解锁 · 通关第一章可获战绩评级与皇冠宝箱进度，关卡内全技能强化免费激活）',
     acts: [
       {
         badge: '第一幕',

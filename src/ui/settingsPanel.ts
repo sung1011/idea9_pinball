@@ -23,6 +23,8 @@ export type SettingsActions = {
   onReturnLobby?: () => void;
   /** 仅 GM 页段位杯数增减（可选）。 */
   onGrantTrophies?: (delta: number) => boolean;
+  /** 仅 GM 页解锁所有英雄（通关PVE，可选）。 */
+  onUnlockAllHeroes?: () => boolean;
   /** 仅 GM 页满段位与全骑士解锁（可选）。 */
   onUnlockAllRanks?: () => boolean;
   /** 仅 GM 页「初始化」。二次确认后才调用；成功才返回 true，失败不得假报。 */
@@ -275,6 +277,24 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
       body.appendChild(minusRow);
     }
 
+    if (actions.onUnlockAllHeroes) {
+      const heroesRow = el('div', 'settingsGmGrant');
+      const heroesBtn = el('button', 'settingsGmBtn', '解锁所有英雄 (通关PVE)');
+      heroesBtn.type = 'button';
+      heroesBtn.setAttribute('data-touch-control', '');
+      heroesBtn.setAttribute('data-gm-grant', 'unlock-all-heroes');
+      heroesBtn.setAttribute('aria-label', '解锁所有英雄 (通关PVE)');
+      heroesBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (actions.onUnlockAllHeroes?.()) {
+          spawnGmFloat(heroesRow, '全英雄已解锁');
+        }
+      });
+      heroesRow.appendChild(heroesBtn);
+      body.appendChild(heroesRow);
+    }
+
     if (actions.onUnlockAllRanks) {
       const maxRow = el('div', 'settingsGmGrant');
       const maxBtn = el('button', 'settingsGmBtn', '全骑士与满段位解锁');
@@ -310,7 +330,7 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
       return;
     }
 
-    addHint(body, '将清空本机进度（段位、英雄战役与荣耀大道），恢复初始零英雄新档（需先闯战役第一章解锁钩刺）。确定？取消不改任何存档。');
+    addHint(body, '将清空本机进度（段位、英雄战役与荣耀大道），恢复见习草场新档（仅钩刺解锁）。确定？取消不改任何存档。');
     const confirm = el('button', 'settingsWide', '确认初始化');
     confirm.type = 'button';
     confirm.setAttribute('data-touch-control', '');

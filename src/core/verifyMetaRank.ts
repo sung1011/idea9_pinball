@@ -94,17 +94,17 @@ export function verifyMetaRank(): void {
     '3连胜+双倍券应计 +30+5+15',
   );
 
-  // MetaStore 完整成长闭环：初始 0 英雄解锁，必须先通关 PvE 第一章解锁【钩刺】后才能进行 PvP
+  // MetaStore 完整成长闭环：初始仅钩刺直接解锁，其余 6 位英雄经英雄战役 PvE 解锁
   const storage = memoryMetaStorage();
   const meta = createMetaStore(storage);
   assert(
-    meta.unlockedHeroes().length === 0 && !meta.isHeroUnlocked('hook') && !meta.isHeroUnlocked('ring'),
-    '新档默认应无任何英雄解锁（钩刺亦需通关 PvE 第一章解锁）',
+    meta.unlockedHeroes().length === 1 && meta.isHeroUnlocked('hook') && !meta.isHeroUnlocked('ring'),
+    '新档默认应仅直接解锁钩刺，其余英雄需通过 PvE 战役解锁',
   );
   assert(!meta.isTechUnlocked('hookPull') && !meta.combatTechSnapshot().pull, '新档远距钩矛应锁定');
   assert(!meta.claimMilestone('m_60_pull').ok, '未达 60 杯不能领取远距钩矛');
 
-  // 初始 0 英雄时：大厅匹配按钮处于锁定态，点击不会开启 PvP 匹配，而是跳转至英雄战役第一章
+  // 新档即可以钩刺直接开始 PvP，且英雄战役页仍分色标出三幕主目标
   const gateHost = document.createElement('div');
   document.body.appendChild(gateHost);
   try {
@@ -120,16 +120,14 @@ export function verifyMetaRank(): void {
       onOpenSettings: () => {},
     });
     gateLobby.show('play');
-    const lockedMatchBtn = gateHost.querySelector<HTMLButtonElement>('[data-lobby-action="start-match"]');
+    const readyMatchBtn = gateHost.querySelector<HTMLButtonElement>('[data-lobby-action="start-match"]');
     assert(
-      lockedMatchBtn?.dataset.pvpLocked === '1' && lockedMatchBtn.classList.contains('isPvpLocked'),
-      '0 英雄解锁时开始匹配按钮应处于锁定态',
+      readyMatchBtn?.dataset.pvpLocked === '0' && !readyMatchBtn.classList.contains('isPvpLocked'),
+      '钩刺初始直接解锁，主大厅开始匹配按钮应默认可用',
     );
-    lockedMatchBtn?.click();
-    assert(
-      gateStarted === '' && gateLobby.getTab() === 'campaign',
-      '0 英雄解锁时点击主按钮不得进入 PvP，应直接跳转英雄战役页签',
-    );
+    readyMatchBtn?.click();
+    assert(gateStarted !== '', '钩刺初始已解锁时点击开始匹配应直接触发 PvP 匹配');
+    gateLobby.setTab('campaign');
     assert(
       gateHost.querySelectorAll('.campaignActGoal').length === 3 &&
         gateHost.querySelector('.campaignActGoal.is-flag') !== null &&
@@ -142,8 +140,26 @@ export function verifyMetaRank(): void {
     gateHost.remove();
   }
 
-  // 通关 PvE 第一章解锁【钩刺】（不加荣耀杯，但推进 1 格皇冠宝箱，随后重置练习前将 crownProgress 校验纳入）
-  const ch1Unlock = meta.recordPveRun({
+  // GM 一键解锁所有英雄（通关 PvE）：解锁全 7 位英雄并标记全 7 章 PvE 通关，同时保持 0 荣耀杯与未解锁强化
+  const pveGmStorage = memoryMetaStorage();
+  const pveGmMeta = createMetaStore(pveGmStorage);
+  assert(pveGmMeta.unlockedHeroes().length === 1 && pveGmMeta.isHeroUnlocked('hook'), 'GM 测前应仅解锁钩刺');
+  const pveGmRes = pveGmMeta.gmUnlockAllHeroes();
+  assert(
+    pveGmRes.ok &&
+      pveGmMeta.unlockedHeroes().length === HERO_IDS.length &&
+      HERO_IDS.every((h) => pveGmMeta.isHeroUnlocked(h)) &&
+      pveGmMeta.getState().trophies === 0 &&
+      !pveGmMeta.isTechUnlocked('hookPull') &&
+      (pveGmMeta.getState().pveRecords['ch1_hook']?.clears ?? 0) >= 1 &&
+      (pveGmMeta.getState().pveRecords['ch7_mirror']?.clears ?? 0) >= 1,
+    'GM 解锁所有英雄(通关PVE)应解锁全 7 骑士并标记全章通关，同时不改荣耀杯与强化',
+  );
+  const pveGmReload = createMetaStore(pveGmStorage);
+  assert(pveGmReload.unlockedHeroes().length === HERO_IDS.length, 'GM 解锁所有英雄应持久化生效');
+
+  // 通关 PvE 第一章：钩刺原本已解锁（newlyUnlockedHero 为 undefined），不加荣耀杯但推进 1 格皇冠宝箱
+  const ch1Clear = meta.recordPveRun({
     matchId: 'pve-ch1-init',
     chapterId: 'ch1_hook',
     cleared: true,
@@ -152,8 +168,8 @@ export function verifyMetaRank(): void {
     urgentCompleted: true,
   });
   assert(
-    ch1Unlock.newlyUnlockedHero === 'hook' && meta.isHeroUnlocked('hook') && meta.getState().trophies === 0,
-    '通关第一章应永久解锁钩刺且不改动 0 荣耀杯',
+    ch1Clear.newlyUnlockedHero === undefined && meta.isHeroUnlocked('hook') && meta.getState().trophies === 0,
+    '钩刺初始已解锁，通关第一章记入 S 级战绩与皇冠宝箱且不改动 0 荣耀杯',
   );
 
   // 练习赛不加杯
