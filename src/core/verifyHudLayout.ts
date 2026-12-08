@@ -14,6 +14,7 @@ import { createSettingsPanel } from '../ui/settingsPanel';
 import { createTechPanel } from '../ui/techPanel';
 import { createTechStore, memoryTechStorage } from './techSave';
 import {
+  ARENA_WALL_MARGIN,
   applyStageVars,
   clientToHostLocal,
   computeLandscapeStage,
@@ -115,42 +116,30 @@ function dummyVersions(): AppVersions {
   };
 }
 
-function coversSafeArea(stage: StageRect, viewW: number, viewH: number, insets: SafeInsets): boolean {
-  const left = insets.left;
-  const right = viewW - insets.right;
-  const top = insets.top;
-  const bottom = viewH - insets.bottom;
-  return (
-    stage.x <= left + 1e-6 &&
-    stage.x + stage.width >= right - 1e-6 &&
-    stage.y <= top + 1e-6 &&
-    stage.y + stage.height >= bottom - 1e-6
-  );
-}
-
-function assertWorldCover(stage: StageRect, viewW: number, viewH: number, insets: SafeInsets, label: string): void {
+function assertWorldContain(stage: StageRect, viewW: number, viewH: number, insets: SafeInsets, label: string): void {
   assert(Math.abs(stage.width / stage.height - MAP_WIDTH / MAP_HEIGHT) < 1e-6, `${label}：舞台应保持世界比例、不拉伸`);
-  assert(coversSafeArea(stage, viewW, viewH, insets), `${label}：cover 应铺满可用安全区`);
-}
+  const scale = stage.width / MAP_WIDTH;
+  const padPx = ARENA_WALL_MARGIN * scale;
+  const leftWall = stage.x - padPx;
+  const rightWall = stage.x + stage.width + padPx;
+  const topWall = stage.y - padPx;
+  const bottomWall = stage.y + stage.height + padPx;
+  const safeLeft = insets.left;
+  const safeRight = viewW - insets.right;
+  const safeTop = insets.top;
+  const safeBottom = viewH - insets.bottom;
 
-function assertExactFit(stage: StageRect, viewW: number, viewH: number, insets: SafeInsets, label: string): void {
-  assertWorldCover(stage, viewW, viewH, insets, label);
-  const availW = viewW - insets.left - insets.right;
-  const availH = viewH - insets.top - insets.bottom;
-  assert(Math.abs(stage.x - insets.left) < 1e-6 && Math.abs(stage.y - insets.top) < 1e-6, `${label}：目标机应恰好看全图、无黑边`);
-  assert(Math.abs(stage.width - availW) < 1e-6 && Math.abs(stage.height - availH) < 1e-6, `${label}：目标机舞台应贴齐可用区`);
-}
+  assert(
+    leftWall >= safeLeft - 1e-4 &&
+      rightWall <= safeRight + 1e-4 &&
+      topWall >= safeTop - 1e-4 &&
+      bottomWall <= safeBottom + 1e-4,
+    `${label}：contain 必须完整显示左右边墙、马厩与球门，不得裁出可用安全区`,
+  );
 
-function assertCropSides(stage: StageRect, viewW: number, viewH: number, insets: SafeInsets, label: string): void {
-  assertWorldCover(stage, viewW, viewH, insets, label);
-  assert(Math.abs(stage.y - insets.top) < 1e-6, `${label}：更方的屏 cover 高度应贴齐可用高`);
-  assert(stage.x < insets.left - 1, `${label}：更方的屏 cover 应左右略裁、无黑边`);
-}
-
-function assertCropTopBottom(stage: StageRect, viewW: number, viewH: number, insets: SafeInsets, label: string): void {
-  assertWorldCover(stage, viewW, viewH, insets, label);
-  assert(Math.abs(stage.x - insets.left) < 1e-6, `${label}：更宽的屏 cover 宽度应贴齐可用宽`);
-  assert(stage.y < insets.top - 1, `${label}：更宽的屏 cover 应裁掉上下、无黑边`);
+  const fitsWidth = Math.abs(leftWall - safeLeft) < 1e-3 && Math.abs(rightWall - safeRight) < 1e-3;
+  const fitsHeight = Math.abs(topWall - safeTop) < 1e-3 && Math.abs(bottomWall - safeBottom) < 1e-3;
+  assert(fitsWidth || fitsHeight, `${label}：含墙总舞台至少有一轴应贴满安全区最大化视野`);
 }
 
 function assertCornerHud(
@@ -194,52 +183,64 @@ function hasRotatePromptCopy(text: string): boolean {
   return /请横过来|请旋转设备|请旋转/.test(text);
 }
 
-/** 永远横屏 cover：系统锁当前横屏侧；不对 #app 转 90°；HUD 叠四角。无转屏提示。 */
+/** 永远横屏全视野 contain：系统锁当前横屏侧；不对 #app 转 90°；完整呈现左右边墙与球门；HUD 叠四角。无转屏提示。 */
 export function verifyHudLayout(): void {
   const none: SafeInsets = { top: 0, right: 0, bottom: 0, left: 0 };
   const targetW = IPHONE_LANDSCAPE_LOGICAL_WIDTH;
   const targetH = IPHONE_LANDSCAPE_LOGICAL_HEIGHT;
   const target = computeLandscapeStage(targetW, targetH, none);
-  assertExactFit(target, targetW, targetH, none, 'HUD：iPhone 18 Pro Max 横屏');
+  assertWorldContain(target, targetW, targetH, none, 'HUD：iPhone 18 Pro Max 横屏');
+
+  const macAir = computeLandscapeStage(1440, 900, none);
+  assertWorldContain(macAir, 1440, 900, none, 'HUD：MacBook Air 13" 全屏 16:10');
+
+  const macPro14 = computeLandscapeStage(1512, 982, none);
+  assertWorldContain(macPro14, 1512, 982, none, 'HUD：MacBook Pro 14" 全屏 16:10');
+
+  const macPro16 = computeLandscapeStage(1728, 1117, none);
+  assertWorldContain(macPro16, 1728, 1117, none, 'HUD：MacBook Pro 16" 全屏 16:10');
 
   const landscape = computeLandscapeStage(1600, 900, none);
-  assertCropSides(landscape, 1600, 900, none, 'HUD：横窗 16:9');
+  assertWorldContain(landscape, 1600, 900, none, 'HUD：横窗 16:9');
 
   const sixteenNine = computeLandscapeStage(1280, 720, none);
-  assertCropSides(sixteenNine, 1280, 720, none, 'HUD：1280×720');
+  assertWorldContain(sixteenNine, 1280, 720, none, 'HUD：1280×720');
 
   const phoneLand = computeLandscapeStage(667, 375, none);
-  assertCropSides(phoneLand, 667, 375, none, 'HUD：横持');
+  assertWorldContain(phoneLand, 667, 375, none, 'HUD：横持');
 
   const pcWide = computeLandscapeStage(1920, 1080, none);
-  assertCropSides(pcWide, 1920, 1080, none, 'HUD：PC 宽窗');
+  assertWorldContain(pcWide, 1920, 1080, none, 'HUD：PC 宽窗');
 
   const square = computeLandscapeStage(800, 800, none);
-  assertCropSides(square, 800, 800, none, 'HUD：正方窗');
+  assertWorldContain(square, 800, 800, none, 'HUD：正方窗');
 
   const ultra = computeLandscapeStage(2560, 1080, none);
-  assertCropTopBottom(ultra, 2560, 1080, none, 'HUD：超宽屏');
+  assertWorldContain(ultra, 2560, 1080, none, 'HUD：超宽屏');
 
   const notchInsets: SafeInsets = { top: 0, right: 44, bottom: 0, left: 44 };
   const notch = computeLandscapeStage(1600, 900, notchInsets);
-  assertCropSides(notch, 1600, 900, notchInsets, 'HUD：刘海横窗');
-  assert(notch.y >= -1e-6, 'HUD：刘海横窗高度应贴齐可用高，不在上下加黑边');
+  assertWorldContain(notch, 1600, 900, notchInsets, 'HUD：刘海横窗');
 
-  const xf = fitWorldToBox(landscape.x, landscape.y, landscape.width, landscape.height, MAP_WIDTH, MAP_HEIGHT);
-  const mid = screenToLogical(800, 450, xf);
+  const xf = fitWorldToBox(macPro14.x, macPro14.y, macPro14.width, macPro14.height, MAP_WIDTH, MAP_HEIGHT);
+  const mid = screenToLogical(1512 / 2, 982 / 2, xf);
   assert(
     Math.abs(mid.x - MAP_WIDTH / 2) < 0.05 && Math.abs(mid.y - MAP_HEIGHT / 2) < 0.05,
-    'HUD：视口中点应对准世界中心',
+    'HUD：MacBook 全屏视口中点应对准世界中心',
   );
-  const off = screenToLogical(-1, -1, xf);
-  assert(off.x < 0 || off.y < 0, 'HUD：cover 裁掉的舞台边缘在视口外');
+  const macLeftEdge = screenToLogical(0, 982 / 2, xf);
+  const macRightEdge = screenToLogical(1512, 982 / 2, xf);
+  assert(
+    macLeftEdge.x <= -ARENA_WALL_MARGIN + 0.05 && macRightEdge.x >= MAP_WIDTH + ARENA_WALL_MARGIN - 0.05,
+    'HUD：MacBook 全屏左右两侧必须完整看见外围边墙与球门',
+  );
   const targetXf = fitWorldToBox(target.x, target.y, target.width, target.height, MAP_WIDTH, MAP_HEIGHT);
   const targetOrigin = screenToLogical(0, 0, targetXf);
   const targetFar = screenToLogical(targetW, targetH, targetXf);
-  assert(Math.abs(targetOrigin.x) < 0.05 && Math.abs(targetOrigin.y) < 0.05, 'HUD：目标机左上应对准世界原点');
+  assert(targetOrigin.x <= -ARENA_WALL_MARGIN + 0.05 && targetOrigin.y <= -ARENA_WALL_MARGIN + 0.05, 'HUD：目标机左上完整包住外围边墙');
   assert(
-    Math.abs(targetFar.x - MAP_WIDTH) < 0.05 && Math.abs(targetFar.y - MAP_HEIGHT) < 0.05,
-    'HUD：目标机右下应对准世界右下，不裁掉战场',
+    targetFar.x >= MAP_WIDTH + ARENA_WALL_MARGIN - 0.05 && targetFar.y >= MAP_HEIGHT + ARENA_WALL_MARGIN - 0.05,
+    'HUD：目标机右下完整包住外围边墙，绝不裁掉战场两侧',
   );
 
   assert(isPortraitViewport(800, 1200) && !isPortraitViewport(1600, 900), 'HUD：竖/横判定');
@@ -453,7 +454,7 @@ export function verifyHudLayout(): void {
   const settingsClosedAfterHowTo = !settings.isOpen();
   help.close();
   assert(host.classList.contains('isLandscape') && !host.classList.contains('isPortrait'), 'HUD：横窗宿主应标 isLandscape');
-  assert(landStage.x < -1 && Math.abs(landStage.y) < 1e-6, 'HUD：横窗 16:9 舞台应左右略裁、无上下黑边');
+  assertWorldContain(landStage, 1600, 900, none, 'HUD：横窗 16:9 舞台');
   assert(!host.querySelector('.rotatePrompt'), 'HUD：不应有转屏遮罩');
   assert(!hasRotatePromptCopy(helpCopy), 'HUD：说明卡不应写竖屏/转屏提示');
   assert(!hasRotatePromptCopy(settingsHint), 'HUD：设置页不应写竖屏/转屏提示');

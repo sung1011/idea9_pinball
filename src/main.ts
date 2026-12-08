@@ -291,34 +291,53 @@ async function boot(): Promise<void> {
     }
   };
 
+  let inApplyLayout = false;
+  let lastLayoutKey = '';
   const applyViewLayout = (enter: boolean): void => {
-    syncHostCanvas();
-    const box = readVisibleViewBox(host);
-    const insets = readSafeInsets();
-    const raw = enter ? worldView.enter(box.width, box.height, insets) : worldView.follow(box.width, box.height, insets);
-    const layout = shiftWorldViewLayout(raw, box.x, box.y);
-    transform = layout.transform;
-    host.dataset.worldScale = String(layout.lock.scale);
-    host.dataset.worldLocked = worldView.getLock() ? '1' : '0';
-    host.dataset.worldVisibleW = String(box.width);
-    host.dataset.worldVisibleH = String(box.height);
-    applyStageVars(host, layout.stage, box.width, box.height);
-    applyWorldTransform(world, transform);
+    if (inApplyLayout) {
+      return;
+    }
+    inApplyLayout = true;
+    try {
+      syncHostCanvas();
+      const box = readVisibleViewBox(host);
+      const insets = readSafeInsets();
+      const lockedFlag = worldView.getLock() ? '1' : '0';
+      const key = `${box.x.toFixed(1)},${box.y.toFixed(1)},${box.width.toFixed(1)},${box.height.toFixed(1)},${insets.top},${insets.right},${insets.bottom},${insets.left},${lockedFlag}`;
+      if (!enter && key === lastLayoutKey) {
+        return;
+      }
+      const raw = enter ? worldView.enter(box.width, box.height, insets) : worldView.follow(box.width, box.height, insets);
+      const layout = shiftWorldViewLayout(raw, box.x, box.y);
+      transform = layout.transform;
+      const nowLocked = worldView.getLock() ? '1' : '0';
+      lastLayoutKey = `${box.x.toFixed(1)},${box.y.toFixed(1)},${box.width.toFixed(1)},${box.height.toFixed(1)},${insets.top},${insets.right},${insets.bottom},${insets.left},${nowLocked}`;
+      host.dataset.worldScale = String(layout.lock.scale);
+      host.dataset.worldLocked = nowLocked;
+      host.dataset.worldVisibleW = String(box.width);
+      host.dataset.worldVisibleH = String(box.height);
+      applyStageVars(host, layout.stage, box.width, box.height);
+      applyWorldTransform(world, transform);
+    } finally {
+      inApplyLayout = false;
+    }
   };
 
   let transform!: WorldTransform;
   applyViewLayout(true);
 
   let settleRaf = 0;
+  let settleRemaining = 0;
   const followView = (): void => {
     applyViewLayout(false);
-    if (standalone && !worldView.getLock() && !settleRaf) {
-      let pumps = 0;
+    const minFrames = standalone && !worldView.getLock() ? 120 : 36;
+    settleRemaining = Math.max(settleRemaining, minFrames);
+    if (!settleRaf) {
       const pump = (): void => {
         settleRaf = 0;
         applyViewLayout(false);
-        pumps += 1;
-        if (standalone && !worldView.getLock() && pumps < 120) {
+        settleRemaining -= 1;
+        if (settleRemaining > 0) {
           settleRaf = requestAnimationFrame(pump);
         }
       };
@@ -330,7 +349,14 @@ async function boot(): Promise<void> {
   window.addEventListener('resize', followView);
   window.addEventListener('orientationchange', followView);
   window.visualViewport?.addEventListener('resize', followView);
+  window.visualViewport?.addEventListener('scroll', followView);
   window.screen.orientation?.addEventListener('change', followView);
+  document.addEventListener('fullscreenchange', followView);
+  document.addEventListener('webkitfullscreenchange', followView);
+  if (typeof ResizeObserver !== 'undefined') {
+    const hostRo = new ResizeObserver(() => followView());
+    hostRo.observe(host);
+  }
   bindLandscapeLock();
   if (standalone) {
     void whenLandscapeLockSettled().then(() => {

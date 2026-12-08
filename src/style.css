@@ -3737,3 +3737,60 @@ canvas {
   background: var(--button-pressed);
   border-color: var(--wood-frame-dark);
 }
+
+/* ==================== MacBook 16:10 / 桌面大屏主大厅自适应比例（放大中央展台并保留左右两侧比武场可见区） ==================== */
+@media (min-width: 1180px) and (min-height: 700px) {
+  .lobbyPlayStage {
+    width: min(1040px, 76vw);
+    max-height: 448px;
+    gap: 28px;
+  }
+
+  .lobbyScroll {
+    max-width: 560px;
+    height: 296px;
+  }
+
+  .lobbyScrollRoller {
+    width: 28px;
+    height: 312px;
+  }
+
+  .lobbyScrollSheet {
+    height: 288px;
+    padding: 10px 18px 8px;
+  }
+
+  .lobbyScrollHeroName {
+    font-size: 21px;
+  }
+
+  .lobbyScrollMountTag {
+    font-size: 13px;
+  }
+
+  .lobbyStandeeImg {
+    max-height: 238px;
+  }
+
+  .lobbyAvatarOrb {
+    width: 46px;
+    height: 46px;
+  }
+
+  .lobbyAvatarOrb.isEdge {
+    width: 38px;
+    height: 38px;
+  }
+
+  .lobbyAvatarOrb.isCenter {
+    width: 60px;
+    height: 60px;
+  }
+
+  .lobbyOakBoard {
+    width: min(1080px, 80vw);
+    max-height: 520px;
+  }
+}
+

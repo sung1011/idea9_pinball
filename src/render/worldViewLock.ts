@@ -3,7 +3,6 @@ import { computeLandscapeStage, isPortraitViewport, type SafeInsets, type StageR
 import {
   captureWorldViewLock,
   fitWorldToBox,
-  placeLockedWorld,
   type WorldTransform,
   type WorldViewLock,
 } from './worldTransform';
@@ -30,25 +29,22 @@ export function canLockWorldView(viewW: number, viewH: number): boolean {
   return !isPortraitViewport(viewW, viewH);
 }
 
-/** 进入/刷新：按当前窗做一次既有 cover 适配。仅横屏结果应由会话锁住。 */
+/** 进入/刷新/全屏切换：按当前可见安全区 contain 完整装入全部左右与上下战场（含边墙与球门）。 */
 export function enterWorldView(viewW: number, viewH: number, insets: SafeInsets = NONE): WorldViewLayout {
-  const cover = computeLandscapeStage(viewW, viewH, insets);
-  const transform = fitWorldToBox(cover.x, cover.y, cover.width, cover.height, MAP_WIDTH, MAP_HEIGHT);
+  const stageBox = computeLandscapeStage(viewW, viewH, insets);
+  const transform = fitWorldToBox(stageBox.x, stageBox.y, stageBox.width, stageBox.height, MAP_WIDTH, MAP_HEIGHT);
   const lock = captureWorldViewLock(transform, MAP_WIDTH, MAP_HEIGHT);
   return { transform, lock, stage: stageOf(transform, lock) };
 }
 
-/** 窗口变化：只把锁定战场放进当前安全区，不改比例。 */
+/** 窗口缩放 / 进入或退出全屏：实时重算 contain 适配，确保缩窗或全屏切换后左右两侧始终 100% 可见。 */
 export function followWorldView(
   viewW: number,
   viewH: number,
-  lock: WorldViewLock,
+  _prevLock?: WorldViewLock,
   insets: SafeInsets = NONE,
 ): WorldViewLayout {
-  const boxW = Math.max(1, viewW - insets.left - insets.right);
-  const boxH = Math.max(1, viewH - insets.top - insets.bottom);
-  const transform = placeLockedWorld(insets.left, insets.top, boxW, boxH, lock);
-  return { transform, lock, stage: stageOf(transform, lock) };
+  return enterWorldView(viewW, viewH, insets);
 }
 
 export type WorldViewSession = {
@@ -58,7 +54,6 @@ export type WorldViewSession = {
 };
 
 export type WorldViewSessionOpts = {
-  /** 独立窗可延后到可见区稳定再锁；默认允许，网页横屏直进仍一次即锁。 */
   shouldLock?: (viewW: number, viewH: number) => boolean;
 };
 
@@ -83,10 +78,6 @@ export function shiftWorldViewLayout(layout: WorldViewLayout, originX: number, o
   };
 }
 
-/**
- * 独立窗：orientation 就绪前不锁；同一可见尺寸连续两帧才锁，避免启动瞬间过大盒。
- * 网页：始终允许，横屏直进一次即锁。
- */
 export function createVisibleLockGate(standalone: boolean, stableNeeded = 2): {
   markOrientReady: () => void;
   shouldLock: (viewW: number, viewH: number) => boolean;
@@ -119,9 +110,8 @@ export function createVisibleLockGate(standalone: boolean, stableNeeded = 2): {
 }
 
 /**
- * 首次稳定横屏才锁 scale/pixelW/pixelH。
- * 竖窗只做临时 cover、不锁死；横屏直进一次适配即锁。
- * 锁后 resize / visualViewport 只 follow；再次 enter（刷新）才重新走首次适配。
+ * 动态全视野会话：无论直接进入、窗口拉伸、还是 MacBook 切换浏览器全屏，
+ * 始终保持整座比武场（左右边墙、四角马厩、马球双门）100% 落在可见区内。
  */
 export function createWorldViewSession(opts: WorldViewSessionOpts = {}): WorldViewSession {
   let lock: WorldViewLock | null = null;
@@ -130,22 +120,13 @@ export function createWorldViewSession(opts: WorldViewSessionOpts = {}): WorldVi
   return {
     enter: (viewW, viewH, insets = NONE) => {
       const layout = enterWorldView(viewW, viewH, insets);
-      if (allowLock(viewW, viewH)) {
-        lock = layout.lock;
-      } else {
-        lock = null;
-      }
+      lock = allowLock(viewW, viewH) ? layout.lock : null;
       return layout;
     },
     follow: (viewW, viewH, insets = NONE) => {
-      if (!lock) {
-        const layout = enterWorldView(viewW, viewH, insets);
-        if (allowLock(viewW, viewH)) {
-          lock = layout.lock;
-        }
-        return layout;
-      }
-      return followWorldView(viewW, viewH, lock, insets);
+      const layout = enterWorldView(viewW, viewH, insets);
+      lock = allowLock(viewW, viewH) ? layout.lock : null;
+      return layout;
     },
     getLock: () => lock,
   };

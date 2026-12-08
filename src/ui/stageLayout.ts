@@ -21,8 +21,6 @@ export type VisibleViewBox = {
   height: number;
 };
 
-const WORLD_ASPECT = MAP_WIDTH / MAP_HEIGHT;
-
 /** 读 notch / 圆角安全区，没有则全 0。 */
 export function readSafeInsets(): SafeInsets {
   const probe = document.createElement('div');
@@ -120,10 +118,12 @@ export function clientToHostLocal(
   return { x: clientX - rect.left, y: clientY - rect.top };
 }
 
+/** 外围橡木/石垛围墙（±0.72）、镶铜外框线（±0.92）与马球球网（±0.46）外扩安全边距，确保全屏完整看见左右球门、边墙与外框。 */
+export const ARENA_WALL_MARGIN = 1.05;
+
 /**
- * 按世界比例 cover 铺满可用安全区，保持比例不拉伸。
- * 永远按传入的横屏盒子计算：956:440 恰好看全图；更方的屏（如 16:9）左右略裁；更宽的屏裁上下。
- * 不在这里排竖屏战场，也不对宿主做 90° 旋转。
+ * 按世界比例 contain 完整装入可用安全区（含 ±0.72 外围墙与左右球门），保持比例不拉伸、绝不裁切左右或上下战场。
+ * MacBook 16:10 / PC 16:9 / iPad 4:3 自动贴齐左右全宽（上下留深橡木观礼台边）；超宽屏贴齐上下全高。
  */
 export function computeLandscapeStage(viewW: number, viewH: number, insets: SafeInsets): StageRect {
   const left = insets.left;
@@ -132,15 +132,11 @@ export function computeLandscapeStage(viewW: number, viewH: number, insets: Safe
   const bottom = insets.bottom;
   const availW = Math.max(1, viewW - left - right);
   const availH = Math.max(1, viewH - top - bottom);
-  let width: number;
-  let height: number;
-  if (availW / availH > WORLD_ASPECT) {
-    width = availW;
-    height = width / WORLD_ASPECT;
-  } else {
-    height = availH;
-    width = height * WORLD_ASPECT;
-  }
+  const paddedW = MAP_WIDTH + ARENA_WALL_MARGIN * 2;
+  const paddedH = MAP_HEIGHT + ARENA_WALL_MARGIN * 2;
+  const scale = Math.min(availW / paddedW, availH / paddedH);
+  const width = MAP_WIDTH * scale;
+  const height = MAP_HEIGHT * scale;
   return {
     x: left + (availW - width) / 2,
     y: top + (availH - height) / 2,

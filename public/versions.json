@@ -1,5 +1,11 @@
 [
   {
+    "id": "v0.0.96-macbook-fullscreen-full-field",
+    "version": "0.0.96",
+    "date": "2026-12-08",
+    "summary": "修复 MacBook 16:10 与桌面浏览器全屏裁切战场左右两侧问题：1) 舞台适配由固定高 cover（在 16:10 屏上左右各裁掉 6.3 格导致出生马厩与马球球门出屏）升级为含 ±1.05 围墙与镶铜外框安全边距的全视野 contain，保证全分辨率 100% 看见左右边墙、四角马厩与皇家马球双侧球门；2) 取消切全屏/拉伸窗口时锁死旧窗口比例的限制，新增 fullscreenchange / webkitfullscreenchange / ResizeObserver 与多帧过渡追帧重算，适配 macOS 全屏动画；3) 外围新增深橡木观礼台拼板木缝与铜框承托顶底 HUD，同步优化 MacBook 大屏主大厅展台比例"
+  },
+  {
     "id": "v0.0.95-hook-stab-overhaul",
     "version": "0.0.95",
     "date": "2026-12-08",

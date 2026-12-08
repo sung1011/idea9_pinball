@@ -750,9 +750,36 @@ export type ArenaView = {
   getInteractStats: () => GroundInteractStats;
 };
 
+/** 外围深橡木观礼台案板木缝与铜边：配合渲染器深橡木底色（0x1d130c），零全屏填充过绘，在 MacBook 16:10 / 超宽屏下自然承托整座比武沙盘。 */
+function drawOuterTableApron(): Graphics {
+  const apron = new Graphics();
+  const minX = -18;
+  const totalW = MAP_WIDTH + 36;
+
+  // 仅在比武沙盘上下外侧绘制轻量横向橡木拼缝暗线与微高光，不整屏重复填充
+  for (const y of [-9.0, -7.2, -5.4, -3.6, -1.8, MAP_HEIGHT + 1.8, MAP_HEIGHT + 3.6, MAP_HEIGHT + 5.4, MAP_HEIGHT + 7.2, MAP_HEIGHT + 9.0]) {
+    apron.moveTo(minX, y);
+    apron.lineTo(minX + totalW, y);
+    apron.stroke({ color: 0x110904, width: 0.065, alpha: 0.72 });
+    apron.moveTo(minX, y + 0.08);
+    apron.lineTo(minX + totalW, y + 0.08);
+    apron.stroke({ color: 0x2e1c10, width: 0.045, alpha: 0.55 });
+  }
+
+  // 比武沙盘外缘立体投射暗影圈与镶铜木框线
+  apron.roundRect(-1.05, -0.96, MAP_WIDTH + 2.1, MAP_HEIGHT + 2.08, ARENA_CORNER_RADIUS + 0.88);
+  apron.stroke({ color: 0x0a0502, width: 0.42, alpha: 0.5 });
+  apron.roundRect(-0.92, -0.92, MAP_WIDTH + 1.84, MAP_HEIGHT + 1.84, ARENA_CORNER_RADIUS + 0.78);
+  apron.stroke({ color: 0x6f4b25, width: 0.075, alpha: 0.58 });
+
+  return apron;
+}
+
 /** 俯视差异化三玩法比武场地：八杀红砂比武场 / 占点古堡石庭苔草翼 / 马球皇家翡翠鲜草球场，内置动态伏草与蹄痕互动。 */
 export function createArenaView(): ArenaView {
   const root = new Container();
+
+  root.addChild(drawOuterTableApron());
 
   const outerWalls: Record<MatchModeId, Graphics> = {
     eightKill: drawPerimeterWall('eightKill'),
