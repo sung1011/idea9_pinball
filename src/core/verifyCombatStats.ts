@@ -473,7 +473,7 @@ export function verifyCombatStats(): void {
   const uiStats = createCombatStats();
   const host = document.createElement('div');
   const hudChrome =
-    '--hud-pad:8px;--hud-fab:28px;--hud-fab-gap:4px;--hud-safe-top:0px;--hud-safe-right:0px;--hud-safe-bottom:0px;--hud-safe-left:0px;--combat-stats-skill-clearance:110px';
+    '--hud-pad:8px;--hud-fab:28px;--hud-fab-gap:4px;--hud-safe-top:0px;--hud-safe-right:0px;--hud-safe-bottom:0px;--hud-safe-left:0px;--combat-stats-skill-clearance:146px';
   host.style.cssText = `position:relative;width:1920px;height:1080px;${hudChrome}`;
   applyUiTheme(host);
   document.body.appendChild(host);

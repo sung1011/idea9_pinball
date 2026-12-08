@@ -213,7 +213,65 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
     bus.pushCancel();
   });
 
+  /** 拇指容差（px）：点在圆形技能键边缘外侧或两键缝隙内时，自动吸附触发最近技能键，彻底消除手机端按空。 */
+  const SKILL_HIT_SLOP_PX = 18;
+  let slopPressedBtn: HTMLButtonElement | null = null;
+  const clearSlopPress = (): void => {
+    if (slopPressedBtn) {
+      slopPressedBtn.classList.remove('isTapFlash');
+      slopPressedBtn = null;
+    }
+  };
+
+  skills.addEventListener('pointerdown', (ev: PointerEvent) => {
+    if (ev.target === cancel || (ev.target instanceof Element && ev.target.closest('button'))) {
+      return;
+    }
+    const candidates: Array<{ slot: SkillSlot; btn: HTMLButtonElement }> = [
+      { slot: 5, btn: ultBtn },
+      ...buttons.map((btn, idx) => ({ slot: (idx + 1) as SkillSlot, btn })),
+    ];
+    let best: { slot: SkillSlot; btn: HTMLButtonElement; edgeDist: number } | null = null;
+    for (const item of candidates) {
+      const rect = item.btn.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) {
+        continue;
+      }
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const radius = Math.min(rect.width, rect.height) / 2;
+      const edgeDist = Math.hypot(ev.clientX - cx, ev.clientY - cy) - radius;
+      if (!best || edgeDist < best.edgeDist) {
+        best = { slot: item.slot, btn: item.btn, edgeDist };
+      }
+    }
+    if (!best || best.edgeDist > SKILL_HIT_SLOP_PX) {
+      return;
+    }
+    ev.preventDefault();
+    ev.stopPropagation();
+    clearSlopPress();
+    slopPressedBtn = best.btn;
+    slopPressedBtn.classList.add('isTapFlash');
+    bus.pushSkill(best.slot);
+    try {
+      skills.setPointerCapture(ev.pointerId);
+    } catch {
+      // 启动自测可能未接入文档。
+    }
+    beginHold(best.slot, best.btn);
+  });
+  skills.addEventListener('pointerup', () => {
+    clearSlopPress();
+    hideTip();
+  });
+  skills.addEventListener('pointercancel', () => {
+    clearSlopPress();
+    hideTip();
+  });
+
   const onGlobalRelease = (): void => {
+    clearSlopPress();
     hideTip();
   };
   window.addEventListener('pointerup', onGlobalRelease);
@@ -231,9 +289,11 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
       cancel.hidden = true;
       return;
     }
-    const btn = slot === 5 ? ultBtn : buttons[slot - 1];
+    const targetEl = slot === 5 ? ultWrap : buttons[slot - 1];
     cancel.hidden = false;
-    cancel.style.left = `${btn.offsetLeft + btn.offsetWidth / 2}px`;
+    cancel.style.left = `${targetEl.offsetLeft + targetEl.offsetWidth / 2}px`;
+    cancel.style.top = `${targetEl.offsetTop - 7}px`;
+    cancel.style.bottom = 'auto';
   };
 
   return {

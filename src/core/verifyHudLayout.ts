@@ -469,8 +469,10 @@ export function verifyHudLayout(): void {
   assert(skillsDisplay === 'flex' && skillsDir === 'row', 'HUD：四键应一行横排');
   assertCornerHud(host, skills, cluster, helpFab, settingsFab, 'HUD：横窗', techFab);
   const skillSize = skillBtns[0].getBoundingClientRect();
-  assert(skillSize.width >= 56 && skillSize.width <= 64, `HUD：技能键应约 60px（实际 ${skillSize.width}）`);
+  assert(skillSize.width >= 72 && skillSize.width <= 84, `HUD：放大后技能键应达 72–84px（实际 ${skillSize.width}）`);
   assert(Math.abs(skillSize.width - skillSize.height) < 1, 'HUD：技能键应保持圆形');
+  const ultSize = (ultBtn as HTMLButtonElement).getBoundingClientRect();
+  assert(ultSize.width >= skillSize.width && ultSize.width <= 88, `HUD：必杀第五键应略大于普通技能键且易按（实际 ${ultSize.width}）`);
   const stick = host.querySelector<HTMLElement>('.touchStick');
   if (!stick) {
     throw new Error('HUD：左下应有瞄准摇杆');
@@ -578,16 +580,38 @@ export function verifyHudLayout(): void {
 
   const shortLand = document.createElement('div');
   shortLand.style.cssText = `position:fixed;left:0;top:0;width:667px;height:375px;${hudChrome}`;
-  createTouchPad(shortLand, createActionBus());
+  const shortBus = createActionBus();
+  createTouchPad(shortLand, shortBus);
   document.body.appendChild(shortLand);
   applyStageVars(shortLand, computeLandscapeStage(667, 375, none));
   assert(shortLand.classList.contains('isLandscape') && shortLand.classList.contains('isShortHud'), 'HUD：矮横窗应标 isLandscape + isShortHud');
-  const shortBtn = shortLand.querySelector<HTMLButtonElement>('.touchSkillBtn');
-  if (!shortBtn) {
-    throw new Error('HUD：矮横窗应有技能键');
+  const shortBtns = [...shortLand.querySelectorAll<HTMLButtonElement>('.touchSkillBtn')];
+  const shortUlt = shortLand.querySelector<HTMLButtonElement>('.touchUltBtn');
+  const shortRow = shortLand.querySelector<HTMLElement>('.touchSkills');
+  if (shortBtns.length < 4 || !shortUlt || !shortRow) {
+    shortLand.remove();
+    throw new Error('HUD：矮横窗应有四技能键与必杀键');
   }
-  const shortSize = shortBtn.getBoundingClientRect();
-  assert(shortSize.width >= 56, `HUD：矮横窗技能键不应缩回 40px（实际 ${shortSize.width}）`);
+  const shortSize = shortBtns[0].getBoundingClientRect();
+  const shortUltSize = shortUlt.getBoundingClientRect();
+  assert(shortSize.width >= 68, `HUD：手机矮横窗技能键应至少 68px 易按尺寸（实际 ${shortSize.width}）`);
+  assert(shortUltSize.width >= 72, `HUD：手机矮横窗必杀键应至少 72px 易按尺寸（实际 ${shortUltSize.width}）`);
+  // 验证拇指点在技能键圆边外侧 / 缝隙热区时自动吸附触发最近技能键
+  const b2Rect = shortBtns[1].getBoundingClientRect();
+  shortRow.dispatchEvent(
+    new PointerEvent('pointerdown', {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 31,
+      pointerType: 'touch',
+      clientX: b2Rect.right + 4,
+      clientY: b2Rect.top + b2Rect.height / 2,
+    }),
+  );
+  assert(shortBus.sample(0, 0).skillPress === 2, 'HUD：手机端拇指略偏出技能圆边应自动吸附触发最近技能键');
+  assert(shortBtns[1].classList.contains('isTapFlash'), 'HUD：边缘吸附触发应反馈按压态');
+  shortRow.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 31, pointerType: 'touch' }));
+  assert(!shortBtns[1].classList.contains('isTapFlash'), 'HUD：松手后应清除边缘吸附按压态');
   shortLand.remove();
 
   hud.sync(dummySnap(), []);
