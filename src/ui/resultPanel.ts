@@ -1,4 +1,6 @@
 import type { MatchSnapshot } from '../core/matchSession';
+import type { MetaMatchSettlement } from '../core/metaSave';
+import { CROWN_CHEST_TARGET } from '../core/rankSystem';
 
 export type ResultTechInfo = {
   practice?: boolean;
@@ -6,6 +8,11 @@ export type ResultTechInfo = {
   amount?: number;
   balance?: number;
   note?: string;
+  rank?: MetaMatchSettlement | null;
+};
+
+export type ResultPanelOpts = {
+  onReturnLobby?: () => void;
 };
 
 export type ResultPanel = {
@@ -50,8 +57,12 @@ function makeBurst(): HTMLDivElement {
   return burst;
 }
 
-/** 局结束弹出：胜/负、双方总分与分项、用时；再来一局走现有重开。视觉为羊皮纸木框 + 热闹金矛碎裂。 */
-export function createResultPanel(host: HTMLElement, onRestart: () => void): ResultPanel {
+/** 局结束弹出：胜/负、双方总分与分项、用时、荣耀杯/段位结算；再来一局与返回大厅。视觉为羊皮纸木框 + 热闹金矛碎裂。 */
+export function createResultPanel(
+  host: HTMLElement,
+  onRestart: () => void,
+  opts: ResultPanelOpts = {},
+): ResultPanel {
   const overlay = document.createElement('div');
   overlay.className = 'resultOverlay';
   overlay.setAttribute('data-touch-control', '');
@@ -72,6 +83,9 @@ export function createResultPanel(host: HTMLElement, onRestart: () => void): Res
   const reason = document.createElement('p');
   reason.className = 'resultPanelReason';
 
+  const rankBox = document.createElement('div');
+  rankBox.className = 'resultRankBox';
+
   const scores = document.createElement('div');
   scores.className = 'resultPanelScores';
 
@@ -81,12 +95,31 @@ export function createResultPanel(host: HTMLElement, onRestart: () => void): Res
   const techLine = document.createElement('p');
   techLine.className = 'resultPanelTech';
 
+  const actions = document.createElement('div');
+  actions.className = opts.onReturnLobby ? 'resultPanelActions isDual' : 'resultPanelActions';
+
+  let lobbyBtn: HTMLButtonElement | null = null;
+  if (opts.onReturnLobby) {
+    lobbyBtn = document.createElement('button');
+    lobbyBtn.type = 'button';
+    lobbyBtn.className = 'resultPanelLobby';
+    lobbyBtn.dataset.resultAction = 'lobby';
+    lobbyBtn.textContent = '返回大厅';
+    lobbyBtn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      opts.onReturnLobby?.();
+    });
+    actions.appendChild(lobbyBtn);
+  }
+
   const again = document.createElement('button');
   again.type = 'button';
   again.className = 'resultPanelAgain';
   again.textContent = '再来一局';
+  actions.appendChild(again);
 
-  card.append(burst, closeBtn, title, reason, scores, elapsed, techLine, again);
+  card.append(burst, closeBtn, title, reason, rankBox, scores, elapsed, techLine, actions);
   overlay.appendChild(card);
   host.appendChild(overlay);
 
@@ -149,7 +182,81 @@ export function createResultPanel(host: HTMLElement, onRestart: () => void): Res
     elapsed.textContent = `用时 ${formatElapsed(snap.elapsedSec)}`;
   };
 
+  const fillRank = (rank: MetaMatchSettlement | null | undefined): boolean => {
+    rankBox.replaceChildren();
+    if (!rank) {
+      rankBox.classList.remove('isOn');
+      return false;
+    }
+    rankBox.classList.add('isOn');
+    const mainRow = document.createElement('div');
+    mainRow.className = 'resultRankMain';
+
+    const arenaBadge = document.createElement('span');
+    arenaBadge.className = 'resultRankArena';
+    arenaBadge.textContent = rank.trophy.arenaAfter.name;
+
+    const cupFlow = document.createElement('span');
+    cupFlow.className = 'resultRankCups';
+    const sign = rank.trophy.delta > 0 ? `+${rank.trophy.delta}` : `${rank.trophy.delta}`;
+    cupFlow.textContent = rank.practice
+      ? `练习不计杯（${rank.trophy.after}杯）`
+      : `${rank.trophy.before} → ${rank.trophy.after} 杯`;
+
+    const deltaPill = document.createElement('span');
+    deltaPill.className =
+      rank.trophy.delta > 0
+        ? 'resultRankDelta isUp'
+        : rank.trophy.delta < 0
+          ? 'resultRankDelta isDown'
+          : 'resultRankDelta isFlat';
+    deltaPill.textContent = rank.practice ? '练习' : `${sign} 杯`;
+
+    mainRow.append(arenaBadge, cupFlow, deltaPill);
+    rankBox.appendChild(mainRow);
+
+    if (rank.trophy.promoted) {
+      const promo = document.createElement('p');
+      promo.className = 'resultRankPromo';
+      promo.textContent = `晋级新比武场：${rank.trophy.arenaAfter.name}！`;
+      rankBox.appendChild(promo);
+    }
+
+    const subNotes: string[] = [];
+    if (rank.trophy.streakBonus > 0) {
+      subNotes.push(`连胜奖励 +${rank.trophy.streakBonus}`);
+    }
+    if (rank.trophy.voucherBonus > 0) {
+      subNotes.push(`双倍奖杯券 +${rank.trophy.voucherBonus}`);
+    }
+    if (rank.trophy.floorProtected) {
+      subNotes.push('段位底线保护生效');
+    }
+    if (!rank.practice) {
+      subNotes.push(
+        rank.chestReady
+          ? `皇冠宝箱已满 (${rank.crownProgress}/${CROWN_CHEST_TARGET}) · 可回大厅开启`
+          : `皇冠宝箱 ${rank.crownProgress}/${CROWN_CHEST_TARGET}${rank.crownEarned > 0 ? ' (+1)' : ''}`,
+      );
+    }
+    if (rank.newlyClaimable > 0) {
+      subNotes.push(`荣耀大道新增 ${rank.newlyClaimable} 项奖励可领取`);
+    }
+    if (subNotes.length > 0) {
+      const sub = document.createElement('p');
+      sub.className = 'resultRankSub';
+      sub.textContent = subNotes.join(' · ');
+      rankBox.appendChild(sub);
+    }
+    return true;
+  };
+
   const fillTech = (snap: MatchSnapshot, tech: ResultTechInfo | null | undefined): void => {
+    const hasRank = fillRank(tech?.rank);
+    if (hasRank) {
+      techLine.textContent = '';
+      return;
+    }
     if (snap.practice || tech?.practice) {
       techLine.textContent = '练习不发科技点';
       return;

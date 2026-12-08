@@ -26,8 +26,14 @@ export type SettingsActions = {
   onRestart: () => void;
   /** 硬刷新当前页；不清存档、不重开本局。 */
   onReload: () => void;
+  /** 返回皇家比武主大厅（可选）。 */
+  onReturnLobby?: () => void;
   /** 仅 GM 页「科技点 +100」。成功才返回 true，失败不得假报。 */
   onGrantTechPoint?: () => boolean;
+  /** 仅 GM 页段位杯数增减（可选）。 */
+  onGrantTrophies?: (delta: number) => boolean;
+  /** 仅 GM 页满段位解锁（可选）。 */
+  onUnlockAllRanks?: () => boolean;
   /** 仅 GM 页「初始化」。二次确认后才调用；成功才返回 true，失败不得假报。 */
   onResetProgress?: () => boolean;
   getHero?: () => HeroId;
@@ -206,6 +212,18 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
     heroRow.appendChild(heroPick);
     body.appendChild(heroRow);
 
+    if (actions.onReturnLobby) {
+      const lobbyBtn = el('button', 'settingsWide', '返回皇家比武大厅');
+      lobbyBtn.type = 'button';
+      lobbyBtn.dataset.settingsAction = 'return-lobby';
+      lobbyBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        close();
+        actions.onReturnLobby?.();
+      });
+      body.appendChild(lobbyBtn);
+    }
+
     const reload = el('button', 'settingsWide', '刷新游戏');
     reload.type = 'button';
     reload.setAttribute('aria-label', '刷新游戏');
@@ -234,7 +252,7 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
     addHint(body, '点地 / 鼠标只纠偏方向，不加油门。瞄准中触屏点空白即瞄向并释放，滑动只改朝向。右键 / Esc 取消瞄准。');
     addHint(
       body,
-      '本机固定 2v2。开局与每次 R：队友和两名敌方从含镜卫全池均匀随机（可重复）。常规页「玩法」可切八杀 / 占点，记住上次所选；换玩法立刻重开倒计时（重开不发科技点）。常规页「我的英雄」只列已解锁英雄；钩刺免费，其他用科技点解锁。不能换队友。进度只存在本机。设置 GM 页可点「科技点 +100」，也可初始化清空进度并恢复新档。',
+      '本机固定 2v2。常规页「玩法」可切八杀 / 占点 / 皇家马球；英雄与技能科技通过排位荣耀杯段位解锁。进度保存在本机，设置 GM 页可调段位与初始化。',
     );
   };
 
@@ -302,6 +320,55 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
   };
 
   const renderGm = (): void => {
+    if (actions.onGrantTrophies) {
+      const plusRow = el('div', 'settingsGmGrant');
+      const plusBtn = el('button', 'settingsGmBtn', '荣耀杯 +100');
+      plusBtn.type = 'button';
+      plusBtn.setAttribute('data-touch-control', '');
+      plusBtn.setAttribute('data-gm-grant', 'trophies-plus');
+      plusBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (actions.onGrantTrophies?.(100)) {
+          spawnGmFloat(plusRow, '荣耀杯 +100');
+        }
+      });
+      plusRow.appendChild(plusBtn);
+      body.appendChild(plusRow);
+
+      const minusRow = el('div', 'settingsGmGrant');
+      const minusBtn = el('button', 'settingsGmBtn', '荣耀杯 -50');
+      minusBtn.type = 'button';
+      minusBtn.setAttribute('data-touch-control', '');
+      minusBtn.setAttribute('data-gm-grant', 'trophies-minus');
+      minusBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (actions.onGrantTrophies?.(-50)) {
+          spawnGmFloat(minusRow, '荣耀杯 -50');
+        }
+      });
+      minusRow.appendChild(minusBtn);
+      body.appendChild(minusRow);
+    }
+
+    if (actions.onUnlockAllRanks) {
+      const maxRow = el('div', 'settingsGmGrant');
+      const maxBtn = el('button', 'settingsGmBtn', '满段位解锁 (1300杯)');
+      maxBtn.type = 'button';
+      maxBtn.setAttribute('data-touch-control', '');
+      maxBtn.setAttribute('data-gm-grant', 'rank-max');
+      maxBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (actions.onUnlockAllRanks?.()) {
+          spawnGmFloat(maxRow, '已满段位');
+        }
+      });
+      maxRow.appendChild(maxBtn);
+      body.appendChild(maxRow);
+    }
+
     const row = el('div', 'settingsGmGrant');
     const btn = el('button', 'settingsGmBtn', GM_TECH_GRANT_COPY);
     btn.type = 'button';
@@ -346,7 +413,7 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
       return;
     }
 
-    addHint(body, '将清空本机进度，恢复新档 100 科技点、仅钩刺解锁、科技未点亮。确定？取消不改任何存档。');
+    addHint(body, '将清空本机进度（段位、荣耀大道与科技点），恢复见习草场新档（仅钩刺解锁）。确定？取消不改任何存档。');
     const confirm = el('button', 'settingsWide', '确认初始化');
     confirm.type = 'button';
     confirm.setAttribute('data-touch-control', '');

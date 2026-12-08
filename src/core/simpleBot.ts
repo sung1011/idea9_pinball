@@ -26,6 +26,7 @@ import { createSkillCaster, type SkillCaster, type SkillCds } from './skillCaste
 import { applyOpeningCharge } from './openingCharge';
 import { applyFloorSpeed, applySteerToward } from './skillStub';
 import { clearUltEnergy, tickUltEnergy } from './ultEnergy';
+import { ARENA_TIERS } from './rankSystem';
 
 export type SimpleBotTickContext = {
   potion?: { x: number; y: number } | null;
@@ -47,16 +48,18 @@ export type SimpleBot = {
   getCds: () => SkillCds;
   getCaster: () => SkillCaster;
   setHero: (ball: BallBody, hero: HeroId) => void;
+  setRankTier: (tierIndex: number) => void;
 };
 
 export type SimpleBotOpts = {
   random?: () => number;
   hookChance?: number;
   hero?: HeroId;
+  rankTier?: number;
 };
 
-function nextWait(random: () => number): number {
-  return BOT_INTERVAL_SEC + random() * BOT_INTERVAL_JITTER_SEC;
+function nextWait(random: () => number, scale = 1): number {
+  return (BOT_INTERVAL_SEC + random() * BOT_INTERVAL_JITTER_SEC) * scale;
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -400,8 +403,22 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
   const random = opts.random ?? Math.random;
   const hookChance = opts.hookChance ?? 0.35;
   bot.hero = opts.hero ?? bot.hero ?? 'hook';
+  let intervalScale = 1;
+  let jitterScale = 1;
+  const applyTier = (tierIndex: number | undefined): void => {
+    if (tierIndex === undefined) {
+      intervalScale = 1;
+      jitterScale = 1;
+      return;
+    }
+    const clamped = Math.max(0, Math.min(ARENA_TIERS.length - 1, Math.floor(tierIndex)));
+    const tier = ARENA_TIERS[clamped];
+    intervalScale = tier.botIntervalScale;
+    jitterScale = tier.botJitterScale;
+  };
+  applyTier(opts.rankTier);
   let caster = createSkillCaster(bot.hero);
-  let wait = nextWait(random) * 0.35;
+  let wait = nextWait(random, intervalScale) * 0.35;
 
   return {
     tick(dt, roster, phase, chargeRemain = 0, seekMid = true, ctx) {
@@ -531,8 +548,8 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
       const canAct = wait <= 0 && !caster.isHardBusy() && !skillsBlocked(bot);
 
       if (canAct) {
-        wait = nextWait(random);
-        const jitter = (random() - 0.5) * 2 * BOT_AIM_JITTER_RAD;
+        wait = nextWait(random, intervalScale);
+        const jitter = (random() - 0.5) * 2 * BOT_AIM_JITTER_RAD * jitterScale;
         const ang = Math.atan2(aimY, aimX) + jitter;
         const jx = Math.cos(ang);
         const jy = Math.sin(ang);
@@ -573,7 +590,7 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
     },
     reset() {
       caster.reset();
-      wait = nextWait(random) * 0.35;
+      wait = nextWait(random, intervalScale) * 0.35;
     },
     getCds: () => caster.getCds(),
     getCaster: () => caster,
@@ -583,7 +600,10 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
       clearUltEnergy(ball);
       ball.hero = hero;
       caster = createSkillCaster(hero);
-      wait = nextWait(random) * 0.35;
+      wait = nextWait(random, intervalScale) * 0.35;
+    },
+    setRankTier(tierIndex) {
+      applyTier(tierIndex);
     },
   };
 }

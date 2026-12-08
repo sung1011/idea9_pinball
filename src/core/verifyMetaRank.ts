@@ -1,0 +1,263 @@
+import { createMetaStore, memoryMetaStorage } from './metaSave';
+import {
+  ARENA_TIERS,
+  CROWN_CHEST_TARGET,
+  DOUBLE_VOUCHER_BONUS,
+  TROPHY_MILESTONES,
+  arenaFloorFor,
+  arenaForTrophies,
+  computeMatchTrophyDelta,
+} from './rankSystem';
+import { TECH_SAVE_KEY, createTechStore, memoryTechStorage } from './techSave';
+import { createLobbyView } from '../ui/lobbyView';
+import { createMatchmakingOverlay } from '../ui/matchmakingOverlay';
+import { createResultPanel } from '../ui/resultPanel';
+import { createTechPanel } from '../ui/techPanel';
+import type { MatchSnapshot } from './matchSession';
+
+function assert(cond: boolean, message: string): void {
+  if (!cond) {
+    throw new Error(`verifyMetaRank: ${message}`);
+  }
+}
+
+function dummyResultSnap(partial: Partial<MatchSnapshot> = {}): MatchSnapshot {
+  return {
+    phase: 'result',
+    timeLeft: 0,
+    suddenDeath: false,
+    redScore: 100,
+    blueScore: 40,
+    redBreakScore: 50,
+    blueBreakScore: 20,
+    redHoldScore: 50,
+    blueHoldScore: 20,
+    elapsedSec: 92,
+    finishReason: '先入 3 球',
+    midpoint: 'none',
+    winner: 'red',
+    events: [],
+    respawns: {},
+    stallsOn: false,
+    stalls: [],
+    openingChargeRemain: 0,
+    skillsLocked: false,
+    mode: 'royalPolo',
+    redKills: 4,
+    blueKills: 2,
+    redGoals: 3,
+    blueGoals: 1,
+    potion: null,
+    rift: null,
+    matchId: 'meta-verify-1',
+    practice: false,
+    ...partial,
+  };
+}
+
+/** 段位积分、荣耀大道解锁、皇冠宝箱、旧档迁移、大厅与匹配弹层自检。 */
+export function verifyMetaRank(): void {
+  assert(ARENA_TIERS.length === 6, '应有 6 个比武场段位');
+  assert(TROPHY_MILESTONES.length === 13, '应有 13 个荣耀大道里程碑');
+  assert(arenaForTrophies(0).id === 'meadow', '0杯应为见习草场');
+  assert(arenaForTrophies(150).id === 'oak', '150杯应为橡木校场');
+  assert(arenaForTrophies(350).id === 'silver', '350杯应为白银比武场');
+  assert(arenaForTrophies(600).id === 'crimsonGold', '600杯应为赤金校阅场');
+  assert(arenaForTrophies(900).id === 'royal', '900杯应为皇家锦标赛');
+  assert(arenaForTrophies(1250).id === 'legend', '1250杯应为传奇王座');
+  assert(arenaFloorFor(360) === 350, '白银段位底线应为 350 杯');
+
+  // 底线保护：白银 355 败局(-15)应停在 350 并标记保护
+  const protectedLoss = computeMatchTrophyDelta({
+    trophies: 355,
+    bestTrophies: 380,
+    winStreak: 0,
+    outcome: 'loss',
+  });
+  assert(protectedLoss.after === 350 && protectedLoss.floorProtected, '败局应触发白银底线保护');
+
+  // 3连胜 + 双倍券结算
+  const streakWin = computeMatchTrophyDelta({
+    trophies: 150,
+    bestTrophies: 150,
+    winStreak: 2,
+    outcome: 'win',
+    hasDoubleVoucher: true,
+  });
+  assert(
+    streakWin.delta === 30 + 5 + DOUBLE_VOUCHER_BONUS && streakWin.consumedVoucher && streakWin.nextWinStreak === 3,
+    '3连胜+双倍券应计 +30+5+15',
+  );
+
+  // MetaStore 完整成长闭环
+  const storage = memoryMetaStorage();
+  const meta = createMetaStore(storage);
+  assert(meta.isHeroUnlocked('hook') && !meta.isHeroUnlocked('ring'), '新档应仅钩刺解锁');
+  assert(!meta.isTechUnlocked('hookPull') && !meta.combatTechSnapshot().pull, '新档远距钩矛应锁定');
+  assert(!meta.claimMilestone('m_60_pull').ok, '未达 60 杯不能领取远距钩矛');
+
+  // 练习赛不加杯
+  const prac = meta.recordMatch({
+    matchId: 'p1',
+    mode: 'royalPolo',
+    hero: 'hook',
+    winner: 'red',
+    playerTeam: 'red',
+    practice: true,
+    scoreText: '3:0',
+  });
+  assert(prac.practice && prac.trophy.delta === 0 && meta.getState().trophies === 0, '练习模式不得结算奖杯');
+
+  // 连赢 3 局：0 -> 30 -> 60 -> 95(3连胜+5)，同时攒满 3 枚皇冠
+  const w1 = meta.recordMatch({
+    matchId: 'm1',
+    mode: 'eightKill',
+    hero: 'hook',
+    winner: 'red',
+    playerTeam: 'red',
+    practice: false,
+    scoreText: '8:4',
+  });
+  assert(w1.settled && w1.trophy.after === 30 && w1.crownProgress === 1, '首胜应升至 30 杯与 1 皇冠');
+  const dup = meta.recordMatch({
+    matchId: 'm1',
+    mode: 'eightKill',
+    hero: 'hook',
+    winner: 'red',
+    playerTeam: 'red',
+    practice: false,
+    scoreText: '8:4',
+  });
+  assert(dup.duplicate && meta.getState().trophies === 30, '重复 matchId 不得重复加杯');
+
+  const w2 = meta.recordMatch({
+    matchId: 'm2',
+    mode: 'controlPoint',
+    hero: 'hook',
+    winner: 'red',
+    playerTeam: 'red',
+    practice: false,
+    scoreText: '100:60',
+  });
+  assert(w2.trophy.after === 60 && w2.newlyClaimable === 1, '60杯应触发 1 个可领取节点（远距钩矛）');
+  assert(meta.claimMilestone('m_60_pull').ok, '达到 60 杯应可领取远距钩矛');
+  assert(meta.isTechUnlocked('hookPull') && meta.combatTechSnapshot().pull, '领取后远距钩矛应立即启用');
+  assert(meta.toggleTech('hookPull').ok && !meta.combatTechSnapshot().pull, '应支持关闭已解锁科技');
+  assert(meta.toggleTech('hookPull').ok && meta.combatTechSnapshot().pull, '应支持重新开启已解锁科技');
+
+  const w3 = meta.recordMatch({
+    matchId: 'm3',
+    mode: 'royalPolo',
+    hero: 'hook',
+    winner: 'red',
+    playerTeam: 'red',
+    practice: false,
+    scoreText: '3:1',
+  });
+  assert(w3.trophy.after === 95 && w3.chestReady && meta.getState().crownProgress === CROWN_CHEST_TARGET, '三胜应积满皇冠宝箱');
+  const chest = meta.openCrownChest();
+  assert(chest.ok && chest.voucherGranted === 1 && meta.getState().doubleVoucherCount === 1, '开启皇冠宝箱应发双倍券');
+
+  // 第四胜消耗双倍券：95 + 30 + 5 + 15 = 145
+  const w4 = meta.recordMatch({
+    matchId: 'm4',
+    mode: 'royalPolo',
+    hero: 'hook',
+    winner: 'red',
+    playerTeam: 'red',
+    practice: false,
+    scoreText: '3:0',
+  });
+  assert(
+    w4.trophy.after === 145 && w4.trophy.consumedVoucher && meta.getState().doubleVoucherCount === 0,
+    '四胜应消耗双倍券并升至 145 杯',
+  );
+  assert(meta.claimMilestone('m_120_ring').ok && meta.isHeroUnlocked('ring'), '145杯应可领取并解锁磁环');
+
+  // 旧档无损迁移
+  const legacyStorage = memoryMetaStorage({
+    [TECH_SAVE_KEY]: JSON.stringify({
+      version: 1,
+      points: 40,
+      unlockedHeroes: ['hook', 'ring', 'chain'],
+      litTechs: ['hookPull', 'hookStab'],
+    }),
+  });
+  const migrated = createMetaStore(legacyStorage);
+  assert(
+    migrated.isHeroUnlocked('chain') && migrated.isTechUnlocked('hookStab') && migrated.getState().trophies >= 240,
+    '旧版 ks.techSave 应无损迁移至段位进度',
+  );
+
+  // UI 组件烟雾测试（大厅 / 匹配 / 段位科技 / 段位结算）
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  try {
+    let pickedHero = 'hook';
+    let startedChoice = '';
+    const lobby = createLobbyView(host, {
+      meta,
+      getHero: () => pickedHero as 'hook',
+      onPickHero: (h) => {
+        pickedHero = h;
+      },
+      onStartMatch: (choice) => {
+        startedChoice = choice;
+      },
+      onOpenHelp: () => {},
+      onOpenSettings: () => {},
+    });
+    lobby.show('play');
+    assert(lobby.isVisible() && host.querySelectorAll('.lobbyModePill').length === 4, '大厅应展示 4 玩法胶囊');
+    host.querySelector<HTMLButtonElement>('[data-lobby-action="start-match"]')?.click();
+    assert(startedChoice !== '', '点击开始匹配应触发 onStartMatch');
+    lobby.setTab('road');
+    assert(host.querySelectorAll('.roadNode').length === 13, '荣耀大道应渲染 13 个里程碑节点');
+    lobby.setTab('knights');
+    assert(host.querySelectorAll('.lobbyRosterItem').length === 7, '骑士与科技应展示全部 7 英雄');
+    lobby.dispose();
+
+    const mm = createMatchmakingOverlay(host);
+    let cancelled = false;
+    mm.start({
+      modeChoice: 'royalPolo',
+      playerHero: 'hook',
+      playerTrophies: 145,
+      playerTitle: '见习骑士',
+      onReady: () => {},
+      onCancel: () => {
+        cancelled = true;
+      },
+      queueMs: 5000,
+      versusMs: 5000,
+    });
+    assert(mm.isActive(), '匹配浮层启动后应处于激活态');
+    host.querySelector<HTMLButtonElement>('[data-mm-action="cancel"]')?.click();
+    assert(cancelled && !mm.isActive(), '点击取消匹配应退回大厅');
+    mm.dispose();
+
+    let returnedLobby = false;
+    const rp = createResultPanel(host, () => {}, {
+      onReturnLobby: () => {
+        returnedLobby = true;
+      },
+    });
+    rp.sync(dummyResultSnap(), { rank: w4 });
+    assert(host.querySelector('.resultRankBox.isOn') !== null, '结算板应展示段位与奖杯变动区');
+    host.querySelector<HTMLButtonElement>('[data-result-action="lobby"]')?.click();
+    assert(returnedLobby, '结算板应支持一键返回大厅');
+
+    const tp = createTechPanel(host, {
+      store: createTechStore(memoryTechStorage()),
+      meta,
+    });
+    tp.open();
+    assert(
+      (host.querySelector('.techBalance')?.textContent ?? '').includes('荣耀杯'),
+      '段位模式科技面板应展示当前段位与荣耀杯',
+    );
+    tp.close();
+  } finally {
+    host.remove();
+  }
+}

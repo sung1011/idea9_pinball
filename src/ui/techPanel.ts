@@ -4,6 +4,8 @@ import { heroTechSlots, isBuyableTechId, type HeroTechSlot } from '../core/heroT
 import { heroUnlockCost } from '../core/techIds';
 import type { MatchPhase } from '../core/matchSession';
 import type { TechStore } from '../core/techSave';
+import type { MetaStore } from '../core/metaSave';
+import { milestoneForHero, milestoneForTech } from '../core/rankSystem';
 
 export type TechPanel = {
   open: () => void;
@@ -14,6 +16,7 @@ export type TechPanel = {
 
 export type TechPanelOpts = {
   store: TechStore;
+  meta?: MetaStore;
   getPhase?: () => MatchPhase;
   getPractice?: () => boolean;
   onChanged?: () => void;
@@ -112,17 +115,25 @@ export function createTechPanel(host: HTMLElement, opts: TechPanelOpts): TechPan
   };
 
   const render = (): void => {
+    const meta = opts.meta;
     const state = opts.store.getState();
-    const status = opts.store.status();
+    const status = meta ? meta.status() : opts.store.status();
     const phase = opts.getPhase?.();
     const practice = !!opts.getPractice?.();
     const buyable = canBuyNow(phase) && !practice;
     const focusHero = focusHeroOf(selected);
     body.replaceChildren();
 
-    const balance = el('p', 'techBalance', `科技点 ${state.points}`);
-    body.appendChild(balance);
-    body.appendChild(el('p', 'techHint', '进度仅保存在本机。清除浏览器数据会丢失科技点、英雄解锁与槽位。'));
+    if (meta) {
+      const mState = meta.getState();
+      const arena = meta.currentArena();
+      body.appendChild(el('p', 'techBalance', `${arena.name} · ${mState.trophies} 荣耀杯`));
+      body.appendChild(el('p', 'techHint', '英雄与技能科技通过提升荣耀杯段位解锁，达到对应杯数即可直接领取；进度保存在本机。'));
+    } else {
+      const balance = el('p', 'techBalance', `科技点 ${state.points}`);
+      body.appendChild(balance);
+      body.appendChild(el('p', 'techHint', '进度仅保存在本机。清除浏览器数据会丢失科技点、英雄解锁与槽位。'));
+    }
     if (status.message) {
       body.appendChild(el('p', 'techWarn', status.message));
     }
@@ -130,17 +141,25 @@ export function createTechPanel(host: HTMLElement, opts: TechPanelOpts): TechPan
       body.appendChild(el('p', 'techFlash isOk', lastFlash));
     }
     if (practice) {
-      body.appendChild(el('p', 'techHint', '练习可试用全部英雄，不写入永久解锁，也不发科技点。点亮请结束练习后在战外购买。'));
+      body.appendChild(
+        el(
+          'p',
+          'techHint',
+          meta
+            ? '练习模式可试用全部英雄，不结算荣耀杯。'
+            : '练习可试用全部英雄，不写入永久解锁，也不发科技点。点亮请结束练习后在战外购买。',
+        ),
+      );
     }
     if (!canBuyNow(phase)) {
-      body.appendChild(el('p', 'techWarn', '局内只读。科技购买下场进场生效，当前对局已锁定进场快照。'));
+      body.appendChild(el('p', 'techWarn', '局内只读。科技解锁与开关下场进场生效，当前对局已锁定进场快照。'));
     }
 
     const heroBox = el('section', 'techGroup');
     heroBox.appendChild(el('h3', 'techGroupTitle', '英雄'));
     const heroList = el('div', 'techList');
     for (const id of HERO_IDS) {
-      const unlocked = id === 'hook' || state.unlockedHeroes.includes(id);
+      const unlocked = meta ? meta.isHeroUnlocked(id) : id === 'hook' || state.unlockedHeroes.includes(id);
       const btn = el('button', 'techItem techHeroCard');
       btn.type = 'button';
       btn.setAttribute('data-touch-control', '');
@@ -169,7 +188,14 @@ export function createTechPanel(host: HTMLElement, opts: TechPanelOpts): TechPan
         crest.hidden = true;
       }
       lead.append(crest, el('span', 'techItemName', heroZh(id)));
-      const price = id === 'hook' ? '免费' : unlocked ? '已解锁' : `${heroUnlockCost(state.unlockedHeroes)}点`;
+      let price: string;
+      if (meta) {
+        const m = milestoneForHero(id);
+        const claimable = m ? meta.isMilestoneReached(m.id) && !meta.isMilestoneClaimed(m.id) : false;
+        price = id === 'hook' ? '初始' : unlocked ? '已解锁' : claimable ? '可领取' : `${m?.trophies ?? 0}杯`;
+      } else {
+        price = id === 'hook' ? '免费' : unlocked ? '已解锁' : `${heroUnlockCost(state.unlockedHeroes)}点`;
+      }
       btn.append(lead, el('span', 'techItemMeta', price));
       btn.addEventListener('click', (ev) => {
         ev.preventDefault();
@@ -198,8 +224,21 @@ export function createTechPanel(host: HTMLElement, opts: TechPanelOpts): TechPan
       const lead = el('span', 'techItemLead');
       appendSlotIcon(lead, slot);
       lead.appendChild(el('span', 'techItemName', slot.name));
-      const meta = slot.kind === 'live' ? (state.litTechs.includes(slot.techId) ? '已点亮' : `${slot.cost}点`) : 'todo';
-      btn.append(lead, el('span', 'techItemMeta', meta));
+      let slotMeta: string;
+      if (slot.kind === 'live') {
+        if (meta) {
+          const m = milestoneForTech(slot.techId);
+          const unlocked = meta.isTechUnlocked(slot.techId);
+          const enabled = meta.isTechEnabled(slot.techId);
+          const claimable = m ? meta.isMilestoneReached(m.id) && !meta.isMilestoneClaimed(m.id) : false;
+          slotMeta = unlocked ? (enabled ? '已启用' : '已关闭') : claimable ? '可领取' : `${m?.trophies ?? 0}杯`;
+        } else {
+          slotMeta = state.litTechs.includes(slot.techId) ? '已点亮' : `${slot.cost}点`;
+        }
+      } else {
+        slotMeta = meta ? '预留' : 'todo';
+      }
+      btn.append(lead, el('span', 'techItemMeta', slotMeta));
       btn.addEventListener('click', (ev) => {
         ev.preventDefault();
         selected = { kind: 'slot', hero: slot.hero, slot: slot.slot };
@@ -227,7 +266,116 @@ export function createTechPanel(host: HTMLElement, opts: TechPanelOpts): TechPan
     slots: readonly HeroTechSlot[],
     ctx: { buyable: boolean; onDone: () => void },
   ): void => {
+    const meta = opts.meta;
     const state = opts.store.getState();
+
+    if (meta) {
+      const mState = meta.getState();
+      if (sel.kind === 'hero') {
+        const unlocked = meta.isHeroUnlocked(sel.id);
+        const m = milestoneForHero(sel.id);
+        const claimable = m ? meta.isMilestoneReached(m.id) && !meta.isMilestoneClaimed(m.id) : false;
+        box.appendChild(el('h3', 'techDetailTitle', heroZh(sel.id)));
+        if (sel.id === 'hook') {
+          box.appendChild(el('p', 'techHint', '钩刺为初始出战英雄，其四项技能科技随荣耀杯段位逐步解锁。'));
+          box.appendChild(el('p', 'techStatus', '已解锁'));
+          return;
+        }
+        if (unlocked) {
+          box.appendChild(el('p', 'techHint', '已通过荣耀大道解锁，可在大厅或设置中切换出战。'));
+          box.appendChild(el('p', 'techStatus', '已解锁'));
+          return;
+        }
+        box.appendChild(
+          el(
+            'p',
+            'techHint',
+            `历史最高达到 ${m?.trophies ?? 0} 荣耀杯即可直接免费解锁（当前最高 ${mState.bestTrophies} 杯）。`,
+          ),
+        );
+        box.appendChild(el('p', 'techStatus', claimable ? '已达段位 · 可领取' : '段位未达'));
+        if (claimable && m && ctx.buyable) {
+          const btn = el('button', 'techBuy', `领取解锁 ${heroZh(sel.id)}`);
+          btn.type = 'button';
+          btn.setAttribute('data-touch-control', '');
+          btn.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            const res = meta.claimMilestone(m.id);
+            if (res.ok) {
+              lastFlash = res.message;
+              ctx.onDone();
+              return;
+            }
+            lastFlash = '';
+            flash(box, res.message, 'err');
+          });
+          box.appendChild(btn);
+        }
+        return;
+      }
+
+      const slot = slots.find((item) => item.slot === sel.slot) ?? slots[0];
+      if (!slot) {
+        return;
+      }
+      box.appendChild(el('h3', 'techDetailTitle', slot.name));
+      if (slot.kind === 'todo') {
+        box.appendChild(el('p', 'techHint', '该英雄本体技能已完整可用，专属段位科技分支将在后续赛季开放。'));
+        box.appendChild(el('p', 'techStatus', '高段科技预留'));
+        return;
+      }
+      const m = milestoneForTech(slot.techId);
+      const unlocked = meta.isTechUnlocked(slot.techId);
+      const enabled = meta.isTechEnabled(slot.techId);
+      const claimable = m ? meta.isMilestoneReached(m.id) && !meta.isMilestoneClaimed(m.id) : false;
+      box.appendChild(el('p', 'techHint', slot.effect));
+      if (unlocked) {
+        box.appendChild(el('p', 'techStatus', enabled ? '已解锁 · 当前启用' : '已解锁 · 当前暂停'));
+        if (ctx.buyable) {
+          const btn = el('button', 'techBuy', enabled ? '暂停该科技' : '启用该科技');
+          btn.type = 'button';
+          btn.setAttribute('data-touch-control', '');
+          btn.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            const res = meta.toggleTech(slot.techId);
+            if (res.ok) {
+              lastFlash = res.message;
+              ctx.onDone();
+              return;
+            }
+            flash(box, res.message, 'err');
+          });
+          box.appendChild(btn);
+        }
+        return;
+      }
+      box.appendChild(
+        el(
+          'p',
+          'techHint',
+          `荣耀杯达到 ${m?.trophies ?? 0} 杯即可在荣耀大道直接领取（当前最高 ${mState.bestTrophies} 杯）。`,
+        ),
+      );
+      box.appendChild(el('p', 'techStatus', claimable ? '已达段位 · 可领取' : '段位未达'));
+      if (claimable && m && ctx.buyable) {
+        const btn = el('button', 'techBuy', `领取解锁 ${slot.name}`);
+        btn.type = 'button';
+        btn.setAttribute('data-touch-control', '');
+        btn.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          const res = meta.claimMilestone(m.id);
+          if (res.ok) {
+            lastFlash = res.message;
+            ctx.onDone();
+            return;
+          }
+          flash(box, res.message, 'err');
+        });
+        box.appendChild(btn);
+      }
+      return;
+    }
+
     if (sel.kind === 'hero') {
       const unlocked = sel.id === 'hook' || state.unlockedHeroes.includes(sel.id);
       const cost = heroUnlockCost(state.unlockedHeroes);
@@ -365,6 +513,11 @@ export function createTechPanel(host: HTMLElement, opts: TechPanelOpts): TechPan
     true,
   );
   opts.store.subscribe(() => {
+    if (isOpen()) {
+      render();
+    }
+  });
+  opts.meta?.subscribe(() => {
     if (isOpen()) {
       render();
     }

@@ -66,13 +66,18 @@ import { verifyHeroAppearances } from './core/verifyHeroAppearances';
 import { verifyCombatVfx } from './core/verifyCombatVfx';
 import { verifyCombatOverhaul } from './core/verifyCombatOverhaul';
 import { createCombatAudio } from './audio/combatAudio';
+import { verifyMetaRank } from './core/verifyMetaRank';
 import { creditUltCombat } from './core/ultEnergy';
 import { type HeroId } from './heroes/heroIds';
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
 import { takeHookShieldGrants } from './core/hookShield';
 import { EMPTY_COMBAT_TECHS, type CombatTechSnapshot } from './core/techIds';
 import { createTechStore, GM_TECH_POINT_GRANT } from './core/techSave';
+import { createMetaStore } from './core/metaSave';
+import type { LobbyModeChoice } from './core/rankSystem';
 import { createTechPanel } from './ui/techPanel';
+import { createLobbyView } from './ui/lobbyView';
+import { createMatchmakingOverlay, type MatchPlan } from './ui/matchmakingOverlay';
 import type { ResultTechInfo } from './ui/resultPanel';
 import { createFieldOverlay } from './render/fieldOverlay';
 import { bindDebugVelocity } from './debug/debugVelocity';
@@ -161,6 +166,7 @@ async function boot(): Promise<void> {
   verifyHoofDust();
   verifyCombatVfx();
   verifyCombatOverhaul();
+  verifyMetaRank();
   document.documentElement.dataset.verifyBoot = 'ok';
 
   const host = document.querySelector<HTMLDivElement>('#app');
@@ -193,6 +199,7 @@ async function boot(): Promise<void> {
   world.addChild(poloView.under);
 
   const techStore = createTechStore();
+  const metaStore = createMetaStore();
   let combatTechs: CombatTechSnapshot = EMPTY_COMBAT_TECHS;
   let techsFrozen = false;
   let practice = false;
@@ -202,17 +209,20 @@ async function boot(): Promise<void> {
     if (techsFrozen) {
       return;
     }
-    combatTechs = techStore.snapshot();
+    combatTechs = metaStore.combatTechSnapshot();
     techsFrozen = true;
   };
   const wantedHero = loadLastHeroId();
-  const startHero = techStore.isHeroUnlocked(wantedHero) ? wantedHero : 'hook';
+  const startHero = metaStore.isHeroUnlocked(wantedHero) ? wantedHero : 'hook';
   const balls = createMatchRoster({ player: startHero });
   const player = balls.find((ball) => ball.team === 'red' && ball.teamSlot === 1) ?? balls[0];
   const ally = balls.find((ball) => ball.team === 'red' && ball.teamSlot === 2) ?? null;
   const botHandles = balls
     .filter((ball) => ball !== player)
-    .map((ball) => ({ ball, ai: createSimpleBot(ball) }));
+    .map((ball) => ({
+      ball,
+      ai: createSimpleBot(ball, { rankTier: metaStore.currentArena().index }),
+    }));
   let matchMode = loadLastModeId();
   const applyWorldRules = (mode: MatchModeId): void => {
     setArenaPillarsEnabled(isControlPointMode(mode));
@@ -342,10 +352,21 @@ async function boot(): Promise<void> {
     getAimingSlot: () => control.getAimingSlot(),
   });
 
+  type AppScene = 'lobby' | 'matching' | 'battle';
+  let appScene: AppScene = 'lobby';
+  const setAppScene = (scene: AppScene): void => {
+    appScene = scene;
+    host.dataset.appScene = scene;
+    host.classList.toggle('isLobby', scene !== 'battle');
+  };
+
   let syncHeroUi = (): void => {};
+  let lobbySync = (): void => {};
+  let returnToLobby = (): void => {};
+  let startMatchmaking = (_choice?: LobbyModeChoice): void => {};
 
   const applyPlayerHero = (hero: HeroId): void => {
-    if (!practice && !techStore.isHeroUnlocked(hero)) {
+    if (!practice && !metaStore.isHeroUnlocked(hero)) {
       syncHeroUi();
       return;
     }
@@ -367,6 +388,13 @@ async function boot(): Promise<void> {
     handle?.ai.setHero(ball, hero);
   };
 
+  const syncBotsRankTier = (): void => {
+    const tierIndex = metaStore.currentArena().index;
+    for (const { ai } of botHandles) {
+      ai.setRankTier(tierIndex);
+    }
+  };
+
   const rollOpeningBots = (): void => {
     const kits = pickMatchRosterKits(player.hero);
     applyBotKit(ally, kits.ally);
@@ -380,7 +408,7 @@ async function boot(): Promise<void> {
     );
   };
 
-  let applyMatchMode = (_mode: MatchModeId): void => {};
+  let applyMatchMode = (_mode: MatchModeId, _shouldRestart?: boolean): void => {};
 
   const combatStats = createCombatStats();
   const combatStatsPanel = createCombatStatsPanel(host, combatStats);
@@ -392,16 +420,19 @@ async function boot(): Promise<void> {
   matchHud.sync(match.snapshot(), balls, player.id);
   arena.syncStalls(match.snapshot().stalls);
 
-  const restart = (): void => {
+  const restart = (keepBotKits = false): void => {
     techsFrozen = false;
     combatTechs = EMPTY_COMBAT_TECHS;
     settledMatchId = '';
     lastTechReward = null;
-    if (!practice && !techStore.isHeroUnlocked(player.hero)) {
+    if (!practice && !metaStore.isHeroUnlocked(player.hero)) {
       control.setHero(player, 'hook');
       bus.reset();
     }
-    rollOpeningBots();
+    syncBotsRankTier();
+    if (!keepBotKits) {
+      rollOpeningBots();
+    }
     resetMatchFieldFx();
     combatHitFx.clear();
     combatFloats.clear();
@@ -423,12 +454,28 @@ async function boot(): Promise<void> {
     syncHeroUi();
   };
 
-  const resultPanel = createResultPanel(host, restart);
+  const resultPanel = createResultPanel(
+    host,
+    () => {
+      if (practice) {
+        restart();
+        return;
+      }
+      startMatchmaking(metaStore.getState().preferredMode);
+    },
+    {
+      onReturnLobby: () => returnToLobby(),
+    },
+  );
   resultPanel.sync(match.snapshot());
 
   let settingsClose = (): void => {};
   bindDebugVelocity({
-    onReset: restart,
+    onReset: () => {
+      if (appScene === 'battle') {
+        restart();
+      }
+    },
   });
 
   let techClose = (): void => {};
@@ -436,23 +483,25 @@ async function boot(): Promise<void> {
   let techIsOpen = (): boolean => false;
   const help = createHelpCard(host, { onOpen: () => { settingsClose(); techClose(); } });
   help.setMode(matchMode);
-  applyMatchMode = (mode: MatchModeId): void => {
-    if (mode === matchMode) {
-      return;
+  applyMatchMode = (mode: MatchModeId, shouldRestart = true): void => {
+    if (mode !== matchMode) {
+      matchMode = mode;
+      saveLastModeId(mode);
+      match.setMode(mode);
+      applyWorldRules(mode);
+      help.setMode(mode);
+      settingsSetMode(mode);
     }
-    matchMode = mode;
-    saveLastModeId(mode);
-    match.setMode(mode);
-    applyWorldRules(mode);
-    help.setMode(mode);
-    settingsSetMode(mode);
-    restart();
+    if (shouldRestart) {
+      restart();
+    }
   };
   syncHeroUi = () => {
     help.setHero(player.hero);
     help.setMode(matchMode);
     settingsSetHero(player.hero);
     settingsSetMode(matchMode);
+    lobbySync();
   };
   syncHeroUi();
   const appVersions = createAppVersions();
@@ -469,11 +518,12 @@ async function boot(): Promise<void> {
       settings.close();
     },
     onReload: hardReload,
+    onReturnLobby: () => returnToLobby(),
     getHero: () => player.hero,
     onPickHero: applyPlayerHero,
     getMode: () => matchMode,
     onPickMode: (mode) => applyMatchMode(mode),
-    getUnlockedHeroes: () => techStore.getState().unlockedHeroes,
+    getUnlockedHeroes: () => metaStore.unlockedHeroes(),
     getPractice: () => practice,
     onPractice: () => {
       practice = true;
@@ -481,21 +531,36 @@ async function boot(): Promise<void> {
     },
     onEndPractice: () => {
       practice = false;
-      if (!techStore.isHeroUnlocked(player.hero)) {
+      if (!metaStore.isHeroUnlocked(player.hero)) {
         applyPlayerHero('hook');
       }
       restart();
     },
     onOpenTech: () => techOpen(),
     onGrantTechPoint: () => techStore.grantPoints(GM_TECH_POINT_GRANT).ok,
+    onGrantTrophies: (delta) => {
+      const res = metaStore.gmAdjustTrophies(delta);
+      syncBotsRankTier();
+      lobbySync();
+      return res.ok;
+    },
+    onUnlockAllRanks: () => {
+      const res = metaStore.gmUnlockAll();
+      syncBotsRankTier();
+      settings.setHero(player.hero);
+      lobbySync();
+      return res.ok;
+    },
     onResetProgress: () => {
-      const got = techStore.resetToNewSave();
-      if (!got.ok) {
+      const gotTech = techStore.resetToNewSave();
+      const gotMeta = metaStore.resetToNewSave();
+      if (!gotTech.ok || !gotMeta.ok) {
         return false;
       }
       practice = false;
       clearLastHeroId();
-      restart();
+      control.setHero(player, 'hook');
+      returnToLobby();
       return true;
     },
   });
@@ -504,9 +569,13 @@ async function boot(): Promise<void> {
   settingsSetMode = (mode) => settings.setMode(mode);
   const tech = createTechPanel(host, {
     store: techStore,
+    meta: metaStore,
     getPhase: () => match.snapshot().phase,
     getPractice: () => practice,
-    onChanged: () => settings.setHero(player.hero),
+    onChanged: () => {
+      settings.setHero(player.hero);
+      lobbySync();
+    },
     onOpen: () => {
       help.close();
       settings.close();
@@ -516,7 +585,72 @@ async function boot(): Promise<void> {
   techClose = () => tech.close();
   techIsOpen = () => tech.isOpen();
 
+  const matchmaking = createMatchmakingOverlay(host);
+  const lobby = createLobbyView(host, {
+    meta: metaStore,
+    getHero: () => player.hero,
+    onPickHero: applyPlayerHero,
+    onStartMatch: (choice) => startMatchmaking(choice),
+    onOpenHelp: () => help.open(),
+    onOpenSettings: () => settings.open(),
+    onChanged: () => settings.setHero(player.hero),
+  });
+  lobbySync = () => lobby.sync();
+
+  const enterBattleWithPlan = (plan: MatchPlan): void => {
+    practice = false;
+    applyMatchMode(plan.mode, false);
+    applyBotKit(ally, plan.allyHero);
+    applyBotKit(
+      balls.find((ball) => ball.team === 'blue' && ball.teamSlot === 1),
+      plan.blue1Hero,
+    );
+    applyBotKit(
+      balls.find((ball) => ball.team === 'blue' && ball.teamSlot === 2),
+      plan.blue2Hero,
+    );
+    lobby.hide();
+    setAppScene('battle');
+    restart(true);
+  };
+
+  startMatchmaking = (choice = metaStore.getState().preferredMode): void => {
+    help.close();
+    settings.close();
+    tech.close();
+    lobby.hide();
+    setAppScene('matching');
+    const mState = metaStore.getState();
+    matchmaking.start({
+      modeChoice: choice,
+      playerHero: player.hero,
+      playerTrophies: mState.trophies,
+      playerTitle: mState.equippedTitle,
+      onReady: (plan) => enterBattleWithPlan(plan),
+      onCancel: () => returnToLobby(),
+    });
+  };
+
+  returnToLobby = (): void => {
+    matchmaking.cancel();
+    help.close();
+    settings.close();
+    tech.close();
+    practice = false;
+    setAppScene('lobby');
+    restart();
+    resultPanel.sync(match.snapshot());
+    lobby.show();
+  };
+
+  // 默认启动进入皇家比武主大厅
+  setAppScene('lobby');
+  lobby.show('play');
+
   const trySkipOpening = (): void => {
+    if (appScene !== 'battle') {
+      return;
+    }
     if (settings.isOpen() || help.isOpen() || techIsOpen()) {
       return;
     }
@@ -526,6 +660,9 @@ async function boot(): Promise<void> {
   window.addEventListener('keydown', (ev) => {
     combatAudio.unlock();
     if (ev.key !== 'Escape') {
+      return;
+    }
+    if (appScene !== 'battle') {
       return;
     }
     if (settings.isOpen() || help.isOpen() || techIsOpen()) {
@@ -539,6 +676,9 @@ async function boot(): Promise<void> {
   });
   window.addEventListener('pointerdown', (ev) => {
     combatAudio.unlock();
+    if (appScene !== 'battle') {
+      return;
+    }
     if (isAimUiTarget(ev.target)) {
       return;
     }
@@ -558,6 +698,23 @@ async function boot(): Promise<void> {
 
   app.ticker.add((ticker) => {
     const rawDt = ticker.deltaMS / 1000;
+    if (appScene !== 'battle') {
+      world.position.set(transform.offsetX, transform.offsetY);
+      const idleSnap = match.snapshot();
+      arena.syncHold(idleSnap.midpoint, idleSnap.midpointAfterglow);
+      arena.syncStalls(idleSnap.stalls);
+      arena.syncMode(idleSnap.mode);
+      poloView.syncMode(idleSnap.mode);
+      poloView.sync(idleSnap.poloBall ?? null, idleSnap.poloBurst ?? null, 0);
+      for (let i = 0; i < balls.length; i += 1) {
+        views[i].sync(balls[i], {
+          charging: false,
+          selfMark: balls[i].id === player.id,
+          runDt: 0,
+        });
+      }
+      return;
+    }
     const { simDt, shakeX, shakeY } = combatFeel.tick(rawDt);
     world.position.set(
       transform.offsetX + shakeX * transform.scale,
@@ -660,23 +817,29 @@ async function boot(): Promise<void> {
       freezeCombatTechs();
     }
     if (next.phase === 'result' && next.matchId && next.matchId !== settledMatchId) {
-      const grant = techStore.grantMatchReward({
+      const scoreText =
+        next.mode === 'eightKill'
+          ? `${next.redKills}:${next.blueKills}`
+          : next.mode === 'royalPolo'
+            ? `${next.redGoals ?? 0}:${next.blueGoals ?? 0}`
+            : `${next.redScore}:${next.blueScore}`;
+      const rank = metaStore.recordMatch({
+        matchId: next.matchId,
         mode: next.mode,
+        hero: player.hero,
         winner: next.winner,
         playerTeam: 'red',
         practice: next.practice,
-        matchId: next.matchId,
+        scoreText,
       });
       lastTechReward = {
         practice: next.practice,
-        granted: grant.granted,
-        amount: grant.amount,
-        balance: grant.balance,
-        note: grant.note,
+        rank,
       };
-      if (grant.granted || grant.duplicate || grant.note.includes('练习') || grant.note.includes('已结算')) {
+      if (rank.settled || rank.duplicate || rank.practice) {
         settledMatchId = next.matchId;
       }
+      lobbySync();
     }
     const aimingSlot = control.getAimingSlot();
     const skillCds = control.getSkillCds();
