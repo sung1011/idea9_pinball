@@ -212,7 +212,6 @@ function hangingArenaBannerSvg(arena: ArenaTier): string {
 /** 皇家比武主大厅（v0.0.93 重制）：忠实还原概念设计图——裸露绿茵比武场 + 羊皮卷轴英雄坐骑立绘展台 + 专属英雄头像轮盘 + 垂挂纹章战旗 + 连续金轨荣耀大道。 */
 export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyView {
   let activeTab: LobbyTabId = 'play';
-  let previewHero: HeroId = opts.getHero();
   let inspectHero: HeroId = opts.getHero();
   let openSkillSlot: SkillSlot | null = null;
   let visible = false;
@@ -254,7 +253,13 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
   const showToast = (msg: string): void => {
     toastMsg = msg;
     toastEl.textContent = msg;
-    toastEl.classList.toggle('isOn', Boolean(msg));
+    if (msg) {
+      toastEl.classList.remove('isOn');
+      void toastEl.offsetWidth;
+      toastEl.classList.add('isOn');
+    } else {
+      toastEl.classList.remove('isOn');
+    }
     if (toastTimer) {
       window.clearTimeout(toastTimer);
     }
@@ -363,16 +368,21 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     topBeam.append(leftPlaque, rightControls);
   };
 
-  const selectOrPreviewHero = (id: HeroId): void => {
+  /**
+   * 主界面选英雄：选中的英雄即为实际出战英雄；
+   * - 已解锁：立即切换为当前出战英雄；
+   * - 已达里程碑待领取：自动免费领取解锁并切换为出战英雄；
+   * - 未解锁：保持当前出战英雄不变，并弹出未解锁条件 tips 提示。
+   */
+  const tryPickBattleHero = (id: HeroId): void => {
     const unlocked = opts.meta.isHeroUnlocked(id);
     const m = milestoneForHero(id);
     const claimable = m ? opts.meta.isMilestoneReached(m.id) && !opts.meta.isMilestoneClaimed(m.id) : false;
-    if (previewHero !== id) {
-      openSkillSlot = null;
-    }
-    previewHero = id;
-    inspectHero = id;
     if (unlocked) {
+      if (opts.getHero() !== id) {
+        openSkillSlot = null;
+      }
+      inspectHero = id;
       opts.onPickHero(id);
       render();
       return;
@@ -381,14 +391,24 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       const got = opts.meta.claimMilestone(m.id);
       showToast(got.message);
       if (got.ok) {
+        openSkillSlot = null;
+        inspectHero = id;
         opts.onPickHero(id);
         opts.onChanged?.();
       }
       render();
       return;
     }
-    showToast(`预览「${heroZh(id)}」· 达到 ${m?.trophies ?? 0} 荣耀杯即可解锁出战`);
-    render();
+    const state = opts.meta.getState();
+    const needCups = m?.trophies ?? 0;
+    const diff = Math.max(1, needCups - state.bestTrophies);
+    showToast(`「${heroZh(id)}」未解锁 · 达到 ${needCups} 荣耀杯解锁（还差 ${diff} 杯）`);
+    const orb = root.querySelector<HTMLElement>(`.lobbyAvatarOrb[data-lobby-hero="${id}"]`);
+    if (orb) {
+      orb.classList.remove('isDeniedShake');
+      void orb.offsetWidth;
+      orb.classList.add('isDeniedShake');
+    }
   };
 
   const renderPlayTab = (): void => {
@@ -397,15 +417,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const next = nextArenaFor(state.trophies);
     const floor = arenaFloorFor(state.bestTrophies);
     const equippedHero = opts.getHero();
-    if (!previewHero) {
-      previewHero = equippedHero;
-    }
-    const showHero = previewHero;
-    const showUnlocked = opts.meta.isHeroUnlocked(showHero);
-    const showMile = milestoneForHero(showHero);
-    const showClaimable = showMile
-      ? opts.meta.isMilestoneReached(showMile.id) && !opts.meta.isMilestoneClaimed(showMile.id)
-      : false;
+    const showHero = equippedHero;
 
     const grid = el('div', 'lobbyPlayStage');
 
@@ -424,32 +436,12 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       el('span', 'lobbyScrollMountTag', HERO_MOUNT_TAG[showHero]),
     );
     scrollHeader.appendChild(nameGroup);
-
-    if (!showUnlocked) {
-      if (showClaimable && showMile) {
-        const claimTag = el('button', 'lobbyScrollActionTag isClaim', '点击领取解锁');
-        claimTag.type = 'button';
-        claimTag.addEventListener('click', (ev) => {
-          ev.preventDefault();
-          selectOrPreviewHero(showHero);
-        });
-        scrollHeader.appendChild(claimTag);
-      } else {
-        scrollHeader.appendChild(
-          el('span', 'lobbyScrollActionTag isLocked', `${showMile?.trophies ?? 0}杯解锁（当前出战：${heroZh(equippedHero)}）`),
-        );
-      }
-    } else {
-      scrollHeader.appendChild(
-        el('span', 'lobbyScrollActionTag isReady', `${state.equippedTitle} · 出战就绪`),
-      );
-    }
+    scrollHeader.appendChild(
+      el('span', 'lobbyScrollActionTag isReady', `${state.equippedTitle} · 出战就绪`),
+    );
 
     const standeeWrap = el('div', 'lobbyStandeeWrap');
     const standeeImg = makeImg(heroStandeeUrl(showHero), 'lobbyStandeeImg', `${heroZh(showHero)}与坐骑`);
-    if (!showUnlocked && !showClaimable) {
-      standeeImg.classList.add('isPreviewLocked');
-    }
     standeeWrap.appendChild(standeeImg);
 
     sheet.append(scrollHeader, standeeWrap);
@@ -460,13 +452,28 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const ordered = allHeroesRankOrder();
     const centerIdx = Math.max(0, ordered.indexOf(showHero));
 
+    const stepBattleHero = (dir: -1 | 1): void => {
+      for (let step = 1; step < ordered.length; step += 1) {
+        const cand = ordered[(centerIdx + dir * step + ordered.length * 2) % ordered.length];
+        const m = milestoneForHero(cand);
+        const canEquip =
+          opts.meta.isHeroUnlocked(cand) ||
+          (!!m && opts.meta.isMilestoneReached(m.id) && !opts.meta.isMilestoneClaimed(m.id));
+        if (canEquip) {
+          tryPickBattleHero(cand);
+          return;
+        }
+      }
+      const adj = ordered[(centerIdx + dir + ordered.length) % ordered.length];
+      tryPickBattleHero(adj);
+    };
+
     const prevBtn = el('button', 'lobbyTriArrow isPrev');
     prevBtn.type = 'button';
     prevBtn.setAttribute('aria-label', '上一位英雄');
     prevBtn.addEventListener('click', (ev) => {
       ev.preventDefault();
-      const idx = (centerIdx - 1 + ordered.length) % ordered.length;
-      selectOrPreviewHero(ordered[idx]);
+      stepBattleHero(-1);
     });
 
     const nextBtn = el('button', 'lobbyTriArrow isNext');
@@ -474,8 +481,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     nextBtn.setAttribute('aria-label', '下一位英雄');
     nextBtn.addEventListener('click', (ev) => {
       ev.preventDefault();
-      const idx = (centerIdx + 1) % ordered.length;
-      selectOrPreviewHero(ordered[idx]);
+      stepBattleHero(1);
     });
 
     // 居中展示 5 枚专属圆形英雄头像（中心放大金环高亮，左右相邻英雄一键切换）
@@ -521,7 +527,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
 
       btn.addEventListener('click', (ev) => {
         ev.preventDefault();
-        selectOrPreviewHero(id);
+        tryPickBattleHero(id);
       });
       avatarStrip.appendChild(btn);
     }
@@ -742,7 +748,6 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       row.addEventListener('click', (ev) => {
         ev.preventDefault();
         inspectHero = id;
-        previewHero = id;
         render();
       });
       list.appendChild(row);
@@ -777,7 +782,6 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       btn.addEventListener('click', (ev) => {
         ev.preventDefault();
         opts.onPickHero(inspectHero);
-        previewHero = inspectHero;
         showToast(`已切换出战骑士：${heroZh(inspectHero)}`);
         render();
       });
@@ -792,7 +796,6 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         showToast(got.message);
         if (got.ok) {
           opts.onPickHero(inspectHero);
-          previewHero = inspectHero;
           opts.onChanged?.();
           render();
         }
@@ -1089,7 +1092,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         openSkillSlot = null;
         activeTab = item.id;
         if (item.id === 'knights') {
-          inspectHero = previewHero || opts.getHero();
+          inspectHero = opts.getHero();
         }
         render();
       });
@@ -1127,7 +1130,6 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         activeTab = tab;
       }
       openSkillSlot = null;
-      previewHero = opts.getHero();
       inspectHero = opts.getHero();
       visible = true;
       root.classList.add('isOn');

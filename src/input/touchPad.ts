@@ -23,6 +23,8 @@ export type TouchPadStatus = {
   fineTuneOn: boolean;
   hero?: HeroId;
   energy?: number;
+  /** 必杀当前因硬直/沉默/栏内倒计时/死亡/其他硬直技占用而不可释放时置灰（仍可按住查看技能说明）。 */
+  ultBlocked?: boolean;
   /** 死亡 / 结算时关摇杆，避免残留改向。默认开。 */
   stickEnabled?: boolean;
 };
@@ -320,6 +322,8 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
       }
       const energy = Math.max(0, Math.min(ULT_ENERGY_MAX, status.energy ?? 0));
       const filled = energy >= ULT_ENERGY_MAX - 1e-6;
+      const isUltAiming = status.aimingSlot === 5 || status.windupSlot === 5;
+      const canCastUlt = isUltAiming || (filled && heroHasUlt(hero) && !status.ultBlocked);
       const ultUrl = skillIconUrl(hero, 5);
       if (ultUrl) {
         bindSkillIcon(ultFace, ultUrl);
@@ -334,9 +338,13 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
       }
       ultNameEl.textContent = ultShort(hero);
       ultBtn.setAttribute('aria-label', ultName(hero));
-      ultBtn.classList.toggle('isAiming', status.aimingSlot === 5 || status.windupSlot === 5);
-      ultBtn.classList.toggle('isReady', filled && heroHasUlt(hero));
+      ultBtn.setAttribute('aria-disabled', canCastUlt ? 'false' : 'true');
+      ultBtn.classList.toggle('isAiming', isUltAiming);
+      ultBtn.classList.toggle('isReady', canCastUlt);
+      ultBtn.classList.toggle('isUnavailable', !canCastUlt);
       ultWrap.classList.toggle('isHook', heroHasUlt(hero));
+      ultWrap.classList.toggle('isReady', canCastUlt);
+      ultWrap.classList.toggle('isUnavailable', !canCastUlt);
       ultRing.style.setProperty('--ult-energy', (energy / ULT_ENERGY_MAX).toFixed(4));
       ultNeed.textContent = filled ? '' : String(Math.floor(energy));
       if (tip.isOn() && isSkillSlot(holdSlot)) {

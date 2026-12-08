@@ -1408,6 +1408,42 @@ canvas {
     rgba(243, 230, 200, 0.34) 0
   );
   box-shadow: 0 3px 8px rgba(34, 22, 12, 0.45);
+  transition: box-shadow 0.16s ease, border-color 0.16s ease, filter 0.16s ease;
+}
+
+.touchUlt.isUnavailable .touchUltRing {
+  border-color: rgba(62, 54, 46, 0.78);
+  background: conic-gradient(
+    from -90deg,
+    #8d8272 0 calc(var(--ult-energy, 0) * 1turn),
+    rgba(72, 64, 56, 0.48) 0
+  );
+  box-shadow: 0 2px 6px rgba(20, 14, 8, 0.4);
+}
+
+.touchUlt.isReady .touchUltRing {
+  border-color: #fff3b5;
+  background: conic-gradient(
+    from -90deg,
+    #ffe474 0%,
+    #f59e0b 48%,
+    #ffd84d 78%,
+    #fff5bc 100%
+  );
+  box-shadow:
+    0 0 12px rgba(255, 200, 56, 0.9),
+    0 0 22px rgba(245, 158, 11, 0.52),
+    0 3px 8px rgba(34, 22, 12, 0.45);
+  animation: ultRingReadyGlow 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes ultRingReadyGlow {
+  from {
+    filter: brightness(0.98);
+  }
+  to {
+    filter: brightness(1.16);
+  }
 }
 
 .touchUltBtn {
@@ -1428,7 +1464,7 @@ canvas {
   box-shadow: var(--hud-shadow);
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 0.07s ease, box-shadow 0.09s ease;
+  transition: transform 0.07s ease, box-shadow 0.14s ease, border-color 0.14s ease, background 0.14s ease;
 }
 
 .touchUltBtn::after,
@@ -1440,6 +1476,24 @@ canvas {
   pointer-events: none;
   z-index: 1;
   box-shadow: inset 0 1.5px 2.5px rgba(255, 248, 231, 0.48), inset 0 0 0 1.5px rgba(47, 36, 26, 0.5);
+}
+
+.touchUltBtn.isUnavailable {
+  background: #585047;
+  border-color: #3b342d;
+  color: rgba(232, 224, 208, 0.56);
+  box-shadow:
+    inset 0 2px 5px rgba(16, 12, 8, 0.55),
+    0 2px 5px rgba(20, 14, 8, 0.36);
+}
+
+.touchUltBtn.isUnavailable::after {
+  box-shadow: inset 0 1px 2px rgba(220, 214, 204, 0.16), inset 0 0 0 1.5px rgba(28, 24, 20, 0.62);
+}
+
+.touchUltBtn.isUnavailable .touchSkillIcon {
+  filter: grayscale(1) brightness(0.6) contrast(0.92);
+  opacity: 0.86;
 }
 
 .touchUltBtn.isAiming {
@@ -1455,9 +1509,23 @@ canvas {
   transform: scale(0.94);
 }
 
+.touchUltBtn.isUnavailable:active,
+.touchUltBtn.isUnavailable.isTapFlash {
+  background: #4e473f;
+  border-color: #332d27;
+  transform: scale(0.96);
+}
+
 .touchUltBtn.isReady {
-  border-color: var(--wood-frame-dark);
-  box-shadow: 0 0 0 2px rgba(240, 201, 74, 0.65), var(--hud-shadow);
+  border-color: #ffe280;
+  box-shadow:
+    0 0 0 2.5px rgba(255, 222, 104, 0.94),
+    0 0 16px rgba(255, 190, 44, 0.74),
+    var(--hud-shadow);
+}
+
+.touchUltBtn.isReady:not(.isAiming) .touchSkillIcon {
+  filter: brightness(1.14) contrast(1.06) saturate(1.18);
 }
 
 .touchUltName,
@@ -3689,23 +3757,57 @@ canvas {
   display: none;
   position: absolute;
   left: 50%;
-  top: 60px;
+  top: 64px;
   transform: translateX(-50%);
-  z-index: 8;
-  padding: 6px 16px;
+  z-index: 60;
+  padding: 7px 18px;
   border-radius: 999px;
   border: 2.5px solid #24150B;
-  background: rgba(42, 28, 14, 0.95);
+  background: linear-gradient(180deg, rgba(58, 38, 19, 0.97) 0%, rgba(36, 23, 11, 0.98) 100%);
   color: #FFE996;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 900;
   white-space: nowrap;
-  box-shadow: 0 6px 16px rgba(12, 8, 4, 0.58);
+  box-shadow:
+    0 0 0 1.5px rgba(244, 194, 58, 0.72),
+    0 8px 20px rgba(10, 6, 2, 0.68);
   pointer-events: none;
 }
 
 .lobbyToast.isOn {
   display: block;
+  animation: lobbyToastPop 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+@keyframes lobbyToastPop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.lobbyAvatarOrb.isDeniedShake {
+  animation: lobbyDeniedShake 0.32s ease-in-out;
+}
+
+@keyframes lobbyDeniedShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+  75% {
+    transform: translateX(-3px);
+  }
 }
 
 /* ==================== 匹配队列 & 2v2 战书对战卡（使用专属英雄头像） ==================== */

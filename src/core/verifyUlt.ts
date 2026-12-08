@@ -301,8 +301,40 @@ export function verifyUlt(): void {
     pad.sync({ aimingSlot: 0, skillCds: [0, 0, 0, 0], fineTuneOn: false, hero, energy: 55 });
     assert(!!ultBtn?.textContent?.includes(ultShort(hero)), `必杀 UI：${hero} 第五键短名应对上`);
     assert(ultBtn?.disabled !== true, `必杀 UI：${hero} 第五键不可因能量禁用`);
+    assert(
+      ultBtn?.classList.contains('isUnavailable') === true &&
+        ultBtn?.classList.contains('isReady') === false,
+      `必杀 UI：${hero} 能量未满不可释放时应置灰标 isUnavailable`,
+    );
+    firePointer(ultBtn as HTMLButtonElement, 'pointerdown');
+    const heldTip = host.querySelector<HTMLElement>('.skillTip.isOn');
+    assert(
+      !!heldTip && (heldTip.querySelector('.skillTipName')?.textContent ?? '') === ultName(hero),
+      `必杀 UI：${hero} 置灰不可释放时按住仍应弹出必杀说明`,
+    );
+    firePointer(ultBtn as HTMLButtonElement, 'pointerup');
+    bus.reset();
+
+    pad.sync({
+      aimingSlot: 0,
+      skillCds: [0, 0, 0, 0],
+      fineTuneOn: false,
+      hero,
+      energy: 100,
+      ultBlocked: true,
+    });
+    assert(
+      ultBtn?.classList.contains('isUnavailable') === true &&
+        ultBtn?.classList.contains('isReady') === false,
+      `必杀 UI：${hero} 满能量但受控/锁技不可释放时仍应置灰`,
+    );
+
     pad.sync({ aimingSlot: 0, skillCds: [0, 0, 0, 0], fineTuneOn: false, hero, energy: 100 });
-    assert(ultBtn?.classList.contains('isReady') === true, `必杀 UI：${hero} 满能量应标就绪`);
+    assert(
+      ultBtn?.classList.contains('isReady') === true &&
+        ultBtn?.classList.contains('isUnavailable') === false,
+      `必杀 UI：${hero} 可释放时应去掉置灰并高亮标 isReady`,
+    );
   }
   pad.showTodo();
   assert(!!todo && todo.classList.contains('isOn') && todo.textContent === 'todo', '必杀 UI：todo 必须精确小写');

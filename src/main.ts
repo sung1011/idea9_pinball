@@ -1,5 +1,7 @@
 import { Application, Container } from 'pixi.js';
 import { setLargeArenaEnabled } from './core/arenaBounds';
+import { skillsBlocked } from './core/ballBody';
+import { convoyBlocksSkillRelease } from './core/hookBrakeConvoy';
 import { takeShieldAbsorbs } from './core/hpLoss';
 import {
   isControlPointMode,
@@ -974,6 +976,12 @@ async function boot(): Promise<void> {
     arena.syncInteract(balls, dt, next.poloBall ?? null);
     poloView.syncMode(next.mode);
     poloView.sync(next.poloBall ?? null, next.poloBurst ?? null, dt);
+    const ultBlocked =
+      !player.inPlay ||
+      next.skillsLocked ||
+      skillsBlocked(player) ||
+      control.getCaster().isHardBusy() ||
+      convoyBlocksSkillRelease(player, 5);
     touchPad.sync({
       aimingSlot,
       skillCds,
@@ -981,6 +989,7 @@ async function boot(): Promise<void> {
       fineTuneOn: player.fineTuneRemain > 0,
       hero: player.hero,
       energy: player.ultEnergy,
+      ultBlocked,
       stickEnabled: player.inPlay && next.phase !== 'result',
     });
     fields.sync(balls, {

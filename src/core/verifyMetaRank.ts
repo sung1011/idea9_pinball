@@ -274,6 +274,26 @@ export function verifyMetaRank(): void {
     assert(centerAvatarSrc.includes('heroAvatars/avatar-hook.webp'), '大厅选人轮盘应渲染专属英雄头像');
     const standeeSrc = host.querySelector<HTMLImageElement>('.lobbyStandeeImg')?.src ?? '';
     assert(standeeSrc.includes('heroStandees/standee-hook.webp'), '大厅羊皮卷轴应渲染英雄与坐骑立绘');
+
+    // 主界面选已解锁英雄（磁环）应直接切换为当前出战英雄；点未解锁英雄（链生）应保持当前出战英雄不变并弹 tips 提示
+    host.querySelector<HTMLButtonElement>('[data-lobby-hero="ring"]')?.click();
+    assert(
+      pickedHero === 'ring' &&
+        (host.querySelector('.lobbyScrollHeroName')?.textContent ?? '') === '磁环',
+      '主界面点击已解锁英雄应立即切换为实际出战英雄',
+    );
+    host.querySelector<HTMLButtonElement>('[data-lobby-hero="chain"]')?.click();
+    const lockedToast = host.querySelector('.lobbyToast.isOn')?.textContent ?? '';
+    assert(
+      pickedHero === 'ring' &&
+        (host.querySelector('.lobbyScrollHeroName')?.textContent ?? '') === '磁环' &&
+        lockedToast.includes('链生') &&
+        lockedToast.includes('未解锁'),
+      '主界面点击未解锁英雄应保持当前出战英雄不进入假预览，并弹出未解锁 tips 提示',
+    );
+    host.querySelector<HTMLButtonElement>('[data-lobby-hero="hook"]')?.click();
+    assert(pickedHero === 'hook', '主界面点击钩刺应切回钩刺出战');
+
     host.querySelector<HTMLButtonElement>('[data-lobby-action="start-match"]')?.click();
     assert(startedChoice !== '', '点击开始匹配应触发 onStartMatch');
     lobby.setTab('road');
