@@ -263,6 +263,75 @@ export function createPveStageView(): PveStageView {
         }
       }
 
+      // 新手引导：地面流光引导箭头（控马冲撞 / 越盾钩矛 / 盾冲推爆火药桶 / 蓄势弹射 / 必杀贯穿）
+      if (pve.tutorial && balls[0]?.inPlay) {
+        const p0 = balls[0];
+        let fromPoint: { x: number; y: number } | null = null;
+        let toPoint: { x: number; y: number } | null = null;
+        let guideColor = 0xffe066;
+
+        if (pve.act === 'tut_move') {
+          const straw = balls.find((b) => b.inPlay && b.pveRole === 'strawDummy');
+          if (straw) {
+            fromPoint = p0;
+            toPoint = straw;
+          }
+        } else if (pve.act === 'tut_skill1') {
+          const drum = balls.find((b) => b.inPlay && b.pveRole === 'drummer');
+          if (drum) {
+            fromPoint = p0;
+            toPoint = drum;
+          }
+        } else if (pve.act === 'tut_skill3') {
+          const sh = balls.find((b) => b.inPlay && b.pveRole === 'shield');
+          const bar = balls.find((b) => b.inPlay && b.pveRole === 'barrel');
+          if (sh && bar) {
+            fromPoint = sh;
+            toPoint = bar;
+            guideColor = 0xff922b;
+          }
+        } else if (pve.act === 'tut_skill4') {
+          const hv = balls.find((b) => b.inPlay && b.pveRole === 'heavyDummy');
+          if (hv) {
+            fromPoint = p0;
+            toPoint = hv;
+            guideColor = 0x63e6be;
+          }
+        } else if (pve.act === 'tut_skill5') {
+          const bs = balls.find((b) => b.inPlay && b.pveRole === 'boss');
+          if (bs) {
+            fromPoint = p0;
+            toPoint = bs;
+            guideColor = 0xffd43b;
+            underGfx.roundRect(Math.min(p0.x, bs.x), 9.25, Math.abs(bs.x - p0.x) + 1.2, 1.5, 0.5);
+            underGfx.fill({ color: 0xffd43b, alpha: 0.14 + pulse * 0.08 });
+          }
+        }
+
+        if (fromPoint && toPoint) {
+          const dx = toPoint.x - fromPoint.x;
+          const dy = toPoint.y - fromPoint.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 1.8) {
+            const ux = dx / dist;
+            const uy = dy / dist;
+            const px = -uy;
+            const py = ux;
+            const steps = Math.min(6, Math.max(2, Math.floor(dist / 2.2)));
+            const phaseShift = (clock * 1.9) % 1;
+            for (let s = 0; s < steps; s += 1) {
+              const t = (s + phaseShift) / steps;
+              const cx = fromPoint.x + dx * (0.16 + t * 0.72);
+              const cy = fromPoint.y + dy * (0.16 + t * 0.72);
+              underGfx.moveTo(cx - ux * 0.36 + px * 0.4, cy - uy * 0.36 + py * 0.4);
+              underGfx.lineTo(cx + ux * 0.36, cy + uy * 0.36);
+              underGfx.lineTo(cx - ux * 0.36 - px * 0.4, cy - uy * 0.36 - py * 0.4);
+              underGfx.stroke({ color: guideColor, width: 0.13, cap: 'round', join: 'round', alpha: 0.5 + 0.35 * (1 - t) });
+            }
+          }
+        }
+      }
+
       // 战鼓士气连线 / 星磁谐振连线 / Boss 铁链与周天星核连线
       for (const link of pve.links) {
         if (link.kind === 'morale') {
@@ -417,7 +486,12 @@ export function createPveStageView(): PveStageView {
             unitGfx.stroke({ color: 0xffd43b, width: 0.08, cap: 'round' });
           }
 
-          drawHpStrip(unitGfx, x, y - r - 0.32, 1.25, 0.17, b.hp / b.maxHp, 0xff6b6b);
+          if (!pve.tutorial || pve.act === 'tut_skill3') {
+            drawHpStrip(unitGfx, x, y - r - 0.32, 1.25, 0.17, b.hp / b.maxHp, 0xff6b6b);
+          }
+          if (pve.tutorial && pve.act === 'tut_skill3') {
+            labelIdx = placeLabel(labelIdx, x, y - r - 0.68, '★按[3]+左键推撞火药桶→', 0xffb84d, 0.0068);
+          }
         } else if (role === 'drummer') {
           // 战鼓护旗官：金袍 + 双侧赤金战鼓 + 钩矛高优标记
           unitGfx.circle(x, y, r + 0.28 + pulse * 0.14);
@@ -438,7 +512,14 @@ export function createPveStageView(): PveStageView {
           unitGfx.fill({ color: 0xffd43b });
 
           drawHpStrip(unitGfx, x, y - r - 0.3, 1.2, 0.16, b.hp / b.maxHp, 0xffca3a);
-          labelIdx = placeLabel(labelIdx, x, y - r - 0.66, '★钩矛斩旗', 0xffe066, 0.0064);
+          labelIdx = placeLabel(
+            labelIdx,
+            x,
+            y - r - 0.66,
+            pve.tutorial ? '★按[1]+左键越盾钩我!' : '★钩矛斩旗',
+            0xffe066,
+            pve.tutorial ? 0.007 : 0.0064,
+          );
         } else if (role === 'resonator') {
           // 第二章：星磁谐振师（星蓝法袍 + 旋转星盘环 + 破阵提示）
           unitGfx.circle(x, y, r + 0.28 + pulse * 0.14);
@@ -813,11 +894,77 @@ export function createPveStageView(): PveStageView {
               labelIdx,
               x,
               y - r - 0.58,
-              broken ? '★ 落马破防 (伤害×2.15)!' : '★主目标·重锤督军 铁屠',
-              broken ? 0xffe066 : 0xff6b6b,
-              0.0082,
+              pve.tutorial
+                ? '★按[5]+左键必杀贯穿!'
+                : broken
+                  ? '★ 落马破防 (伤害×2.15)!'
+                  : '★主目标·重锤督军 铁屠',
+              pve.tutorial || broken ? 0xffe066 : 0xff6b6b,
+              pve.tutorial ? 0.0076 : 0.0082,
             );
           }
+        } else if (role === 'strawDummy') {
+          // 新手引导第 1 课：草人靶桩（木横担 + 金黄束草身 + 红白牛眼靶心）
+          unitGfx.circle(x, y, r + 0.24 + pulse * 0.14);
+          unitGfx.stroke({ color: 0xffe066, width: 0.09, alpha: 0.86 });
+
+          unitGfx.roundRect(x - r * 1.18, y - 0.14, r * 2.36, 0.28, 0.08);
+          unitGfx.fill({ color: 0x6b4423 });
+          unitGfx.stroke({ color: 0x2d1808, width: 0.06 });
+
+          unitGfx.circle(x, y, r * 0.9);
+          unitGfx.fill({ color: 0xd9a441 });
+          unitGfx.stroke({ color: 0x5c3a16, width: 0.09 });
+
+          unitGfx.circle(x, y, r * 0.58);
+          unitGfx.fill({ color: 0xf8f9fa });
+          unitGfx.circle(x, y, r * 0.36);
+          unitGfx.fill({ color: 0xe03131 });
+          unitGfx.circle(x, y, r * 0.16);
+          unitGfx.fill({ color: 0xffd43b });
+
+          labelIdx = placeLabel(labelIdx, x, y - r - 0.62, '★移动鼠标撞碎草人靶', 0xffe066, 0.0072);
+        } else if (role === 'barrel') {
+          // 新手引导第 4 课：爆炎火药桶（赤漆铁箍火药圆桶 + 闪烁引信）
+          underGfx.circle(x, y, 2.55);
+          underGfx.fill({ color: 0xff6b35, alpha: 0.08 + pulse * 0.05 });
+          underGfx.stroke({ color: 0xff922b, width: 0.09, alpha: 0.5 + pulse * 0.3 });
+
+          unitGfx.circle(x, y, r);
+          unitGfx.fill({ color: 0x9c2b1c });
+          unitGfx.stroke({ color: 0x241008, width: 0.1 });
+
+          unitGfx.circle(x, y, r * 0.72);
+          unitGfx.stroke({ color: 0xf4c430, width: 0.11 });
+
+          unitGfx.circle(x, y, 0.34 + pulse * 0.1);
+          unitGfx.fill({ color: 0xff922b });
+          unitGfx.circle(x, y, 0.16);
+          unitGfx.fill({ color: 0xfff3bf });
+
+          labelIdx = placeLabel(labelIdx, x, y - r - 0.58, '🔥爆炎火药桶', 0xffb84d, 0.0072);
+        } else if (role === 'heavyDummy') {
+          // 新手引导第 5 课：重装玄甲靶（外圈旋转金甲护盾片，唯有 4 键蓄势超高速弹射可破）
+          unitGfx.circle(x, y, r + 0.34 + pulse * 0.14);
+          unitGfx.stroke({ color: 0x63e6be, width: 0.1, alpha: 0.85 });
+
+          const plateAng = clock * 2.2;
+          for (let k = 0; k < 4; k += 1) {
+            const a0 = plateAng + (k * Math.PI) / 2 - 0.28;
+            const a1 = plateAng + (k * Math.PI) / 2 + 0.28;
+            const pr = r + 0.16;
+            unitGfx.moveTo(x + Math.cos(a0) * pr, y + Math.sin(a0) * pr);
+            unitGfx.arc(x, y, pr, a0, a1);
+            unitGfx.stroke({ color: 0xffd43b, width: 0.2, cap: 'round' });
+          }
+
+          unitGfx.circle(x, y, r * 0.94);
+          unitGfx.fill({ color: 0x3b4252 });
+          unitGfx.stroke({ color: 0xd99b26, width: 0.12 });
+          unitGfx.circle(x, y, r * 0.48);
+          unitGfx.fill({ color: 0xf4c430 });
+
+          labelIdx = placeLabel(labelIdx, x, y - r - 0.68, '★按[4]蓄势极速破甲!', 0x63e6be, 0.0072);
         }
       }
     },

@@ -27,6 +27,8 @@ export type TouchPadStatus = {
   ultBlocked?: boolean;
   /** 死亡 / 结算时关摇杆，避免残留改向。默认开。 */
   stickEnabled?: boolean;
+  /** 新手引导当前正在教学的技能槽（1..5），赋予鎏金聚光呼吸环。 */
+  tutorialSlot?: 0 | 1 | 2 | 3 | 4 | 5;
 };
 
 export type TouchPad = {
@@ -92,9 +94,13 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
   const ultNeed = document.createElement('span');
   ultNeed.className = 'touchUltNeed';
   ultNeed.setAttribute('aria-hidden', 'true');
+  const ultKey = document.createElement('span');
+  ultKey.className = 'touchKeyBadge isUltKey';
+  ultKey.setAttribute('aria-hidden', 'true');
+  ultKey.textContent = '5';
   const ultIcon = mountUltIcon(ultBtn);
   const ultFace: SkillCdFace = { icon: ultIcon, name: ultNameEl, wipe: ultNeed, time: ultNeed };
-  ultBtn.append(ultNameEl, ultNeed);
+  ultBtn.append(ultNameEl, ultNeed, ultKey);
   const ultTodo = document.createElement('div');
   ultTodo.className = 'touchUltTodo';
   ultTodo.textContent = ULT_TODO_COPY;
@@ -176,6 +182,11 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
     btn.dataset.touchControl = 'skill';
     btn.dataset.slot = String(slot);
     faces.push(createSkillCdFace(btn, skillShorts('hook')[slot - 1] ?? String(slot)));
+    const keyBadge = document.createElement('span');
+    keyBadge.className = 'touchKeyBadge';
+    keyBadge.setAttribute('aria-hidden', 'true');
+    keyBadge.textContent = String(slot);
+    btn.appendChild(keyBadge);
     btn.addEventListener('pointerdown', (ev: PointerEvent) => {
       ev.preventDefault();
       ev.stopPropagation();
@@ -305,6 +316,7 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
     },
     sync: (status: TouchPadStatus) => {
       hero = status.hero ?? 'hook';
+      const tutSlot = status.tutorialSlot ?? 0;
       root.classList.toggle('isFineTune', status.fineTuneOn);
       stick.setEnabled(status.stickEnabled !== false);
       placeCancel(status.aimingSlot);
@@ -318,6 +330,7 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
         buttons[i].setAttribute('aria-label', names[i] ?? shorts[i] ?? String(slot));
         bindSkillIcon(faces[i], skillIconUrl(hero, slot));
         buttons[i].classList.toggle('isAiming', status.aimingSlot === slot || status.windupSlot === slot);
+        buttons[i].classList.toggle('isTutorialFocus', tutSlot === slot);
         syncSkillCdFace(buttons[i], faces[i], remain, cdTotals[i]);
       }
       const energy = Math.max(0, Math.min(ULT_ENERGY_MAX, status.energy ?? 0));
@@ -340,9 +353,11 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
       ultBtn.setAttribute('aria-label', ultName(hero));
       ultBtn.setAttribute('aria-disabled', canCastUlt ? 'false' : 'true');
       ultBtn.classList.toggle('isAiming', isUltAiming);
+      ultBtn.classList.toggle('isTutorialFocus', tutSlot === 5);
       ultBtn.classList.toggle('isReady', canCastUlt);
       ultBtn.classList.toggle('isUnavailable', !canCastUlt);
       ultWrap.classList.toggle('isHook', heroHasUlt(hero));
+      ultWrap.classList.toggle('isTutorialFocus', tutSlot === 5);
       ultWrap.classList.toggle('isReady', canCastUlt);
       ultWrap.classList.toggle('isUnavailable', !canCastUlt);
       ultRing.style.setProperty('--ult-energy', (energy / ULT_ENERGY_MAX).toFixed(4));

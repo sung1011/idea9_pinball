@@ -62,6 +62,11 @@ import {
   createPveChapter2Roster,
   PVE_CH2_TIME_LIMIT_SEC,
 } from './pveChapter2';
+import {
+  createPveTutorialController,
+  createPveTutorialRoster,
+  PVE_TUTORIAL_TIME_LIMIT_SEC,
+} from './pveTutorial';
 import type { PveActId, PveSnapshot } from './pveTypes';
 import type { HealPulse } from './combatFloat';
 import { snapChargeFacing } from './openingCharge';
@@ -413,6 +418,9 @@ export function createRosterForMode(
   opts: { player?: HeroId; botHeroes?: readonly HeroId[] } = {},
   random: () => number = Math.random,
 ): BallBody[] {
+  if (mode === 'pveTutorial') {
+    return createPveTutorialRoster();
+  }
   if (mode === 'pveCh2') {
     return createPveChapter2Roster();
   }
@@ -598,7 +606,12 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   const scoreLimit = config.scoreLimit ?? MATCH_SCORE_LIMIT;
   const clockScale = config.clockScale ?? DEBUG_CLOCK_SCALE;
   let mode: MatchModeId = config.mode ?? DEFAULT_MATCH_MODE;
-  const pveTimeLimitOf = (): number => (mode === 'pveCh2' ? PVE_CH2_TIME_LIMIT_SEC : PVE_CH1_TIME_LIMIT_SEC);
+  const pveTimeLimitOf = (): number =>
+    mode === 'pveTutorial'
+      ? PVE_TUTORIAL_TIME_LIMIT_SEC
+      : mode === 'pveCh2'
+        ? PVE_CH2_TIME_LIMIT_SEC
+        : PVE_CH1_TIME_LIMIT_SEC;
   const playSecOf = (): number => {
     if (config.playSec !== undefined) {
       return config.playSec;
@@ -631,10 +644,12 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   const polo = createPoloField();
   const pveCh1 = createPveChapter1Controller();
   const pveCh2 = createPveChapter2Controller();
-  const activePve = () => (mode === 'pveCh2' ? pveCh2 : pveCh1);
+  const pveTutorial = createPveTutorialController();
+  const activePve = () => (mode === 'pveTutorial' ? pveTutorial : mode === 'pveCh2' ? pveCh2 : pveCh1);
 
-  let phase: MatchPhase = countdownSec > 0 ? 'countdown' : 'playing';
-  let timeLeft = countdownSec > 0 ? countdownSec : playSecOf();
+  const initCountdown = mode === 'pveTutorial' ? 0 : countdownSec;
+  let phase: MatchPhase = initCountdown > 0 ? 'countdown' : 'playing';
+  let timeLeft = initCountdown > 0 ? initCountdown : playSecOf();
   let suddenDeath = false;
   let redScore = 0;
   let blueScore = 0;
@@ -1781,8 +1796,9 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     setLargeArenaEnabled(isLargeMapMode(mode));
     matchId = allocMatchId();
     clearHookBleeds();
-    phase = countdownSec > 0 ? 'countdown' : 'playing';
-    timeLeft = countdownSec > 0 ? countdownSec : playSecOf();
+    const effCountdown = mode === 'pveTutorial' ? 0 : countdownSec;
+    phase = effCountdown > 0 ? 'countdown' : 'playing';
+    timeLeft = effCountdown > 0 ? effCountdown : playSecOf();
     suddenDeath = false;
     const initBounty = isBounty8Mode(mode) ? BOUNTY8_INIT_GOLD : 0;
     redScore = initBounty;
@@ -1897,7 +1913,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
             } else {
               delete respawns[playerBall.id];
             }
-            for (const grab of potions.tick([playerBall], elapsedSec, true)) {
+            for (const grab of potions.tick([playerBall], elapsedSec, mode !== 'pveTutorial')) {
               const label = POTION_KIND_LABEL[grab.kind];
               if (grab.healed > 0) {
                 potionHeals.push({

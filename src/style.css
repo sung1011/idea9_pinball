@@ -5910,3 +5910,402 @@ canvas {
   }
 }
 
+/* ===== v0.0.112 新手引导 HUD & 1-5 快捷键角标 & 教学聚焦光晕 ===== */
+#app[data-app-scene='battle'] .updatePrompt {
+  display: none !important;
+}
+
+.touchKeyBadge {
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  transform: translateX(-50%);
+  z-index: 6;
+  min-width: 16px;
+  height: 14px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #fff3c4 0%, #dfa944 100%);
+  border: 1px solid #fff9e6;
+  box-shadow:
+    0 1.5px 0 #7a4c10,
+    0 2px 4px rgba(0, 0, 0, 0.72);
+  color: #241203;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 900;
+  line-height: 12px;
+  text-align: center;
+  pointer-events: none;
+  letter-spacing: 0.2px;
+}
+
+.touchKeyBadge.isUltKey {
+  top: 2px;
+  background: linear-gradient(180deg, #ffe89e 0%, #f59e0b 100%);
+  border-color: #fff8db;
+  color: #200d00;
+}
+
+@media (pointer: coarse) {
+  .touchKeyBadge {
+    display: none;
+  }
+}
+
+@keyframes tutorialSkillPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 3px #ffe066,
+      0 0 16px rgba(255, 196, 36, 0.88),
+      0 6px 14px rgba(0, 0, 0, 0.52);
+  }
+  50% {
+    box-shadow:
+      0 0 0 4.5px #fff3b0,
+      0 0 26px rgba(255, 212, 68, 1),
+      0 6px 16px rgba(0, 0, 0, 0.58);
+  }
+}
+
+.touchSkillBtn.isTutorialFocus {
+  animation: tutorialSkillPulse 1.15s ease-in-out infinite;
+  border-color: #ffe066 !important;
+}
+
+.touchUlt.isTutorialFocus .touchUltBtn {
+  animation: tutorialSkillPulse 1.15s ease-in-out infinite;
+  border-color: #ffe066 !important;
+}
+
+.lobbyTutorialBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 212, 118, 0.72);
+  background: linear-gradient(180deg, #5b3a18 0%, #37210c 100%);
+  color: #ffe8a8;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 238, 188, 0.25),
+    0 3px 8px rgba(0, 0, 0, 0.42);
+  transition: transform 0.12s ease, filter 0.12s ease;
+  white-space: nowrap;
+}
+
+.lobbyTutorialBtn:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+.lobbyTutorialBtn:active {
+  transform: translateY(0);
+}
+
+.lobbyTutorialIcon {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.tutorialHudRoot {
+  position: absolute;
+  top: calc(var(--hud-safe-top, 0px) + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(690px, calc(100% - 144px));
+  z-index: 28;
+  display: none;
+  pointer-events: none;
+}
+
+.tutorialHudRoot.isOn {
+  display: block;
+}
+
+.tutorialBannerCard {
+  background: linear-gradient(180deg, rgba(44, 28, 15, 0.95) 0%, rgba(26, 16, 8, 0.96) 100%);
+  border: 2px solid rgba(232, 184, 92, 0.82);
+  border-radius: 14px;
+  padding: 8px 13px 9px;
+  box-shadow:
+    0 8px 22px rgba(0, 0, 0, 0.56),
+    inset 0 1px 0 rgba(255, 236, 179, 0.22);
+  color: #fdf1d6;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tutorialHeadRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tutorialHeadLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.tutorialBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #e09f2d 0%, #a96910 100%);
+  color: #241203;
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+
+.tutorialTitle {
+  font-size: 15.5px;
+  font-weight: 900;
+  color: #ffe8a3;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+.tutorialDotsRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 2px;
+}
+
+.tutorialDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 224, 156, 0.22);
+  border: 1px solid rgba(255, 214, 130, 0.42);
+}
+
+.tutorialDot.isDone {
+  background: #4ade80;
+  border-color: #bbf7d0;
+}
+
+.tutorialDot.isActive {
+  width: 18px;
+  border-radius: 999px;
+  background: #ffd166;
+  border-color: #fff3b0;
+  box-shadow: 0 0 8px rgba(255, 209, 102, 0.75);
+}
+
+.tutorialSkipBtn {
+  pointer-events: auto;
+  flex-shrink: 0;
+  height: 27px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 218, 148, 0.48);
+  background: rgba(74, 48, 24, 0.86);
+  color: #f8dfa5;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.tutorialSkipBtn:hover {
+  background: rgba(108, 70, 34, 0.95);
+  border-color: rgba(255, 228, 168, 0.85);
+}
+
+.tutorialComboRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tutorialStepPill {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 9px;
+  background: rgba(18, 11, 5, 0.62);
+  border: 1.5px solid rgba(255, 214, 132, 0.26);
+  color: #ebd6b3;
+  font-size: 12.5px;
+  font-weight: 700;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tutorialStepPill.isActive {
+  background: rgba(88, 54, 14, 0.78);
+  border-color: #ffd166;
+  color: #fff6db;
+  box-shadow: 0 0 12px rgba(255, 198, 66, 0.35);
+}
+
+.tutorialStepPill.isDone {
+  background: rgba(20, 74, 42, 0.82);
+  border-color: #4ade80;
+  color: #dcfce7;
+}
+
+.tutorialStepPill.isDone .tutorialKeycap {
+  background: linear-gradient(180deg, #bbf7d0 0%, #4ade80 100%);
+  border-color: #ecfdf5;
+  box-shadow:
+    0 2px 0 #166534,
+    0 3px 5px rgba(0, 0, 0, 0.45);
+  color: #052e16;
+}
+
+.tutorialComboArrow {
+  color: #ffd166;
+  font-weight: 900;
+  font-size: 14px;
+}
+
+.tutorialKeycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 21px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #fff4d2 0%, #e4be70 100%);
+  border: 1px solid #fff9e6;
+  box-shadow:
+    0 2px 0 #8c5c16,
+    0 3px 5px rgba(0, 0, 0, 0.45);
+  color: #261404;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.tutorialMouseCap {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(255, 224, 142, 0.18);
+  border: 1px solid rgba(255, 214, 122, 0.65);
+  color: #ffe599;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.tutorialSubTip {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: #dec8a4;
+}
+
+.resultPanelRow.isTextRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 2px;
+}
+
+.resultPanelRow.isTextRow .resultPanelRed {
+  display: none;
+}
+
+.resultPanelRow.isTextRow .resultPanelLabel {
+  flex-shrink: 0;
+  font-weight: 800;
+}
+
+.resultPanelRow.isTextRow .resultPanelBlue {
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  text-align: right;
+  font-size: 12.5px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+@media (max-height: 500px) {
+  .resultPanelRow.isTextRow {
+    padding: 3px 2px;
+  }
+  .resultPanelRow.isTextRow .resultPanelBlue {
+    font-size: 11px;
+  }
+  .lobbyTutorialBtn {
+    height: 30px;
+    padding: 0 9px;
+    font-size: 11.5px;
+  }
+  .tutorialHudRoot {
+    top: calc(var(--hud-safe-top, 0px) + 3px);
+    width: min(760px, calc(100% - 110px));
+  }
+  .tutorialBannerCard {
+    padding: 3px 8px 4px;
+    gap: 2px;
+    border-radius: 9px;
+  }
+  .tutorialHeadLeft {
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+  .tutorialBadge {
+    font-size: 9.5px;
+    padding: 1px 6px;
+  }
+  .tutorialTitle {
+    font-size: 11.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tutorialSkipBtn {
+    height: 20px;
+    padding: 0 7px;
+    font-size: 10px;
+  }
+  .tutorialComboRow {
+    flex-wrap: nowrap;
+    gap: 4px;
+    overflow: hidden;
+  }
+  .tutorialStepPill {
+    padding: 1px 6px;
+    font-size: 9.5px;
+    gap: 3px;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  .tutorialKeycap {
+    min-width: 16px;
+    height: 15px;
+    padding: 0 4px;
+    font-size: 9.5px;
+  }
+  .tutorialMouseCap {
+    padding: 1px 4px;
+    font-size: 9.5px;
+  }
+  .tutorialSubTip {
+    display: none;
+  }
+}
+
+

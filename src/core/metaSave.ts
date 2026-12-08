@@ -82,6 +82,7 @@ export type MetaState = {
   history: readonly MatchHistoryItem[];
   lastSettledMatchId: string;
   pveRecords: Readonly<Record<string, PveChapterRecord>>;
+  tutorialCompleted: boolean;
 };
 
 export type MetaActionResult = {
@@ -150,6 +151,7 @@ export type MetaStore = {
   openCrownChest: () => OpenChestResult;
   recordMatch: (input: RecordMatchInput) => MetaMatchSettlement;
   recordPveRun: (input: RecordPveInput) => PveChapterRecord;
+  completeTutorial: () => MetaActionResult;
   gmAdjustTrophies: (delta: number) => MetaActionResult;
   gmUnlockAllHeroes: () => MetaActionResult;
   gmUnlockAll: () => MetaActionResult;
@@ -177,6 +179,7 @@ type RawMetaSave = {
   history?: unknown;
   lastSettledMatchId?: unknown;
   pveRecords?: unknown;
+  tutorialCompleted?: unknown;
 };
 
 function defaultMetaState(): MetaState {
@@ -201,6 +204,7 @@ function defaultMetaState(): MetaState {
     history: [],
     lastSettledMatchId: '',
     pveRecords: {},
+    tutorialCompleted: false,
   };
 }
 
@@ -347,6 +351,17 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
   const equippedRaw = typeof raw.equippedTitle === 'string' ? raw.equippedTitle.trim() : '';
   const equippedTitle = titles.includes(equippedRaw) ? equippedRaw : titles[0];
 
+  const history = parseHistory(raw.history);
+  const hasPlayedBefore =
+    trophies > 0 ||
+    bestTrophies > 0 ||
+    wins + losses + draws > 0 ||
+    history.length > 0 ||
+    Object.keys(pveRecords).length > 0 ||
+    unlockedHeroSet.size > 1;
+  const tutorialCompleted =
+    typeof raw.tutorialCompleted === 'boolean' ? raw.tutorialCompleted : hasPlayedBefore;
+
   return {
     version: META_SAVE_VERSION,
     trophies,
@@ -365,9 +380,10 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
     titles,
     equippedTitle,
     preferredMode: parseModeChoice(raw.preferredMode),
-    history: parseHistory(raw.history),
+    history,
     lastSettledMatchId: typeof raw.lastSettledMatchId === 'string' ? raw.lastSettledMatchId : '',
     pveRecords,
+    tutorialCompleted,
   };
 }
 
@@ -420,6 +436,7 @@ function migrateFromLegacyTechSave(storage: TechStorage | null): MetaState | nul
       bestTrophies: minTrophies,
       unlockedHeroes: HERO_IDS.filter((h) => unlockedSet.has(h)),
       claimedIds: [...claimed],
+      tutorialCompleted: true,
     };
   } catch {
     return null;
@@ -811,6 +828,18 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       });
       return nextRec;
     },
+    completeTutorial() {
+      if (state.tutorialCompleted) {
+        return { ok: true, message: '新手引导已完成' };
+      }
+      const ok = persist({
+        ...state,
+        tutorialCompleted: true,
+      });
+      return ok
+        ? { ok: true, message: '已完成新手实战引导' }
+        : { ok: false, message: statusMessage || '保存失败' };
+    },
     gmAdjustTrophies(delta) {
       const nextTrophies = Math.max(0, Math.floor(state.trophies + delta));
       const nextBest = Math.max(state.bestTrophies, nextTrophies);
@@ -863,6 +892,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         disabledTechs: [],
         titles: [...titles],
         equippedTitle: '传奇王座',
+        tutorialCompleted: true,
       });
       return ok
         ? { ok: true, message: `已满段位（${maxCups} 荣耀杯，全骑士与荣耀大道强化已解锁）` }

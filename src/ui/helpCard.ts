@@ -39,6 +39,8 @@ export const HELP_PVE_CH1_LINE =
   '战役·第一章（铁索断关）：指定满强化钩刺出战，冲阵撞飞步卒，依次拔除 3 座帅旗、推爆炎火油车轰开玄铁营门，诱使重锤督军撞柱或钩矛扯断铁链破防斩首！';
 export const HELP_PVE_CH2_LINE =
   '战役·第二章（星磁迷阵）：指定满强化磁环出战，开【辉环/壁行】点亮 4 座司南导流柱，用【斥波】弹射星陨磁球轰塌远端弩台，【囚环/斥波】反震星核击溃司南星兽！';
+export const HELP_PVE_TUTORIAL_LINE =
+  '新手引导（钩刺五技特训）：鼠标指引战马冲锋；按数字键 1–5 开启技能瞄准预览，移动鼠标对准目标后点击鼠标左键（或再按同键）释放，按鼠标右键取消瞄准。';
 
 export function helpLines(mode: MatchModeId): readonly [string, string, string, string, string] {
   const modeLine = isEightKill(mode)
@@ -49,11 +51,13 @@ export function helpLines(mode: MatchModeId): readonly [string, string, string, 
         ? HELP_FOUR_TEAMS_LINE
         : isBounty8Mode(mode)
           ? HELP_BOUNTY8_LINE
-          : mode === 'pveCh2'
-            ? HELP_PVE_CH2_LINE
-            : isPveMode(mode)
-              ? HELP_PVE_CH1_LINE
-              : HELP_CONTROL_POINT_LINE;
+          : mode === 'pveTutorial'
+            ? HELP_PVE_TUTORIAL_LINE
+            : mode === 'pveCh2'
+              ? HELP_PVE_CH2_LINE
+              : isPveMode(mode)
+                ? HELP_PVE_CH1_LINE
+                : HELP_CONTROL_POINT_LINE;
   return [
     HELP_SHARED_LINES[0],
     HELP_SHARED_LINES[1],

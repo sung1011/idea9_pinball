@@ -119,6 +119,8 @@ export function createMatchHud(host: HTMLElement): MatchHud {
 
   return {
     sync(snap, balls, selfId) {
+      root.hidden = snap.mode === 'pveTutorial';
+      cluster.hidden = snap.mode === 'pveTutorial';
       const large = isLargeMapMode(snap.mode);
       let redVal: number;
       let blueVal: number;
@@ -186,7 +188,7 @@ export function createMatchHud(host: HTMLElement): MatchHud {
       }
 
       const waiting = balls
-        .filter((ball) => !ball.inPlay && ball.id !== selfId && (!large || ball.team === 'red'))
+        .filter((ball) => !ball.inPlay && !ball.pveRole && ball.id !== selfId && (!large || ball.team === 'red'))
         .map((ball) => {
           const left = snap.respawns[ball.id] ?? 0;
           return `${ball.label}回场 ${left.toFixed(1)}s`;

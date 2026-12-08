@@ -96,7 +96,7 @@ export function createPveHud(host: HTMLElement): PveHud {
   return {
     sync(snap, visible) {
       const pve = snap.pve;
-      if (!visible || !isPveMode(snap.mode) || !pve) {
+      if (!visible || !isPveMode(snap.mode) || !pve || snap.mode === 'pveTutorial' || Boolean(pve.tutorial)) {
         root.classList.remove('isOn');
         return;
       }

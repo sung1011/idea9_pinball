@@ -184,6 +184,8 @@ export type SkillCaster = {
   getAimHint?: () => AimHint | null;
   isHardBusy: () => boolean;
   isDisplacing: () => boolean;
+  isBraking?: () => boolean;
+  capSkillCd?: (slot: 1 | 2 | 3 | 4, maxRemain: number) => void;
   getHero: () => HeroId;
 };
 
@@ -441,6 +443,27 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     }
     if (sample.confirmRelease && aimingSlot !== 0) {
       tryRelease(ball, sample, roster);
+    } else if (
+      sample.confirmRelease &&
+      aimingSlot === 0 &&
+      brakeArmed &&
+      brakeElapsed >= HOOK_BRAKE.minHoldTime &&
+      !isHardBusy(effect)
+    ) {
+      if (sample.hasAim) {
+        const u = unitVec(sample.aimX, sample.aimY);
+        if (u) {
+          ball.hasAim = true;
+          ball.aimX = u.x;
+          ball.aimY = u.y;
+        }
+      }
+      const span = Math.max(1e-6, HOOK_BRAKE.brakeTime - HOOK_BRAKE.minHoldTime);
+      const ratio = Math.max(0, Math.min(1, (brakeElapsed - HOOK_BRAKE.minHoldTime) / span));
+      const spd = HOOK_BRAKE.minPopSpeed + (HOOK_BRAKE.popSpeed - HOOK_BRAKE.minPopSpeed) * ratio;
+      cancelBrake();
+      popBrake(ball, roster, spd);
+      syncVisualFx(ball);
     }
   };
 
@@ -1192,6 +1215,12 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     },
     isHardBusy: () => isHardBusy(effect),
     isDisplacing: () => isDisplacing(effect),
+    isBraking: () => brakeArmed,
+    capSkillCd: (slot, maxRemain) => {
+      if (cds[slot - 1] > maxRemain) {
+        cds[slot - 1] = maxRemain;
+      }
+    },
     getHero: (): HeroId => 'hook',
   };
 }

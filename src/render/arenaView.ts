@@ -994,6 +994,48 @@ function drawPveCh2Terrain(): Graphics {
   return g;
 }
 
+/** 新骑校场（24×20 单屏皇家授枪训练坪：翠绿草场 + 中轴金砂试枪道 + 白垩授枪准星圈） */
+function drawPveTutorialTerrain(): Container {
+  const g = new Graphics();
+  const w = MAP_WIDTH;
+  const h = MAP_HEIGHT;
+  const cy = h * 0.5;
+
+  g.rect(0, 0, w, h);
+  g.fill({ color: 0x2f5b24 });
+
+  const stripeW = 2.4;
+  for (let x = 0, idx = 0; x < w; x += stripeW, idx += 1) {
+    if (idx % 2 === 1) {
+      g.rect(x, 0, Math.min(stripeW, w - x), h);
+      g.fill({ color: 0x38692b, alpha: 0.55 });
+    }
+  }
+
+  // 中轴金砂试枪驰道
+  g.roundRect(2.4, cy - 3.6, w - 4.8, 7.2, 1.8);
+  g.fill({ color: 0xb89660, alpha: 0.92 });
+  g.stroke({ color: 0xf4e3b8, width: 0.1, alpha: 0.72 });
+
+  // 起步授枪环与校场中轴刻度线
+  g.circle(5.6, cy, 1.6);
+  g.stroke({ color: 0xfaf0ca, width: 0.08, alpha: 0.65 });
+  g.circle(15.2, cy, 2.0);
+  g.stroke({ color: ROYAL_GOLD, width: 0.09, alpha: 0.7 });
+  g.moveTo(7.4, cy);
+  g.lineTo(13.0, cy);
+  g.stroke({ color: 0xfaf0ca, width: 0.07, alpha: 0.45 });
+
+  paintStaticGrassGrain(g, 'pveTutorial', 0x214418, 0x6ea840, 1.15);
+
+  g.roundRect(0.16, 0.16, w - 0.32, h - 0.32, Math.max(0.45, ARENA_CORNER_RADIUS - 0.14));
+  g.stroke({ color: WOOD_DARK, width: 0.22, alpha: 0.94 });
+  g.roundRect(0.24, 0.24, w - 0.48, h - 0.48, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
+  g.stroke({ color: ROYAL_GOLD, width: 0.06, alpha: 0.75 });
+
+  return g;
+}
+
 /** 模式专属外扩底座围栏（宽屏/扩窗留白区自然延伸） */
 function drawPerimeterWall(mode: MatchModeId): Graphics {
   const wall = new Graphics();
@@ -1169,6 +1211,7 @@ export function createArenaView(): ArenaView {
     bounty8: drawPerimeterWall('bounty8'),
     pveCh1: drawPerimeterWall('pveCh1'),
     pveCh2: drawPerimeterWall('pveCh2'),
+    pveTutorial: drawPerimeterWall('pveTutorial'),
   };
   root.addChild(
     outerWalls.eightKill,
@@ -1178,6 +1221,7 @@ export function createArenaView(): ArenaView {
     outerWalls.bounty8,
     outerWalls.pveCh1,
     outerWalls.pveCh2,
+    outerWalls.pveTutorial,
   );
 
   const clip = new Graphics();
@@ -1192,6 +1236,7 @@ export function createArenaView(): ArenaView {
     bounty8: drawBounty8Terrain(),
     pveCh1: drawPveCh1Terrain(),
     pveCh2: drawPveCh2Terrain(),
+    pveTutorial: drawPveTutorialTerrain(),
   };
 
   const groundInteract = createGroundInteractView('eightKill');
@@ -1219,6 +1264,7 @@ export function createArenaView(): ArenaView {
     terrains.bounty8,
     terrains.pveCh1,
     terrains.pveCh2,
+    terrains.pveTutorial,
   );
   inner.addChild(groundInteract.root);
   inner.addChild(focalPads, largeFocalPads);
@@ -1252,6 +1298,7 @@ export function createArenaView(): ArenaView {
     const bountyOn = isBounty8Mode(mode);
     const ch1On = mode === 'pveCh1';
     const ch2On = mode === 'pveCh2';
+    const tutOn = mode === 'pveTutorial';
     const large = isLargeMapMode(mode);
 
     apronClassic.visible = !large;
@@ -1274,6 +1321,7 @@ export function createArenaView(): ArenaView {
     outerWalls.bounty8.visible = bountyOn;
     outerWalls.pveCh1.visible = ch1On;
     outerWalls.pveCh2.visible = ch2On;
+    outerWalls.pveTutorial.visible = tutOn;
 
     terrains.eightKill.visible = eightOn;
     terrains.controlPoint.visible = controlOn;
@@ -1282,6 +1330,7 @@ export function createArenaView(): ArenaView {
     terrains.bounty8.visible = bountyOn;
     terrains.pveCh1.visible = ch1On;
     terrains.pveCh2.visible = ch2On;
+    terrains.pveTutorial.visible = tutOn;
 
     leftPillar.visible = controlOn;
     rightPillar.visible = controlOn;

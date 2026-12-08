@@ -51,6 +51,7 @@ export type LobbyViewOpts = {
   onPickHero: (hero: HeroId) => void;
   onStartMatch: (choice: LobbyModeChoice) => void;
   onStartCampaign?: (chapterId: CampaignChapterId) => void;
+  onStartTutorial?: () => void;
   onOpenHelp: () => void;
   onOpenSettings: () => void;
   onChanged?: () => void;
@@ -370,6 +371,18 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       const voucher = el('span', 'lobbyVoucherSeal', `双倍券 ×${state.doubleVoucherCount}`);
       voucher.title = `下场排位胜局额外 +${DOUBLE_VOUCHER_BONUS} 荣耀杯`;
       rightControls.appendChild(voucher);
+    }
+
+    if (opts.onStartTutorial) {
+      const tutBtn = el('button', 'lobbyTutorialBtn', '新手引导');
+      tutBtn.type = 'button';
+      tutBtn.dataset.lobbyAction = 'start-tutorial';
+      tutBtn.title = '重温【钩刺】五技与快捷键 1–5 + 鼠标实战引导';
+      tutBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        opts.onStartTutorial?.();
+      });
+      rightControls.appendChild(tutBtn);
     }
 
     const helpBtn = el('button', 'lobbySquareBtn', '?');

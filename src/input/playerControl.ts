@@ -46,6 +46,8 @@ export type PlayerControl = {
   getWindup: () => WindupInfo | null;
   getAimHint: () => AimHint | null;
   getCaster: () => SkillCaster;
+  isBraking: () => boolean;
+  capSkillCd: (slot: 1 | 2 | 3 | 4, maxRemain: number) => void;
   setHero: (ball: BallBody, hero: HeroId) => void;
 };
 
@@ -192,6 +194,10 @@ export function createPlayerControl(initial: HeroId = 'hook', opts: PlayerContro
     getWindup: () => caster.getWindup(),
     getAimHint: () => caster.getAimHint?.() ?? null,
     getCaster: () => caster,
+    isBraking: () => caster.isBraking?.() ?? false,
+    capSkillCd: (slot, maxRemain) => {
+      caster.capSkillCd?.(slot, maxRemain);
+    },
     setHero: (ball, hero) => {
       clearBuffer();
       caster.reset();

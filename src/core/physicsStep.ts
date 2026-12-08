@@ -49,8 +49,21 @@ export type PhysicsExtras = {
 };
 
 function isPveTramplePair(a: BallBody, b: BallBody): boolean {
-  const rider = !a.pveRole && b.pveRole === 'minion' ? a : !b.pveRole && a.pveRole === 'minion' ? b : null;
-  if (!rider) {
+  const rider = !a.pveRole && b.pveRole ? a : !b.pveRole && a.pveRole ? b : null;
+  const pveUnit = rider === a ? b : rider === b ? a : null;
+  if (!rider || !pveUnit) {
+    return false;
+  }
+  if (
+    rider.pveHookCast &&
+    rider.pveHookCast.remain > 0 &&
+    rider.pveHookCast.targetId > 0 &&
+    pveUnit.id !== rider.pveHookCast.targetId &&
+    rider.suppressCombat
+  ) {
+    return true;
+  }
+  if (pveUnit.pveRole !== 'minion') {
     return false;
   }
   const spd = Math.hypot(rider.vx, rider.vy);

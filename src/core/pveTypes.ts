@@ -24,6 +24,9 @@ export type PveUnitRole =
   | 'orb'
   | 'shuttle'
   | 'starCore'
+  | 'strawDummy'
+  | 'barrel'
+  | 'heavyDummy'
   | 'boss';
 
 export type PveActId =
@@ -32,7 +35,13 @@ export type PveActId =
   | 'act3_boss'
   | 'act1_pylons'
   | 'act2_orbs'
-  | 'act3_beast';
+  | 'act3_beast'
+  | 'tut_move'
+  | 'tut_skill1'
+  | 'tut_skill2'
+  | 'tut_skill3'
+  | 'tut_skill4'
+  | 'tut_skill5';
 export type PveGrade = 'S' | 'A' | 'B' | 'F';
 
 export type PveGoalTone = 'flag' | 'siege' | 'boss';
@@ -367,6 +376,23 @@ export type PveGateLock = {
   broken: boolean;
 };
 
+export type PveTutorialStepId = 0 | 1 | 2 | 3 | 4 | 5;
+
+export type PveTutorialHudState = {
+  stepIndex: PveTutorialStepId;
+  totalSteps: 6;
+  badge: string;
+  title: string;
+  keySlot: 0 | 1 | 2 | 3 | 4 | 5;
+  keyLabel: string;
+  skillName: string;
+  step1Text: string;
+  step2Text: string;
+  subTip: string;
+  targetRemain: number;
+  targetTotal: number;
+};
+
 export type PveSnapshot = {
   chapterId: CampaignChapterId;
   chapterTitle: string;
@@ -395,4 +421,5 @@ export type PveSnapshot = {
   links: readonly PveChainLink[];
   grade: PveGrade;
   cleared: boolean;
+  tutorial?: PveTutorialHudState | null;
 };

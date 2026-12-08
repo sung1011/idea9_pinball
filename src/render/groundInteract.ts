@@ -102,6 +102,7 @@ const GRASS_BLADE_COLORS = {
   bounty8: [0x3b4d1b, 0x627c28, 0xa8a83e] as const,
   pveCh1: [0x283e1c, 0x43622a, 0x739240] as const,
   pveCh2: [0x153638, 0x21585c, 0x3ba39c] as const,
+  pveTutorial: [0x274d1b, 0x43782a, 0x74ae45] as const,
 } as const;
 
 const GRASS_FLECK_COLORS = [0x4c8630, 0x6da642, 0x366423] as const;
@@ -129,6 +130,13 @@ export function surfaceKindAt(mode: MatchModeId, x: number, y: number): GroundSu
   const dims = modeDimensions(mode);
   const cx = dims.w / 2;
   const cy = dims.h / 2;
+
+  if (mode === 'pveTutorial') {
+    if (Math.abs(y - cy) <= 3.6 && x >= 3.2 && x <= dims.w - 2.6) {
+      return 'sand';
+    }
+    return 'grass';
+  }
 
   if (mode === 'pveCh2') {
     // 第二章·星磁迷阵：东侧天枢星坛石殿（x >= 63.2），中轴青金星轨与司南罗盘，南北苍青星苔原
@@ -424,6 +432,7 @@ export function createGroundInteractView(initialMode: MatchModeId = 'eightKill')
     bounty8: buildTuftsForMode('bounty8'),
     pveCh1: buildTuftsForMode('pveCh1'),
     pveCh2: buildTuftsForMode('pveCh2'),
+    pveTutorial: buildTuftsForMode('pveTutorial'),
   };
 
   let currentMode: MatchModeId = initialMode;

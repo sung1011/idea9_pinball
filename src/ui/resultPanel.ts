@@ -146,7 +146,7 @@ export function createResultPanel(
 
   const addTextRow = (labelStr: string, valStr: string, strong = false): void => {
     const row = document.createElement('div');
-    row.className = strong ? 'resultPanelRow isTotal' : 'resultPanelRow';
+    row.className = strong ? 'resultPanelRow isTextRow isTotal' : 'resultPanelRow isTextRow';
     const nameEl = document.createElement('span');
     nameEl.className = 'resultPanelLabel';
     nameEl.textContent = labelStr;
@@ -161,6 +161,31 @@ export function createResultPanel(
   };
 
   const fill = (snap: MatchSnapshot): void => {
+    if (snap.mode === 'pveTutorial') {
+      if (lobbyBtn) {
+        lobbyBtn.textContent = '进入比武主大厅';
+      }
+      again.textContent = '再练一遍';
+      title.textContent = '新骑授枪礼成！';
+      title.classList.add('isWin');
+      title.classList.remove('isLose');
+      card.classList.add('isWin');
+      card.classList.remove('isLose');
+      reason.textContent = '已掌握【钩刺】五项战技与快捷键 1–5 + 鼠标瞄准实战心法';
+
+      scores.replaceChildren();
+      addTextRow('鼠标控马冲锋', '光标牵引战马 · 枪尖正面破敌', true);
+      addTextRow('[1] 钩矛 · [2] 连刺', '越盾飞钩斩后排 · 近身扇面三连刺');
+      addTextRow('[3] 盾冲 · [4] 蓄势', '猛推破盾撞机关 · 急刹蓄弹破重甲');
+      addTextRow('[5] 必杀·三步崩枪', '满 100 能量后撤蓄威 · 一枪贯阵');
+      addTextRow('键鼠施法配合', '按 1–5 瞄准 · 左键释放 · 右键取消');
+
+      elapsed.textContent = `特训用时 ${formatElapsed(snap.elapsedSec)}`;
+      return;
+    }
+    if (lobbyBtn) {
+      lobbyBtn.textContent = '返回大厅';
+    }
     if (isPveMode(snap.mode) && snap.pve) {
       const pve = snap.pve;
       const win = snap.winner === 'red' || pve.cleared;

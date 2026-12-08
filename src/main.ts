@@ -1,6 +1,6 @@
 import { Application, Container } from 'pixi.js';
 import { setLargeArenaEnabled } from './core/arenaBounds';
-import { skillsBlocked } from './core/ballBody';
+import { consumeAimBreak, skillsBlocked } from './core/ballBody';
 import { convoyBlocksSkillRelease } from './core/hookBrakeConvoy';
 import { takeShieldAbsorbs } from './core/hpLoss';
 import {
@@ -10,6 +10,7 @@ import {
   isMatchModeId,
   isPveMode,
   isRoyalPoloMode,
+  isTutorialMode,
   type MatchModeId,
 } from './core/matchMode';
 import { campaignChapterById, type CampaignChapterId } from './core/pveTypes';
@@ -83,6 +84,7 @@ import { verifyWarhorseGait } from './core/verifyWarhorseGait';
 import { verifyLargeMapModes } from './core/verifyLargeMapModes';
 import { verifyPveChapter1 } from './core/verifyPveChapter1';
 import { verifyPveChapter2 } from './core/verifyPveChapter2';
+import { verifyPveTutorial } from './core/verifyPveTutorial';
 import { creditUltCombat } from './core/ultEnergy';
 import { heroZh, pickRandomHero, type HeroId } from './heroes/heroIds';
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
@@ -127,6 +129,7 @@ import { createHelpCard } from './ui/helpCard';
 import { createMatchHud } from './ui/matchHud';
 import { createPveHud } from './ui/pveHud';
 import { createResultPanel } from './ui/resultPanel';
+import { createTutorialHud } from './ui/tutorialHud';
 import { createAppVersions, hardReload } from './ui/appVersion';
 import { createSettingsPanel } from './ui/settingsPanel';
 import { createUpdatePrompt } from './ui/updatePrompt';
@@ -190,6 +193,7 @@ async function boot(): Promise<void> {
   verifyLargeMapModes();
   verifyPveChapter1();
   verifyPveChapter2();
+  verifyPveTutorial();
   document.documentElement.dataset.verifyBoot = 'ok';
 
   const host = document.querySelector<HTMLDivElement>('#app');
@@ -489,10 +493,18 @@ async function boot(): Promise<void> {
 
   const syncRosterForMode = (mode: MatchModeId, botHeroes?: readonly HeroId[]): void => {
     setLargeArenaEnabled(isLargeMapMode(mode));
-    if (mode !== rosterMode || isLargeMapMode(mode) || isLargeMapMode(rosterMode)) {
-      const currentHero = isPveMode(mode)
-        ? campaignChapterById(activeCampaignId ?? 'ch1_hook').hero
-        : player.hero;
+    if (
+      mode !== rosterMode ||
+      isPveMode(mode) ||
+      isPveMode(rosterMode) ||
+      isLargeMapMode(mode) ||
+      isLargeMapMode(rosterMode)
+    ) {
+      const currentHero = isTutorialMode(mode)
+        ? 'hook'
+        : isPveMode(mode)
+          ? campaignChapterById(activeCampaignId ?? 'ch1_hook').hero
+          : player.hero;
       const nextBalls = createRosterForMode(mode, { player: currentHero, botHeroes });
       match.replaceRoster(nextBalls);
       rosterMode = mode;
@@ -538,6 +550,12 @@ async function boot(): Promise<void> {
 
   const battleRadarHud = createBattleRadarHud(host);
   const pveHud = createPveHud(host);
+  const tutorialHud = createTutorialHud(host, {
+    onSkip: () => {
+      metaStore.completeTutorial();
+      returnToLobby();
+    },
+  });
 
   let settingsSetHero: (hero: HeroId) => void = () => {};
   let settingsSetMode: (mode: MatchModeId) => void = () => {};
@@ -551,7 +569,9 @@ async function boot(): Promise<void> {
     settledMatchId = '';
     lastTechReward = null;
     if (isPveMode(matchMode)) {
-      const designatedHero = campaignChapterById(activeCampaignId ?? 'ch1_hook').hero;
+      const designatedHero = isTutorialMode(matchMode)
+        ? 'hook'
+        : campaignChapterById(activeCampaignId ?? 'ch1_hook').hero;
       if (player.hero !== designatedHero) {
         control.setHero(player, designatedHero);
       }
@@ -715,13 +735,29 @@ async function boot(): Promise<void> {
       activeCampaignId = null;
       clearLastHeroId();
       control.setHero(player, 'hook');
-      returnToLobby();
+      startTutorial();
       return true;
     },
   });
   settingsClose = settings.close;
   settingsSetHero = (hero) => settings.setHero(hero);
   settingsSetMode = (mode) => settings.setMode(mode);
+
+  function startTutorial(): void {
+    if (!isPveMode(matchMode)) {
+      savedPvpMode = matchMode;
+      savedPvpHero = player.hero;
+    }
+    activeCampaignId = null;
+    practice = false;
+    help.close();
+    settings.close();
+    control.setHero(player, 'hook');
+    applyMatchMode('pveTutorial', false);
+    lobby.hide();
+    setAppScene('battle');
+    restart(true);
+  }
 
   const startCampaign = (chapterId: CampaignChapterId): void => {
     const chapter = campaignChapterById(chapterId);
@@ -754,6 +790,7 @@ async function boot(): Promise<void> {
     },
     onStartMatch: (choice) => startMatchmaking(choice),
     onStartCampaign: (chapterId) => startCampaign(chapterId),
+    onStartTutorial: () => startTutorial(),
     onOpenHelp: () => help.open(),
     onOpenSettings: () => settings.open(),
     onChanged: () => settings.setHero(player.hero),
@@ -813,9 +850,10 @@ async function boot(): Promise<void> {
     help.close();
     settings.close();
     practice = false;
-    const wasCampaign = isPveMode(matchMode) || activeCampaignId !== null;
+    const wasTutorial = isTutorialMode(matchMode);
+    const wasCampaign = (isPveMode(matchMode) && !wasTutorial) || activeCampaignId !== null;
     activeCampaignId = null;
-    if (wasCampaign) {
+    if (wasTutorial || wasCampaign) {
       const restoreHero = metaStore.isHeroUnlocked(savedPvpHero) ? savedPvpHero : firstUnlockedHero();
       savedPvpHero = restoreHero;
       applyMatchMode(savedPvpMode, false);
@@ -824,12 +862,16 @@ async function boot(): Promise<void> {
     setAppScene('lobby');
     restart();
     resultPanel.sync(match.snapshot());
-    lobby.show(wasCampaign ? 'campaign' : undefined);
+    lobby.show(wasCampaign ? 'campaign' : wasTutorial ? 'play' : undefined);
   };
 
-  // 默认启动进入皇家比武主大厅
-  setAppScene('lobby');
-  lobby.show('play');
+  // 全新初始号自动开启【钩刺】五技与 1-5 键鼠配合实战新手引导；已完成引导则进入皇家比武主大厅
+  if (!metaStore.getState().tutorialCompleted) {
+    startTutorial();
+  } else {
+    setAppScene('lobby');
+    lobby.show('play');
+  }
 
   const trySkipOpening = (): void => {
     if (appScene !== 'battle') {
@@ -909,6 +951,12 @@ async function boot(): Promise<void> {
       pveStageView.under.visible = false;
       pveStageView.over.visible = false;
       pveHud.sync(match.snapshot(), false);
+      tutorialHud.sync({
+        snap: match.snapshot(),
+        visible: false,
+        aimingSlot: 0,
+        isBraking: false,
+      });
       for (let i = 0; i < viewHandles.length; i += 1) {
         viewHandles[i].view.root.visible = false;
       }
@@ -927,6 +975,9 @@ async function boot(): Promise<void> {
     }
     const sample = bus.sample(player.x, player.y);
     if (dt > 0) {
+      if (isTutorialMode(matchMode)) {
+        consumeAimBreak(player);
+      }
       const charging = snap.openingChargeRemain > 0;
       const stalled = snap.phase === 'countdown';
       const skillHits = charging
@@ -963,6 +1014,18 @@ async function boot(): Promise<void> {
       for (const { ball, ai } of botHandles) {
         skillHits.push(...ai.afterPhysics(dt, balls, step.wallHitIds.includes(ball.id)));
       }
+      if (
+        isTutorialMode(matchMode) &&
+        snap.phase === 'playing' &&
+        !control.getCaster().isHardBusy() &&
+        !control.getCaster().isDisplacing() &&
+        !control.isBraking()
+      ) {
+        control.capSkillCd(1, 0.8);
+        control.capSkillCd(2, 0.8);
+        control.capSkillCd(3, 0.8);
+        control.capSkillCd(4, 0.8);
+      }
       if (step.wallHitIds.includes(player.id)) {
         const pSpd = Math.hypot(player.vx, player.vy);
         if (pSpd > 3.2) {
@@ -998,7 +1061,7 @@ async function boot(): Promise<void> {
           combatFloats.spawnTag(ball.x, ball.y, '眩晕', 0xffd166);
         } else if (silenceNow && !prev.silence) {
           combatFloats.spawnTag(ball.x, ball.y, '沉默', 0xc084fc);
-        } else if (pinNow && !prev.pin) {
+        } else if (pinNow && !prev.pin && !ball.pinLocked) {
           combatFloats.spawnTag(ball.x, ball.y, '定身', 0xf59e0b);
         }
         if (prev.ultFull && ball.ultEnergy < 1 && ball.inPlay) {
@@ -1041,7 +1104,15 @@ async function boot(): Promise<void> {
       freezeCombatTechs();
     }
     if (next.phase === 'result' && next.matchId && next.matchId !== settledMatchId) {
-      if (isPveMode(next.mode) && next.pve) {
+      if (isTutorialMode(next.mode)) {
+        metaStore.completeTutorial();
+        lastTechReward = {
+          practice: false,
+          rank: null,
+          note: '★ 新骑授枪礼成！已掌握快捷键 1-5 与鼠标瞄准释放，可前往主大厅开启匹配或英雄战役',
+        };
+        settledMatchId = next.matchId;
+      } else if (isPveMode(next.mode) && next.pve) {
         const pveRec = metaStore.recordPveRun({
           matchId: next.matchId,
           chapterId: next.pve.chapterId,
@@ -1097,6 +1168,12 @@ async function boot(): Promise<void> {
     matchHud.sync(next, balls, player.id);
     battleRadarHud.sync(next, balls, player, camSnap, true);
     pveHud.sync(next, true);
+    tutorialHud.sync({
+      snap: next,
+      visible: true,
+      aimingSlot,
+      isBraking: control.isBraking(),
+    });
     resultPanel.sync(next, lastTechReward);
     arena.syncHold(next.midpoint, next.midpointAfterglow);
     arena.syncStalls(next.stalls);
@@ -1120,6 +1197,7 @@ async function boot(): Promise<void> {
       energy: player.ultEnergy,
       ultBlocked,
       stickEnabled: player.inPlay && next.phase !== 'result',
+      tutorialSlot: isTutorialMode(next.mode) ? (next.pve?.tutorial?.keySlot ?? 0) : 0,
     });
     fields.sync(balls, {
       potion: next.potion,
