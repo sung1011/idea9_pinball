@@ -124,12 +124,12 @@ export function verifyWell(): void {
   resetBoomFlashes();
   assert(WELL_BLAST.cd === 11 && WELL_BLAST.windup === 0.2, '井绳：索爆应为 CD11 / 前摇0.2');
   assert(WELL_BLAST.pulses === 4 && WELL_BLAST.interval === 0.35, '井绳：索爆应为 4 脉冲 / 间隔0.35');
-  assert(WELL_BLAST.radius === 2.2 && WELL_BLAST.damage === 13, '井绳：索爆应为半径2.2 / 伤13');
-  assert(WELL_SWAP.cd === 16 && WELL_SWAP.windup === 0.45 && WELL_SWAP.range === 5, '井绳：换位应为 CD16 / 前摇0.45 / 距5');
-  assert(WELL_SWAP.damage === 16 && WELL_SWAP.speedKeep === 0.5, '井绳：换位应为伤16 / 速度50%');
+  assert(WELL_BLAST.radius === 3.1 && WELL_BLAST.damage === 13, '井绳：索爆应为半径3.1 / 伤13');
+  assert(WELL_SWAP.cd === 12 && WELL_SWAP.failCd === 2 && WELL_SWAP.windup === 0.25 && WELL_SWAP.range === 5.8, '井绳：换位应为 CD12 / 空放2 / 前摇0.25 / 距5.8');
+  assert(WELL_SWAP.damage === 22 && WELL_SWAP.speedKeep === 0.5, '井绳：换位应为伤22 / 速度50%');
   assert(WELL_STAKE.cd === 12 && WELL_STAKE.windup === 0.3 && WELL_STAKE.range === 6, '井绳：弹索桩应为 CD12 / 前摇0.3 / 距6');
   assert(WELL_STAKE.duration === 7, '井绳：弹索桩应持续 7s');
-  assert(WELL_REEL.cd === 9 && WELL_REEL.width === 1 && WELL_REEL.damage === 18, '井绳：收索应为 CD9 / 宽1 / 伤18');
+  assert(WELL_REEL.cd === 9 && WELL_REEL.width === 1 && WELL_REEL.bodyPad === 0.55 && WELL_REEL.damage === 18, '井绳：收索应为 CD9 / 宽1+身位0.55 / 伤18');
   assert(WELL_REEL.duration === 2, '井绳：收索硬根应为 2s（超出旧硬控 0.6s 上限）');
   assert(nextHero('hook') === 'ring' && nextHero('ring') === 'chain', '井绳：英雄循环前段钩刺→磁环→链生');
   assert(nextHero('chain') === 'nail' && nextHero('nail') === 'arc', '井绳：英雄循环应接到钉壳再接到闪弧');
@@ -157,7 +157,7 @@ export function verifyWell(): void {
   resetStakes();
   resetBoomFlashes();
   const blast = createSkillCaster('well');
-  const [blastRed, blastBlue] = redBlue(8, 6, 9.6, 6);
+  const [blastRed, blastBlue] = redBlue(8, 6, 10.6, 6);
   const blastAlly = createBallBody({
     x: 8.8,
     y: 6.4,
@@ -187,16 +187,16 @@ export function verifyWell(): void {
   assert(blast.isHardBusy(), '井绳：索爆前摇期间应占手');
   assert(blastBlue.hp === MAX_HP, '井绳：索爆前摇未结束不应出伤');
   blast.tick(blastRed, WELL_BLAST.windup + 0.01, [blastRed, blastBlue, blastAlly, farBlue]);
-  assert(Math.abs(blastBlue.hp - (MAX_HP - WELL_BLAST.damage)) < 1e-6, '井绳：索爆第一脉冲应打 8 伤');
+  assert(Math.abs(blastBlue.hp - (MAX_HP - WELL_BLAST.damage)) < 1e-6, '井绳：索爆第一脉冲应打 13 伤（覆盖 2.6 格马身圈）');
   assert(blastAlly.hp === MAX_HP, '井绳：索爆不应打友军');
   assert(farBlue.hp === MAX_HP, '井绳：半径外敌人不应吃第一脉冲');
   assert(Math.abs(blastRed.x - 8) < 1e-6 && Math.abs(blastRed.y - 6) < 1e-6, '井绳：索爆不应把自己打飞');
   blast.tick(blastRed, WELL_BLAST.interval, [blastRed, blastBlue, blastAlly, farBlue]);
-  assert(Math.abs(blastBlue.hp - (MAX_HP - WELL_BLAST.damage * 2)) < 1e-6, '井绳：索爆第二脉冲应再打 8');
+  assert(Math.abs(blastBlue.hp - (MAX_HP - WELL_BLAST.damage * 2)) < 1e-6, '井绳：索爆第二脉冲应再打 13');
   blast.tick(blastRed, WELL_BLAST.interval, [blastRed, blastBlue, blastAlly, farBlue]);
-  assert(Math.abs(blastBlue.hp - (MAX_HP - WELL_BLAST.damage * 3)) < 1e-6, '井绳：索爆第三脉冲应再打 8');
+  assert(Math.abs(blastBlue.hp - (MAX_HP - WELL_BLAST.damage * 3)) < 1e-6, '井绳：索爆第三脉冲应再打 13');
   blast.tick(blastRed, WELL_BLAST.interval, [blastRed, blastBlue, blastAlly, farBlue]);
-  assert(Math.abs(blastBlue.hp - (MAX_HP - WELL_BLAST.damage * 4)) < 1e-6, '井绳：索爆四脉冲共 32 伤');
+  assert(Math.abs(blastBlue.hp - (MAX_HP - WELL_BLAST.damage * 4)) < 1e-6, '井绳：索爆四脉冲共 52 伤');
   assert(blastAlly.hp === MAX_HP, '井绳：四脉冲仍不应打友军');
   assert(farBlue.hp === MAX_HP, '井绳：半径外敌人四脉冲都不应中');
   assert(!blast.isHardBusy(), '井绳：四脉冲结束后应放手');
@@ -228,10 +228,17 @@ export function verifyWell(): void {
   pegBlast.tick(pegRed, WELL_BLAST.interval * 3 + 0.02, [pegRed, pegNear, pegFar]);
   assert(Math.abs(pegNear.hp - (MAX_HP - WELL_BLAST.damage * 4)) < 1e-6, '井绳：自身圈应炸满 4 次');
   assert(Math.abs(pegFar.hp - (MAX_HP - WELL_BLAST.damage * 4)) < 1e-6, '井绳：桩应同步炸满 4 次');
-  assert(!getStake(pegRed.id), '井绳：四脉冲结束后应收桩');
+  assert(!!getStake(pegRed.id), '井绳：四脉冲结束后仍保留索桩供回索连招');
+  fire(pegBlast, pegRed, 4, [pegRed, pegNear, pegFar]);
+  assert(pegNear.pinLocked && Math.abs(pegBlast.getCds()[3] - WELL_REEL.cd) < 1e-6, '井绳：索爆后应可直接衔接 4·回索定身');
 
   resetTrapZones();
   resetStakes();
+  const swapMiss = createSkillCaster('well');
+  const [swapMissRed, swapMissBlue] = redBlue(8, 6, 16, 6);
+  fire(swapMiss, swapMissRed, 2, [swapMissRed, swapMissBlue]);
+  assert(Math.abs(swapMiss.getCds()[1] - WELL_SWAP.failCd) < 1e-6, '井绳：换位空放应进 2s 短 CD');
+
   const swap = createSkillCaster('well');
   const [swapRed, swapBlue] = redBlue(8, 6, 12, 6);
   swapRed.vx = 6;
@@ -239,14 +246,15 @@ export function verifyWell(): void {
   swapBlue.vx = -4;
   swapBlue.vy = 2;
   fire(swap, swapRed, 2, [swapRed, swapBlue]);
-  assert(swap.getWindup()?.slot === 2, '井绳：换位应走 0.45s 前摇');
-  assert(Math.abs(swap.getCds()[1] - WELL_SWAP.cd) < 1e-6, '井绳：换位应进 16s CD');
+  assert(swap.getWindup()?.slot === 2, '井绳：换位应走 0.25s 前摇');
+  assert(Math.abs(swap.getCds()[1] - WELL_SWAP.cd) < 1e-6, '井绳：换位应进 12s CD');
   assert(swap.isDisplacing(), '井绳：换位前摇期间应为位移技');
   swap.tick(swapRed, WELL_SWAP.windup + 0.01, [swapRed, swapBlue]);
   assert(Math.abs(swapRed.x - 12) < 0.12 && Math.abs(swapBlue.x - 8) < 0.12, '井绳：换位应交换位置');
   assert(Math.abs(swapRed.vx + 2) < 1e-6 && Math.abs(swapRed.vy - 1) < 1e-6, '井绳：自己应拿到对方速度的 50%');
   assert(Math.abs(swapBlue.vx - 3) < 1e-6 && Math.abs(swapBlue.vy) < 1e-6, '井绳：对方应拿到自己速度的 50%');
-  assert(Math.abs(swapBlue.hp - (MAX_HP - WELL_SWAP.damage)) < 1e-6, '井绳：换位应打 5 伤');
+  assert(Math.abs(swapBlue.hp - (MAX_HP - WELL_SWAP.damage)) < 1e-6, '井绳：换位应打 22 伤');
+  assert(swapRed.activeRamRemain > 0.2, '井绳：换位落地应赋予主动撞窗');
 
   resetTrapZones();
   resetStakes();
@@ -348,10 +356,20 @@ export function verifyWell(): void {
   resetStakes();
   const missLine = createSkillCaster('well');
   const [lineRed, lineBlue] = redBlue(8, 6, 11, 7.2);
+  const grazeLineBlue = createBallBody({
+    x: 11,
+    y: 6.95,
+    color: 0x3d7cf0,
+    label: '擦线蓝',
+    team: 'blue',
+    facingX: -1,
+    hero: 'hook',
+  });
   placeStake(lineRed, 14, 6);
   const hpLine = lineBlue.hp;
-  fire(missLine, lineRed, 4, [lineRed, lineBlue]);
+  fire(missLine, lineRed, 4, [lineRed, lineBlue, grazeLineBlue]);
   assert(lineBlue.hp === hpLine, '井绳：线外敌人不应被收索');
+  assert(grazeLineBlue.pinLocked && grazeLineBlue.hp === MAX_HP - WELL_REEL.damage, '井绳：马身跨压绳线（距 0.95 格）应稳定命中回索');
 
   resetTrapZones();
   resetStakes();

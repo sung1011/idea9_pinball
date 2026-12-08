@@ -101,10 +101,10 @@ function firePointer(el: Element, type: string): void {
 
 /** 钩刺无畏冲锋 + 全英雄第五键能量 UI。四技能 CD 元组仍为 4。 */
 export function verifyUlt(): void {
-  assert(HOOK_ULT.steps === 3 && HOOK_ULT.stepTime === 0.4 && HOOK_ULT.stepDist === 0.8, '必杀：三步各 0.4s / 0.8 格');
+  assert(HOOK_ULT.steps === 3 && HOOK_ULT.stepTime === 0.22 && HOOK_ULT.stepDist === 0.65, '必杀：三步各 0.22s / 0.65 格');
   assert(HOOK_ULT.energyCost === 100, '必杀：能量消耗仍为 100');
-  assert(HOOK_ULT.chargeSpeed0 === 8 && HOOK_ULT.chargeAccel === 12 && HOOK_ULT.chargeSpeedCap === 16, '必杀：冲锋 8 加速 12 封顶 16');
-  assert(HOOK_ULT.damage === 56 && HOOK_ULT.turnDegPerSec === 90, '必杀：56 伤、转向 90°/s');
+  assert(HOOK_ULT.chargeSpeed0 === 9.5 && HOOK_ULT.chargeAccel === 12 && HOOK_ULT.chargeSpeedCap === 16, '必杀：冲锋 9.5 加速 12 封顶 16');
+  assert(HOOK_ULT.damage === 56 && HOOK_ULT.turnDegPerSec === 125, '必杀：56 伤、转向 125°/s');
   assert(Number(HOOK_ULT.damage) !== Number(HOOK_SHOVE.damage), '必杀：伤害应与盾冲不同');
   assert(ultShort('hook') === '无畏' && ultName('hook') === '无畏冲锋', '必杀：钩刺第五键文案应为无畏/无畏冲锋');
   assert(ultShort('ring') === '沉磁' && ultName('ring') === '沉磁井', '必杀：磁环第五键文案应为沉磁/沉磁井');
@@ -179,31 +179,31 @@ export function verifyUlt(): void {
   red.hasAim = true;
   red.aimX = 1;
   red.aimY = 0;
-  advance(caster, red, [red, blue, extra], 0.25, { x: 1, y: 0 });
+  advance(caster, red, [red, blue, extra], 0.11, { x: 1, y: 0 });
   const backSpeed = Math.hypot(red.vx, red.vy);
-  assert(backSpeed > 1.6 && backSpeed < 2.6, `必杀：后撤 0.25s 时应仍是 0.8/0.4 格每秒，实际 ${backSpeed}`);
-  assert(red.x < x0 - 0.4 && red.x > x0 - 0.7, '必杀：0.25s 应走完约半步 0.5 格，尚未冲出');
-  advance(caster, red, [red, blue, extra], HOOK_ULT.stepTime - 0.02 - 0.25, { x: 1, y: 0 });
-  assert(red.x < x0 - 0.5, '必杀：第一步应沿枪尖反向后退');
+  assert(backSpeed > 2.4 && backSpeed < 3.5, `必杀：后撤 0.11s 时应为 0.65/0.22 格每秒，实际 ${backSpeed}`);
+  assert(red.x < x0 - 0.22 && red.x > x0 - 0.52, '必杀：0.11s 应走完约半步，尚未冲出');
+  advance(caster, red, [red, blue, extra], HOOK_ULT.stepTime - 0.02 - 0.11, { x: 1, y: 0 });
+  assert(red.x < x0 - 0.42, '必杀：第一步应沿枪尖反向后退');
   assert(red.facingX > 0.7, '必杀：后退时朝向仍跟枪尖，不翻成后退');
 
   red.aimX = 0;
   red.aimY = 1;
   const y1 = red.y;
   advance(caster, red, [red, blue, extra], HOOK_ULT.stepTime + 0.02, { x: 0, y: 1 });
-  assert(red.y < y1 - 0.4, '必杀：第二步应按新枪尖反向再退');
+  assert(red.y < y1 - 0.35, '必杀：第二步应按新枪尖反向再退');
 
   red.aimX = -1;
   red.aimY = 0;
   const x2 = red.x;
   advance(caster, red, [red, blue, extra], HOOK_ULT.stepTime + 0.02, { x: -1, y: 0 });
-  assert(red.x > x2 + 0.4, '必杀：第三步结束前改向应改变后退');
+  assert(red.x > x2 + 0.35, '必杀：第三步结束前改向应改变后退');
 
   red.aimX = 1;
   red.aimY = 0;
   advance(caster, red, [red, blue, extra], 0.05, { x: 1, y: 0 });
   const chargeSpeed = Math.hypot(red.vx, red.vy);
-  assert(chargeSpeed > 7.2 && chargeSpeed < 10.5, `必杀：进入冲锋初速应约 8，实际 ${chargeSpeed}`);
+  assert(chargeSpeed > 8.8 && chargeSpeed < 11.5, `必杀：进入冲锋初速应约 9.5，实际 ${chargeSpeed}`);
 
   const speedBefore = chargeSpeed;
   advance(caster, red, [red, blue, extra], 0.35, { x: 1, y: 0 });

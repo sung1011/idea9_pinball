@@ -118,7 +118,7 @@ export function verifyArc(): void {
   assert(ARC_MARK.cd === 11 && ARC_MARK.windup === 0.25 && ARC_MARK.range === 5, '闪弧：标记应为 CD11 / 前摇0.25 / 距5');
   assert(ARC_MARK.duration === 6 && ARC_MARK.extra === 28, '闪弧：标记应为 6s / 额外28');
   assert(ARC_PHASE.cd === 14 && ARC_PHASE.duration === 2.4 && ARC_PHASE.minSpeed === 6, '闪弧：虚晃应为 CD14 / 2.4s / 结束速≥6');
-  assert(ARC_PHASE.ramWindow === 0.2, '闪弧：虚晃达标后撞窗应为 0.2s');
+  assert(ARC_PHASE.ramWindow === 0.45 && ARC_PHASE.minHoldTime === 0.2, '闪弧：虚晃达标后撞窗应为 0.45s 并支持提前现身');
   assert(nextHero('hook') === 'ring' && nextHero('ring') === 'chain', '闪弧：英雄循环前段钩刺→磁环→链生');
   assert(nextHero('chain') === 'nail' && nextHero('nail') === 'arc', '闪弧：英雄循环应接到钉壳再接到闪弧');
   assert(nextHero('arc') === 'well', '闪弧：英雄循环闪弧后接到井绳');
@@ -139,8 +139,10 @@ export function verifyArc(): void {
   assert(Math.abs(stepRed.x - 10) < 1e-6, '闪弧：前摇未结束不应瞬移');
   advance(step, stepRed, [stepRed, stepBlue], ARC_SIDESTEP.windup + 0.02);
   const expectBehind = behindEnemyPos(stepBlue.x, stepBlue.y, stepBlue.facingX, stepBlue.facingY, stepRed.radius, stepBlue.radius);
-  assert(Math.abs(stepRed.x - expectBehind.x) < 0.2, '闪弧：侧闪应瞬移到敌背后');
+  assert(Math.abs(stepRed.x - expectBehind.x) < 0.25, '闪弧：侧闪应瞬移到敌背后');
   assert(stepRed.facingX < 0, '闪弧：侧闪落地后应朝向敌人');
+  assert(Math.hypot(stepRed.vx, stepRed.vy) >= ARC_SIDESTEP.minChaseSpeed - 0.35, '闪弧：侧闪落地应赋予保底追击初速');
+  assert(stepRed.activeRamRemain > 0.35, '闪弧：侧闪落地应开主动撞窗以衔接回印/背刺');
   assert(!step.isDisplacing(), '闪弧：侧闪结束后应解除位移');
 
   resetTrapZones();
@@ -166,7 +168,7 @@ export function verifyArc(): void {
   const raw = collisionDamage(16);
   const spear = hits.find((h) => h.victimId === grazeBlue.id);
   assert(!!spear, '闪弧：荼毒下枪尖仍应成功掉血');
-  assert(Math.abs((spear?.damage ?? 0) - (raw + ARC_GRAZE.extra)) < 1e-6, '闪弧：成功枪尖应 +6');
+  assert(Math.abs((spear?.damage ?? 0) - (raw + ARC_GRAZE.extra)) < 1e-6, '闪弧：成功枪尖应 +18');
   assert(Math.abs(grazeBlue.hp - (before - raw - ARC_GRAZE.extra)) < 0.08, '闪弧：荼毒加伤应加在那一次戳上');
   assert(grazeRed.grazeRemain === 0, '闪弧：触发后应清毒');
   assert(grazeRed.spearCdRemain > SPEAR_TIP_CD - 0.05, '闪弧：荼毒加伤仍走枪尖 1.5s CD');
@@ -199,17 +201,22 @@ export function verifyArc(): void {
   markBlue.vx = -5;
   const ramHits = applyCollisionCombat(markRed, markBlue, 1, 0, 10, 10, 0);
   const bonus = ramHits.find((h) => Math.abs(h.damage - ARC_MARK.extra) < 1e-6);
-  assert(!!bonus, '闪弧：标记后主动撞应额外 14');
+  assert(!!bonus, '闪弧：标记后主动撞应额外 28');
   assert(markBlue.echoMarkRemain === 0, '闪弧：额外伤后应清标记');
-  assert(markBlue.hp < hpAfterMark - 13, '闪弧：额外 14 应扣在目标上');
+  assert(markBlue.hp < hpAfterMark - 13, '闪弧：额外伤应扣在目标上');
 
   resetTrapZones();
   const [markGRed, markGBlue] = redBlue(10, 6, 10 + BALL_RADIUS * 2.2, 6);
   applyEchoMark(markGBlue, ARC_MARK.duration, markGRed.id);
-  markGRed.grazeRemain = 2;
+  markGRed.spearCdRemain = 1.0;
   markGRed.activeRamRemain = 0;
   applyCollisionCombat(markGRed, markGBlue, 1, 0, 7, 0, 7);
-  assert(markGBlue.echoMarkRemain > 0, '闪弧：荼毒本身不应触发回印');
+  assert(markGBlue.echoMarkRemain > 0, '闪弧：无主动撞且枪尖冷却中的普通擦碰不应误触回印');
+  markGRed.spearCdRemain = 0;
+  markGRed.grazeRemain = 2;
+  markGRed.vx = 6;
+  const pokeHits = applyCollisionCombat(markGRed, markGBlue, 1, 0, 7, 7, 0);
+  assert(markGBlue.echoMarkRemain === 0 && pokeHits.some((h) => Math.abs(h.damage - ARC_MARK.extra) < 1e-6), '闪弧：枪尖刺中（含掠刃毒刺）应能引爆回印 +28');
 
   resetTrapZones();
   const miss = createSkillCaster('arc');
@@ -233,7 +240,19 @@ export function verifyArc(): void {
   assert(phaseRed.phaseRemain > ARC_PHASE.duration - 0.25, '闪弧：0.2s 时虚晃应仍在');
   advance(phase, phaseRed, [phaseRed, phaseBlue], ARC_PHASE.duration - 0.2 + 0.03);
   assert(phaseRed.phaseRemain === 0, '闪弧：虚晃结束后应结束');
-  assert(phaseRed.activeRamRemain > 0.1 && phaseRed.activeRamRemain <= ARC_PHASE.ramWindow + 1e-6, '闪弧：结束速度≥6 应开 0.2s 撞窗');
+  assert(phaseRed.activeRamRemain > 0.35 && phaseRed.activeRamRemain <= ARC_PHASE.ramWindow + 1e-6, '闪弧：结束速度≥6 应开 0.45s 撞窗');
+
+  resetTrapZones();
+  const earlyPhase = createSkillCaster('arc');
+  const [earlyRed] = redBlue(10, 6, 16, 6);
+  earlyRed.vx = 3;
+  fire(earlyPhase, earlyRed, 4, [earlyRed]);
+  advance(earlyPhase, earlyRed, [earlyRed], 0.3);
+  assert(earlyRed.phaseRemain > 1.9, '闪弧：0.3s 时仍在虚影中');
+  earlyPhase.handleInput(earlyRed, sample({ skillPress: 4, aimX: 1, aimY: 0 }), [earlyRed]);
+  assert(earlyRed.phaseRemain === 0 && !earlyPhase.isDisplacing(), '闪弧：二段按 4 应立即提前现身');
+  assert(Math.hypot(earlyRed.vx, earlyRed.vy) >= ARC_PHASE.minSpeed - 1e-6, '闪弧：二段提前现身应提速至 ≥6');
+  assert(earlyRed.activeRamRemain > 0.4, '闪弧：二段提前现身应开 0.45s 主动撞窗');
 
   resetTrapZones();
   const slowPhase = createSkillCaster('arc');

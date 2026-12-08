@@ -453,6 +453,29 @@ export function verifyM5(): void {
   }
   assert(stillPopped, 'M5：控制层不转向仍应沿起步枪尖弹出');
 
+  const earlyBrake = createSkillCaster();
+  const earlyBall = createBallBody({
+    x: 8,
+    y: 6,
+    color: 0xe24a4a,
+    team: 'red',
+    vx: 8,
+    facingX: 1,
+    facingY: 0,
+  });
+  fire(earlyBrake, earlyBall, 4, 1, 0);
+  advance(earlyBrake, earlyBall, [earlyBall], 0.6);
+  assert(Math.hypot(earlyBall.vx, earlyBall.vy) < 4, 'M5：0.6s 时蓄势应已明显减速');
+  earlyBrake.handleInput(earlyBall, sample({ skillPress: 4, aimX: 0, aimY: 1 }), [earlyBall]);
+  const earlySpd = Math.hypot(earlyBall.vx, earlyBall.vy);
+  assert(
+    earlySpd >= HOOK_BRAKE.minPopSpeed - 0.1 &&
+      earlySpd < HOOK_BRAKE.popSpeed &&
+      earlyBall.vy > 11 &&
+      earlyBall.activeRamRemain > 0.2,
+    'M5：蓄势满 0.45s 后再按 4 应按当前瞄准提前弹性弹出并开主动撞窗',
+  );
+
   const cds = createSkillCaster();
   const cdsBall = createBallBody({ x: 8, y: 6, color: 0xe24a4a, team: 'red', facingX: 1 });
   fire(cds, cdsBall, 4);

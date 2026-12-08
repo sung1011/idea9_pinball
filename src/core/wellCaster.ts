@@ -1,4 +1,4 @@
-import { applyPin, consumeAimBreak, skillsBlocked, type BallBody } from './ballBody';
+import { applyPin, consumeAimBreak, openActiveRam, skillsBlocked, type BallBody } from './ballBody';
 import { clearBoomFlashes, spawnBoomFlash, tickBoomFlashes } from './boomFlashes';
 import type { CollisionHit } from './collisionDamage';
 import type { HeroId } from '../heroes/heroIds';
@@ -109,10 +109,7 @@ export function createWellCaster(): SkillCaster {
     return wellIsDisplace(slot) && isInEnemyTrap(ball);
   };
 
-  const finishBlast = (ball: BallBody, stakeX: number | null): void => {
-    if (stakeX !== null) {
-      clearStake(ball.id);
-    }
+  const finishBlast = (): void => {
     effect = null;
   };
 
@@ -161,7 +158,7 @@ export function createWellCaster(): SkillCaster {
     const stakeY = stake ? stake.y : null;
     const hits = resolveBlastPulse(ball, roster, stakeX, stakeY, 1);
     if (WELL_BLAST.pulses <= 1) {
-      finishBlast(ball, stakeX);
+      finishBlast();
       return hits;
     }
     effect = {
@@ -233,6 +230,7 @@ export function createWellCaster(): SkillCaster {
     target.vy = avy * WELL_SWAP.speedKeep;
     ball.allowOverCap = true;
     target.allowOverCap = true;
+    openActiveRam(ball);
     resolveArenaObstacles(ball);
     resolveArenaObstacles(target);
     spawnWellBurst({
@@ -268,6 +266,7 @@ export function createWellCaster(): SkillCaster {
       return [];
     }
     const hits: CollisionHit[] = [];
+    const halfWidth = WELL_REEL.width / 2 + WELL_REEL.bodyPad;
     const picked = pickEnemiesOnLine(
       ball,
       roster,
@@ -275,7 +274,7 @@ export function createWellCaster(): SkillCaster {
       ball.y,
       stake.x,
       stake.y,
-      WELL_REEL.width / 2,
+      halfWidth,
     );
     const victims: Array<{ x: number; y: number }> = [];
     for (const item of picked) {
@@ -296,7 +295,7 @@ export function createWellCaster(): SkillCaster {
       y0: ball.y,
       x1: stake.x,
       y1: stake.y,
-      halfWidth: WELL_REEL.width / 2,
+      halfWidth,
       victims,
       remain: 0.42,
       life: 0.42,
@@ -456,7 +455,7 @@ export function createWellCaster(): SkillCaster {
     if (slot === 2) {
       const picked = pickNearestEnemy(ball, roster, WELL_SWAP.range);
       if (!picked) {
-        startCd(slot);
+        cds[1] = WELL_SWAP.failCd;
         aimingSlot = 0;
         return;
       }
@@ -519,6 +518,21 @@ export function createWellCaster(): SkillCaster {
 
     const hits: CollisionHit[] = [];
     if (activeUltNet) {
+      for (const { target, dist } of pickEnemiesAround(
+        ball,
+        roster,
+        activeUltNet.x,
+        activeUltNet.y,
+        WELL_ULT.radius,
+      )) {
+        if (dist > 1e-6) {
+          const dx = (activeUltNet.x - target.x) / dist;
+          const dy = (activeUltNet.y - target.y) / dist;
+          const scale = dist < WELL_ULT.pullSoftRadius ? dist / WELL_ULT.pullSoftRadius : 1;
+          target.vx += dx * WELL_ULT.pullAccel * scale * step;
+          target.vy += dy * WELL_ULT.pullAccel * scale * step;
+        }
+      }
       activeUltNet.remain -= step;
       if (activeUltNet.remain <= TIME_EPS) {
         const { x, y } = activeUltNet;
@@ -529,7 +543,7 @@ export function createWellCaster(): SkillCaster {
 
     if (!ball.inPlay) {
       if (effect?.kind === 'blast') {
-        finishBlast(ball, effect.stakeX);
+        finishBlast();
       }
       aimingSlot = 0;
       effect = null;
@@ -550,7 +564,7 @@ export function createWellCaster(): SkillCaster {
         hits.push(...resolveBlastPulse(ball, roster, effect.stakeX, effect.stakeY, effect.index + 1));
         effect.index += 1;
         if (effect.index >= WELL_BLAST.pulses) {
-          finishBlast(ball, effect.stakeX);
+          finishBlast();
           break;
         }
         effect.nextIn += WELL_BLAST.interval;
@@ -565,7 +579,7 @@ export function createWellCaster(): SkillCaster {
     bindOwner(ball);
     if (!ball.inPlay) {
       if (effect?.kind === 'blast') {
-        finishBlast(ball, effect.stakeX);
+        finishBlast();
       }
       effect = null;
       clearWellActiveFx(ball.id);

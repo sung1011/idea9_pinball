@@ -37,7 +37,13 @@ import { createMirrorCaster } from './mirrorCaster';
 import { createWellCaster } from './wellCaster';
 import { applyPinRamBonus } from './nailCombat';
 import { applySkillDamage } from './skillHits';
-import { pickFanEnemiesWithRadius, pickFanEnemy, segmentBlocked, unitVec } from './skillQuery';
+import {
+  pickFanEnemiesWithRadius,
+  pickFanEnemy,
+  pickFanEnemyConeBody,
+  segmentBlocked,
+  unitVec,
+} from './skillQuery';
 import { setFacingFrom } from './skillStub';
 import { isInEnemyTrap } from './trapZones';
 import { resolveArenaObstacles } from './wallBounce';
@@ -118,7 +124,7 @@ function pickHookPull(
   if (!shape) {
     return null;
   }
-  return pickFanEnemy(ball, roster, aimX, aimY, shape.halfRad, shape.radius, true);
+  return pickFanEnemyConeBody(ball, roster, aimX, aimY, shape.halfRad, shape.radius, true);
 }
 
 function lockedPullTarget(ball: BallBody, roster: readonly BallBody[], lockId: number): BallBody | null {
@@ -399,6 +405,27 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     if (sample.skillPress) {
       if (aimingSlot === sample.skillPress) {
         tryRelease(ball, sample, roster);
+      } else if (
+        sample.skillPress === 4 &&
+        brakeArmed &&
+        brakeElapsed >= HOOK_BRAKE.minHoldTime &&
+        !isHardBusy(effect)
+      ) {
+        if (sample.hasAim) {
+          const u = unitVec(sample.aimX, sample.aimY);
+          if (u) {
+            ball.hasAim = true;
+            ball.aimX = u.x;
+            ball.aimY = u.y;
+          }
+        }
+        const span = Math.max(1e-6, HOOK_BRAKE.brakeTime - HOOK_BRAKE.minHoldTime);
+        const ratio = Math.max(0, Math.min(1, (brakeElapsed - HOOK_BRAKE.minHoldTime) / span));
+        const spd = HOOK_BRAKE.minPopSpeed + (HOOK_BRAKE.popSpeed - HOOK_BRAKE.minPopSpeed) * ratio;
+        cancelBrake();
+        popBrake(ball, roster, spd);
+        syncVisualFx(ball);
+        return;
       } else if (sample.skillPress === 5) {
         if (canSpendUlt(ball, ULT_ENERGY_MAX) && !isHardBusy(effect)) {
           aimingSlot = 5;
@@ -761,12 +788,16 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     ball.suppressCombat = true;
   };
 
-  const popBrake = (ball: BallBody, roster: readonly BallBody[]): void => {
+  const popBrake = (
+    ball: BallBody,
+    roster: readonly BallBody[],
+    popSpeed: number = HOOK_BRAKE.popSpeed,
+  ): void => {
     const dir = spearAimDir(ball);
     ball.facingX = dir.x;
     ball.facingY = dir.y;
-    ball.vx = dir.x * HOOK_BRAKE.popSpeed;
-    ball.vy = dir.y * HOOK_BRAKE.popSpeed;
+    ball.vx = dir.x * popSpeed;
+    ball.vy = dir.y * popSpeed;
     ball.allowOverCap = true;
     openActiveRam(ball);
     spawnHookBurst({

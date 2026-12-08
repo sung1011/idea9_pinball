@@ -18,6 +18,8 @@ export const ARC_SIDESTEP = {
   fanDeg: 40,
   range: 6,
   behindPad: 0.12,
+  minChaseSpeed: 6.2,
+  ramWindow: 0.45,
   /** 无合法目标：2s 短 CD，不进满 CD。 */
   failCd: 2,
 } as const;
@@ -44,8 +46,9 @@ export const ARC_PHASE = {
   cd: 14,
   windup: 0,
   duration: 2.4,
+  minHoldTime: 0.2,
   minSpeed: 6,
-  ramWindow: 0.2,
+  ramWindow: 0.45,
 } as const;
 
 export const ARC_ULT = {

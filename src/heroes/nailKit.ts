@@ -7,7 +7,8 @@ export const NAIL_ARMOR = {
   windup: 0,
   duration: 3.5,
   mul: 0.4,
-  heal: 16,
+  skillReductionScale: 0.65,
+  heal: 28,
 } as const;
 
 export const NAIL_THORN = {
@@ -18,7 +19,8 @@ export const NAIL_THORN = {
   passiveDamage: 18,
   passivePush: 4,
   activeWindow: 3,
-  activeDamage: 28,
+  activeDamage: 34,
+  activePush: 6.5,
 } as const;
 
 export const NAIL_RAM = {
@@ -33,11 +35,12 @@ export const NAIL_RAM = {
 export const NAIL_PIN = {
   slot: 4,
   cd: 13,
+  missCd: 5,
   windup: 0.3,
   fanDeg: 45,
   range: 5,
-  duration: 0.6,
-  damage: 14,
+  duration: 1.25,
+  damage: 18,
   breakDist: 1,
   allyRamExtra: 24,
 } as const;

@@ -82,6 +82,7 @@ export function createRingCaster(): SkillCaster {
   let effect: Effect | null = null;
   let fieldRemain = 0;
   let slideRemain = 0;
+  let slideElapsed = 0;
   let ownerId = -1;
 
   const bindOwner = (ball: BallBody): void => {
@@ -110,6 +111,7 @@ export function createRingCaster(): SkillCaster {
 
   const clearSlide = (ball?: BallBody): void => {
     slideRemain = 0;
+    slideElapsed = 0;
     if (ball) {
       ball.slideWalls = false;
       clearRingSlideFx(ball.id);
@@ -141,6 +143,7 @@ export function createRingCaster(): SkillCaster {
 
   const startSlide = (ball: BallBody): void => {
     slideRemain = RING_SLIDE.slideTime;
+    slideElapsed = 0;
     ball.slideWalls = true;
     setRingSlideFx(ball.id, {
       ballId: ball.id,
@@ -373,6 +376,17 @@ export function createRingCaster(): SkillCaster {
     if (sample.skillPress) {
       if (aimingSlot === sample.skillPress) {
         tryRelease(ball, sample, roster);
+      } else if (
+        sample.skillPress === 3 &&
+        slideRemain > 0 &&
+        slideElapsed >= RING_SLIDE.minHoldTime &&
+        !effect
+      ) {
+        const aim = aimOf(ball, sample);
+        setFacingFrom(ball, aim.x, aim.y);
+        clearSlide(ball);
+        popSlide(ball);
+        return;
       } else if (sample.skillPress === 5) {
         if (canSpendUlt(ball, RING_ULT.energyCost) && !effect) {
           aimingSlot = 5;
@@ -423,6 +437,7 @@ export function createRingCaster(): SkillCaster {
       return;
     }
     slideRemain -= dt;
+    slideElapsed += dt;
     if (slideRemain <= TIME_EPS) {
       clearSlide(ball);
       popSlide(ball);
@@ -513,6 +528,7 @@ export function createRingCaster(): SkillCaster {
       effect = null;
       fieldRemain = 0;
       slideRemain = 0;
+      slideElapsed = 0;
       if (ownerId >= 0) {
         clearTrapZone(ownerId);
         clearRingSlideFx(ownerId);

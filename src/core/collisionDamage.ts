@@ -335,7 +335,7 @@ export function applyCollisionCombat(
       hits.push(reflect);
     }
   }
-  hits.push(...applyArcOnCollision(a, b));
+  hits.push(...applyArcOnCollision(a, b, Boolean(hitB), Boolean(hitA)));
   return hits;
 }
 

@@ -2,6 +2,7 @@ import { Container, Graphics } from 'pixi.js';
 import type { BallBody } from '../core/ballBody';
 import { BALL_RADIUS } from '../core/constants';
 import { listStakes } from '../core/ropeStakes';
+import { WELL_BLAST } from '../heroes/wellKit';
 import {
   listWellActiveFx,
   listWellBursts,
@@ -205,7 +206,7 @@ function paintActiveFx(
   const prog = 1 - clamp01(fx.remain / Math.max(fx.total, 1e-6));
 
   if (fx.slot === 1) {
-    const r = 2.2 * (1.12 - 0.22 * prog);
+    const r = WELL_BLAST.radius * (1.12 - 0.22 * prog);
     underGfx.circle(caster.x, caster.y, r);
     underGfx.stroke({ color: FLAME, width: 0.08, alpha: 0.72 });
     const stake = listStakes().find((s) => s.ownerId === caster.id);

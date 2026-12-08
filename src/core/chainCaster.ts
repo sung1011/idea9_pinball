@@ -1,6 +1,7 @@
 import {
   applyBurn,
   applyHealHot,
+  applyShield,
   applySilence,
   consumeAimBreak,
   skillsBlocked,
@@ -28,7 +29,7 @@ import { applySkillDamage } from './skillHits';
 import { canSpendUlt, spendUltEnergy } from './ultEnergy';
 import {
   pickEnemiesInRange,
-  pickFanAllyOrEnemy,
+  pickFanAllyOrEnemyConeBody,
   pickNearestAllyOrEnemy,
   pickNearestEnemy,
   unitVec,
@@ -96,10 +97,12 @@ export function createChainCaster(): SkillCaster {
   const cds = emptyCds();
   let effect: Effect | null = null;
   let leechRemain = 0;
+  let leechElapsed = 0;
   let leechTargetId = -1;
   let leechOffX = 0;
   let leechOffY = 0;
   let ownerId = -1;
+  let pendingHits: CollisionHit[] = [];
 
   const bindOwner = (ball: BallBody): void => {
     ownerId = ball.id;
@@ -142,12 +145,15 @@ export function createChainCaster(): SkillCaster {
       ball.leechTargetId = -1;
       ball.healRemain = 0;
       ball.healDps = 0;
+      ball.shieldRemain = 0;
+      ball.shieldMul = 1;
     }
     const bound = roster.find((item) => item.id === leechTargetId);
     if (bound) {
       bound.leechRemain = 0;
     }
     leechRemain = 0;
+    leechElapsed = 0;
     leechTargetId = -1;
     leechOffX = 0;
     leechOffY = 0;
@@ -155,7 +161,7 @@ export function createChainCaster(): SkillCaster {
 
   const resolveHeal = (ball: BallBody, aimX: number, aimY: number, roster: readonly BallBody[]): boolean => {
     const dir = unitVec(aimX, aimY) ?? { x: ball.facingX, y: ball.facingY };
-    const picked = pickFanAllyOrEnemy(
+    const picked = pickFanAllyOrEnemyConeBody(
       ball,
       roster,
       dir.x,
@@ -189,6 +195,7 @@ export function createChainCaster(): SkillCaster {
   const startLeech = (ball: BallBody, target: BallBody): void => {
     const off = bindOffset(ball, target);
     leechRemain = CHAIN_SHIELD.duration;
+    leechElapsed = 0;
     leechTargetId = target.id;
     leechOffX = off.x;
     leechOffY = off.y;
@@ -196,6 +203,7 @@ export function createChainCaster(): SkillCaster {
     ball.leechTargetId = target.id;
     target.leechRemain = leechRemain;
     applyHealHot(ball, CHAIN_SHIELD.dps, CHAIN_SHIELD.duration, ball.id);
+    applyShield(ball, CHAIN_SHIELD.shieldMul, CHAIN_SHIELD.duration);
     ball.suppressCombat = true;
     stickTo(ball, target, leechOffX, leechOffY);
     spawnChainBurst({
@@ -243,11 +251,12 @@ export function createChainCaster(): SkillCaster {
     });
   };
 
-  const knockEnemy = (ball: BallBody, enemy: BallBody): void => {
+  const knockEnemy = (ball: BallBody, enemy: BallBody): CollisionHit | null => {
     const dir = unitVec(enemy.x - ball.x, enemy.y - ball.y);
     if (!dir) {
-      return;
+      return null;
     }
+    const hit = applySkillDamage(enemy, ball, CHAIN_TOW.damage);
     enemy.vx = dir.x * CHAIN_TOW.knockback;
     enemy.vy = dir.y * CHAIN_TOW.knockback;
     enemy.allowOverCap = true;
@@ -263,21 +272,41 @@ export function createChainCaster(): SkillCaster {
       remain: 0.4,
       life: 0.4,
     });
+    return hit;
   };
 
-  const resolveTow = (ball: BallBody, roster: readonly BallBody[]): boolean => {
-    const picked = pickNearestAllyOrEnemy(ball, roster, CHAIN_TOW.range);
+  const pickTowTarget = (ball: BallBody, aimX: number, aimY: number, roster: readonly BallBody[]) => {
+    const dir = unitVec(aimX, aimY) ?? { x: ball.facingX, y: ball.facingY };
+    return (
+      pickFanAllyOrEnemyConeBody(
+        ball,
+        roster,
+        dir.x,
+        dir.y,
+        (CHAIN_TOW.aimFanDeg * Math.PI) / 360,
+        CHAIN_TOW.range,
+      ) ?? pickNearestAllyOrEnemy(ball, roster, CHAIN_TOW.range)
+    );
+  };
+
+  const resolveTow = (
+    ball: BallBody,
+    aimX: number,
+    aimY: number,
+    roster: readonly BallBody[],
+  ): { ok: boolean; hits: CollisionHit[] } => {
+    const picked = pickTowTarget(ball, aimX, aimY, roster);
     if (!picked) {
-      return false;
+      return { ok: false, hits: [] };
     }
     if (!sameTeam(ball, picked.target)) {
-      knockEnemy(ball, picked.target);
-      return true;
+      const hit = knockEnemy(ball, picked.target);
+      return { ok: true, hits: hit ? [hit] : [] };
     }
     const low = picked.target.hp < picked.target.maxHp * CHAIN_TOW.lowHpRatio;
     if (low) {
       pullAlly(ball, picked.target);
-      return true;
+      return { ok: true, hits: [] };
     }
     const gap = Math.hypot(picked.target.x - ball.x, picked.target.y - ball.y);
     const touch = ball.radius + picked.target.radius;
@@ -290,7 +319,7 @@ export function createChainCaster(): SkillCaster {
         remain: 0.3,
         life: 0.3,
       });
-      return true;
+      return { ok: true, hits: [] };
     }
     effect = { kind: 'allyFly', targetId: picked.target.id };
     setChainActiveFx(ball.id, {
@@ -299,7 +328,7 @@ export function createChainCaster(): SkillCaster {
       team: ball.team,
       targetId: picked.target.id,
     });
-    return true;
+    return { ok: true, hits: [] };
   };
 
   const resolveScramble = (ball: BallBody, roster: readonly BallBody[]): void => {
@@ -344,10 +373,11 @@ export function createChainCaster(): SkillCaster {
       return [];
     }
     if (slot === 3) {
-      if (!resolveTow(ball, roster)) {
+      const res = resolveTow(ball, aimX, aimY, roster);
+      if (!res.ok) {
         failShort(slot);
       }
-      return [];
+      return res.hits;
     }
     resolveScramble(ball, roster);
     return [];
@@ -361,7 +391,7 @@ export function createChainCaster(): SkillCaster {
     roster: readonly BallBody[],
   ): boolean => {
     if (slot === 1) {
-      return !!pickFanAllyOrEnemy(
+      return !!pickFanAllyOrEnemyConeBody(
         ball,
         roster,
         aimX,
@@ -374,7 +404,7 @@ export function createChainCaster(): SkillCaster {
       return !!pickNearestEnemy(ball, roster, CHAIN_SHIELD.range);
     }
     if (slot === 3) {
-      return !!pickNearestAllyOrEnemy(ball, roster, CHAIN_TOW.range);
+      return !!pickTowTarget(ball, aimX, aimY, roster);
     }
     return true;
   };
@@ -421,7 +451,7 @@ export function createChainCaster(): SkillCaster {
     aimingSlot = 0;
     const delay = chainWindup(slot);
     if (delay <= 0) {
-      finishWindup(ball, slot, ball.facingX, ball.facingY, roster);
+      pendingHits.push(...finishWindup(ball, slot, ball.facingX, ball.facingY, roster));
       return;
     }
     effect = {
@@ -459,6 +489,22 @@ export function createChainCaster(): SkillCaster {
     if (sample.skillPress) {
       if (aimingSlot === sample.skillPress) {
         tryRelease(ball, sample, roster);
+      } else if (
+        sample.skillPress === 2 &&
+        leechRemain > 0 &&
+        leechElapsed >= CHAIN_SHIELD.minHoldTime &&
+        !(effect && effect.kind === 'windup')
+      ) {
+        const bound = roster.find((item) => item.id === leechTargetId);
+        clearLeech(ball, roster);
+        if (bound) {
+          const away = unitVec(ball.x - bound.x, ball.y - bound.y);
+          if (away) {
+            ball.vx = away.x * 4.5;
+            ball.vy = away.y * 4.5;
+          }
+        }
+        return;
       } else if (sample.skillPress === 5) {
         if (canSpendUlt(ball, CHAIN_ULT.energyCost) && !(effect && effect.kind === 'windup')) {
           aimingSlot = 5;
@@ -508,6 +554,7 @@ export function createChainCaster(): SkillCaster {
       return [];
     }
     const step = Math.min(dt, leechRemain);
+    leechElapsed += step;
     const hits: CollisionHit[] = [];
     const dmg = applySkillDamage(target, ball, CHAIN_SHIELD.dps * step);
     if (dmg) {
@@ -540,12 +587,14 @@ export function createChainCaster(): SkillCaster {
     if (!ball.inPlay) {
       aimingSlot = 0;
       effect = null;
+      pendingHits = [];
       clearChainActiveFx(ball.id);
       clearLeech(ball, roster);
       return [];
     }
 
-    const hits: CollisionHit[] = [];
+    const hits: CollisionHit[] = pendingHits;
+    pendingHits = [];
     if (effect?.kind === 'windup') {
       effect.remain -= step;
       if (effect.remain <= TIME_EPS) {
@@ -625,7 +674,9 @@ export function createChainCaster(): SkillCaster {
       cds[2] = 0;
       cds[3] = 0;
       effect = null;
+      pendingHits = [];
       leechRemain = 0;
+      leechElapsed = 0;
       leechTargetId = -1;
       leechOffX = 0;
       leechOffY = 0;

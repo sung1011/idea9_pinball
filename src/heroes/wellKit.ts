@@ -19,16 +19,17 @@ export const WELL_BLAST = {
   windup: 0.2,
   pulses: 4,
   interval: 0.35,
-  radius: 2.2,
+  radius: 3.1,
   damage: 13,
 } as const;
 
 export const WELL_SWAP = {
   slot: 2,
-  cd: 16,
-  windup: 0.45,
-  range: 5,
-  damage: 16,
+  cd: 12,
+  failCd: 2,
+  windup: 0.25,
+  range: 5.8,
+  damage: 22,
   speedKeep: 0.5,
 } as const;
 
@@ -46,6 +47,7 @@ export const WELL_REEL = {
   cd: 9,
   windup: 0,
   width: 1,
+  bodyPad: 0.55,
   damage: 18,
   duration: 2,
 } as const;
@@ -60,6 +62,8 @@ export const WELL_ULT = {
   openDamage: 24,
   closeDamage: 32,
   pullSpeed: 4.8,
+  pullAccel: 6.2,
+  pullSoftRadius: 0.9,
   pinDuration: 1.2,
 } as const;
 
@@ -215,7 +219,7 @@ export function wellAimShape(
       y0: ball.y,
       x1: stake.x,
       y1: stake.y,
-      halfWidth: WELL_REEL.width / 2,
+      halfWidth: WELL_REEL.width / 2 + WELL_REEL.bodyPad,
     };
   }
   return null;

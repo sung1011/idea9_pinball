@@ -148,7 +148,7 @@ function advance(
 export function verifyChainUlt(): void {
   resetChainEqualize();
   assert(CHAIN_ULT.energyCost === 100, '均血：能量消耗应为 100');
-  assert(CHAIN_ULT.radius === 4 && CHAIN_ULT.allyHealRatio === 0.1, '均血：半径 4 / 我方额外 10%');
+  assert(CHAIN_ULT.radius === 4 && CHAIN_ULT.allyHealRatio === 0.1 && CHAIN_ULT.maxEnemyDrop === 90, '均血：半径 4 / 我方额外 10% / 敌限扣 90');
   assert(chainWindup(5) === 0, '均血：确认后无前摇');
   assert(chainAimShape(5)?.kind === 'circle' && chainAimShape(5)?.radius === 4, '均血：瞄准应为自身半径 4 圆');
   assert(ultShort('chain') === '均血' && ultName('chain') === '均血', '均血：对外用描述名，不定华丽名');
@@ -195,7 +195,7 @@ export function verifyChainUlt(): void {
   assert(red.x === x0 && red.y === y0 && red.vx === vx0, '均血：不移动任何人');
   assert(near(chainEqualizeAvg([0.2, 1]), 0.6), '均血：20% 与 100% 算术平均应为 60%');
   assert(near(red.hp, red.maxHp * 0.7), '均血：我方 20% 与敌 100% 应先 60% 再 70%');
-  assert(near(blue.hp, blue.maxHp * 0.6), '均血：敌人只均到 60%，无额外 10%');
+  assert(near(blue.hp, blue.maxHp - CHAIN_ULT.maxEnemyDrop), '均血：单次敌方扣血封顶 90（300→210）');
   assert(red.invincibleRemain === 0 && blue.stunRemain === 0, '均血：不自带无敌/硬控');
   const flashes = listEqualizeFlashes();
   assert(flashes.length === 1 && flashes[0].radius === 4, '均血：应有一次半径 4 的短暂圈');
@@ -219,11 +219,11 @@ export function verifyChainUlt(): void {
   const maxBlue = makeBlue(13, 10);
   maxRed.maxHp = 100;
   maxRed.hp = 20;
-  maxBlue.maxHp = 300;
-  maxBlue.hp = 300;
+  maxBlue.maxHp = 200;
+  maxBlue.hp = 200;
   fireUlt(maxC, maxRed, [maxRed, maxBlue]);
   assert(near(maxRed.hp, 70), '均血：不同最大生命按百分比平均，不加权；我方再 +10% 自身最大生命');
-  assert(near(maxBlue.hp, 180), '均血：敌方按自身最大生命×平均百分比，不把绝对值加总分配');
+  assert(near(maxBlue.hp, 120), '均血：敌方按自身最大生命×平均百分比（未超 90 封顶时为 120）');
 
   resetChainEqualize();
   const edgeC = createSkillCaster('chain');
@@ -235,7 +235,8 @@ export function verifyChainUlt(): void {
   inBlue.hp = inBlue.maxHp * 0.2;
   outBlue.hp = 12;
   fireUlt(edgeC, edgeRed, [edgeRed, inBlue, outBlue]);
-  assert(near(inBlue.hp, inBlue.maxHp * 0.6), '均血：压线敌人应参与平均');
+  assert(near(edgeRed.hp, edgeRed.maxHp * 0.7), '均血：压线残血敌人仍参与平均计算');
+  assert(near(inBlue.hp, inBlue.maxHp * 0.2), '均血：禁止反向提高残血敌方当前生命值');
   assert(outBlue.hp === 12, '均血：圈外生命不变');
 
   resetChainEqualize();
@@ -248,7 +249,7 @@ export function verifyChainUlt(): void {
   dRed.hp = dRed.maxHp * 0.2;
   fireUlt(deadC, dRed, [dRed, dBlue, dead]);
   assert(dead.inPlay === false && dead.hp === 0, '均血：不复活已死单位');
-  assert(near(dRed.hp, dRed.maxHp * 0.7) && near(dBlue.hp, dBlue.maxHp * 0.6), '均血：死者排除后其余仍按 20%/100% 规则');
+  assert(near(dRed.hp, dRed.maxHp * 0.7) && near(dBlue.hp, dBlue.maxHp - CHAIN_ULT.maxEnemyDrop), '均血：死者排除后其余仍按规则结算并受限扣保护');
 
   resetChainEqualize();
   const invC = createSkillCaster('chain');
@@ -277,7 +278,7 @@ export function verifyChainUlt(): void {
   assert(siRed.ultEnergy === 0, '均血：无敌施法者仍扣能放出');
   assert(near(siRed.hp, siRed.maxHp * 0.4), '均血：无敌施法者本人排除，不调血不加 10%');
   assert(near(chainEqualizeAvg([0.2, 1]), 0.6), '均血：其余参与者仍按自身规则');
-  assert(near(siAlly.hp, siAlly.maxHp * 0.7) && near(siBlue.hp, siBlue.maxHp * 0.6), '均血：无敌施法者排除后其他参与者规则一致');
+  assert(near(siAlly.hp, siAlly.maxHp * 0.7) && near(siBlue.hp, siBlue.maxHp - CHAIN_ULT.maxEnemyDrop), '均血：无敌施法者排除后其他参与者规则一致');
 
   resetChainEqualize();
   const shC = createSkillCaster('chain');
@@ -288,7 +289,7 @@ export function verifyChainUlt(): void {
   const shieldHp = shBlue.potionShieldHp;
   fireUlt(shC, shRed, [shRed, shBlue]);
   assert(near(shBlue.potionShieldHp, shieldHp) && shieldHp === POTION_SHIELD, '均血：普通护盾值完全不变');
-  assert(near(shBlue.hp, shBlue.maxHp * 0.6), '均血：护盾单位仍直接调生命，不走护盾吸收');
+  assert(near(shBlue.hp, shBlue.maxHp - CHAIN_ULT.maxEnemyDrop), '均血：护盾单位仍直接调生命并受限扣保护，不走护盾吸收');
 
   resetChainEqualize();
   const thC = createSkillCaster('chain');

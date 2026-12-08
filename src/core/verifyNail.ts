@@ -18,6 +18,7 @@ import { applyNailReflect } from './nailCombat';
 import { scaleHardCc } from './hardCc';
 import { stepPhysics } from './physicsStep';
 import { createSkillCaster } from './skillCaster';
+import { applySkillDamage } from './skillHits';
 import { resetTrapZones } from './trapZones';
 
 function assert(cond: boolean, message: string): void {
@@ -134,26 +135,30 @@ function tickPinned(
 export function verifyNail(): void {
   resetTrapZones();
   assert(NAIL_ARMOR.cd === 10 && NAIL_ARMOR.duration === 3.5 && NAIL_ARMOR.mul === 0.4, '钉壳：叠甲应为 CD10 / 3.5s / ×0.4');
-  assert(NAIL_ARMOR.heal === 16, '钉壳：未破甲结束应回 16');
+  assert(NAIL_ARMOR.heal === 28 && NAIL_ARMOR.skillReductionScale === 0.65, '钉壳：未破甲结束应回 28 且减免技能伤');
   assert(NAIL_THORN.cd === 9 && NAIL_THORN.passiveWindow === 2.5 && NAIL_THORN.passiveDamage === 18, '钉壳：反击刺被动应为 2.5s / 18');
-  assert(NAIL_THORN.activeWindow === 3 && NAIL_THORN.activeDamage === 28, '钉壳：反击刺主动应为 3s / 28');
+  assert(NAIL_THORN.activeWindow === 3 && NAIL_THORN.activeDamage === 34, '钉壳：反击刺主动应为 3s / 34');
   assert(NAIL_RAM.cd === 8 && NAIL_RAM.dashDist === 3, '钉壳：短冲顶应为 CD8 / 冲 3');
-  assert(NAIL_PIN.cd === 13 && NAIL_PIN.windup === 0.3 && NAIL_PIN.fanDeg === 45, '钉壳：定锚应为 CD13 / 前摇0.3 / 45°');
-  assert(NAIL_PIN.range === 5 && NAIL_PIN.duration === 0.6 && NAIL_PIN.damage === 14, '钉壳：定锚应为距5 / 0.6s / 伤14');
+  assert(NAIL_PIN.cd === 13 && NAIL_PIN.missCd === 5 && NAIL_PIN.windup === 0.3 && NAIL_PIN.fanDeg === 45, '钉壳：定锚应为 CD13 / 空放5 / 前摇0.3 / 45°');
+  assert(NAIL_PIN.range === 5 && NAIL_PIN.duration === 1.25 && NAIL_PIN.damage === 18, '钉壳：定锚应为距5 / 1.25s / 伤18');
   assert(NAIL_PIN.breakDist === 1 && NAIL_PIN.allyRamExtra === 24, '钉壳：断钉≥1、友军主动撞额外24');
   assert(HARD_CC_DIMINISH_WINDOW === 1.5, '钉壳：二次硬控窗仍为 1.5s');
   assert(nextHero('hook') === 'ring' && nextHero('ring') === 'chain', '钉壳：英雄循环前段钩刺→磁环→链生');
   assert(nextHero('chain') === 'nail' && nextHero('nail') === 'arc', '钉壳：英雄循环应接到钉壳再接到闪弧');
-  assert(Math.abs(scaleHardCc(NAIL_PIN.duration, 0, 0.4) - 0.3) < 1e-6, '钉壳：1.5s 内二次硬控时长减半');
+  assert(Math.abs(scaleHardCc(NAIL_PIN.duration, 0, 0.4) - NAIL_PIN.duration * 0.5) < 1e-6, '钉壳：1.5s 内二次硬控时长减半');
 
   const armor = createSkillCaster('nail');
-  const [armorRed] = redBlue(8, 6, 14, 6);
+  const [armorRed, armorFoe] = redBlue(8, 6, 14, 6);
   armorRed.hp = 70;
   fire(armor, armorRed, 1, [armorRed]);
   assert(Math.abs(armor.getCds()[0] - NAIL_ARMOR.cd) < 1e-6, '钉壳：叠甲应即放进 10s CD');
   assert(armorRed.armorRemain > NAIL_ARMOR.duration - 0.05 && Math.abs(armorRed.armorMul - NAIL_ARMOR.mul) < 1e-6, '钉壳：叠甲应上 3.5s ×0.4');
+  const skillHit = applySkillDamage(armorRed, armorFoe, 20);
+  const expectedSkillDmg = 20 * (1 - (1 - NAIL_ARMOR.mul) * NAIL_ARMOR.skillReductionScale);
+  assert(!!skillHit && Math.abs(skillHit.damage - expectedSkillDmg) < 1e-6, '钉壳：叠甲也应按比例减免敌方技能伤');
+  assert(!armorRed.armorBroken, '钉壳：技能擦伤不应判破甲');
   tickPinned(armor, armorRed, [armorRed], NAIL_ARMOR.duration + 0.02);
-  assert(Math.abs(armorRed.hp - 86) < 1e-6, '钉壳：未破甲结束应回 16');
+  assert(Math.abs(armorRed.hp - (70 - expectedSkillDmg + NAIL_ARMOR.heal)) < 1e-6, '钉壳：未破甲结束应回 28');
   assert(armorRed.armorRemain === 0, '钉壳：叠甲结束后应变层应掉');
 
   resetTrapZones();
@@ -197,7 +202,7 @@ export function verifyNail(): void {
   const passive = passiveHits.find(
     (h) => h.sourceId === thornRed.id && h.victimId === thornBlue.id && Math.abs(h.damage - NAIL_THORN.passiveDamage) < 1e-6,
   );
-  assert(!!passive, '钉壳：被主动撞应反弹 12');
+  assert(!!passive, '钉壳：被主动撞应反弹 18');
   assert(thornBlue.vx > thornVx + 1, '钉壳：被动反伤应带小推');
   assert(thornRed.reflectRemain > NAIL_THORN.passiveWindow - 0.1, '钉壳：被动应开反伤窗');
 
@@ -217,7 +222,7 @@ export function verifyNail(): void {
     vx: 0,
   });
   const direct = applyNailReflect(isolated, rammer, true);
-  assert(Math.abs((direct?.damage ?? 0) - NAIL_THORN.passiveDamage) < 1e-6, '钉壳：被动反伤直算应为 12');
+  assert(Math.abs((direct?.damage ?? 0) - NAIL_THORN.passiveDamage) < 1e-6, '钉壳：被动反伤直算应为 18');
   assert(rammer.vx > 3, '钉壳：被动小推应把撞来的人推开');
 
   resetTrapZones();
@@ -225,18 +230,19 @@ export function verifyNail(): void {
   const active = createSkillCaster('nail');
   fire(active, activeRed, 2, [activeRed, activeBlue]);
   assert(Math.abs(active.getCds()[1] - NAIL_THORN.cd) < 1e-6, '钉壳：反击刺主动应进 9s CD');
-  assert(activeRed.reflectArmed && Math.abs(activeRed.reflectDamage - NAIL_THORN.activeDamage) < 1e-6, '钉壳：主动应开 16 反伤窗');
+  assert(activeRed.reflectArmed && Math.abs(activeRed.reflectDamage - NAIL_THORN.activeDamage) < 1e-6, '钉壳：主动应开 34 反伤窗');
   const first = applyCollisionCombat(activeRed, activeBlue, 1, 0, 8);
   const activeHit = first.find(
     (h) => h.sourceId === activeRed.id && h.victimId === activeBlue.id && Math.abs(h.damage - NAIL_THORN.activeDamage) < 1e-6,
   );
-  assert(!!activeHit, '钉壳：主动窗内首次被撞应反 16');
+  assert(!!activeHit, '钉壳：主动窗内首次被撞应反 34');
+  assert(activeRed.activeRamRemain > ACTIVE_RAM_WINDOW - 0.05 && activeBlue.vx > 5, '钉壳：主动刺盾反击应推开攻击者并给自身开撞窗');
   assert(!activeRed.reflectArmed, '钉壳：主动反伤只吃第一下');
   const secondHits = applyCollisionCombat(activeRed, activeBlue, 1, 0, 8);
   const again = secondHits.find(
     (h) => h.sourceId === activeRed.id && h.victimId === activeBlue.id && Math.abs(h.damage - NAIL_THORN.activeDamage) < 1e-6,
   );
-  assert(!again, '钉壳：第二下不应再反 16');
+  assert(!again, '钉壳：第二下不应再反 34');
 
   resetTrapZones();
   const dash = createSkillCaster('nail');
@@ -264,8 +270,15 @@ export function verifyNail(): void {
     play(ram, ramRed, [ramRed, ramBlue], 1 / 60);
     ramLeft -= 1 / 60;
   }
-  assert(Math.abs(ramBlue.hp - (MAX_HP - NAIL_RAM.damage)) < 1e-6, '钉壳：短冲顶命中应加 10 伤');
+  assert(Math.abs(ramBlue.hp - (MAX_HP - NAIL_RAM.damage)) < 1e-6, '钉壳：短冲顶命中应加伤');
   assert(ramRed.activeRamRemain > ACTIVE_RAM_WINDOW - 0.08, '钉壳：短冲顶命中应开主动撞窗');
+
+  resetTrapZones();
+  const [pinMissRed] = redBlue(8, 6, 16, 6);
+  const pinMiss = createSkillCaster('nail');
+  fire(pinMiss, pinMissRed, 4, [pinMissRed]);
+  tickPinned(pinMiss, pinMissRed, [pinMissRed], NAIL_PIN.windup + 0.02);
+  assert(pinMiss.getCds()[3] <= NAIL_PIN.missCd + 1e-6, '钉壳：定锚空放应退还至 5s 短 CD');
 
   resetTrapZones();
   const [pinRed, pinBlue] = redBlue(8, 6, 11, 6);
@@ -277,8 +290,8 @@ export function verifyNail(): void {
   tickPinned(pin, pinRed, [pinRed, pinBlue], 0.28);
   assert(pinBlue.hp === MAX_HP, '钉壳：定锚前摇未结束不应上钉');
   tickPinned(pin, pinRed, [pinRed, pinBlue], 0.05);
-  assert(Math.abs(pinBlue.hp - (MAX_HP - NAIL_PIN.damage)) < 1e-6, '钉壳：上钉应伤 6');
-  assert(pinBlue.pinRemain > 0.55 && pinBlue.stunRemain > 0.55, '钉壳：定锚硬控应为 0.6s');
+  assert(Math.abs(pinBlue.hp - (MAX_HP - NAIL_PIN.damage)) < 1e-6, '钉壳：上钉应伤 18');
+  assert(pinBlue.pinRemain > 1.18 && pinBlue.stunRemain > 1.18, '钉壳：定锚硬控应为 1.25s');
   assert(Math.abs(pinBlue.vx) < 1e-6 && Math.abs(pinBlue.vy) < 1e-6, '钉壳：上钉应把目标速度归零');
   const faceX = pinBlue.facingX;
   pinBlue.vx = 5;
@@ -308,7 +321,7 @@ export function verifyNail(): void {
   const extra = createSkillCaster('nail');
   fire(extra, extraRed, 4, [extraRed, extraBlue, extraAlly]);
   tickPinned(extra, extraRed, [extraRed, extraBlue, extraAlly], 0.35);
-  assert(extraBlue.pinRemain > 0.2, '钉壳：定锚后应仍钉着');
+  assert(extraBlue.pinRemain > 0.8, '钉壳：定锚后应仍钉着');
   const hpAfterPin = extraBlue.hp;
   extraAlly.activeRamRemain = ACTIVE_RAM_WINDOW;
   extraAlly.vx = 4;
@@ -317,7 +330,7 @@ export function verifyNail(): void {
   const bonus = extraHits.find(
     (h) => h.sourceId === extraAlly.id && h.victimId === extraBlue.id && Math.abs(h.damage - NAIL_PIN.allyRamExtra) < 1e-6,
   );
-  assert(!!bonus, '钉壳：钉住期间友军主动撞应额外 10');
+  assert(!!bonus, '钉壳：钉住期间友军主动撞应额外 24');
   assert(extraBlue.hp < hpAfterPin - 9, '钉壳：额外伤应扣在被钉目标上');
 
   resetTrapZones();
@@ -325,8 +338,8 @@ export function verifyNail(): void {
   const cc = createSkillCaster('nail');
   fire(cc, ccRed, 4, [ccRed, ccBlue]);
   tickPinned(cc, ccRed, [ccRed, ccBlue], 0.35);
-  assert(ccBlue.stunRemain > 0.5, '钉壳：首次定锚应为满 0.6s');
-  tickPinned(cc, ccRed, [ccRed, ccBlue], 0.7);
+  assert(ccBlue.stunRemain > 1.15, '钉壳：首次定锚应为满 1.25s');
+  tickPinned(cc, ccRed, [ccRed, ccBlue], 1.3);
   assert(ccBlue.stunRemain === 0 && ccBlue.pinRemain === 0, '钉壳：首次定锚结束后应解开');
   const cc2 = createSkillCaster('nail');
   const ccRed2 = createBallBody({
@@ -339,7 +352,7 @@ export function verifyNail(): void {
   });
   fire(cc2, ccRed2, 4, [ccRed2, ccBlue]);
   tickPinned(cc2, ccRed2, [ccRed2, ccBlue], 0.35);
-  assert(ccBlue.stunRemain < 0.36 && ccBlue.stunRemain > 0.2, '钉壳：1.5s 内二次定锚时长应减半');
+  assert(ccBlue.stunRemain < 0.68 && ccBlue.stunRemain > 0.45, '钉壳：1.5s 内二次定锚时长应减半');
 
   resetTrapZones();
   const hookKeep = createSkillCaster('hook');

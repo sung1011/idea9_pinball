@@ -127,12 +127,12 @@ function tickPinned(
 /** 磁环四技能：磁场 DoT、推波击退、粘壁滑墙弹出、困圈物理关死 + 禁位移。 */
 export function verifyRing(): void {
   resetTrapZones();
-  assert(RING_FIELD.cd === 11 && RING_FIELD.dps === 10 && RING_FIELD.radius === 2, '磁环：磁场应为 CD11 / 半径2 / 每秒10');
+  assert(RING_FIELD.cd === 11 && RING_FIELD.dps === 10 && RING_FIELD.radius === 3.4, '磁环：磁场应为 CD11 / 半径3.4 / 每秒10');
   assert(RING_FIELD.duration === 5, '磁环：磁场持续应为 5s');
   assert(RING_WAVE.cd === 9 && RING_WAVE.fanDeg === 70 && RING_WAVE.knockback === 9, '磁环：推波应为 CD9 / 70° / 击退9');
-  assert(RING_SLIDE.cd === 14 && RING_SLIDE.slideTime === 4 && RING_SLIDE.popSpeed === 8, '磁环：粘壁应为 CD14 / 4s / 弹出8');
+  assert(RING_SLIDE.cd === 12 && RING_SLIDE.slideTime === 4 && RING_SLIDE.popSpeed === 12.5, '磁环：粘壁应为 CD12 / 4s / 弹出12.5');
   assert(RING_TRAP.cd === 12 && RING_TRAP.windup === 0.35 && RING_TRAP.radius === 2.5, '磁环：困圈应为 CD12 / 前摇0.35 / 半径2.5');
-  assert(RING_TRAP.duration === 3.8 && RING_TRAP.punishCd === 2, '磁环：困圈持续 3.8、惩罚 CD 2');
+  assert(RING_TRAP.duration === 3.0 && RING_TRAP.punishCd === 2, '磁环：困圈持续 3.0、惩罚 CD 2');
   assert(HARD_CC_DIMINISH_WINDOW === 1.5, '磁环：二次硬控窗仍为 1.5s');
 
   const placed = ringTrapCenter({ x: 10, y: 6 }, 18, 6, true);
@@ -387,6 +387,31 @@ export function verifyRing(): void {
   advance(hookKeep, hookRed, [hookRed, hookBlue], HOOK_PULL.windup + 0.03);
   assert(Math.abs(hookBlue.hp - (MAX_HP - HOOK_PULL.damage)) < 1e-6, '磁环：钩刺 kit 不应被拆坏');
   assert(Math.hypot(hookRed.vx, hookRed.vy) + 1e-6 >= FLOOR_SPEED - 0.2, '磁环：钩刺勾飞仍可动');
+
+  resetTrapZones();
+  const [bodyFieldRed, bodyFieldBlue] = redBlue(10, 6, 12.6, 6);
+  const bodyField = createSkillCaster('ring');
+  fire(bodyField, bodyFieldRed, 1, [bodyFieldRed, bodyFieldBlue]);
+  tickPinned(bodyField, bodyFieldRed, [bodyFieldRed, bodyFieldBlue], 0.5);
+  assert(bodyFieldBlue.hp < MAX_HP - 4, '磁环：2× 马身贴身外圈（2.6 格）敌人应稳定吃满辉环灼烧');
+
+  const earlySlide = createSkillCaster('ring');
+  const earlySlideBall = createBallBody({
+    x: BALL_RADIUS + 0.5,
+    y: 6,
+    color: 0xe24a4a,
+    team: 'red',
+    vx: -6,
+    facingX: -1,
+    hero: 'ring',
+  });
+  fire(earlySlide, earlySlideBall, 3, [earlySlideBall]);
+  advance(earlySlide, earlySlideBall, [earlySlideBall], 0.4);
+  assert(earlySlideBall.slideWalls, '磁环：0.4s 时仍在滑墙');
+  earlySlide.handleInput(earlySlideBall, sample({ skillPress: 3, aimX: 1, aimY: 0 }), [earlySlideBall]);
+  assert(!earlySlideBall.slideWalls && !earlySlide.isDisplacing(), '磁环：二段按 3 应立即结束滑墙');
+  assert(Math.abs(earlySlideBall.vx - RING_SLIDE.popSpeed) < 0.35, '磁环：二段按 3 应按新朝向 12.5 速强弹');
+  assert(earlySlideBall.activeRamRemain > ACTIVE_RAM_WINDOW - 0.05, '磁环：二段提前弹出也应开主动撞窗');
 
   resetTrapZones();
 }

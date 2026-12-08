@@ -1,3 +1,4 @@
+import { NAIL_ARMOR } from '../heroes/nailKit';
 import { outgoingDamageMul, type BallBody } from './ballBody';
 import type { CollisionHit } from './collisionDamage';
 import { applyHpLoss, type HpLossOpts } from './hpLoss';
@@ -11,7 +12,7 @@ export type SkillDamageOpts = HpLossOpts & {
   noUltCredit?: boolean;
 };
 
-/** 技能直伤：不走枪尖门闩 / 碰撞公式。无敌或同队不结算（自伤除外）。 */
+/** 技能直伤：不走枪尖门闩 / 碰撞公式。无敌或同队不结算（自伤除外）；吃护盾减伤与钉壳叠甲技能减伤（不判破甲）。 */
 export function applySkillDamage(
   victim: BallBody,
   source: BallBody,
@@ -37,7 +38,16 @@ export function applySkillDamage(
   if (!selfHit && victim.team && source.team && victim.team === source.team) {
     return null;
   }
-  const applied = applyHpLoss(victim, damage * outgoingDamageMul(source), opts);
+  const shieldMul = !selfHit && victim.shieldRemain > 0 ? victim.shieldMul : 1;
+  const armorSkillMul =
+    !selfHit && victim.armorRemain > 0
+      ? 1 - (1 - victim.armorMul) * NAIL_ARMOR.skillReductionScale
+      : 1;
+  const applied = applyHpLoss(
+    victim,
+    damage * shieldMul * armorSkillMul * outgoingDamageMul(source),
+    opts,
+  );
   if (applied <= 0) {
     return null;
   }

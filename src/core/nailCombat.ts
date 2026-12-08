@@ -1,4 +1,4 @@
-import { clearReflect, type BallBody } from './ballBody';
+import { clearReflect, openActiveRam, type BallBody } from './ballBody';
 import type { CollisionHit } from './collisionDamage';
 import { NAIL_PIN, NAIL_THORN } from '../heroes/nailKit';
 import { spawnNailBurst } from './nailSkillFx';
@@ -15,7 +15,7 @@ function pushAway(target: BallBody, from: BallBody, speed: number): void {
   target.allowOverCap = true;
 }
 
-/** 反击刺：主动窗优先反 16；否则被主动撞立刻反 12 + 小推。 */
+/** 反击刺：主动窗优先反 34 + 强推 + 开撞窗；否则被主动撞立刻反 18 + 小推。 */
 export function applyNailReflect(
   victim: BallBody,
   source: BallBody,
@@ -23,6 +23,8 @@ export function applyNailReflect(
 ): CollisionHit | null {
   if (victim.reflectRemain > 0 && victim.reflectArmed) {
     const hit = applySkillDamage(source, victim, victim.reflectDamage);
+    pushAway(source, victim, NAIL_THORN.activePush);
+    openActiveRam(victim);
     if (victim.reflectOnce) {
       clearReflect(victim);
     }

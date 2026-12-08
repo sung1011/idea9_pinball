@@ -281,6 +281,71 @@ function nearer(a: FanPick | null, b: FanPick | null): FanPick | null {
   return a.dist <= b.dist ? a : b;
 }
 
+/** 窄扇形指向技能的角度身位容差（保持径向最远射程精确不变，仅补偿近距 2× 战马肩部擦边角）。 */
+export const FAN_CONE_BODY_PAD = 0.62;
+
+export function inFanConeBody(
+  ox: number,
+  oy: number,
+  aimX: number,
+  aimY: number,
+  tx: number,
+  ty: number,
+  halfRad: number,
+  range: number,
+  bodyPad = FAN_CONE_BODY_PAD,
+): boolean {
+  const dx = tx - ox;
+  const dy = ty - oy;
+  const dist = Math.hypot(dx, dy);
+  if (dist > range || dist < EPS) {
+    return false;
+  }
+  const aimLen = Math.hypot(aimX, aimY);
+  if (aimLen < EPS) {
+    return false;
+  }
+  const dot = Math.max(-1, Math.min(1, (dx * aimX + dy * aimY) / (dist * aimLen)));
+  const ang = Math.acos(dot);
+  const angPad = bodyPad > 0 ? Math.asin(Math.min(0.88, bodyPad / dist)) : 0;
+  return ang <= halfRad + angPad;
+}
+
+export function pickFanEnemyConeBody(
+  caster: BallBody,
+  roster: readonly BallBody[],
+  aimX: number,
+  aimY: number,
+  halfRad: number,
+  range: number,
+  needLos: boolean,
+  bodyPad = FAN_CONE_BODY_PAD,
+): FanPick | null {
+  let best: FanPick | null = null;
+  for (const other of roster) {
+    if (!other.inPlay || other.id === caster.id) {
+      continue;
+    }
+    if (other.team && caster.team && other.team === caster.team) {
+      continue;
+    }
+    if (other.invincibleRemain > 0) {
+      continue;
+    }
+    if (!inFanConeBody(caster.x, caster.y, aimX, aimY, other.x, other.y, halfRad, range, bodyPad)) {
+      continue;
+    }
+    if (needLos && segmentBlocked(caster.x, caster.y, other.x, other.y)) {
+      continue;
+    }
+    const dist = Math.hypot(other.x - caster.x, other.y - caster.y);
+    if (!best || dist < best.dist) {
+      best = { target: other, dist };
+    }
+  }
+  return best;
+}
+
 /** 扇内最近友军（治疗链）。无敌友仍可选。 */
 export function pickFanAlly(
   caster: BallBody,
@@ -291,6 +356,34 @@ export function pickFanAlly(
   range: number,
 ): FanPick | null {
   return nearestOf(allyCandidates(caster, roster, range, { x: aimX, y: aimY, halfRad }));
+}
+
+export function pickFanAllyConeBody(
+  caster: BallBody,
+  roster: readonly BallBody[],
+  aimX: number,
+  aimY: number,
+  halfRad: number,
+  range: number,
+  bodyPad = FAN_CONE_BODY_PAD,
+): FanPick | null {
+  let best: FanPick | null = null;
+  for (const other of roster) {
+    if (!other.inPlay || other.id === caster.id) {
+      continue;
+    }
+    if (!other.team || !caster.team || other.team !== caster.team) {
+      continue;
+    }
+    if (!inFanConeBody(caster.x, caster.y, aimX, aimY, other.x, other.y, halfRad, range, bodyPad)) {
+      continue;
+    }
+    const dist = Math.hypot(other.x - caster.x, other.y - caster.y);
+    if (!best || dist < best.dist) {
+      best = { target: other, dist };
+    }
+  }
+  return best;
 }
 
 /** 扇内最近友或敌（愈链：友愈、敌烧）。无敌友可选，无敌敌不选。 */
@@ -305,6 +398,21 @@ export function pickFanAllyOrEnemy(
   return nearer(
     pickFanAlly(caster, roster, aimX, aimY, halfRad, range),
     pickFanEnemy(caster, roster, aimX, aimY, halfRad, range, false),
+  );
+}
+
+export function pickFanAllyOrEnemyConeBody(
+  caster: BallBody,
+  roster: readonly BallBody[],
+  aimX: number,
+  aimY: number,
+  halfRad: number,
+  range: number,
+  bodyPad = FAN_CONE_BODY_PAD,
+): FanPick | null {
+  return nearer(
+    pickFanAllyConeBody(caster, roster, aimX, aimY, halfRad, range, bodyPad),
+    pickFanEnemyConeBody(caster, roster, aimX, aimY, halfRad, range, false, bodyPad),
   );
 }
 

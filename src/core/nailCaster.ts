@@ -27,7 +27,7 @@ import { applyHardCc, scaleHardCc } from './hardCc';
 import { convoyBlocksSkillRelease } from './hookBrakeConvoy';
 import type { SkillCaster, SkillCds, WindupInfo } from './skillCaster';
 import { applySkillDamage } from './skillHits';
-import { pickEnemiesAround, pickFanEnemy, unitVec } from './skillQuery';
+import { pickEnemiesAround, pickFanEnemyConeBody, unitVec } from './skillQuery';
 import { setFacingFrom } from './skillStub';
 import { flashEnemyTrapBlock, isInEnemyTrap } from './trapZones';
 import { canSpendUlt, spendUltEnergy } from './ultEnergy';
@@ -159,7 +159,7 @@ export function createNailCaster(): SkillCaster {
     roster: readonly BallBody[],
   ): CollisionHit[] => {
     const dir = unitVec(aimX, aimY) ?? { x: ball.facingX, y: ball.facingY };
-    const picked = pickFanEnemy(
+    const picked = pickFanEnemyConeBody(
       ball,
       roster,
       dir.x,
@@ -169,6 +169,7 @@ export function createNailCaster(): SkillCaster {
       false,
     );
     if (!picked) {
+      cds[3] = Math.min(cds[3], NAIL_PIN.missCd);
       spawnNailBurst({
         kind: 'pinLaunch',
         ownerId: ball.id,

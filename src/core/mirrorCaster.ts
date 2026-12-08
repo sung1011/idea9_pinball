@@ -17,7 +17,7 @@ import { consumeMirrorLedger } from './hpLoss';
 import { clearMirrorWall, placeMirrorWall } from './mirrorWalls';
 import type { AimHint, SkillCaster, SkillCds, WindupInfo } from './skillCaster';
 import { applySkillDamage } from './skillHits';
-import { pickEnemiesAround, pickFanEnemy, unitVec } from './skillQuery';
+import { pickEnemiesAround, pickFanEnemyConeBody, unitVec } from './skillQuery';
 import { setFacingFrom } from './skillStub';
 import { convoyBlocksSkillRelease } from './hookBrakeConvoy';
 import { spawnMirrorBurst } from './mirrorSkillFx';
@@ -77,6 +77,7 @@ export function createMirrorCaster(): SkillCaster {
 
   const resolveRefract = (ball: BallBody): void => {
     applyRefract(ball, MIRROR_REFRACT.duration);
+    ball.mirrorLedger = Math.max(ball.mirrorLedger, MIRROR_REFRACT.seedLedger);
     spawnMirrorBurst({
       kind: 'refractOpen',
       ownerId: ball.id,
@@ -94,7 +95,7 @@ export function createMirrorCaster(): SkillCaster {
     roster: readonly BallBody[],
   ): CollisionHit[] => {
     const dir = unitVec(aimX, aimY) ?? { x: ball.facingX, y: ball.facingY };
-    const picked = pickFanEnemy(
+    const picked = pickFanEnemyConeBody(
       ball,
       roster,
       dir.x,
@@ -110,7 +111,8 @@ export function createMirrorCaster(): SkillCaster {
     if (spent <= 0) {
       return [];
     }
-    const dmg = applySkillDamage(picked.target, ball, spent);
+    const totalDamage = Math.min(MIRROR_REFLECT.cap, MIRROR_REFLECT.baseDamage + spent);
+    const dmg = applySkillDamage(picked.target, ball, totalDamage);
     spawnMirrorBurst({
       kind: 'reflectBeam',
       ownerId: ball.id,
@@ -131,7 +133,7 @@ export function createMirrorCaster(): SkillCaster {
     const selfHit = applySkillDamage(ball, ball, MIRROR_SHATTER.selfDamage, {
       allowSelf: true,
       skipRefract: true,
-      shatterCredit: MIRROR_SHATTER.selfDamage,
+      shatterCredit: MIRROR_SHATTER.ledgerCredit,
     });
     if (selfHit) {
       hits.push(selfHit);
@@ -175,7 +177,7 @@ export function createMirrorCaster(): SkillCaster {
   };
 
   const resolveUltPrism = (ball: BallBody, roster: readonly BallBody[]): CollisionHit[] => {
-    // 为自身及半径 auraRadius 内友军赋予折光护佑
+    // 为自身及半径 auraRadius 内友军赋予折光护佑，并读取当前账本增幅而不消耗账本
     applyRefract(ball, MIRROR_ULT.refractDuration);
     for (const other of roster) {
       if (!other.inPlay || other.id === ball.id) {
@@ -187,10 +189,11 @@ export function createMirrorCaster(): SkillCaster {
         }
       }
     }
-    const spent = consumeMirrorLedger(ball, MIRROR_REFLECT.cap) + MIRROR_ULT.baseLedger;
+    const ledgerBoost =
+      Math.min(MIRROR_REFLECT.cap, Math.max(0, ball.mirrorLedger)) + MIRROR_ULT.baseLedger;
     const damage = Math.min(
       MIRROR_ULT.maxDamage,
-      MIRROR_ULT.baseDamage + spent * MIRROR_ULT.ledgerScale,
+      MIRROR_ULT.baseDamage + ledgerBoost * MIRROR_ULT.ledgerScale,
     );
     const enemies = pickEnemiesAround(ball, roster, ball.x, ball.y, MIRROR_ULT.beamRange);
     const hits: CollisionHit[] = [];
@@ -255,7 +258,7 @@ export function createMirrorCaster(): SkillCaster {
       return false;
     }
     const aim = aimOf(ball, sample);
-    const picked = pickFanEnemy(
+    const picked = pickFanEnemyConeBody(
       ball,
       roster,
       aim.x,

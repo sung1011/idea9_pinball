@@ -125,7 +125,13 @@ export function applyChainEqualize(caster: BallBody, roster: readonly BallBody[]
   });
   const avg = chainEqualizeAvg(participants.map(chainHpRatio));
   for (const ball of participants) {
-    ball.hp = Math.min(ball.maxHp, Math.max(0, ball.maxHp * avg));
+    const avgHp = Math.min(ball.maxHp, Math.max(0, ball.maxHp * avg));
+    if (isAllyOf(caster, ball)) {
+      ball.hp = avgHp;
+    } else {
+      const floorHp = Math.max(0, ball.hp - CHAIN_ULT.maxEnemyDrop);
+      ball.hp = Math.min(ball.hp, Math.max(floorHp, avgHp));
+    }
   }
   const heals: HealPulse[] = [];
   for (const ball of participants) {

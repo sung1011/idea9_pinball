@@ -17,7 +17,7 @@ import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import { clearArcActiveFx, setArcActiveFx, spawnArcBurst, spawnPhaseEcho } from './arcSkillFx';
 import type { SkillCaster, SkillCds, WindupInfo } from './skillCaster';
 import { applySkillDamage } from './skillHits';
-import { pickEnemiesAround, pickFanEnemy, pickNearestEnemy, unitVec } from './skillQuery';
+import { pickEnemiesAround, pickFanEnemyConeBody, pickNearestEnemy, unitVec } from './skillQuery';
 import { setFacingFrom } from './skillStub';
 import { convoyBlocksSkillRelease } from './hookBrakeConvoy';
 import { flashEnemyTrapBlock, isInEnemyTrap } from './trapZones';
@@ -65,7 +65,7 @@ function pickSidestepEnemy(
   roster: readonly BallBody[],
 ): BallBody | null {
   const dir = unitVec(aimX, aimY) ?? { x: ball.facingX, y: ball.facingY };
-  const picked = pickFanEnemy(
+  const picked = pickFanEnemyConeBody(
     ball,
     roster,
     dir.x,
@@ -83,6 +83,7 @@ export function createArcCaster(): SkillCaster {
   const cds = emptyCds();
   let effect: Effect | null = null;
   let phaseRemain = 0;
+  let phaseElapsed = 0;
   let ownerId = -1;
 
   const bindOwner = (ball: BallBody): void => {
@@ -120,6 +121,7 @@ export function createArcCaster(): SkillCaster {
 
   const clearPhase = (ball?: BallBody): void => {
     phaseRemain = 0;
+    phaseElapsed = 0;
     if (ball) {
       ball.phaseRemain = 0;
     }
@@ -141,9 +143,11 @@ export function createArcCaster(): SkillCaster {
     ball.facingX = behind.faceX;
     ball.facingY = behind.faceY;
     const speed = Math.hypot(ball.vx, ball.vy);
-    const keep = speed > 1e-6 ? speed : 2.5;
+    const keep = Math.max(speed, ARC_SIDESTEP.minChaseSpeed);
     ball.vx = behind.faceX * keep;
     ball.vy = behind.faceY * keep;
+    ball.allowOverCap = true;
+    ball.activeRamRemain = Math.max(ball.activeRamRemain, ARC_SIDESTEP.ramWindow);
     resolveArenaObstacles(ball);
     spawnArcBurst({
       kind: 'sidestepBlink',
@@ -191,6 +195,7 @@ export function createArcCaster(): SkillCaster {
 
   const startPhase = (ball: BallBody): void => {
     phaseRemain = ARC_PHASE.duration;
+    phaseElapsed = 0;
     ball.phaseRemain = phaseRemain;
     const dir = unitVec(ball.facingX, ball.facingY) ?? { x: 1, y: 0 };
     spawnPhaseEcho(ball.id, ball.x, ball.y, dir.x, dir.y);
@@ -404,6 +409,35 @@ export function createArcCaster(): SkillCaster {
     if (sample.skillPress) {
       if (aimingSlot === sample.skillPress) {
         tryRelease(ball, sample, roster);
+      } else if (
+        sample.skillPress === 4 &&
+        phaseRemain > 0 &&
+        phaseElapsed >= ARC_PHASE.minHoldTime &&
+        !effect
+      ) {
+        const aim = aimOf(ball, sample);
+        setFacingFrom(ball, aim.x, aim.y);
+        clearPhase(ball);
+        const dir = sample.hasAim
+          ? (unitVec(sample.aimX, sample.aimY) ?? { x: ball.facingX, y: ball.facingY })
+          : (unitVec(ball.vx, ball.vy) ?? { x: ball.facingX, y: ball.facingY });
+        const spd = Math.max(Math.hypot(ball.vx, ball.vy), ARC_PHASE.minSpeed);
+        ball.vx = dir.x * spd;
+        ball.vy = dir.y * spd;
+        ball.facingX = dir.x;
+        ball.facingY = dir.y;
+        ball.activeRamRemain = Math.max(ball.activeRamRemain, ARC_PHASE.ramWindow);
+        spawnArcBurst({
+          kind: 'phaseExitRam',
+          ownerId: ball.id,
+          x: ball.x,
+          y: ball.y,
+          dirX: dir.x,
+          dirY: dir.y,
+          remain: 0.36,
+          life: 0.36,
+        });
+        return;
       } else {
         const ready =
           sample.skillPress === 5
@@ -427,6 +461,7 @@ export function createArcCaster(): SkillCaster {
       return;
     }
     phaseRemain -= dt;
+    phaseElapsed += dt;
     if (phaseRemain <= TIME_EPS) {
       clearPhase(ball);
       const speed = Math.hypot(ball.vx, ball.vy);
@@ -539,6 +574,7 @@ export function createArcCaster(): SkillCaster {
       cds[3] = 0;
       effect = null;
       phaseRemain = 0;
+      phaseElapsed = 0;
       if (ownerId >= 0) {
         clearArcActiveFx(ownerId);
       }

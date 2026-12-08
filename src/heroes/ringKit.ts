@@ -6,7 +6,7 @@ export const RING_FIELD = {
   slot: 1,
   cd: 11,
   windup: 0,
-  radius: 2,
+  radius: 3.4,
   duration: 5,
   dps: 10,
 } as const;
@@ -23,10 +23,11 @@ export const RING_WAVE = {
 
 export const RING_SLIDE = {
   slot: 3,
-  cd: 14,
+  cd: 12,
   windup: 0,
   slideTime: 4,
-  popSpeed: 8,
+  minHoldTime: 0.25,
+  popSpeed: 12.5,
 } as const;
 
 export const RING_TRAP = {
@@ -35,7 +36,7 @@ export const RING_TRAP = {
   windup: 0.35,
   placeRange: 4,
   radius: 2.5,
-  duration: 3.8,
+  duration: 3.0,
   punishCd: 2,
 } as const;
 

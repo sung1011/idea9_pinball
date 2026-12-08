@@ -135,8 +135,9 @@ export function verifyChain(): void {
   assert(CHAIN_HEAL.cd === 10 && CHAIN_HEAL.dps === 10 && CHAIN_HEAL.duration === 4, '链生：愈链应为 CD10 / 每秒10 / 4s');
   assert(CHAIN_HEAL.windup === 0.3 && CHAIN_HEAL.fanDeg === 40 && CHAIN_HEAL.range === 6, '链生：愈链应为前摇0.3 / ±40° / 距6');
   assert(CHAIN_SHIELD.cd === 12 && CHAIN_SHIELD.dps === 13 && CHAIN_SHIELD.duration === 3, '链生：盾脉应为 CD12 / 每秒13 / 3s');
+  assert(CHAIN_SHIELD.shieldMul === 0.55 && CHAIN_SHIELD.minHoldTime === 0.25, '链生：盾脉应附带 45% 减伤并支持提前脱离');
   assert(CHAIN_TOW.cd === 8 && CHAIN_TOW.lowHpRatio === 0.4 && CHAIN_TOW.pullDist === 2, '链生：援勾应为 CD8 / 残血40% / 轻拉2');
-  assert(CHAIN_TOW.knockback === 10, '链生：援勾对敌击退初速应为 10');
+  assert(CHAIN_TOW.knockback === 10 && CHAIN_TOW.damage === 16, '链生：援勾对敌击退 10 并造成 16 伤');
   assert(CHAIN_FAIL_CD === 2, '链生：无目标短 CD 应为 2s');
   assert(
     CHAIN_SCRAMBLE.cd === 15 &&
@@ -196,6 +197,11 @@ export function verifyChain(): void {
   fire(shield, shieldRed, 2, [shieldRed, shieldAlly, shieldFar]);
   assert(Math.abs(shield.getCds()[1] - CHAIN_SHIELD.cd) < 1e-6, '链生：盾脉应即放进 12s CD');
   assert(shieldRed.leechRemain > CHAIN_SHIELD.duration - 0.05, '链生：盾脉应对距内敌人贴附');
+  assert(
+    shieldRed.shieldRemain > CHAIN_SHIELD.duration - 0.05 &&
+      Math.abs(shieldRed.shieldMul - CHAIN_SHIELD.shieldMul) < 1e-6,
+    '链生：盾脉粘附期间应给自身 45% 护盾减伤',
+  );
   assert(shieldFar.leechRemain > CHAIN_SHIELD.duration - 0.05, '链生：被贴附的敌人应同步计时');
   assert(shieldAlly.leechRemain === 0, '链生：盾脉不应贴友');
   const leechSelf = shieldRed.hp;
@@ -209,6 +215,15 @@ export function verifyChain(): void {
   );
   advance(shield, shieldRed, [shieldRed, shieldAlly, shieldFar], CHAIN_SHIELD.duration);
   assert(shieldRed.leechRemain === 0 && shieldFar.leechRemain === 0, '链生：盾脉 3s 后应解开');
+  assert(shieldRed.shieldRemain === 0 && shieldRed.shieldMul === 1, '链生：盾脉结束后应卸除护盾减伤');
+
+  const [detachRed, , detachBlue] = redAllyBlue(8, 6, 4, 6, 10.5, 6);
+  const detach = createSkillCaster('chain');
+  fire(detach, detachRed, 2, [detachRed, detachBlue]);
+  advance(detach, detachRed, [detachRed, detachBlue], 0.4);
+  assert(detachRed.leechRemain > 2.4, '链生：0.4s 时仍在粘附');
+  detach.handleInput(detachRed, sample({ skillPress: 2 }), [detachRed, detachBlue]);
+  assert(detachRed.leechRemain === 0 && detachRed.shieldRemain === 0, '链生：二段按 2 应提前脱离并卸盾');
 
   resetTrapZones();
   const lone = createSkillCaster('chain');
@@ -235,6 +250,12 @@ export function verifyChain(): void {
   assert(towRed.activeRamRemain === 0, '链生：勾友飞行中仍不应开主动撞');
 
   resetTrapZones();
+  const [aimTowRed, aimTowAlly, behindEnemy] = redAllyBlue(8, 6, 13, 6, 5.5, 6);
+  const aimTow = createSkillCaster('chain');
+  fire(aimTow, aimTowRed, 3, [aimTowRed, aimTowAlly, behindEnemy], { aimX: 1, aimY: 0 });
+  assert(aimTow.isDisplacing() && behindEnemy.hp === MAX_HP, '链生：援勾应优先命中瞄准方向内的友军而非背后更近敌人');
+
+  resetTrapZones();
   const [pullRed, pullAlly] = redAllyBlue(8, 6, 12, 6, 16, 6);
   pullAlly.hp = 35;
   const startAllyX = pullAlly.x;
@@ -248,8 +269,11 @@ export function verifyChain(): void {
   const [shoveRed, , shoveBlue] = redAllyBlue(8, 6, 4, 6, 12, 6);
   const shove = createSkillCaster('chain');
   fire(shove, shoveRed, 3, [shoveRed, shoveBlue]);
+  const shoveHits = shove.tick(shoveRed, 0, [shoveRed, shoveBlue]);
   assert(!shove.isDisplacing(), '链生：援勾对敌应即刻击退而非自己飞');
   assert(Math.abs(shoveBlue.vx - CHAIN_TOW.knockback) < 0.35, '链生：援勾对敌击退初速应约 10');
+  assert(Math.abs(shoveBlue.hp - (MAX_HP - CHAIN_TOW.damage)) < 1e-6, '链生：援勾对敌应打 16 伤');
+  assert(shoveHits.some((h) => h.victimId === shoveBlue.id && Math.abs(h.damage - CHAIN_TOW.damage) < 1e-6), '链生：援勾对敌伤害应入战斗结算');
   assert(shoveRed.activeRamRemain === 0, '链生：援勾弹敌不算主动撞');
 
   resetTrapZones();

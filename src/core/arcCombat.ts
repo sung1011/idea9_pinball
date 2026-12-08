@@ -53,14 +53,19 @@ export function tryEchoMark(
   return hit;
 }
 
-/** 碰撞结算后：吃标记回响（主动撞仍触发；擦伤窗已改为荼毒，不再走擦肩）。 */
-export function applyArcOnCollision(a: BallBody, b: BallBody): CollisionHit[] {
+/** 碰撞结算后：主动撞窗或枪尖刺中（含掠刃毒刺）均可引爆标记回响。 */
+export function applyArcOnCollision(
+  a: BallBody,
+  b: BallBody,
+  aSpearHit = false,
+  bSpearHit = false,
+): CollisionHit[] {
   const hits: CollisionHit[] = [];
-  const markB = tryEchoMark(b, a, a.activeRamRemain > 0);
+  const markB = tryEchoMark(b, a, a.activeRamRemain > 0 || aSpearHit);
   if (markB) {
     hits.push(markB);
   }
-  const markA = tryEchoMark(a, b, b.activeRamRemain > 0);
+  const markA = tryEchoMark(a, b, b.activeRamRemain > 0 || bSpearHit);
   if (markA) {
     hits.push(markA);
   }
