@@ -703,21 +703,21 @@ async function boot(): Promise<void> {
     const rawDt = ticker.deltaMS / 1000;
     if (appScene !== 'battle') {
       world.position.set(transform.offsetX, transform.offsetY);
-      const idleSnap = match.snapshot();
-      arena.syncHold(idleSnap.midpoint, idleSnap.midpointAfterglow);
-      arena.syncStalls(idleSnap.stalls);
-      arena.syncMode(idleSnap.mode);
-      arena.syncInteract(balls, Math.min(rawDt, 0.05), idleSnap.poloBall ?? null);
-      poloView.syncMode(idleSnap.mode);
-      poloView.sync(idleSnap.poloBall ?? null, idleSnap.poloBurst ?? null, 0);
-      for (let i = 0; i < balls.length; i += 1) {
-        views[i].sync(balls[i], {
-          charging: false,
-          selfMark: balls[i].id === player.id,
-          runDt: 0,
-        });
+      arena.syncHold('none', false);
+      arena.syncStalls([]);
+      arena.syncMode('royalPolo');
+      arena.syncInteract([], Math.min(rawDt, 0.05), null);
+      poloView.under.visible = false;
+      poloView.over.visible = false;
+      for (let i = 0; i < views.length; i += 1) {
+        views[i].root.visible = false;
       }
       return;
+    }
+    poloView.under.visible = true;
+    poloView.over.visible = true;
+    for (let i = 0; i < views.length; i += 1) {
+      views[i].root.visible = true;
     }
     const { simDt, shakeX, shakeY } = combatFeel.tick(rawDt);
     world.position.set(

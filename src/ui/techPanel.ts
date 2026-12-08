@@ -1,5 +1,5 @@
 import { HERO_IDS, heroZh, type HeroId } from '../heroes/heroIds';
-import { skillIconUrl } from '../heroes/skillIcons';
+import { heroAvatarUrl } from '../heroes/heroAvatars';
 import { heroTechSlots, isBuyableTechId, type HeroTechSlot } from '../core/heroTechSlots';
 import { heroUnlockCost } from '../core/techIds';
 import type { MatchPhase } from '../core/matchSession';
@@ -178,7 +178,7 @@ export function createTechPanel(host: HTMLElement, opts: TechPanelOpts): TechPan
       crest.decoding = 'async';
       crest.setAttribute('aria-hidden', 'true');
       crest.style.pointerEvents = 'none';
-      const crestUrl = skillIconUrl(id, 1);
+      const crestUrl = heroAvatarUrl(id);
       if (crestUrl) {
         crest.onerror = () => {
           crest.hidden = true;

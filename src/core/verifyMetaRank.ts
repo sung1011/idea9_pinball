@@ -1,3 +1,5 @@
+import { HERO_IDS } from '../heroes/heroIds';
+import { heroAvatarUrl, heroStandeeUrl } from '../heroes/heroAvatars';
 import { createMetaStore, memoryMetaStorage } from './metaSave';
 import {
   ARENA_TIERS,
@@ -189,6 +191,17 @@ export function verifyMetaRank(): void {
     '旧版 ks.techSave 应无损迁移至段位进度',
   );
 
+  for (const h of HERO_IDS) {
+    assert(
+      heroAvatarUrl(h).includes(`/heroAvatars/avatar-${h}.webp`) && !heroAvatarUrl(h).includes('skillIcons'),
+      `英雄 ${h} 应使用独立专属头像而非技能图`,
+    );
+    assert(
+      heroStandeeUrl(h).includes(`/heroStandees/standee-${h}.webp`),
+      `英雄 ${h} 应具备专属羊皮卷轴立绘`,
+    );
+  }
+
   // UI 组件烟雾测试（大厅 / 匹配 / 段位科技 / 段位结算）
   const host = document.createElement('div');
   document.body.appendChild(host);
@@ -209,12 +222,19 @@ export function verifyMetaRank(): void {
     });
     lobby.show('play');
     assert(lobby.isVisible() && host.querySelectorAll('.lobbyModePill').length === 4, '大厅应展示 4 玩法胶囊');
+    const centerAvatarSrc = host.querySelector<HTMLImageElement>('.lobbyAvatarOrb.isCenter img')?.src ?? '';
+    assert(centerAvatarSrc.includes('heroAvatars/avatar-hook.webp'), '大厅选人轮盘应渲染专属英雄头像');
+    const standeeSrc = host.querySelector<HTMLImageElement>('.lobbyStandeeImg')?.src ?? '';
+    assert(standeeSrc.includes('heroStandees/standee-hook.webp'), '大厅羊皮卷轴应渲染英雄与坐骑立绘');
     host.querySelector<HTMLButtonElement>('[data-lobby-action="start-match"]')?.click();
     assert(startedChoice !== '', '点击开始匹配应触发 onStartMatch');
     lobby.setTab('road');
     assert(host.querySelectorAll('.roadNode').length === 13, '荣耀大道应渲染 13 个里程碑节点');
+    assert(host.querySelector('.roadRailBar') !== null, '荣耀大道应包含底部连续鎏金进度轨');
     lobby.setTab('knights');
     assert(host.querySelectorAll('.lobbyRosterItem').length === 7, '骑士与科技应展示全部 7 英雄');
+    const rosterImgSrc = host.querySelector<HTMLImageElement>('.armoryAvatarImg')?.src ?? '';
+    assert(rosterImgSrc.includes('heroAvatars/avatar-'), '骑士名册应使用专属英雄头像而非技能图标');
     lobby.dispose();
 
     const mm = createMatchmakingOverlay(host);

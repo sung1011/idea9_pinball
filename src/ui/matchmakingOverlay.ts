@@ -1,4 +1,5 @@
 import { heroZh, type HeroId } from '../heroes/heroIds';
+import { heroAvatarUrl } from '../heroes/heroAvatars';
 import { MATCH_MODE_IDS, MATCH_MODE_LABEL, type MatchModeId } from '../core/matchMode';
 import { pickMatchRosterKits } from '../core/matchSession';
 import {
@@ -7,7 +8,6 @@ import {
   type LobbyModeChoice,
   type MatchCardParticipant,
 } from '../core/rankSystem';
-import { heroPortraitUrl } from './lobbyView';
 
 export type MatchPlan = {
   mode: MatchModeId;
@@ -31,7 +31,7 @@ export type StartMatchmakingOpts = {
   playerTitle: string;
   onReady: (plan: MatchPlan) => void;
   onCancel?: () => void;
-  /** 可选自定义等待毫秒（单测用），默认队列 1150ms + 对战卡 950ms。 */
+  /** 可选自定义等待毫秒（单测用），默认队列 1150ms + 对战卡 1550ms。 */
   queueMs?: number;
   versusMs?: number;
 };
@@ -51,14 +51,14 @@ function el<K extends keyof HTMLElementTagNameMap>(
 
 function makePortrait(hero: HeroId, team: 'red' | 'blue'): HTMLImageElement {
   const img = document.createElement('img');
-  img.className = 'mmCardSprite';
+  img.className = `mmCardAvatar is-${team}`;
   img.alt = heroZh(hero);
   img.draggable = false;
   img.decoding = 'async';
   img.onerror = () => {
     img.hidden = true;
   };
-  img.src = heroPortraitUrl(hero, team);
+  img.src = heroAvatarUrl(hero);
   return img;
 }
 
