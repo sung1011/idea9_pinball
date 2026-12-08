@@ -4,38 +4,44 @@ import { REST_SPEED, STRONG_STEER_RAD_PER_SEC } from './constants';
 const EPS = 1e-8;
 const DEG = Math.PI / 180;
 
-/** 战马步态与转向调参：告别冰壶匀速滑行，还原「碎步蓄力 → 越跑越快的铁骑冲锋」与「压弯/勒马收步掉头 → 蹬地再冲」 */
+/**
+ * 战马步态与转向调参（重骑惯性平衡版）：
+ * 既告别冰壶死板滑行，又保留重装战马「冲起来有巨大惯性、急转掉头有真实缓冲破绽」的走位博弈。
+ */
 export const WARHORSE_GAIT = {
   /** 主动骑乘驱动租约（秒）：每帧刷新，供物理步区分在骑战马与纯公式测试球 */
   driveLeaseSec: 0.08,
-  /** 保持冲锋推进的前方锥角（32°）：在此角内微调矛线可不断档持续加速至极速 */
-  chargeConeRad: 32 * DEG,
-  /** 压弯转向与勒马急掉头的分界角（102°）：超过此角进入「勒马犁地急刹 + 后肢收步急旋」 */
-  uTurnThresholdRad: 102 * DEG,
-  /** 掉头锁向角（115°）与解锁角（66°）：防止 ±180° 摇杆/鼠标微颤导致马头左右摆动 */
-  commitEnterRad: 115 * DEG,
-  commitDeadbandRad: 146 * DEG,
-  commitExitRad: 66 * DEG,
-  /** 起步初段加速度（格/秒²）与中段奔袭峰值加成：形成前段沉稳蓄步、中后段越冲越猛的战马提速曲线 */
-  accelBase: 2.15,
-  accelMidSurge: 2.35,
-  /** 勒马掉头回正后的后肢蹬地爆发加速度加成（格/秒²） */
-  haunchLaunchAccel: 5.4,
-  /** 勒马急收减速度区间（格/秒²）：高速拉缰掉头时四蹄犁地迅速收住前冲惯性 */
-  brakeDecelMin: 12.2,
-  brakeDecelMax: 17.4,
-  /** 冲锋微调角速度（度/秒）：低速灵巧、极速沉稳有分量 */
-  chargeTurnLowDeg: 106,
-  chargeTurnHighDeg: 74,
-  /** 压弯角速度（度/秒）：随马速下降自动收紧转弯半径 */
-  bankTurnLowDeg: 168,
-  bankTurnHighDeg: 96,
-  /** 勒马收步后肢回旋角速度（度/秒）：高速初勒 118°/s，收步至慢速后达 238°/s（约 0.7s 完成 180° 回马掉头） */
-  uTurnHighSpeedDeg: 118,
-  uTurnCollectedDeg: 238,
-  /** 马颈与骑枪相对马蹄航向的最大前导角：满速冲锋 68°、收步慢速 108°，彻底消除马身倒滑冰壶感 */
-  neckLeadHighSpeedDeg: 68,
-  neckLeadCollectedDeg: 108,
+  /** 保持冲锋推进的前方窄锥角（26°）：仅小幅修矛线可不断档蓄冲锋，大拐弯必掉冲锋势头 */
+  chargeConeRad: 26 * DEG,
+  /** 压弯转向与勒马急掉头的分界角（105°）：超过此角进入「勒马犁地缓冲 + 收步回旋」 */
+  uTurnThresholdRad: 105 * DEG,
+  /** 掉头锁向角（118°）与解锁角（64°）：防止 ±180° 摇杆/鼠标微颤导致马头左右摆动 */
+  commitEnterRad: 118 * DEG,
+  commitDeadbandRad: 148 * DEG,
+  commitExitRad: 64 * DEG,
+  /** 起步初段加速度与中段奔袭加成（格/秒²）：约需 2.4s 完整直道助跑才冲至 8.0 极速，满速冲锋更具分量 */
+  accelBase: 1.48,
+  accelMidSurge: 1.62,
+  /** 松开方向输入（松缰巡航）时的温和自然收步减速度（格/秒²）：不自动踩满油门，也不像冰壶瞬间刹死 */
+  coastEaseBase: 1.15,
+  coastEaseHigh: 0.65,
+  /** 勒马掉头回正后的后肢轻蹬辅助（格/秒²）：克制爆发，掉头后仍需重新助跑蓄满冲锋 */
+  haunchLaunchAccel: 2.15,
+  /** 勒马急收减速度区间（格/秒²）：高速拉缰掉头需约 0.55s 犁地滑步缓冲，体现重骑惯性 */
+  brakeDecelMin: 7.6,
+  brakeDecelMax: 10.6,
+  /** 冲锋微调角速度（度/秒）：低速 78°/s 便于起跑对线，极速收紧至 46°/s（冲起来惯性沉重、不易随便拐弯） */
+  chargeTurnLowDeg: 78,
+  chargeTurnHighDeg: 46,
+  /** 压弯角速度（度/秒）：极速仅 54°/s，随侧蹄抓地掉速渐开至 112°/s */
+  bankTurnLowDeg: 112,
+  bankTurnHighDeg: 54,
+  /** 勒马掉头回旋角速度（度/秒）：高速初勒 66°/s，收步至慢速后 148°/s（约 1.35–1.45s 完成 180° 掉头） */
+  uTurnHighSpeedDeg: 66,
+  uTurnCollectedDeg: 148,
+  /** 马颈与骑枪相对马蹄航向的最大前导角：极速 48°、收步 82°，增强人马一体重骑感并杜绝倒滑 */
+  neckLeadHighSpeedDeg: 48,
+  neckLeadCollectedDeg: 82,
 } as const;
 
 export type WarhorseGaitInput = {
@@ -69,10 +75,10 @@ export function wrapAngleRad(rad: number): number {
 }
 
 /**
- * 推进单帧战马运动学（玩家与 AI 骑手共用）：
- * 1. 持续前进（含松开摇杆沿当前马头奔袭、或小角度微调矛线）时，速度按三段步态越跑越快直至极速冲锋；
- * 2. 中角度压弯时侧蹄抓地自然微收速、收紧转弯半径，消除冰壶式大圈侧漂；
- * 3. 大角度拉缰掉头（>102°）时自动「勒马急刹扬尘 → 后肢收步急旋 → 蹬地二次起冲」，且马头引颈前导绝不倒滑。
+ * 推进单帧战马运动学（重骑惯性平衡版，玩家与 AI 骑手共用）：
+ * 1. 主动朝前方窄锥（±26°）策马推进时，按三段步态越跑越快（约 2.4s 助跑达极速），极速下转向收紧至 46°/s 极具冲击惯性；
+ * 2. 松开方向输入（!hasAim）时自然松缰缓降巡航，不再自动满油门狂奔；
+ * 3. 中角度压弯明显损耗冲锋速度以换取转向；大角度拉缰掉头（>105°）需经历约 0.55s 犁地急刹与 ~1.4s 收步回旋，既有真实战马动态又保留冲锋落空的博弈破绽。
  */
 export function stepWarhorseGait(ball: BallBody, input: WarhorseGaitInput): void {
   const dt = Number.isFinite(input.dt) ? Math.max(0, input.dt) : 0;
@@ -124,13 +130,13 @@ export function stepWarhorseGait(ball: BallBody, input: WarhorseGaitInput): void
     turnSign = ball.turnCommitSign;
   }
 
-  // 倒计时栅栏内：保持碎步灵活转向，不对闸门猛冲
+  // 倒计时栅栏内：保持碎步转向，不对闸门猛冲
   if (input.stalled) {
     ball.horseDriveRemain = 0;
     ball.gallopCharge = 0;
     ball.reiningIntensity = 0;
     ball.haunchSpring = 0;
-    const stallStep = Math.min(absDelta, 165 * DEG * dt);
+    const stallStep = Math.min(absDelta, 125 * DEG * dt);
     const nextAng = validAim ? velAng + turnSign * stallStep : velAng;
     ball.vx = Math.cos(nextAng) * floor;
     ball.vy = Math.sin(nextAng) * floor;
@@ -152,50 +158,55 @@ export function stepWarhorseGait(ball: BallBody, input: WarhorseGaitInput): void
   let nextSpeed = speed;
   let maxTurnStep = 0;
 
-  // 若正处于勒马掉头的后肢收步蓄弹态（haunchSpring > 0.28）且尚未回正到冲锋锥角，延续收步快旋直至对准新航向
-  const completingPivot = validAim && ball.haunchSpring > 0.28 && absDelta > WARHORSE_GAIT.chargeConeRad;
+  const completingPivot = validAim && ball.haunchSpring > 0.26 && absDelta > WARHORSE_GAIT.chargeConeRad;
 
-  if (!validAim || absDelta <= WARHORSE_GAIT.chargeConeRad) {
-    // 【阶段一：持续奔袭渐进冲锋】小步蓄力 → 疾驰提速 → 极速铁骑冲锋
+  if (!validAim) {
+    // 【松缰缓行】松开方向输入时不再自动补油门，战马按自然步幅平缓收速（远柔和于旧版冰壶急降）
+    if (speed <= cap) {
+      const ease = WARHORSE_GAIT.coastEaseBase + WARHORSE_GAIT.coastEaseHigh * u;
+      nextSpeed = Math.max(floor, speed - ease * dt);
+    }
+    ball.haunchSpring = Math.max(0, ball.haunchSpring - dt * 2.8);
+    ball.reiningIntensity = Math.max(0, ball.reiningIntensity - dt * 6.0);
+  } else if (absDelta <= WARHORSE_GAIT.chargeConeRad) {
+    // 【阶段一：策马直道渐进冲锋】越冲越快，同时满速下角速度收紧至 46°/s，体现重骑冲锋惯性
     const baseTurnRad =
       (WARHORSE_GAIT.chargeTurnLowDeg + (WARHORSE_GAIT.chargeTurnHighDeg - WARHORSE_GAIT.chargeTurnLowDeg) * u) * DEG;
     const turnRate = fineTuneOn ? Math.max(baseTurnRad, STRONG_STEER_RAD_PER_SEC) : baseTurnRad;
-    maxTurnStep = validAim ? Math.min(absDelta, turnRate * dt) : 0;
+    maxTurnStep = Math.min(absDelta, turnRate * dt);
 
     if (speed < cap) {
-      // 凸型战马步态曲线：初段踏步沉稳（~2.15），跨入奔袭后中段猛烈提速（峰值 ~4.5），一路顶上满速冲锋
       const strideCurve = WARHORSE_GAIT.accelBase + WARHORSE_GAIT.accelMidSurge * Math.sin(Math.PI * Math.pow(u, 0.82));
       const springBoost = ball.haunchSpring > 0 ? ball.haunchSpring * WARHORSE_GAIT.haunchLaunchAccel : 0;
-      const alignKeep = validAim ? Math.max(0.84, Math.cos(absDelta)) : 1;
+      const alignKeep = Math.max(0.78, Math.cos(absDelta * 1.25));
       nextSpeed = Math.min(cap, speed + (strideCurve + springBoost) * alignKeep * dt);
     }
-    ball.haunchSpring = Math.max(0, ball.haunchSpring - dt * 2.5);
-    ball.reiningIntensity = Math.max(0, ball.reiningIntensity - dt * 6.5);
+    ball.haunchSpring = Math.max(0, ball.haunchSpring - dt * 2.8);
+    ball.reiningIntensity = Math.max(0, ball.reiningIntensity - dt * 6.0);
   } else if (absDelta <= WARHORSE_GAIT.uTurnThresholdRad && !completingPivot) {
-    // 【阶段二：策马压弯】侧蹄抓地收紧转弯半径，自然微收速而不像冰壶横向漂移
+    // 【阶段二：重骑压弯】高速难拐急弯，必须借侧蹄抓地卸掉冲锋速度后转弯半径才逐步收拢
     const severity =
       (absDelta - WARHORSE_GAIT.chargeConeRad) / (WARHORSE_GAIT.uTurnThresholdRad - WARHORSE_GAIT.chargeConeRad);
     const bankDeg =
-      (WARHORSE_GAIT.bankTurnLowDeg + (WARHORSE_GAIT.bankTurnHighDeg - WARHORSE_GAIT.bankTurnLowDeg) * u) *
-      (0.88 + 0.22 * severity);
-    const turnRate = bankDeg * DEG * (fineTuneOn ? 1.25 : 1);
+      WARHORSE_GAIT.bankTurnLowDeg + (WARHORSE_GAIT.bankTurnHighDeg - WARHORSE_GAIT.bankTurnLowDeg) * u;
+    const turnRate = bankDeg * DEG * (fineTuneOn ? 1.18 : 1);
     maxTurnStep = Math.min(absDelta, turnRate * dt);
 
-    const cornerTarget = cap - speedSpan * (0.18 + 0.36 * severity);
+    const cornerTarget = cap - speedSpan * (0.3 + 0.42 * severity);
     if (speed <= cap + 0.05) {
       if (speed > cornerTarget) {
-        const scrub = (2.5 + 3.9 * severity) * dt;
+        const scrub = (3.4 + 4.8 * severity) * dt;
         nextSpeed = Math.max(cornerTarget, speed - scrub);
-        ball.reiningIntensity = clamp01(Math.max(ball.reiningIntensity - dt * 2.5, 0.38 * severity));
+        ball.reiningIntensity = clamp01(Math.max(ball.reiningIntensity - dt * 2.5, 0.42 * severity));
       } else {
-        const climb = 1.75 * (1 - 0.45 * severity) * dt;
+        const climb = 0.82 * (1 - 0.6 * severity) * dt;
         nextSpeed = Math.min(cornerTarget, speed + climb);
         ball.reiningIntensity = Math.max(0, ball.reiningIntensity - dt * 5.0);
       }
     }
-    ball.haunchSpring = Math.min(0.62, ball.haunchSpring + severity * 0.95 * dt);
+    ball.haunchSpring = Math.min(0.45, ball.haunchSpring + severity * 0.55 * dt);
   } else {
-    // 【阶段三：勒马收步掉头】四蹄犁地急刹收住旧惯性 → 后肢灵巧高速回旋 → 蓄满蹬地起冲弹力
+    // 【阶段三：勒马缓冲掉头】约 0.55s 四蹄犁地滑步卸力 + 收步回旋（总计约 1.35–1.45s 完成 180° 掉头）
     const uTurnT = clamp01(
       (absDelta - WARHORSE_GAIT.uTurnThresholdRad) / Math.max(0.1, Math.PI - WARHORSE_GAIT.uTurnThresholdRad),
     );
@@ -204,18 +215,18 @@ export function stepWarhorseGait(ball: BallBody, input: WarhorseGaitInput): void
       const decel =
         WARHORSE_GAIT.brakeDecelMin + (WARHORSE_GAIT.brakeDecelMax - WARHORSE_GAIT.brakeDecelMin) * uTurnT;
       nextSpeed = Math.max(floor, speed - decel * dt);
-      ball.reiningIntensity = clamp01(ball.reiningIntensity + dt * 9.5);
-      ball.haunchSpring = clamp01(ball.haunchSpring + dt * 3.2);
+      ball.reiningIntensity = clamp01(ball.reiningIntensity + dt * 7.5);
+      ball.haunchSpring = Math.min(0.75, ball.haunchSpring + dt * 1.9);
     } else {
-      ball.reiningIntensity = clamp01(Math.max(ball.reiningIntensity, 0.55));
-      ball.haunchSpring = clamp01(ball.haunchSpring + dt * 2.2);
+      ball.reiningIntensity = clamp01(Math.max(ball.reiningIntensity, 0.48));
+      ball.haunchSpring = Math.min(0.75, ball.haunchSpring + dt * 1.4);
     }
 
     const uNext = clamp01((nextSpeed - floor) / speedSpan);
     const pivotDeg =
       WARHORSE_GAIT.uTurnHighSpeedDeg +
-      (WARHORSE_GAIT.uTurnCollectedDeg - WARHORSE_GAIT.uTurnHighSpeedDeg) * (1 - uNext);
-    const turnRate = pivotDeg * DEG * (fineTuneOn ? 1.22 : 1);
+      (WARHORSE_GAIT.uTurnCollectedDeg - WARHORSE_GAIT.uTurnHighSpeedDeg) * Math.pow(1 - uNext, 1.15);
+    const turnRate = pivotDeg * DEG * (fineTuneOn ? 1.16 : 1);
     maxTurnStep = Math.min(absDelta, turnRate * dt);
   }
 
@@ -230,15 +241,15 @@ export function stepWarhorseGait(ball: BallBody, input: WarhorseGaitInput): void
 
   // 骑手与马尾压弯离心倾侧（平滑阻尼）
   const rawLean = validAim
-    ? clamp((turnSign * Math.min(absDelta, 1.35)) / 1.05, -1, 1) * (0.35 + 0.65 * ball.gallopCharge)
+    ? clamp((turnSign * Math.min(absDelta, 1.35)) / 1.1, -1, 1) * (0.3 + 0.7 * ball.gallopCharge)
     : 0;
-  const leanK = 1 - Math.exp(-dt * 12);
+  const leanK = 1 - Math.exp(-dt * 10);
   ball.turnLean += (rawLean - ball.turnLean) * leanK;
   if (Math.abs(ball.turnLean) < 1e-3) {
     ball.turnLean = 0;
   }
 
-  // 马头与骑枪引颈前导：正前方宽扇区零延迟精准指哪刺哪；180° 急掉头初段限制马身瞬间倒转，杜绝倒滑冰壶感
+  // 马头与骑枪引颈前导：极速收紧至 ±48°，既消除倒滑冰壶感，又要求骑手真正把马头对准冲刺线才能刺中
   if (!validAim) {
     ball.hasAim = false;
     return;

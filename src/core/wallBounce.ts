@@ -53,17 +53,19 @@ export function bounceAlongInwardNormal(ball: BallBody, nx: number, ny: number):
     const tx = ball.vx - vn * nx;
     const ty = ball.vy - vn * ny;
     const impactSin = speed > EPS ? Math.min(1, -vn / speed) : 1;
-    if (impactSin <= 0.46) {
-      // 小角度贴栏掠行：顺栏导向保持冲锋步幅，不像桌球/冰壶弹向场心
-      const rest = 0.16;
-      ball.vx = tx * 0.96 - rest * vn * nx;
-      ball.vy = ty * 0.96 - rest * vn * ny;
+    if (impactSin <= 0.28) {
+      // 极浅角（≤16°）擦栏：顺势轻弹并磨损一部分马速，避免无惩罚贴墙滑行
+      const rest = 0.36;
+      ball.vx = tx * 0.86 - rest * vn * nx;
+      ball.vy = ty * 0.86 - rest * vn * ny;
+      ball.gallopCharge *= 0.72;
     } else {
-      // 大角度迎撞围栏：战马受阻收势，吸收法向猛撞而非原速弹飞
-      const rest = 0.44 + 0.1 * (1 - impactSin);
-      ball.vx = tx * 0.88 - rest * vn * nx;
-      ball.vy = ty * 0.88 - rest * vn * ny;
-      ball.gallopCharge *= 0.35;
+      // 常规/迎头撞栏：重骑撞栏显著断掉冲锋势头并弹开，保留走位失误惩罚
+      const rest = 0.62;
+      ball.vx = tx * 0.78 - rest * vn * nx;
+      ball.vy = ty * 0.78 - rest * vn * ny;
+      ball.gallopCharge *= 0.2;
+      ball.haunchSpring = 0;
     }
     return true;
   }
