@@ -30,11 +30,14 @@ export function verifyPveChapter1(): void {
     '战役九章应对应九位骑士，且第一章三幕主目标与分色标签简洁醒目',
   );
 
-  // 新档默认仅钩刺直接解锁，其余 6 位英雄需通过 PvE 战役解锁
+  // 新档默认锁定全部英雄与全部 PvP，须逐章通过 PvE 战役解锁对应英雄并开启全部 PvP
   const meta = createMetaStore(memoryMetaStorage());
   assert(
-    meta.unlockedHeroes().length === 1 && meta.isHeroUnlocked('hook') && !meta.isHeroUnlocked('ring'),
-    '新档默认应仅直接解锁钩刺，其余英雄需通过 PvE 战役解锁',
+    meta.unlockedHeroes().length === 0 &&
+      !meta.isHeroUnlocked('hook') &&
+      !meta.isHeroUnlocked('ring') &&
+      !meta.isPvpUnlocked(),
+    '新档默认应锁定全部英雄与全部 PvP，通过 PvE 战役逐章解锁',
   );
 
   // 2. 第一幕初始化与铁骑践踏 + 钩矛越阵锁定高价值目标校验
@@ -251,9 +254,11 @@ export function verifyPveChapter1(): void {
     rec.clears === 1 &&
       rec.bestGrade === 'S' &&
       meta.isHeroUnlocked('hook') &&
+      meta.isPvpUnlocked() &&
+      !meta.isHeroUnlocked('ring') &&
       meta.getState().crownProgress === 1 &&
       meta.getState().trophies === cupsBefore,
-    '钩刺初始已解锁，通关第一章应记录最佳评级 S、推进皇冠宝箱且不改动 PvP 荣耀杯',
+    '通关第一章应永久解锁【钩刺】并开启全部 PvP、记录最佳评级 S 与皇冠宝箱 +1',
   );
   const rec2 = meta.recordPveRun({
     matchId: 'pve-ch2-verify',
@@ -266,9 +271,10 @@ export function verifyPveChapter1(): void {
   assert(
     rec2.clears === 1 &&
       rec2.bestGrade === 'A' &&
-      !meta.isHeroUnlocked('ring') &&
+      meta.isHeroUnlocked('ring') &&
+      !meta.isHeroUnlocked('nail') &&
       meta.getState().crownProgress === 2 &&
       meta.getState().trophies === cupsBefore,
-    '通关其余 PvE 章节仅记入战役战绩与皇冠进度，不再解锁英雄（其他英雄由荣耀大道解锁）',
+    '通关第二章应永久解锁对应英雄【磁环】并推进皇冠进度',
   );
 }

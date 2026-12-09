@@ -1,4 +1,6 @@
 import { IPHONE_LANDSCAPE_LOGICAL_HEIGHT, IPHONE_LANDSCAPE_LOGICAL_WIDTH, MAP_HEIGHT, MAP_WIDTH } from './constants';
+import { HERO_IDS } from '../heroes/heroIds';
+import { skillNames, ultName } from '../heroes/kitLabels';
 import { createActionBus } from '../input/actionBus';
 import { bindPcInput } from '../input/pcInput';
 import { createTouchPad } from '../input/touchPad';
@@ -434,6 +436,45 @@ export function verifyHudLayout(): void {
   assert(Math.abs(skillSize.width - skillSize.height) < 1, 'HUD：技能键应保持圆形');
   const ultSize = (ultBtn as HTMLButtonElement).getBoundingClientRect();
   assert(ultSize.width >= skillSize.width && ultSize.width <= 88, `HUD：必杀第五键应略大于普通技能键且易按（实际 ${ultSize.width}）`);
+  const skillLabels = [...skills.querySelectorAll<HTMLElement>('.touchSkillLabel')];
+  assert(skillLabels.length === 5, 'HUD：五个技能键上方都应有常驻技能名');
+  assert(
+    skillLabels.map((el) => el.dataset.slotLabel).join('') === '51234',
+    'HUD：常驻技能名顺序应对应必杀与 1–4 技能槽',
+  );
+  assert(
+    skillLabels.map((el) => el.textContent).join('|') === '无畏冲锋|钩矛|连刺|盾冲|蓄势',
+    'HUD：默认钩刺应常驻显示无畏冲锋与四技能全名',
+  );
+  for (const hero of HERO_IDS) {
+    pad.sync({ aimingSlot: 0, skillCds: [0, 0, 0, 0], fineTuneOn: false, hero, energy: 100 });
+    const expected = [ultName(hero), ...skillNames(hero)];
+    assert(
+      skillLabels.every((el, idx) => el.textContent === expected[idx]),
+      `HUD：切到 ${hero} 时五个按钮上方应常驻显示对应技能名`,
+    );
+  }
+  pad.sync({ aimingSlot: 0, skillCds: [0, 0, 0, 0], fineTuneOn: false, hero: 'hook', energy: 50 });
+  skillBtns[0].classList.add('hasIcon');
+  (ultBtn as HTMLButtonElement).classList.add('hasIcon');
+  const allOrderedBtns: HTMLElement[] = [ultBtn as HTMLButtonElement, ...skillBtns];
+  const restingLabelBoxes = skillLabels.map((el) => localBox(el, host));
+  for (let i = 0; i < skillLabels.length; i += 1) {
+    const labelCs = getComputedStyle(skillLabels[i]);
+    assert(
+      labelCs.display !== 'none' && Number(labelCs.opacity) > 0.9,
+      'HUD：图标加载后按钮上方技能名仍应常驻可见',
+    );
+    const lBox = restingLabelBoxes[i];
+    const bBox = localBox(allOrderedBtns[i], host);
+    const lMid = (lBox.left + lBox.right) / 2;
+    const bMid = (bBox.left + bBox.right) / 2;
+    assert(Math.abs(lMid - bMid) < 4, `HUD：第 ${i + 1} 颗按钮上方技能名应水平居中`);
+    assert(lBox.bottom <= bBox.top - 2, `HUD：第 ${i + 1} 颗技能名应位于按钮正上方`);
+    if (i > 0) {
+      assert(!overlaps(restingLabelBoxes[i - 1], lBox), 'HUD：相邻技能名胶囊不应互相重叠');
+    }
+  }
   const stick = host.querySelector<HTMLElement>('.touchStick');
   if (!stick) {
     throw new Error('HUD：左下应有瞄准摇杆');
@@ -461,6 +502,16 @@ export function verifyHudLayout(): void {
   assert(cancelBox.bottom <= skill2Box.top - 4, 'HUD：取消键应在瞄准技能正上方');
   assert(skill2Box.top - cancelBox.bottom <= 12, 'HUD：取消键与技能键间距约 6–8px');
   assert(cancelBox.right < skill4Box.right - 4, 'HUD：取消键不应出现在技能行右侧');
+  const aimingLabel2 = skills.querySelector<HTMLElement>('.touchSkillLabel[data-slot-label="2"]');
+  if (!aimingLabel2) {
+    host.remove();
+    throw new Error('HUD：2 技能上方应有常驻技能名');
+  }
+  const aimingLabel2Box = localBox(aimingLabel2, host);
+  assert(
+    aimingLabel2Box.bottom <= cancelBox.top - 2,
+    'HUD：瞄准中当前技能名应上移至取消键正上方，不被取消键遮挡',
+  );
   const statsBoard = host.querySelector<HTMLElement>('.combatStatsPanel');
   const statsDock = host.querySelector<HTMLButtonElement>('.combatStatsDock');
   if (!statsBoard || !statsDock) {
@@ -477,6 +528,7 @@ export function verifyHudLayout(): void {
   const statsBox = localBox(statsBoard, host);
   assert(statsBox.bottom <= skillBox.top - 4, 'HUD：统计面板应在技能键上方');
   assert(statsBox.bottom <= cancelBox.top - 2, 'HUD：统计面板不应挡住取消键');
+  assert(statsBox.bottom <= aimingLabel2Box.top - 2, 'HUD：统计面板不应挡住上移后的瞄准技能名');
   assert(noRotate(statsBoard), 'HUD：统计面板无旋转');
   pad.sync({
     aimingSlot: 0,

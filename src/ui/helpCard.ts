@@ -39,6 +39,14 @@ export const HELP_PVE_CH1_LINE =
   '战役·第一章（铁索断关）：指定满强化钩刺出战，冲阵撞飞步卒，依次拔除 3 座帅旗、推爆炎火油车轰开玄铁营门，诱使重锤督军撞柱或钩矛扯断铁链破防斩首！';
 export const HELP_PVE_CH2_LINE =
   '战役·第二章（星磁双极）：指定满强化磁环出战，外环超导磁轨开【壁行】极速撞爆 4 列环城磁暴车，【辉环】罩护星盘车并用【斥波/沉磁井】推敌坠入虚空磁渊秒杀，最终推吸阴阳双子相撞触发正负湮灭破防！';
+export const HELP_PVE_CH3_LINE =
+  '战役·第三章（玄甲孤城）：指定满强化钉壳出战，驻守中央孤城铁砧迎着红毯冲锋线开【刺盾】正面弹反秒崩 6 骑破城狼骑，开【甲垒】入火壕并用【钉锚+顶冲】烧脆轰碎 3 辆重型攻城槌，最终硬撼弹反【破城巨像·玄罡】！';
+export const HELP_PVE_CH4_LINE =
+  '战役·第四章（圣链誓约）：指定满强化链生出战，第一幕用【援勾】将 3 名受难誓约骑拽出蚀骨腐潭并以【愈链/圣链信标】治愈唤醒助战；第二幕用【盾脉】贴附冥影魔驹免疫荆棘暗瘴直扑祭坛，施放【扰锋】沉默断咏破功 3 名暗咏祭司；第三幕借【均血】百分比天平神圣审判或【援勾】断契击败【堕落圣裁官·莫德雷德】！';
+export const HELP_PVE_CH5_LINE =
+  '战役·第五章（暗夜惊雷）：指定满强化闪弧出战，第一幕化身【虚影】穿透雷网扫射与滚雷球，或投空地【雷影信标】接【侧闪】折跃拔除 3 座暗哨雷烽台；第二幕对正面无敌的玄盾连弩车施放【侧闪】瞬闪车尾弱点破甲，衔接【回印+掠刃】双刺爆印；第三幕冲入三影分身阵开【千雷穿影】三段瞬斩或认准脚下雷核真身背刺击败【暗夜影刃统领·影牙】！';
+export const HELP_PVE_CH6_LINE =
+  '战役·第六章（荒原猎阵）：指定满强化井绳出战，第一幕横跨峡道投【索桩】拉紧【回索】绊马线绊翻 6 骑东逃突围掠夺骑并以【索爆】双心绞杀；第二幕骑马踏上捕兽铁夹坑施放【易位】将 3 名堡圈内的铁障重炮官直接换进巨夹碎甲；第三幕投【天罗锁井】巨网或横拉【索桩+回索】绊翻冲锋击败【狂暴巨角兽王·饕鬃】！';
 export const HELP_PVE_TUTORIAL_LINE =
   '新手引导（钩刺五技特训）：鼠标指引战马冲锋；按数字键 1–5 开启技能瞄准预览，移动鼠标对准目标后点击鼠标左键（或再按同键）释放，按鼠标右键取消瞄准。';
 
@@ -55,9 +63,17 @@ export function helpLines(mode: MatchModeId): readonly [string, string, string, 
             ? HELP_PVE_TUTORIAL_LINE
             : mode === 'pveCh2'
               ? HELP_PVE_CH2_LINE
-              : isPveMode(mode)
-                ? HELP_PVE_CH1_LINE
-                : HELP_CONTROL_POINT_LINE;
+              : mode === 'pveCh3'
+                ? HELP_PVE_CH3_LINE
+                : mode === 'pveCh4'
+                  ? HELP_PVE_CH4_LINE
+                  : mode === 'pveCh5'
+                    ? HELP_PVE_CH5_LINE
+                    : mode === 'pveCh6'
+                      ? HELP_PVE_CH6_LINE
+                      : isPveMode(mode)
+                  ? HELP_PVE_CH1_LINE
+                  : HELP_CONTROL_POINT_LINE;
   return [
     HELP_SHARED_LINES[0],
     HELP_SHARED_LINES[1],

@@ -1,7 +1,7 @@
 import { isBounty8Mode, isFourTeamsMode, isLargeMapMode, isPveMode } from '../core/matchMode';
 import type { MatchSnapshot } from '../core/matchSession';
 import type { MetaMatchSettlement } from '../core/metaSave';
-import { CROWN_CHEST_TARGET } from '../core/rankSystem';
+import { CROWN_CHEST_TARGET, pvpChoiceLabel } from '../core/rankSystem';
 import { teamMetaOf } from '../core/teamMeta';
 import { heroZh } from '../heroes/heroIds';
 
@@ -371,6 +371,9 @@ export function createResultPanel(
     }
 
     const subNotes: string[] = [];
+    if (rank.newlyUnlockedPvpChoice) {
+      subNotes.push(`★ 已解锁新对战模式：${pvpChoiceLabel(rank.newlyUnlockedPvpChoice)}`);
+    }
     if (rank.trophy.streakBonus > 0) {
       subNotes.push(`连胜奖励 +${rank.trophy.streakBonus}`);
     }

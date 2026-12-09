@@ -365,7 +365,7 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
       return;
     }
 
-    addHint(body, '将清空本机进度（段位、荣耀大道与英雄战役），恢复初始新档（钩刺与 PvP 初始解锁，并重新进入新手授枪引导）。确定？取消不改任何存档。');
+    addHint(body, '将清空本机进度（段位、荣耀大道与英雄战役），恢复初始新档（全部英雄与 PvP 初始锁定，并重新进入新手授枪引导）。确定？取消不改任何存档。');
     const confirm = el('button', 'settingsWide', '确认初始化');
     confirm.type = 'button';
     confirm.setAttribute('data-touch-control', '');

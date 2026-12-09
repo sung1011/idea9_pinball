@@ -100,19 +100,139 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
 
     ctx.clearRect(0, 0, MINIMAP_W, MINIMAP_H);
 
-    // 底图：四军高地绿茵 vs 赏金金秋猎场 vs 战役第一章赤壁关隘 / 第二章星磁双极
+    // 底图：四军高地绿茵 vs 赏金金秋猎场 vs 战役第一章赤壁关隘 / 第二章星磁双极 / 第三章玄甲孤城 / 第四章沉沦圣堂
     ctx.fillStyle =
       snap.mode === 'pveCh2'
         ? '#182f34'
-        : isPveMode(snap.mode)
-          ? '#2d3f1d'
-          : isBounty8Mode(snap.mode)
-            ? '#3b491e'
-            : '#28451e';
+        : snap.mode === 'pveCh3'
+          ? '#242327'
+          : snap.mode === 'pveCh4'
+            ? '#193226'
+            : snap.mode === 'pveCh5'
+              ? '#131f30'
+              : snap.mode === 'pveCh6'
+                ? '#362a14'
+                : isPveMode(snap.mode)
+              ? '#2d3f1d'
+              : isBounty8Mode(snap.mode)
+                ? '#3b491e'
+                : '#28451e';
     ctx.fillRect(0, 0, MINIMAP_W, MINIMAP_H);
 
     if (isPveMode(snap.mode)) {
-      if (snap.mode === 'pveCh2') {
+      if (snap.mode === 'pveCh6') {
+        // 第六章：赤砂突围大峡道 + 东侧逃亡山口红线 + 捕兽铁夹坑
+        ctx.fillStyle = 'rgba(217, 164, 65, 0.3)';
+        ctx.fillRect(6 * sx, cy - 5.0 * sy, 72 * sx, 10.0 * sy);
+        if (snap.pve?.act === 'act1_canyon') {
+          ctx.strokeStyle = '#ff6b6b';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(78 * sx, 15 * sy);
+          ctx.lineTo(78 * sx, 31 * sy);
+          ctx.stroke();
+        }
+        if (snap.pve?.hunterTraps) {
+          for (const tr of snap.pve.hunterTraps) {
+            ctx.beginPath();
+            ctx.arc(tr.x * sx, tr.y * sy, tr.radius * sx, 0, Math.PI * 2);
+            ctx.fillStyle = tr.armed ? 'rgba(245, 159, 0, 0.45)' : 'rgba(90, 90, 90, 0.35)';
+            ctx.fill();
+            ctx.strokeStyle = tr.armed ? '#ffd43b' : '#868e96';
+            ctx.lineWidth = 1.0;
+            ctx.stroke();
+          }
+        }
+      } else if (snap.mode === 'pveCh5') {
+        // 第五章：中轴潜袭青石道 + 南北传令夜径 + 东中庭三影雷纹坛 + 旋转雷网扫射扇
+        ctx.fillStyle = 'rgba(102, 217, 232, 0.2)';
+        ctx.fillRect(13 * sx, cy - 2.2 * sy, 57 * sx, 4.4 * sy);
+        ctx.fillStyle = 'rgba(151, 117, 250, 0.2)';
+        ctx.fillRect(22 * sx, 6.2 * sy, 42 * sx, 2.6 * sy);
+        ctx.fillRect(22 * sx, 37.2 * sy, 42 * sx, 2.6 * sy);
+
+        ctx.beginPath();
+        ctx.arc(50 * sx, cy, 7.2 * sx, 0, Math.PI * 2);
+        ctx.strokeStyle = '#66d9e8';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+
+        if (snap.pve?.sweepCones) {
+          for (const cone of snap.pve.sweepCones) {
+            const ang = Math.atan2(cone.dirY, cone.dirX);
+            ctx.beginPath();
+            ctx.moveTo(cone.x * sx, cone.y * sy);
+            ctx.arc(
+              cone.x * sx,
+              cone.y * sy,
+              cone.radius * sx,
+              ang - cone.halfAngleRad,
+              ang + cone.halfAngleRad,
+            );
+            ctx.closePath();
+            ctx.fillStyle = cone.alerted ? 'rgba(255, 107, 107, 0.45)' : 'rgba(59, 201, 219, 0.28)';
+            ctx.fill();
+          }
+        }
+      } else if (snap.mode === 'pveCh4') {
+        // 第四章：十字圣堂白银回廊 + 中央天平星坛 + 暗蚀死域/禁咒高台
+        ctx.fillStyle = 'rgba(150, 242, 215, 0.22)';
+        ctx.fillRect(17 * sx, cy - 2.4 * sy, 52 * sx, 4.8 * sy);
+        ctx.fillRect(cx - 2.4 * sx, 7 * sy, 4.8 * sx, 32 * sy);
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, 7.6 * sx, 0, Math.PI * 2);
+        ctx.strokeStyle = '#69db7c';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        if (snap.pve?.blightPools) {
+          for (const p of snap.pve.blightPools) {
+            ctx.beginPath();
+            ctx.arc(p.x * sx, p.y * sy, p.radius * sx, 0, Math.PI * 2);
+            ctx.fillStyle = p.purified ? 'rgba(64, 192, 87, 0.5)' : 'rgba(156, 54, 181, 0.55)';
+            ctx.fill();
+            ctx.strokeStyle = p.purified ? '#69db7c' : '#da77f2';
+            ctx.lineWidth = 1.0;
+            ctx.stroke();
+          }
+        }
+      } else if (snap.mode === 'pveCh3') {
+        // 第三章：中央孤城铁砧台 + 三条攻城槌黑铁轨 + 三座赤焰熔铁火壕
+        ctx.strokeStyle = 'rgba(255, 146, 43, 0.45)';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(20 * sx, 8 * sy);
+        ctx.lineTo(20 * sx, 38 * sy);
+        ctx.moveTo(28 * sx, 12 * sy);
+        ctx.lineTo(56 * sx, 12 * sy);
+        ctx.moveTo(64 * sx, 8 * sy);
+        ctx.lineTo(64 * sx, 38 * sy);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, 7.6 * sx, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(217, 155, 38, 0.22)';
+        ctx.fill();
+        ctx.strokeStyle = '#f59f00';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        const kilns = snap.pve?.magmaKilns ?? [
+          { x: 20.0, y: 23.0, radius: 3.8 },
+          { x: 42.0, y: 12.0, radius: 3.8 },
+          { x: 64.0, y: 23.0, radius: 3.8 },
+        ];
+        for (const k of kilns) {
+          ctx.beginPath();
+          ctx.arc(k.x * sx, k.y * sy, k.radius * sx, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(217, 72, 15, 0.55)';
+          ctx.fill();
+          ctx.strokeStyle = '#ff922b';
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+        }
+      } else if (snap.mode === 'pveCh2') {
         // 第二章全开放无东门：外圈超导磁轨 + 中轴天枢护航星轨 + 四座虚空磁渊
         ctx.strokeStyle = 'rgba(56, 217, 169, 0.55)';
         ctx.lineWidth = 2.4;
@@ -242,19 +362,27 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
         ctx.beginPath();
         ctx.arc(bx, by, rDot, 0, Math.PI * 2);
         ctx.fillStyle =
-          b.pveRole === 'astrolabe'
+          b.pveRole === 'astrolabe' || b.pveRole === 'bastion' || b.pveRole === 'oathKnight' || b.pveRole === 'martyr'
             ? '#51cf66'
-            : b.pveRole === 'cart'
+            : b.pveRole === 'cart' ||
+                b.pveRole === 'siegeRam' ||
+                b.pveRole === 'shieldBallista' ||
+                b.pveRole === 'outlawRider' ||
+                b.pveRole === 'cliffCannon'
               ? '#ff922b'
-              : b.pveRole === 'railCart'
+              : b.pveRole === 'railCart' || b.pveRole === 'corruptFont' || b.pveRole === 'watchBeacon'
                 ? '#38d9a9'
-                : b.pveRole === 'raider'
+                : b.pveRole === 'raider' ||
+                    b.pveRole === 'shadowSteed' ||
+                    b.pveRole === 'cantor' ||
+                    b.pveRole === 'shadowCourier' ||
+                    b.pveRole === 'phantomClone'
                   ? '#b197fc'
-                  : b.pveRole === 'polarityTwin'
+                  : b.pveRole === 'polarityTwin' || b.pveRole === 'bellows' || b.pveRole === 'thunderRoller'
                     ? '#22b8cf'
-                    : b.pveRole === 'boss'
+                    : b.pveRole === 'boss' || b.pveRole === 'wolfChariot'
                       ? '#ff6b6b'
-                      : b.pveRole === 'scout' || b.pveRole === 'jammer'
+                      : b.pveRole === 'scout' || b.pveRole === 'jammer' || b.pveRole === 'goldenStag'
                         ? '#ffd43b'
                         : '#e03131';
         ctx.fill();

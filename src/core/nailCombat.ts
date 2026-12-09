@@ -23,6 +23,7 @@ export function applyNailReflect(
 ): CollisionHit | null {
   if (victim.reflectRemain > 0 && victim.reflectArmed) {
     const hit = applySkillDamage(source, victim, victim.reflectDamage);
+    victim.pveLastParriedId = source.id;
     pushAway(source, victim, NAIL_THORN.activePush);
     openActiveRam(victim);
     if (victim.reflectOnce) {

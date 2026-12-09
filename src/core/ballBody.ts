@@ -209,6 +209,10 @@ export type BallBody = {
     halfRad: number;
     remain: number;
   };
+  /** PvE 第三章钉壳【2·刺盾】成功正面弹反冲锋狼骑/巨像时的冷却返还标记 */
+  pveThornRefund?: boolean;
+  /** 本帧由【2·刺盾】主动反伤刚弹反命中的目标 id */
+  pveLastParriedId?: number;
 };
 
 export function createBallBody(init: {

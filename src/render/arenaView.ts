@@ -1023,6 +1023,307 @@ function drawPveCh2Terrain(): Graphics {
   return g;
 }
 
+/** 英雄战役第三章：玄甲孤城（84×46 黑曜熔炉铁城 + 中央孤城铁砧台 + 三条攻城槌黑铁轨 + 三座赤焰熔铁火壕基座） */
+function drawPveCh3Terrain(): Container {
+  const g = new Graphics();
+  const w = LARGE_MAP_WIDTH;
+  const h = LARGE_MAP_HEIGHT;
+  const cx = w * 0.5;
+  const cy = h * 0.5;
+
+  // 灰烬玄武岩铁木外城草地底色
+  g.rect(0, 0, w, h);
+  g.fill({ color: 0x262b22 });
+
+  const bandW = 6.0;
+  for (let x = 0, idx = 0; x < w; x += bandW, idx += 1) {
+    if (idx % 2 === 1) {
+      g.rect(x, 0, Math.min(bandW, w - x), h);
+      g.fill({ color: 0x2c3227, alpha: 0.48 });
+    }
+  }
+
+  // 十字玄铁迎锋石板驰道（连接四方突袭口与中央孤城铁砧）
+  g.roundRect(18.0, cy - 2.1, 48.0, 4.2, 1.0);
+  g.roundRect(cx - 2.1, 6.0, 4.2, 34.0, 1.0);
+  g.fill({ color: 0x302e34, alpha: 0.92 });
+  g.stroke({ color: 0x5c5346, width: 0.09, alpha: 0.7 });
+
+  // 三条重型攻城槌铆钉黑铁轨道（西轨 x=20, 北轨 y=12, 东轨 x=64）
+  const drawIronTrack = (x0: number, y0: number, tw: number, th: number, vertical: boolean): void => {
+    g.roundRect(x0, y0, tw, th, 0.8);
+    g.fill({ color: 0x222026, alpha: 0.96 });
+    g.stroke({ color: 0x8c5a2b, width: 0.1, alpha: 0.72 });
+    if (vertical) {
+      const midX = x0 + tw * 0.5;
+      g.moveTo(midX - 1.05, y0 + 0.8);
+      g.lineTo(midX - 1.05, y0 + th - 0.8);
+      g.moveTo(midX + 1.05, y0 + 0.8);
+      g.lineTo(midX + 1.05, y0 + th - 0.8);
+      g.stroke({ color: 0xa89f91, width: 0.11, alpha: 0.58 });
+      for (let ty = y0 + 1.6; ty < y0 + th - 1.2; ty += 2.2) {
+        g.moveTo(midX - 1.25, ty);
+        g.lineTo(midX + 1.25, ty);
+        g.stroke({ color: 0x4a3b2c, width: 0.14, alpha: 0.75 });
+      }
+    } else {
+      const midY = y0 + th * 0.5;
+      g.moveTo(x0 + 0.8, midY - 1.05);
+      g.lineTo(x0 + tw - 0.8, midY - 1.05);
+      g.moveTo(x0 + 0.8, midY + 1.05);
+      g.lineTo(x0 + tw - 0.8, midY + 1.05);
+      g.stroke({ color: 0xa89f91, width: 0.11, alpha: 0.58 });
+      for (let tx = x0 + 1.6; tx < x0 + tw - 1.2; tx += 2.2) {
+        g.moveTo(tx, midY - 1.25);
+        g.lineTo(tx, midY + 1.25);
+        g.stroke({ color: 0x4a3b2c, width: 0.14, alpha: 0.75 });
+      }
+    }
+  };
+  drawIronTrack(20.0 - 1.85, 8.0, 3.7, 30.0, true);
+  drawIronTrack(27.5, 12.0 - 1.85, 29.0, 3.7, false);
+  drawIronTrack(64.0 - 1.85, 8.0, 3.7, 30.0, true);
+
+  // 中央「孤城铁砧」重甲八角堡垒石台（cx = 42, cy = 23, r = 8.0）
+  g.circle(cx, cy, 8.1);
+  g.fill({ color: 0x28252b, alpha: 0.96 });
+  g.stroke({ color: 0xd99b26, width: 0.15, alpha: 0.8 });
+  g.circle(cx, cy, 5.4);
+  g.fill({ color: 0x1f1c22, alpha: 0.94 });
+  g.stroke({ color: 0xff922b, width: 0.11, alpha: 0.65 });
+  for (let k = 0; k < 8; k += 1) {
+    const a = (k * Math.PI) / 4;
+    const rx = cx + Math.cos(a) * 6.8;
+    const ry = cy + Math.sin(a) * 6.8;
+    g.circle(rx, ry, 0.24);
+    g.fill({ color: 0xd9a441, alpha: 0.78 });
+  }
+
+  // 三座「赤焰熔铁火壕」玄铁石窖底盘
+  for (const [kx, ky] of [
+    [20.0, 23.0],
+    [42.0, 12.0],
+    [64.0, 23.0],
+  ] as const) {
+    g.circle(kx, ky, 4.25);
+    g.fill({ color: 0x211410, alpha: 0.95 });
+    g.stroke({ color: 0xd9480f, width: 0.14, alpha: 0.72 });
+  }
+
+  paintStaticGrassGrain(g, 'pveCh3', 0x1b2216, 0x627342, 2.2);
+
+  // 玄铁锻铜城垛内沿
+  g.roundRect(0.16, 0.16, w - 0.32, h - 0.32, Math.max(0.45, ARENA_CORNER_RADIUS - 0.14));
+  g.stroke({ color: 0x1c191d, width: 0.26, alpha: 0.96 });
+  g.roundRect(0.24, 0.24, w - 0.48, h - 0.48, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
+  g.stroke({ color: 0xff922b, width: 0.068, alpha: 0.82 });
+
+  return g;
+}
+
+/** 英雄战役第四章：圣链誓约（84×46 沉沦翡翠圣堂 + 象牙白银十字圣礼回廊 + 中央黄金天平圣印 + 暗蚀死域与禁咒祭台基座） */
+function drawPveCh4Terrain(): Container {
+  const g = new Graphics();
+  const w = LARGE_MAP_WIDTH;
+  const h = LARGE_MAP_HEIGHT;
+  const cx = w * 0.5;
+  const cy = h * 0.5;
+
+  // 圣殿深翠苔茵底色
+  g.rect(0, 0, w, h);
+  g.fill({ color: 0x1b3828 });
+
+  const stripeW = 5.6;
+  for (let x = 0, idx = 0; x < w; x += stripeW, idx += 1) {
+    if (idx % 2 === 1) {
+      g.rect(x, 0, Math.min(stripeW, w - x), h);
+      g.fill({ color: 0x214330, alpha: 0.52 });
+    }
+  }
+
+  // 圣堂十字白银大理石回廊（连接西翼死域、南北圣咏高台与东侧祭坛）
+  g.roundRect(17.2, cy - 2.5, 51.6, 5.0, 1.3);
+  g.roundRect(cx - 2.4, 6.8, 4.8, 32.4, 1.3);
+  g.fill({ color: 0x353d3b, alpha: 0.94 });
+  g.stroke({ color: 0x69db7c, width: 0.1, alpha: 0.65 });
+
+  // 暗影冥驹八角星巡礼导引细轨
+  const circuit = [
+    [20.0, 23.0],
+    [35.0, 18.0],
+    [42.0, 11.8],
+    [49.0, 18.0],
+    [63.5, 23.0],
+    [49.0, 28.0],
+    [42.0, 34.2],
+    [35.0, 28.0],
+  ] as const;
+  g.moveTo(circuit[0][0], circuit[0][1]);
+  for (let i = 1; i < circuit.length; i += 1) {
+    g.lineTo(circuit[i][0], circuit[i][1]);
+  }
+  g.closePath();
+  g.stroke({ color: 0x9775fa, width: 0.11, alpha: 0.34 });
+
+  // 中央「神圣天平誓约坛」（cx = 42, cy = 23, r = 8.0）
+  g.circle(cx, cy, 8.0);
+  g.fill({ color: 0x2b3533, alpha: 0.95 });
+  g.stroke({ color: ROYAL_GOLD, width: 0.15, alpha: 0.82 });
+  g.circle(cx, cy, 5.5);
+  g.stroke({ color: 0x51cf66, width: 0.12, alpha: 0.72 });
+  for (let k = 0; k < 6; k += 1) {
+    const a = (k * Math.PI) / 3;
+    g.moveTo(cx + Math.cos(a) * 2.4, cy + Math.sin(a) * 2.4);
+    g.lineTo(cx + Math.cos(a) * 7.6, cy + Math.sin(a) * 7.6);
+    g.stroke({ color: 0xd9a441, width: 0.08, alpha: 0.44 });
+  }
+
+  // 三座北/东/南禁咒主祭黑曜石圆坛
+  for (const [ax, ay] of [
+    [42.0, 9.5],
+    [66.0, 23.0],
+    [42.0, 36.5],
+  ] as const) {
+    g.circle(ax, ay, 2.85);
+    g.fill({ color: 0x251b38, alpha: 0.92 });
+    g.stroke({ color: 0x9775fa, width: 0.12, alpha: 0.65 });
+  }
+
+  paintStaticGrassGrain(g, 'pveCh4', 0x132b1e, 0x4ca36d, 2.2);
+
+  // 白金翡翠圣堂外墙内沿
+  g.roundRect(0.16, 0.16, w - 0.32, h - 0.32, Math.max(0.45, ARENA_CORNER_RADIUS - 0.14));
+  g.stroke({ color: 0x1c2b24, width: 0.26, alpha: 0.96 });
+  g.roundRect(0.24, 0.24, w - 0.48, h - 0.48, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
+  g.stroke({ color: 0x69db7c, width: 0.068, alpha: 0.85 });
+
+  return g;
+}
+
+/** 第五章·夜幕雷林（84×46 大地图影刃禁苑：夜靛寒竹林地 + 苍青雷纹潜行石径 + 三座暗哨黑曜石台 + 三影分身玄石演武坛） */
+function drawPveCh5Terrain(): Container {
+  const g = new Graphics();
+  const w = LARGE_MAP_WIDTH;
+  const h = LARGE_MAP_HEIGHT;
+  const cy = h * 0.5;
+
+  // 夜幕深靛竹林底色
+  g.rect(0, 0, w, h);
+  g.fill({ color: 0x121d2d });
+
+  const stripeW = 5.4;
+  for (let x = 0, idx = 0; x < w; x += stripeW, idx += 1) {
+    if (idx % 2 === 1) {
+      g.rect(x, 0, Math.min(stripeW, w - x), h);
+      g.fill({ color: 0x172539, alpha: 0.55 });
+    }
+  }
+
+  // 中轴影刃潜袭青石道 + 南北传令疾驰林径
+  g.roundRect(13.0, cy - 2.3, 57.0, 4.6, 1.2);
+  g.fill({ color: 0x222c3c, alpha: 0.94 });
+  g.stroke({ color: 0x3bc9db, width: 0.09, alpha: 0.58 });
+
+  for (const laneY of [7.5, 38.5] as const) {
+    g.roundRect(22.0, laneY - 1.45, 42.0, 2.9, 0.9);
+    g.fill({ color: 0x1d2736, alpha: 0.88 });
+    g.stroke({ color: 0x7950f2, width: 0.08, alpha: 0.48 });
+  }
+
+  // 东中庭「三影雷纹演武坛」（x = 50, y = 23, r = 7.3）
+  const ax = 50.0;
+  g.circle(ax, cy, 7.3);
+  g.fill({ color: 0x1b2233, alpha: 0.95 });
+  g.stroke({ color: 0x66d9e8, width: 0.14, alpha: 0.78 });
+  g.circle(ax, cy, 4.6);
+  g.stroke({ color: 0x9775fa, width: 0.11, alpha: 0.65 });
+  for (let k = 0; k < 3; k += 1) {
+    const a = -Math.PI / 3 + (k * Math.PI * 2) / 3;
+    const vx = ax + Math.cos(a) * 3.2;
+    const vy = cy + Math.sin(a) * 3.2;
+    g.circle(vx, vy, 1.25);
+    g.stroke({ color: 0x3bc9db, width: 0.08, alpha: 0.45 });
+  }
+
+  // 三座暗哨雷烽黑曜石底座
+  for (const [wx, wy] of [
+    [38.0, 10.5],
+    [66.0, 23.0],
+    [38.0, 35.5],
+  ] as const) {
+    g.circle(wx, wy, 2.9);
+    g.fill({ color: 0x1a2030, alpha: 0.93 });
+    g.stroke({ color: 0x3bc9db, width: 0.11, alpha: 0.66 });
+  }
+
+  paintStaticGrassGrain(g, 'pveCh5', 0x0d1724, 0x3b6e91, 2.2);
+
+  // 夜靛雷纹禁苑外墙内沿
+  g.roundRect(0.16, 0.16, w - 0.32, h - 0.32, Math.max(0.45, ARENA_CORNER_RADIUS - 0.14));
+  g.stroke({ color: 0x0e1522, width: 0.26, alpha: 0.96 });
+  g.roundRect(0.24, 0.24, w - 0.48, h - 0.48, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
+  g.stroke({ color: 0x66d9e8, width: 0.068, alpha: 0.86 });
+
+  return g;
+}
+
+/** 第六章·断崖猎谷（84×46 大地图荒原兽栏：赭金荒原草甸 + 中轴赤砂突围峡道 + 巨骨围猎祭圈 + 捕兽铁夹石座） */
+function drawPveCh6Terrain(): Container {
+  const g = new Graphics();
+  const w = LARGE_MAP_WIDTH;
+  const h = LARGE_MAP_HEIGHT;
+  const cy = h * 0.5;
+
+  // 荒原苍黄草坡底色
+  g.rect(0, 0, w, h);
+  g.fill({ color: 0x362c16 });
+
+  const stripeW = 5.5;
+  for (let x = 0, idx = 0; x < w; x += stripeW, idx += 1) {
+    if (idx % 2 === 1) {
+      g.rect(x, 0, Math.min(stripeW, w - x), h);
+      g.fill({ color: 0x41351b, alpha: 0.52 });
+    }
+  }
+
+  // 中轴赤砂突围大峡道（西峡口 x=6 直通东逃亡山口 x=78）
+  g.roundRect(5.5, cy - 5.1, 73.0, 10.2, 2.2);
+  g.fill({ color: 0x6e4a26, alpha: 0.92 });
+  g.stroke({ color: 0xd9a441, width: 0.11, alpha: 0.58 });
+
+  // 三条兽蹄车辙奔突轨迹线
+  for (const ly of [19.6, 23.0, 26.4] as const) {
+    g.moveTo(8.0, ly);
+    g.lineTo(76.5, ly);
+    g.stroke({ color: 0x4a2f15, width: 0.12, alpha: 0.45 });
+  }
+
+  // 东谷「巨骨围猎石坛」（x = 50, y = 23, r = 7.6）
+  const ax = 50.0;
+  g.circle(ax, cy, 7.6);
+  g.fill({ color: 0x423529, alpha: 0.94 });
+  g.stroke({ color: 0xf59f00, width: 0.15, alpha: 0.78 });
+  g.circle(ax, cy, 4.9);
+  g.stroke({ color: 0xe8d8b8, width: 0.11, alpha: 0.55 });
+  // 八方兽骨图腾齿纹
+  for (let k = 0; k < 8; k += 1) {
+    const a = (k * Math.PI) / 4;
+    g.moveTo(ax + Math.cos(a) * 6.8, cy + Math.sin(a) * 6.8);
+    g.lineTo(ax + Math.cos(a) * 7.9, cy + Math.sin(a) * 7.9);
+    g.stroke({ color: 0xf1e4c6, width: 0.16, cap: 'round', alpha: 0.72 });
+  }
+
+  paintStaticGrassGrain(g, 'pveCh6', 0x2b2210, 0x9c7f32, 2.2);
+
+  // 赤岩猎谷外墙内沿
+  g.roundRect(0.16, 0.16, w - 0.32, h - 0.32, Math.max(0.45, ARENA_CORNER_RADIUS - 0.14));
+  g.stroke({ color: 0x24180c, width: 0.26, alpha: 0.96 });
+  g.roundRect(0.24, 0.24, w - 0.48, h - 0.48, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
+  g.stroke({ color: 0xf59f00, width: 0.068, alpha: 0.85 });
+
+  return g;
+}
+
 /** 新骑校场（24×20 单屏皇家授枪训练坪：翠绿草场 + 中轴金砂试枪道 + 白垩授枪准星圈） */
 function drawPveTutorialTerrain(): Container {
   const g = new Graphics();
@@ -1072,15 +1373,65 @@ function drawPerimeterWall(mode: MatchModeId): Graphics {
   const w = large ? LARGE_MAP_WIDTH : MAP_WIDTH;
   const h = large ? LARGE_MAP_HEIGHT : MAP_HEIGHT;
 
-  if (mode === 'controlPoint' || mode === 'fourTeams' || mode === 'pveCh1' || mode === 'pveCh2') {
+  if (
+    mode === 'controlPoint' ||
+    mode === 'fourTeams' ||
+    mode === 'pveCh1' ||
+    mode === 'pveCh2' ||
+    mode === 'pveCh3' ||
+    mode === 'pveCh4' ||
+    mode === 'pveCh5' ||
+    mode === 'pveCh6'
+  ) {
     wall.roundRect(-0.72, -0.72, w + 1.44, h + 1.44, ARENA_CORNER_RADIUS + 0.62);
-    wall.fill({ color: mode === 'pveCh2' ? 0x141e2b : 0x2c2a25 });
+    wall.fill({
+      color:
+        mode === 'pveCh2'
+          ? 0x141e2b
+          : mode === 'pveCh3'
+            ? 0x1b1719
+            : mode === 'pveCh4'
+              ? 0x162720
+              : mode === 'pveCh5'
+                ? 0x0e1624
+                : mode === 'pveCh6'
+                  ? 0x24180b
+                  : 0x2c2a25,
+    });
     wall.roundRect(-0.52, -0.52, w + 1.04, h + 1.04, ARENA_CORNER_RADIUS + 0.44);
-    wall.fill({ color: mode === 'pveCh2' ? 0x26384d : mode === 'pveCh1' ? 0x4b443c : 0x625e55 });
+    wall.fill({
+      color:
+        mode === 'pveCh2'
+          ? 0x26384d
+          : mode === 'pveCh3'
+            ? 0x362d2a
+            : mode === 'pveCh4'
+              ? 0x2d453b
+              : mode === 'pveCh5'
+                ? 0x202e45
+                : mode === 'pveCh6'
+                  ? 0x4d351b
+                  : mode === 'pveCh1'
+                    ? 0x4b443c
+                    : 0x625e55,
+    });
     wall.stroke({ color: 0x36332e, width: 0.08 });
     wall.roundRect(-0.24, -0.24, w + 0.48, h + 0.48, ARENA_CORNER_RADIUS + 0.2);
     wall.stroke({
-      color: mode === 'pveCh2' ? 0x38d9a9 : mode === 'fourTeams' || mode === 'pveCh1' ? ROYAL_GOLD : 0x9d978b,
+      color:
+        mode === 'pveCh2'
+          ? 0x38d9a9
+          : mode === 'pveCh3'
+            ? 0xff922b
+            : mode === 'pveCh4'
+              ? 0x69db7c
+              : mode === 'pveCh5'
+                ? 0x66d9e8
+                : mode === 'pveCh6'
+                  ? 0xf59f00
+                  : mode === 'fourTeams' || mode === 'pveCh1'
+                    ? ROYAL_GOLD
+                    : 0x9d978b,
       width: 0.1,
       alpha: 0.85,
     });
@@ -1240,6 +1591,10 @@ export function createArenaView(): ArenaView {
     bounty8: drawPerimeterWall('bounty8'),
     pveCh1: drawPerimeterWall('pveCh1'),
     pveCh2: drawPerimeterWall('pveCh2'),
+    pveCh3: drawPerimeterWall('pveCh3'),
+    pveCh4: drawPerimeterWall('pveCh4'),
+    pveCh5: drawPerimeterWall('pveCh5'),
+    pveCh6: drawPerimeterWall('pveCh6'),
     pveTutorial: drawPerimeterWall('pveTutorial'),
   };
   root.addChild(
@@ -1250,6 +1605,10 @@ export function createArenaView(): ArenaView {
     outerWalls.bounty8,
     outerWalls.pveCh1,
     outerWalls.pveCh2,
+    outerWalls.pveCh3,
+    outerWalls.pveCh4,
+    outerWalls.pveCh5,
+    outerWalls.pveCh6,
     outerWalls.pveTutorial,
   );
 
@@ -1265,6 +1624,10 @@ export function createArenaView(): ArenaView {
     bounty8: drawBounty8Terrain(),
     pveCh1: drawPveCh1Terrain(),
     pveCh2: drawPveCh2Terrain(),
+    pveCh3: drawPveCh3Terrain(),
+    pveCh4: drawPveCh4Terrain(),
+    pveCh5: drawPveCh5Terrain(),
+    pveCh6: drawPveCh6Terrain(),
     pveTutorial: drawPveTutorialTerrain(),
   };
 
@@ -1293,6 +1656,10 @@ export function createArenaView(): ArenaView {
     terrains.bounty8,
     terrains.pveCh1,
     terrains.pveCh2,
+    terrains.pveCh3,
+    terrains.pveCh4,
+    terrains.pveCh5,
+    terrains.pveCh6,
     terrains.pveTutorial,
   );
   inner.addChild(groundInteract.root);
@@ -1327,6 +1694,10 @@ export function createArenaView(): ArenaView {
     const bountyOn = isBounty8Mode(mode);
     const ch1On = mode === 'pveCh1';
     const ch2On = mode === 'pveCh2';
+    const ch3On = mode === 'pveCh3';
+    const ch4On = mode === 'pveCh4';
+    const ch5On = mode === 'pveCh5';
+    const ch6On = mode === 'pveCh6';
     const tutOn = mode === 'pveTutorial';
     const large = isLargeMapMode(mode);
 
@@ -1350,6 +1721,10 @@ export function createArenaView(): ArenaView {
     outerWalls.bounty8.visible = bountyOn;
     outerWalls.pveCh1.visible = ch1On;
     outerWalls.pveCh2.visible = ch2On;
+    outerWalls.pveCh3.visible = ch3On;
+    outerWalls.pveCh4.visible = ch4On;
+    outerWalls.pveCh5.visible = ch5On;
+    outerWalls.pveCh6.visible = ch6On;
     outerWalls.pveTutorial.visible = tutOn;
 
     terrains.eightKill.visible = eightOn;
@@ -1359,6 +1734,10 @@ export function createArenaView(): ArenaView {
     terrains.bounty8.visible = bountyOn;
     terrains.pveCh1.visible = ch1On;
     terrains.pveCh2.visible = ch2On;
+    terrains.pveCh3.visible = ch3On;
+    terrains.pveCh4.visible = ch4On;
+    terrains.pveCh5.visible = ch5On;
+    terrains.pveCh6.visible = ch6On;
     terrains.pveTutorial.visible = tutOn;
 
     leftPillar.visible = controlOn;

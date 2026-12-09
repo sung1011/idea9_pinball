@@ -63,6 +63,26 @@ import {
   PVE_CH2_TIME_LIMIT_SEC,
 } from './pveChapter2';
 import {
+  createPveChapter3Controller,
+  createPveChapter3Roster,
+  PVE_CH3_TIME_LIMIT_SEC,
+} from './pveChapter3';
+import {
+  createPveChapter4Controller,
+  createPveChapter4Roster,
+  PVE_CH4_TIME_LIMIT_SEC,
+} from './pveChapter4';
+import {
+  createPveChapter5Controller,
+  createPveChapter5Roster,
+  PVE_CH5_TIME_LIMIT_SEC,
+} from './pveChapter5';
+import {
+  createPveChapter6Controller,
+  createPveChapter6Roster,
+  PVE_CH6_TIME_LIMIT_SEC,
+} from './pveChapter6';
+import {
   createPveTutorialController,
   createPveTutorialRoster,
   PVE_TUTORIAL_TIME_LIMIT_SEC,
@@ -424,6 +444,18 @@ export function createRosterForMode(
   if (mode === 'pveCh2') {
     return createPveChapter2Roster();
   }
+  if (mode === 'pveCh3') {
+    return createPveChapter3Roster();
+  }
+  if (mode === 'pveCh4') {
+    return createPveChapter4Roster();
+  }
+  if (mode === 'pveCh5') {
+    return createPveChapter5Roster();
+  }
+  if (mode === 'pveCh6') {
+    return createPveChapter6Roster();
+  }
   if (isPveMode(mode)) {
     return createPveChapter1Roster();
   }
@@ -611,7 +643,15 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       ? PVE_TUTORIAL_TIME_LIMIT_SEC
       : mode === 'pveCh2'
         ? PVE_CH2_TIME_LIMIT_SEC
-        : PVE_CH1_TIME_LIMIT_SEC;
+        : mode === 'pveCh3'
+          ? PVE_CH3_TIME_LIMIT_SEC
+          : mode === 'pveCh4'
+            ? PVE_CH4_TIME_LIMIT_SEC
+            : mode === 'pveCh5'
+              ? PVE_CH5_TIME_LIMIT_SEC
+              : mode === 'pveCh6'
+                ? PVE_CH6_TIME_LIMIT_SEC
+                : PVE_CH1_TIME_LIMIT_SEC;
   const playSecOf = (): number => {
     if (config.playSec !== undefined) {
       return config.playSec;
@@ -644,8 +684,25 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   const polo = createPoloField();
   const pveCh1 = createPveChapter1Controller();
   const pveCh2 = createPveChapter2Controller();
+  const pveCh3 = createPveChapter3Controller();
+  const pveCh4 = createPveChapter4Controller();
+  const pveCh5 = createPveChapter5Controller();
+  const pveCh6 = createPveChapter6Controller();
   const pveTutorial = createPveTutorialController();
-  const activePve = () => (mode === 'pveTutorial' ? pveTutorial : mode === 'pveCh2' ? pveCh2 : pveCh1);
+  const activePve = () =>
+    mode === 'pveTutorial'
+      ? pveTutorial
+      : mode === 'pveCh2'
+        ? pveCh2
+        : mode === 'pveCh3'
+          ? pveCh3
+          : mode === 'pveCh4'
+            ? pveCh4
+            : mode === 'pveCh5'
+              ? pveCh5
+              : mode === 'pveCh6'
+                ? pveCh6
+                : pveCh1;
 
   const initCountdown = mode === 'pveTutorial' ? 0 : countdownSec;
   let phase: MatchPhase = initCountdown > 0 ? 'countdown' : 'playing';

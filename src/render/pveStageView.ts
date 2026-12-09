@@ -2,6 +2,7 @@ import { Container, Graphics, Text } from 'pixi.js';
 import { LARGE_MAP_HEIGHT, LARGE_MAP_WIDTH } from '../core/arenaBounds';
 import type { BallBody } from '../core/ballBody';
 import type { PveSnapshot } from '../core/pveTypes';
+import { getStake } from '../core/ropeStakes';
 
 export type PveStageView = {
   under: Container;
@@ -148,6 +149,10 @@ export function createPveStageView(): PveStageView {
       clock += Math.max(0, Math.min(dt, 0.05));
       const pulse = 0.5 + 0.5 * Math.sin(clock * 5.2);
       const isCh2 = pve.chapterId === 'ch2_ring';
+      const isCh3 = pve.chapterId === 'ch3_nail';
+      const isCh4 = pve.chapterId === 'ch4_chain';
+      const isCh5 = pve.chapterId === 'ch5_arc';
+      const isCh6 = pve.chapterId === 'ch6_well';
       let labelIdx = 0;
 
       // ================= 1. 地面机关、第一章营门、第二章虚空磁渊/护航星轨、导引箭头与 Boss 预警圈 =================
@@ -278,6 +283,197 @@ export function createPveStageView(): PveStageView {
         }
       }
 
+      // 第三章：孤城铁砧护城共鸣环 + 三座赤焰熔铁火壕动态熔岩炉窖
+      if (isCh3) {
+        if (pve.bastion) {
+          const bas = pve.bastion;
+          const ringCol = bas.fortified ? 0xffe066 : 0xf59f00;
+          underGfx.circle(bas.x, bas.y, bas.radius + 1.5);
+          underGfx.fill({ color: ringCol, alpha: bas.fortified ? 0.14 + pulse * 0.06 : 0.05 });
+          underGfx.stroke({
+            color: ringCol,
+            width: bas.fortified ? 0.16 : 0.11,
+            alpha: bas.fortified ? 0.9 : 0.52,
+          });
+        }
+
+        if (pve.magmaKilns) {
+          for (const kiln of pve.magmaKilns) {
+            const rimCol = kiln.quenched ? 0x66d9e8 : kiln.superheated ? 0xffe066 : 0xff922b;
+            underGfx.circle(kiln.x, kiln.y, kiln.radius + 0.35 + pulse * 0.18);
+            underGfx.stroke({ color: rimCol, width: 0.12, alpha: 0.4 + pulse * 0.28 });
+
+            underGfx.circle(kiln.x, kiln.y, kiln.radius);
+            underGfx.fill({ color: kiln.quenched ? 0x2b1d1c : 0x4a1208, alpha: 0.92 });
+            underGfx.stroke({ color: rimCol, width: 0.16, alpha: 0.9 });
+
+            // 翻涌赤金岩浆内池
+            underGfx.circle(kiln.x, kiln.y, kiln.radius * (0.72 + pulse * 0.06));
+            underGfx.fill({ color: kiln.superheated ? 0xf76707 : 0xd9480f, alpha: kiln.quenched ? 0.48 : 0.82 });
+            underGfx.circle(kiln.x, kiln.y, kiln.radius * 0.38);
+            underGfx.fill({ color: kiln.superheated ? 0xffe066 : 0xff922b, alpha: kiln.quenched ? 0.42 : 0.86 });
+
+            // 炉面玄铁格栅横梁
+            for (const offset of [-1.45, 0, 1.45] as const) {
+              const halfSpan = Math.sqrt(Math.max(0.2, kiln.radius * kiln.radius - offset * offset)) * 0.92;
+              underGfx.moveTo(kiln.x - halfSpan, kiln.y + offset);
+              underGfx.lineTo(kiln.x + halfSpan, kiln.y + offset);
+              underGfx.stroke({ color: 0x1e1816, width: 0.2, alpha: 0.78 });
+            }
+
+            const labelY = kiln.y < 18 ? kiln.y + kiln.radius + 0.62 : kiln.y - kiln.radius - 0.62;
+            const kilnTip =
+              pve.act === 'act2_kilns'
+                ? kiln.superheated
+                  ? `🔥超温·${kiln.label}（【钉锚】锁槌!）`
+                  : `🔥${kiln.label}·入壕按【4·钉锚】`
+                : '🔥熔火淬甲区·开【1·甲垒】蓄能';
+            labelIdx = placeLabel(labelIdx, kiln.x, labelY, kilnTip, rimCol, 0.0065);
+          }
+        }
+      }
+
+      // 第四章：暗蚀凋零死域 / 净化圣泉池 + 禁咒主祭外围噬魂暗雾环
+      if (isCh4) {
+        if (pve.blightPools) {
+          for (const pool of pve.blightPools) {
+            if (pool.purified) {
+              underGfx.circle(pool.x, pool.y, pool.radius + 0.3 + pulse * 0.16);
+              underGfx.stroke({ color: 0xffe066, width: 0.11, alpha: 0.45 + pulse * 0.25 });
+              underGfx.circle(pool.x, pool.y, pool.radius);
+              underGfx.fill({ color: 0x1b4332, alpha: 0.85 });
+              underGfx.stroke({ color: 0x69db7c, width: 0.15, alpha: 0.9 });
+              underGfx.circle(pool.x, pool.y, pool.radius * 0.55);
+              underGfx.fill({ color: 0x40c057, alpha: 0.38 + pulse * 0.14 });
+              const ly = pool.y < 18 ? pool.y + pool.radius + 0.58 : pool.y - pool.radius - 0.58;
+              labelIdx = placeLabel(labelIdx, pool.x, ly, '✨净愈祝福泉·踏入回血提速', 0x96f2d7, 0.0064);
+            } else {
+              underGfx.circle(pool.x, pool.y, pool.radius + 0.32 + pulse * 0.16);
+              underGfx.stroke({ color: 0xb197fc, width: 0.11, alpha: 0.4 + pulse * 0.25 });
+              underGfx.circle(pool.x, pool.y, pool.radius);
+              underGfx.fill({ color: 0x210d33, alpha: 0.93 });
+              underGfx.stroke({ color: 0x9c36b5, width: 0.15, alpha: 0.9 });
+              const swirl = clock * 2.5 + pool.x;
+              for (let arm = 0; arm < 3; arm += 1) {
+                const a0 = swirl + (arm * Math.PI * 2) / 3;
+                underGfx.moveTo(
+                  pool.x + Math.cos(a0) * pool.radius * 0.75,
+                  pool.y + Math.sin(a0) * pool.radius * 0.75,
+                );
+                underGfx.arc(pool.x, pool.y, pool.radius * 0.75, a0, a0 + 1.1);
+                underGfx.stroke({ color: 0xda77f2, width: 0.12, cap: 'round', alpha: 0.72 });
+              }
+              const ly = pool.y < 18 ? pool.y + pool.radius + 0.6 : pool.y - pool.radius - 0.6;
+              labelIdx = placeLabel(labelIdx, pool.x, ly, `☠️${pool.label}·用【3·援勾】拽出圣骑!`, 0xe599f7, 0.0064);
+            }
+          }
+        }
+
+        if (pve.miasmaRings) {
+          for (const ring of pve.miasmaRings) {
+            if (!ring.active) {
+              continue;
+            }
+            const midR = (ring.innerRadius + ring.outerRadius) * 0.5;
+            const bandW = ring.outerRadius - ring.innerRadius;
+            underGfx.circle(ring.x, ring.y, midR);
+            underGfx.stroke({ color: 0x3b185f, width: bandW, alpha: 0.38 + pulse * 0.1 });
+            underGfx.circle(ring.x, ring.y, ring.outerRadius);
+            underGfx.stroke({ color: 0x9775fa, width: 0.1, alpha: 0.55 });
+            underGfx.circle(ring.x, ring.y, ring.innerRadius);
+            underGfx.stroke({ color: 0xda77f2, width: 0.09, alpha: 0.52 });
+          }
+        }
+      }
+
+      // 第五章：暗哨雷烽台外围旋转雷网扫射扇（开启【4·虚影】时切换为幽青穿透提示色）
+      if (isCh5 && pve.sweepCones) {
+        const playerPhased = (balls[0]?.phaseRemain ?? 0) > 0;
+        for (const cone of pve.sweepCones) {
+          const midAng = Math.atan2(cone.dirY, cone.dirX);
+          const a0 = midAng - cone.halfAngleRad;
+          const a1 = midAng + cone.halfAngleRad;
+          const innerR = 2.85;
+          const outerR = cone.radius;
+          const coneCol = playerPhased ? 0x66d9e8 : cone.alerted ? 0xff6b6b : 0xf03e3e;
+
+          underGfx.circle(cone.x, cone.y, outerR);
+          underGfx.stroke({ color: 0x3bc9db, width: 0.07, alpha: 0.28 });
+
+          underGfx.moveTo(cone.x + Math.cos(a0) * innerR, cone.y + Math.sin(a0) * innerR);
+          underGfx.lineTo(cone.x + Math.cos(a0) * outerR, cone.y + Math.sin(a0) * outerR);
+          underGfx.arc(cone.x, cone.y, outerR, a0, a1);
+          underGfx.lineTo(cone.x + Math.cos(a1) * innerR, cone.y + Math.sin(a1) * innerR);
+          underGfx.arc(cone.x, cone.y, innerR, a1, a0, true);
+          underGfx.closePath();
+          underGfx.fill({ color: coneCol, alpha: playerPhased ? 0.16 : cone.alerted ? 0.36 : 0.24 });
+          underGfx.stroke({ color: playerPhased ? 0x99e9f2 : 0xff8787, width: 0.1, alpha: 0.72 });
+        }
+      }
+
+      // 第六章：东逃亡山口拦截警戒线 + 井绳实时绊马走廊虚线 + 金铁拒马堡圈 & 荒原捕兽铁夹坑
+      if (isCh6) {
+        if (pve.act === 'act1_canyon') {
+          const ex = 78.0;
+          underGfx.moveTo(ex, 16.5);
+          underGfx.lineTo(ex, 29.5);
+          underGfx.stroke({ color: 0xff6b6b, width: 0.2, alpha: 0.58 + pulse * 0.28 });
+          labelIdx = placeLabel(labelIdx, ex - 2.6, 15.6, '⚠️东逃亡山口·勿令突围!', 0xff8787, 0.0066);
+        }
+
+        const p0 = balls[0];
+        const liveStake = p0?.inPlay ? getStake(p0.id) : null;
+        if (p0?.inPlay && liveStake) {
+          // 绘制井绳与索桩之间的绊马警戒连线走廊（提示按【4·回索】即可拉紧绊翻线内敌骑）
+          drawChainLine(underGfx, p0.x, p0.y, liveStake.x, liveStake.y, 0xffd43b, 0.12, 0.48 + pulse * 0.25);
+        }
+
+        if (pve.bunkerPads) {
+          for (const pad of pve.bunkerPads) {
+            underGfx.circle(pad.x, pad.y, pad.radius);
+            underGfx.fill({ color: pad.occupied ? 0x3b2818 : 0x261d15, alpha: pad.occupied ? 0.86 : 0.45 });
+            underGfx.stroke({
+              color: pad.occupied ? 0xff922b : 0x868e96,
+              width: pad.occupied ? 0.16 : 0.09,
+              alpha: pad.occupied ? 0.9 : 0.45,
+            });
+          }
+        }
+
+        if (pve.hunterTraps) {
+          for (const tr of pve.hunterTraps) {
+            underGfx.circle(tr.x, tr.y, tr.radius + (tr.armed ? 0.22 + pulse * 0.14 : 0));
+            if (tr.armed) {
+              underGfx.stroke({ color: 0xffe066, width: 0.1, alpha: 0.42 + pulse * 0.26 });
+            }
+            underGfx.circle(tr.x, tr.y, tr.radius);
+            underGfx.fill({ color: tr.armed ? 0x2b1e10 : 0x1e1b18, alpha: 0.9 });
+            underGfx.stroke({ color: tr.armed ? 0xf59f00 : 0x6c757d, width: 0.15, alpha: 0.9 });
+
+            // 巨型精钢锯齿捕兽双颚（上膛时张开亮银齿，触发后咬合暗铁色）
+            const jawOpen = tr.armed ? tr.radius * 0.56 : tr.radius * 0.12;
+            for (const side of [-1, 1] as const) {
+              const jy = tr.y + side * jawOpen;
+              underGfx.moveTo(tr.x - tr.radius * 0.72, tr.y);
+              underGfx.quadraticCurveTo(tr.x, jy, tr.x + tr.radius * 0.72, tr.y);
+              underGfx.stroke({ color: tr.armed ? 0xe9ecef : 0x868e96, width: 0.16, cap: 'round' });
+              if (tr.armed) {
+                for (const txOff of [-0.9, -0.3, 0.3, 0.9] as const) {
+                  underGfx.circle(tr.x + txOff, jy - side * 0.18, 0.11);
+                  underGfx.fill({ color: 0xffe066 });
+                }
+              }
+            }
+
+            const ly = tr.y < 18 ? tr.y + tr.radius + 0.62 : tr.y - tr.radius - 0.62;
+            const tip = tr.armed
+              ? '🪤捕兽铁夹·站此按【2·易位】换敌入夹!'
+              : `⚙️铁夹重装中 (${tr.rearmRemain.toFixed(0)}s)`;
+            labelIdx = placeLabel(labelIdx, tr.x, ly, tip, tr.armed ? 0xffe066 : 0xadb5bd, 0.0064);
+          }
+        }
+      }
+
       // 第一章第二幕：爆炎火油车指向未破锁柱的地面流光导向箭头
       if (pve.act === 'act2_siege') {
         const openLocks = pve.gateLocks.filter((l) => !l.broken);
@@ -386,6 +582,14 @@ export function createPveStageView(): PveStageView {
           drawChainLine(underGfx, link.fromX, link.fromY, link.toX, link.toY, 0xffd43b, 0.08, 0.55 + pulse * 0.25);
         } else if (link.kind === 'jamBeam') {
           drawChainLine(underGfx, link.fromX, link.fromY, link.toX, link.toY, 0xda77f2, 0.13, 0.68 + pulse * 0.26);
+        } else if (link.kind === 'quenchBeam') {
+          drawChainLine(underGfx, link.fromX, link.fromY, link.toX, link.toY, 0x66d9e8, 0.13, 0.7 + pulse * 0.24);
+        } else if (link.kind === 'holyBond') {
+          drawChainLine(underGfx, link.fromX, link.fromY, link.toX, link.toY, 0x69db7c, 0.11, 0.62 + pulse * 0.25);
+        } else if (link.kind === 'bloodPact') {
+          drawChainLine(underGfx, link.fromX, link.fromY, link.toX, link.toY, 0xe03131, 0.16, 0.85 + pulse * 0.14);
+        } else if (link.kind === 'mirageTether') {
+          drawChainLine(underGfx, link.fromX, link.fromY, link.toX, link.toY, 0x9775fa, 0.11, 0.42 + pulse * 0.25);
         } else if (link.kind === 'polarityArc') {
           // 阴阳磁极双股交织电弧（赤橙阳极电弧 + 苍青阴极电弧 + 亮白磁芯线）
           const dx = link.toX - link.fromX;
@@ -510,6 +714,70 @@ export function createPveStageView(): PveStageView {
             unitGfx.fill({ color: 0x15aabf });
             unitGfx.circle(x, y, r * 0.22);
             unitGfx.fill({ color: 0x96f2d7 });
+          } else if (isCh3) {
+            // 第三章：黑曜铁甲工兵（乌钢铆钉圆甲 + 锻铁战镐 + 刺铁小盾）
+            unitGfx.circle(x, y, r);
+            unitGfx.fill({ color: 0x2e2c33 });
+            unitGfx.stroke({ color: 0x141217, width: 0.08 });
+
+            unitGfx.moveTo(x + ca * r * 0.2, y + sa * r * 0.2);
+            unitGfx.lineTo(x + ca * (r + 0.42), y + sa * (r + 0.42));
+            unitGfx.stroke({ color: 0xff922b, width: 0.085, cap: 'round' });
+
+            const sx = x + ca * r * 0.32 - sa * r * 0.54;
+            const sy = y + sa * r * 0.32 + ca * r * 0.54;
+            unitGfx.circle(sx, sy, r * 0.44);
+            unitGfx.fill({ color: 0x495057 });
+            unitGfx.stroke({ color: 0xd99b26, width: 0.055 });
+
+            unitGfx.circle(x, y, r * 0.5);
+            unitGfx.fill({ color: 0x5c4033 });
+            unitGfx.circle(x, y, r * 0.22);
+            unitGfx.fill({ color: 0xffbe0b });
+          } else if (isCh4) {
+            // 第四章：暗蚀缚魂卒（暗紫兜帽祭袍 + 缚魂链锤 + 紫晶魂核）
+            unitGfx.circle(x, y, r);
+            unitGfx.fill({ color: 0x2b1942 });
+            unitGfx.stroke({ color: 0x120821, width: 0.08 });
+
+            unitGfx.moveTo(x + ca * r * 0.2, y + sa * r * 0.2);
+            unitGfx.lineTo(x + ca * (r + 0.44), y + sa * (r + 0.44));
+            unitGfx.stroke({ color: 0xd0bfff, width: 0.075, cap: 'round' });
+
+            unitGfx.circle(x, y, r * 0.48);
+            unitGfx.fill({ color: 0x7048e8 });
+            unitGfx.circle(x, y, r * 0.22);
+            unitGfx.fill({ color: 0xe599f7 });
+          } else if (isCh5) {
+            // 第五章：影刃夜袭卒（夜靛忍衣兜帽 + 双持短苦无 + 苍青雷额护）
+            unitGfx.circle(x, y, r);
+            unitGfx.fill({ color: 0x182338 });
+            unitGfx.stroke({ color: 0x0b111c, width: 0.08 });
+
+            for (const side of [-0.38, 0.38] as const) {
+              unitGfx.moveTo(x + ca * r * 0.35 - sa * side * r * 0.5, y + sa * r * 0.35 + ca * side * r * 0.5);
+              unitGfx.lineTo(x + ca * (r + 0.38) - sa * side * r * 0.3, y + sa * (r + 0.38) + ca * side * r * 0.3);
+              unitGfx.stroke({ color: 0x99e9f2, width: 0.07, cap: 'round' });
+            }
+
+            unitGfx.circle(x, y, r * 0.46);
+            unitGfx.fill({ color: 0x2b3e5e });
+            unitGfx.circle(x + ca * r * 0.2, y + sa * r * 0.2, r * 0.18);
+            unitGfx.fill({ color: 0x66d9e8 });
+          } else if (isCh6) {
+            // 第六章：荒原猎匪（兽皮坎肩 + 骨刺狼牙棒 + 荒原赭石纹）
+            unitGfx.circle(x, y, r);
+            unitGfx.fill({ color: 0x5c3d1e });
+            unitGfx.stroke({ color: 0x241508, width: 0.08 });
+
+            unitGfx.moveTo(x + ca * r * 0.2, y + sa * r * 0.2);
+            unitGfx.lineTo(x + ca * (r + 0.44), y + sa * (r + 0.44));
+            unitGfx.stroke({ color: 0xf1e4c6, width: 0.09, cap: 'round' });
+
+            unitGfx.circle(x, y, r * 0.48);
+            unitGfx.fill({ color: 0xb45309 });
+            unitGfx.circle(x, y, r * 0.2);
+            unitGfx.fill({ color: 0xffd43b });
           } else {
             // 第一章：轻甲刀盾步卒
             unitGfx.circle(x, y, r);
@@ -815,6 +1083,265 @@ export function createPveStageView(): PveStageView {
 
           drawHpStrip(unitGfx, x, y - r - 0.36, 1.65, 0.2, b.hp / b.maxHp, 0xf06595);
           labelIdx = placeLabel(labelIdx, x, y - r - 0.78, `⚡紧急·${b.label}`, 0xffe066, 0.0074);
+        } else if (role === 'bastion') {
+          // 第三章第一幕友方守护核心：孤城铁砧（八角玄铁重砧座 + 赤金锻炉徽章）
+          const fortified = Boolean(pve.bastion?.fortified);
+          unitGfx.circle(x, y, r + 0.36 + pulse * 0.14);
+          unitGfx.stroke({
+            color: fortified ? 0xffe066 : 0xf59f00,
+            width: 0.13,
+            alpha: 0.9,
+          });
+
+          unitGfx.roundRect(x - r * 1.02, y - r * 0.86, r * 2.04, r * 1.72, 0.36);
+          unitGfx.fill({ color: 0x26232a });
+          unitGfx.stroke({ color: fortified ? 0xffe066 : 0xd99b26, width: 0.14 });
+
+          // 铁砧双翼锻角
+          unitGfx.roundRect(x - r * 1.24, y - r * 0.34, r * 2.48, r * 0.68, 0.22);
+          unitGfx.fill({ color: 0x3b3742 });
+          unitGfx.stroke({ color: 0xf4c430, width: 0.09 });
+
+          unitGfx.circle(x, y, r * 0.56);
+          unitGfx.fill({ color: fortified ? 0xf76707 : 0xb45309 });
+          unitGfx.circle(x, y, r * 0.28);
+          unitGfx.fill({ color: 0xffe066 });
+
+          drawHpStrip(unitGfx, x, y - r - 0.42, 2.15, 0.22, b.hp / Math.max(1, b.maxHp), 0x51cf66);
+          labelIdx = placeLabel(
+            labelIdx,
+            x,
+            y - r - 0.92,
+            fortified ? '🛡️甲垒护城共鸣 · 自动修缮!' : '★孤城铁砧 · 迎着红毯开【2·刺盾】弹反!',
+            fortified ? 0xffe066 : 0xffca3a,
+            0.0074,
+          );
+        } else if (role === 'wolfChariot') {
+          // 第三章第一幕主目标：破城冲锋狼骑（乌铁尖刺狼首冲车 + 双侧赤焰獠牙撞角）
+          const broken = !b.pveShieldIntact;
+          const chargingNow = Math.hypot(b.vx, b.vy) >= 8.5;
+          if (chargingNow) {
+            for (let k = 1; k <= 2; k += 1) {
+              unitGfx.circle(x - ca * r * (0.85 * k), y - sa * r * (0.85 * k), r * (0.75 - k * 0.18));
+              unitGfx.fill({ color: 0xff6b35, alpha: 0.45 - k * 0.14 });
+            }
+          }
+
+          unitGfx.circle(x, y, r + 0.26 + pulse * 0.14);
+          unitGfx.stroke({ color: broken ? 0xffe066 : 0xff6b6b, width: 0.1, alpha: 0.88 });
+
+          unitGfx.ellipse(x, y, r * 1.05, r * 0.86);
+          unitGfx.fill({ color: broken ? 0x4a3531 : 0x311818 });
+          unitGfx.stroke({ color: broken ? 0xffe066 : 0xe03131, width: 0.12 });
+
+          // 前探双刺破城狼牙铲
+          for (const side of [-0.52, 0.52] as const) {
+            const bx = x + ca * r * 0.45 - sa * side * r;
+            const by = y + sa * r * 0.45 + ca * side * r;
+            const tx = x + ca * (r + 0.62) - sa * side * r * 0.48;
+            const ty = y + sa * (r + 0.62) + ca * side * r * 0.48;
+            unitGfx.moveTo(bx, by);
+            unitGfx.lineTo(tx, ty);
+            unitGfx.stroke({ color: broken ? 0xadb5bd : 0xffbe0b, width: 0.15, cap: 'round' });
+          }
+
+          unitGfx.circle(x + ca * 0.15, y + sa * 0.15, r * 0.46);
+          unitGfx.fill({ color: broken ? 0xffbe0b : 0xc92a2a });
+
+          drawHpStrip(unitGfx, x, y - r - 0.34, 1.55, 0.19, b.hp / b.maxHp, broken ? 0xffe066 : 0xff6b6b);
+          labelIdx = placeLabel(
+            labelIdx,
+            x,
+            y - r - 0.74,
+            broken ? '⚡绊马破甲(×2)! 【顶冲】碎之!' : '★开【2·刺盾】迎面弹反!',
+            broken ? 0xffe066 : 0xff8787,
+            0.0072,
+          );
+        } else if (role === 'siegeRam') {
+          // 第三章第二幕主目标：玄铁重型攻城槌（四轮铆钉黑铁车厢 + 螺旋破城钻头 + 入壕熔红/烧脆特效）
+          const brittle = !b.pveShieldIntact && b.shieldMul >= 2.0;
+          const heated = (b.pveChargeRatio ?? 0) >= 0.5;
+          const hullFill = brittle ? 0x6b220c : heated ? 0x4d1d10 : 0x262930;
+          const rimCol = brittle ? 0xffe066 : heated ? 0xff922b : 0x9098a6;
+
+          unitGfx.circle(x, y, r + 0.32 + pulse * 0.15);
+          unitGfx.stroke({ color: rimCol, width: 0.11, alpha: 0.9 });
+
+          // 四轮黑铁履带轮轴
+          for (const side of [-1, 1] as const) {
+            const wx = x - sa * side * r * 0.96;
+            const wy = y + ca * side * r * 0.96;
+            unitGfx.circle(wx + ca * r * 0.45, wy + sa * r * 0.45, 0.24);
+            unitGfx.circle(wx - ca * r * 0.45, wy - sa * r * 0.45, 0.24);
+            unitGfx.fill({ color: 0x16181d });
+          }
+
+          // 定向重装甲车体矩形
+          const corners = [
+            [1.05, 0.82],
+            [-1.05, 0.82],
+            [-1.05, -0.82],
+            [1.05, -0.82],
+          ] as const;
+          unitGfx.moveTo(
+            x + (ca * corners[0][0] - sa * corners[0][1]) * r,
+            y + (sa * corners[0][0] + ca * corners[0][1]) * r,
+          );
+          for (let cIdx = 1; cIdx < corners.length; cIdx += 1) {
+            const cx2 = corners[cIdx][0];
+            const cy2 = corners[cIdx][1];
+            unitGfx.lineTo(x + (ca * cx2 - sa * cy2) * r, y + (sa * cx2 + ca * cy2) * r);
+          }
+          unitGfx.closePath();
+          unitGfx.fill({ color: hullFill });
+          unitGfx.stroke({ color: rimCol, width: 0.13 });
+
+          // 前置螺旋黄铜攻城撞槌头
+          unitGfx.moveTo(x - ca * r * 0.5, y - sa * r * 0.5);
+          unitGfx.lineTo(x + ca * (r + 0.68), y + sa * (r + 0.68));
+          unitGfx.stroke({ color: brittle ? 0xffe066 : 0xd99b26, width: 0.34, cap: 'round' });
+
+          drawHpStrip(unitGfx, x, y - r - 0.38, 1.95, 0.21, b.hp / b.maxHp, rimCol);
+          const ramTag = brittle
+            ? '💥熔火脆化(×2.4)! 按【3·顶冲】破锚!'
+            : heated
+              ? '🔥已入火壕! 快按【4·钉锚】锁死!'
+              : `寒铁减伤 · 等入火壕【钉锚】(${b.label})`;
+          labelIdx = placeLabel(labelIdx, x, y - r - 0.84, ramTag, brittle ? 0xffe066 : heated ? 0xffb84d : 0xdee2e6, 0.0072);
+        } else if (role === 'bellows') {
+          // 第三章第二幕紧急军令：淬火鼓风炉（冰蓝涡轮风箱玄铁塔）
+          unitGfx.circle(x, y, r + 0.34 + pulse * 0.18);
+          unitGfx.stroke({ color: 0x66d9e8, width: 0.11, alpha: 0.9 });
+
+          unitGfx.roundRect(x - r * 0.94, y - r * 0.94, r * 1.88, r * 1.88, 0.32);
+          unitGfx.fill({ color: 0x152b38 });
+          unitGfx.stroke({ color: 0x66d9e8, width: 0.12 });
+
+          const fanAng = clock * 5.2 + b.id;
+          for (let k = 0; k < 4; k += 1) {
+            const ka = fanAng + (k * Math.PI) / 2;
+            unitGfx.moveTo(x, y);
+            unitGfx.lineTo(x + Math.cos(ka) * r * 0.86, y + Math.sin(ka) * r * 0.86);
+            unitGfx.stroke({ color: 0x99e9f2, width: 0.15, cap: 'round' });
+          }
+          unitGfx.circle(x, y, r * 0.36);
+          unitGfx.fill({ color: 0x22b8cf });
+
+          drawHpStrip(unitGfx, x, y - r - 0.36, 1.65, 0.2, b.hp / b.maxHp, 0x66d9e8);
+          labelIdx = placeLabel(labelIdx, x, y - r - 0.78, `⚡紧急·${b.label}`, 0x99e9f2, 0.0074);
+        } else if (role === 'oathKnight' || role === 'martyr') {
+          // 第四章友方救援/血契核心：誓约圣骑（第一幕）与受缚赎罪骑（第三幕）
+          const ratio = b.hp / Math.max(1, b.maxHp);
+          const awakened = b.pinRemain <= 0 && ratio >= 0.6;
+          const inPool =
+            role === 'oathKnight' &&
+            Boolean(pve.blightPools?.some((p) => !p.purified && Math.hypot(x - p.x, y - p.y) <= p.radius + 0.45));
+
+          unitGfx.circle(x, y, r + 0.3 + pulse * 0.14);
+          unitGfx.stroke({
+            color: awakened ? 0xffe066 : role === 'martyr' ? 0xff8787 : inPool ? 0xda77f2 : 0x69db7c,
+            width: 0.11,
+            alpha: 0.9,
+          });
+
+          // 白金翡翠圣骑胸甲 + 六角翠金圣盾
+          unitGfx.circle(x, y, r * 0.95);
+          unitGfx.fill({ color: awakened ? 0x2b8a3e : 0x234432 });
+          unitGfx.stroke({ color: awakened ? 0xffe066 : 0x69db7c, width: 0.12 });
+
+          unitGfx.moveTo(x + ca * r * 0.2, y + sa * r * 0.2);
+          unitGfx.lineTo(x + ca * (r + 0.68), y + sa * (r + 0.68));
+          unitGfx.stroke({ color: 0xffe066, width: 0.12, cap: 'round' });
+
+          unitGfx.circle(x, y, r * 0.46);
+          unitGfx.fill({ color: awakened ? 0x96f2d7 : 0xd8f5a2 });
+
+          drawHpStrip(
+            unitGfx,
+            x,
+            y - r - 0.34,
+            1.7,
+            0.2,
+            ratio,
+            awakened ? 0x51cf66 : ratio < 0.4 ? 0xff6b6b : 0x69db7c,
+          );
+          const allyTag = awakened
+            ? '✨圣骑助战 (可【3·援勾】瞬飞)'
+            : role === 'martyr'
+              ? '⚖️残血祭品·近身开【5·均血】审判首领!'
+              : inPool
+                ? '⛓️死域受困! 按【3·援勾】拽出!'
+                : '🌿已脱死域! 按【1·愈链/信标】奶醒!';
+          labelIdx = placeLabel(
+            labelIdx,
+            x,
+            y - r - 0.78,
+            allyTag,
+            awakened ? 0xffe066 : role === 'martyr' ? 0xffb84d : inPool ? 0xf0abfc : 0x96f2d7,
+            0.0072,
+          );
+        } else if (role === 'cantor') {
+          // 第四章第二幕主目标：暗影禁咒主祭（黑紫圣咏法衣 + 旋转暗影咒印；被【4·扰锋】沉默后法衣崩碎）
+          const broken = !b.pveShieldIntact;
+          unitGfx.circle(x, y, r + 0.32 + pulse * 0.16);
+          unitGfx.stroke({ color: broken ? 0xffe066 : 0xb197fc, width: 0.12, alpha: 0.9 });
+
+          unitGfx.circle(x, y, r);
+          unitGfx.fill({ color: broken ? 0x4c2a4e : 0x24113b });
+          unitGfx.stroke({ color: broken ? 0xffe066 : 0x9775fa, width: 0.13 });
+
+          if (!broken) {
+            const runeAng = clock * 2.8 + b.id;
+            for (let k = 0; k < 3; k += 1) {
+              const ka = runeAng + (k * Math.PI * 2) / 3;
+              unitGfx.circle(x + Math.cos(ka) * r * 1.15, y + Math.sin(ka) * r * 1.15, 0.18);
+              unitGfx.fill({ color: 0xe599f7 });
+            }
+          }
+
+          unitGfx.circle(x, y, r * 0.48);
+          unitGfx.fill({ color: broken ? 0xffbe0b : 0x862e9c });
+
+          drawHpStrip(unitGfx, x, y - r - 0.36, 1.8, 0.2, b.hp / b.maxHp, broken ? 0xffe066 : 0xb197fc);
+          labelIdx = placeLabel(
+            labelIdx,
+            x,
+            y - r - 0.82,
+            broken ? '⚡沉默破衣(×2.4)! 速斩!' : `★吟唱中·按【4·扰锋】沉默断咏(${b.label})`,
+            broken ? 0xffe066 : 0xe599f7,
+            0.0072,
+          );
+        } else if (role === 'shadowSteed') {
+          // 第四章第二幕穿梭坐骑：暗影冥驹（供链生【2·盾脉】寄生骑乘穿越噬魂暗雾直冲祭坛）
+          unitGfx.circle(x, y, r + 0.24 + pulse * 0.12);
+          unitGfx.stroke({ color: 0x9775fa, width: 0.09, alpha: 0.82 });
+
+          unitGfx.ellipse(x, y, r * 1.12, r * 0.8);
+          unitGfx.fill({ color: 0x211339 });
+          unitGfx.stroke({ color: 0xb197fc, width: 0.1 });
+
+          unitGfx.circle(x + ca * 0.22, y + sa * 0.22, r * 0.42);
+          unitGfx.fill({ color: 0x7950f2 });
+          unitGfx.moveTo(x, y);
+          unitGfx.lineTo(x - ca * 1.25, y - sa * 1.25);
+          unitGfx.stroke({ color: 0xd0bfff, width: 0.14, cap: 'round' });
+
+          labelIdx = placeLabel(labelIdx, x, y - r - 0.56, '🐎按【2·盾脉】寄生搭车穿雾!', 0xd0bfff, 0.0066);
+        } else if (role === 'corruptFont') {
+          // 第四章第二幕紧急军令：受蚀圣泉（支持【1·愈链 / 圣链信标 / 4·扰锋】圣光秒净）
+          unitGfx.circle(x, y, r + 0.34 + pulse * 0.18);
+          unitGfx.stroke({ color: 0x63e6be, width: 0.11, alpha: 0.9 });
+
+          unitGfx.circle(x, y, r);
+          unitGfx.fill({ color: 0x2b173d });
+          unitGfx.stroke({ color: 0x96f2d7, width: 0.13 });
+          unitGfx.circle(x, y, r * 0.56);
+          unitGfx.fill({ color: 0x862e9c });
+          unitGfx.circle(x, y, r * 0.26 + pulse * 0.06);
+          unitGfx.fill({ color: 0x63e6be });
+
+          drawHpStrip(unitGfx, x, y - r - 0.36, 1.65, 0.2, b.hp / b.maxHp, 0x63e6be);
+          labelIdx = placeLabel(labelIdx, x, y - r - 0.78, `⚡紧急·【愈链/扰锋】秒净${b.label}`, 0x96f2d7, 0.0072);
         } else if (role === 'cart') {
           // 爆炎火油滚桶车：车轮 + 铜箍火药巨桶 + 烈焰尾迹
           const blazing = (b.pveBlazeRemain ?? 0) > 0;
@@ -975,6 +1502,490 @@ export function createPveStageView(): PveStageView {
             twinTag,
             broken ? 0xffe066 : isYang ? 0xff922b : 0x63e6be,
             0.0078,
+          );
+        } else if (role === 'boss' && isCh3) {
+          // 第三章第三幕主帅：破城玄铁巨像 · 玄罡（重装蒸汽熔炉巨像 + 双肩活塞铁砧锤 + 白色架势环）
+          const broken = Boolean(b.pveBossBroken);
+          const postureRatio = pve.boss ? pve.boss.posture / Math.max(1, pve.boss.maxPosture) : 1;
+
+          if (broken) {
+            unitGfx.circle(x, y, r + 0.46 + pulse * 0.18);
+            unitGfx.stroke({ color: 0xffe066, width: 0.16, alpha: 0.94 });
+          } else if (postureRatio > 0.01) {
+            const pr = r + 0.36;
+            unitGfx.circle(x, y, pr);
+            unitGfx.stroke({ color: 0x171418, width: 0.24, alpha: 0.7 });
+            const sweep = Math.PI * 2 * postureRatio;
+            const p0 = -Math.PI / 2;
+            unitGfx.moveTo(x + Math.cos(p0) * pr, y + Math.sin(p0) * pr);
+            unitGfx.arc(x, y, pr, p0, p0 + sweep);
+            unitGfx.stroke({ color: 0xf8f9fa, width: 0.15, cap: 'round', alpha: 0.95 });
+          }
+
+          // 巨像八角玄铁躯干
+          unitGfx.circle(x, y, r);
+          unitGfx.fill({ color: broken ? 0x5c2b16 : 0x26242b });
+          unitGfx.stroke({ color: broken ? 0xffe066 : 0xff922b, width: 0.15 });
+
+          // 双肩蒸汽活塞重装甲塔
+          for (const side of [-1, 1] as const) {
+            const px = x - sa * side * r * 0.84;
+            const py = y + ca * side * r * 0.84;
+            unitGfx.roundRect(px - 0.52, py - 0.52, 1.04, 1.04, 0.2);
+            unitGfx.fill({ color: 0x3b3842 });
+            unitGfx.stroke({ color: 0xd99b26, width: 0.1 });
+
+            // 前探双臂攻城方槌拳
+            const fx = px + ca * (r * 0.76);
+            const fy = py + sa * (r * 0.76);
+            unitGfx.moveTo(px, py);
+            unitGfx.lineTo(fx, fy);
+            unitGfx.stroke({ color: 0x868e96, width: 0.22, cap: 'round' });
+            unitGfx.circle(fx, fy, 0.36);
+            unitGfx.fill({ color: broken ? 0xff922b : 0x495057 });
+            unitGfx.stroke({ color: 0xffbe0b, width: 0.09 });
+          }
+
+          // 胸腔赤焰熔炉核心
+          unitGfx.circle(x, y, r * 0.58);
+          unitGfx.fill({ color: broken ? 0xf76707 : 0x9c2b1c });
+          unitGfx.stroke({ color: 0xffe066, width: 0.1 });
+          unitGfx.circle(x, y, r * 0.28 + pulse * 0.08);
+          unitGfx.fill({ color: 0xffe066 });
+
+          if (broken) {
+            for (let s = 0; s < 3; s += 1) {
+              const sa2 = clock * 4.8 + (s * Math.PI * 2) / 3;
+              unitGfx.circle(x + Math.cos(sa2) * 1.2, y + Math.sin(sa2) * 1.2, 0.21);
+              unitGfx.fill({ color: 0xffe066 });
+            }
+          }
+
+          labelIdx = placeLabel(
+            labelIdx,
+            x,
+            y - r - 0.62,
+            broken ? '★ 核心崩裂破防 (伤害×2.25)!' : '★破城巨像·玄罡 (迎冲开【刺盾】弹反!)',
+            broken ? 0xffe066 : 0xff922b,
+            0.008,
+          );
+        } else if (role === 'boss' && isCh4) {
+          // 第四章第三幕主帅：堕落圣裁官 · 莫德雷德（暗金黑紫圣堂重铠 + 堕落双翼轮 + 猩红血契天平杖 + 白色架势环）
+          const broken = Boolean(b.pveBossBroken);
+          const postureRatio = pve.boss ? pve.boss.posture / Math.max(1, pve.boss.maxPosture) : 1;
+
+          if (broken) {
+            unitGfx.circle(x, y, r + 0.46 + pulse * 0.18);
+            unitGfx.stroke({ color: 0xffe066, width: 0.16, alpha: 0.94 });
+          } else if (postureRatio > 0.01) {
+            const pr = r + 0.36;
+            unitGfx.circle(x, y, pr);
+            unitGfx.stroke({ color: 0x1a0e26, width: 0.24, alpha: 0.7 });
+            const sweep = Math.PI * 2 * postureRatio;
+            const p0 = -Math.PI / 2;
+            unitGfx.moveTo(x + Math.cos(p0) * pr, y + Math.sin(p0) * pr);
+            unitGfx.arc(x, y, pr, p0, p0 + sweep);
+            unitGfx.stroke({ color: 0xf8f9fa, width: 0.15, cap: 'round', alpha: 0.95 });
+          }
+
+          // 堕落暗金羽翼披风与圣堂重甲躯干
+          for (const side of [-1, 1] as const) {
+            const wx = x - ca * r * 0.42 - sa * side * r * 0.92;
+            const wy = y - sa * r * 0.42 + ca * side * r * 0.92;
+            unitGfx.circle(wx, wy, r * 0.48);
+            unitGfx.fill({ color: 0x3b154a });
+            unitGfx.stroke({ color: 0xd9a441, width: 0.09 });
+          }
+
+          unitGfx.circle(x, y, r);
+          unitGfx.fill({ color: broken ? 0x4a223b : 0x241033 });
+          unitGfx.stroke({ color: broken ? 0xffe066 : 0xda77f2, width: 0.15 });
+
+          // 前探血契天平裁决长戟
+          const tipX = x + ca * (r + 0.95);
+          const tipY = y + sa * (r + 0.95);
+          unitGfx.moveTo(x - ca * 0.35, y - sa * 0.35);
+          unitGfx.lineTo(tipX, tipY);
+          unitGfx.stroke({ color: 0xf4c430, width: 0.16, cap: 'round' });
+          unitGfx.circle(tipX, tipY, 0.32);
+          unitGfx.fill({ color: broken ? 0xffe066 : 0xe03131 });
+
+          // 胸口血契核心印
+          unitGfx.circle(x, y, r * 0.52);
+          unitGfx.fill({ color: broken ? 0xf59f00 : 0x862e9c });
+          unitGfx.stroke({ color: 0xffe066, width: 0.09 });
+
+          if (broken) {
+            for (let s = 0; s < 3; s += 1) {
+              const sa2 = clock * 4.8 + (s * Math.PI * 2) / 3;
+              unitGfx.circle(x + Math.cos(sa2) * 1.18, y + Math.sin(sa2) * 1.18, 0.21);
+              unitGfx.fill({ color: 0xffe066 });
+            }
+          }
+
+          labelIdx = placeLabel(
+            labelIdx,
+            x,
+            y - r - 0.62,
+            broken ? '★ 血契崩裂破防 (伤害×2.25)!' : '★莫德雷德 (近残血祭品开【5·均血】一击破防!)',
+            broken ? 0xffe066 : 0xf0abfc,
+            0.008,
+          );
+        } else if (role === 'watchBeacon') {
+          // 第五章第一幕：暗哨雷烽台（八角黑曜烽火塔 + 旋转青紫雷晶芯 + 警报护罩环）
+          const alerted = Boolean(b.pveShieldIntact);
+          unitGfx.circle(x, y, r + 0.28 + pulse * 0.14);
+          unitGfx.stroke({ color: alerted ? 0xff6b6b : 0x66d9e8, width: 0.11, alpha: 0.78 });
+
+          unitGfx.circle(x, y, r);
+          unitGfx.fill({ color: 0x1a2334 });
+          unitGfx.stroke({ color: alerted ? 0xff8787 : 0x3bc9db, width: 0.13 });
+
+          for (let k = 0; k < 4; k += 1) {
+            const a = clock * 2.4 + (k * Math.PI) / 2;
+            unitGfx.moveTo(x + Math.cos(a) * r * 0.3, y + Math.sin(a) * r * 0.3);
+            unitGfx.lineTo(x + Math.cos(a) * r * 0.85, y + Math.sin(a) * r * 0.85);
+            unitGfx.stroke({ color: 0x9775fa, width: 0.1, cap: 'round' });
+          }
+          unitGfx.circle(x, y, r * 0.44);
+          unitGfx.fill({ color: alerted ? 0xf03e3e : 0x22b8cf });
+          unitGfx.circle(x, y, r * 0.2);
+          unitGfx.fill({ color: 0xe3fafc });
+
+          drawHpStrip(unitGfx, x, y - r - 0.34, 1.55, 0.19, b.hp / b.maxHp, 0x66d9e8);
+          labelIdx = placeLabel(
+            labelIdx,
+            x,
+            y - r - 0.68,
+            alerted ? '🚨警报护盾中·稍候潜袭!' : `⚡${b.label}（【虚影】或【信标+侧闪】潜入!）`,
+            alerted ? 0xff8787 : 0x99e9f2,
+            0.0068,
+          );
+        } else if (role === 'thunderRoller') {
+          // 第五章第一幕：巡天滚雷球（高速自转电弧铁笼球，【4·虚影】穿过可获加速蓄能）
+          unitGfx.circle(x, y, r + 0.16 + pulse * 0.1);
+          unitGfx.stroke({ color: 0x66d9e8, width: 0.09, alpha: 0.7 });
+
+          unitGfx.circle(x, y, r);
+          unitGfx.fill({ color: 0x13273a, alpha: 0.92 });
+          unitGfx.stroke({ color: 0x22b8cf, width: 0.12 });
+
+          const spin = clock * 6.5 + b.id;
+          for (let k = 0; k < 3; k += 1) {
+            const a = spin + (k * Math.PI * 2) / 3;
+            unitGfx.moveTo(x - Math.cos(a) * r * 0.78, y - Math.sin(a) * r * 0.78);
+            unitGfx.lineTo(x + Math.cos(a) * r * 0.78, y + Math.sin(a) * r * 0.78);
+            unitGfx.stroke({ color: 0x99e9f2, width: 0.09, cap: 'round' });
+          }
+          unitGfx.circle(x, y, r * 0.34);
+          unitGfx.fill({ color: 0xe3fafc });
+        } else if (role === 'shieldBallista') {
+          // 第五章第二幕：玄盾连弩车（正面宽弧黑曜玄铁巨盾 + 三管劲弩；车尾裸露高亮青金雷晶弱点供【1·侧闪】背刺！）
+          const shieldUp = Boolean(b.pveShieldIntact);
+
+          // 车尾暴露弱点扇区引导光弧（清晰指示【1·侧闪】瞬移落点！）
+          const rearX = x - ca * (r * 0.72);
+          const rearY = y - sa * (r * 0.72);
+          unitGfx.circle(rearX, rearY, 0.42 + pulse * 0.1);
+          unitGfx.fill({ color: shieldUp ? 0x22b8cf : 0xffe066, alpha: 0.88 });
+          unitGfx.stroke({ color: 0xffffff, width: 0.08, alpha: 0.85 });
+
+          // 战车底盘与三联弩臂
+          unitGfx.circle(x, y, r * 0.94);
+          unitGfx.fill({ color: shieldUp ? 0x253045 : 0x422838 });
+          unitGfx.stroke({ color: shieldUp ? 0x5c7cfa : 0xffe066, width: 0.12 });
+
+          for (const off of [-0.36, 0, 0.36] as const) {
+            const bx0 = x + ca * r * 0.25 - sa * off * r;
+            const by0 = y + sa * r * 0.25 + ca * off * r;
+            const bx1 = x + ca * (r + 0.52) - sa * off * r * 0.75;
+            const by1 = y + sa * (r + 0.52) + ca * off * r * 0.75;
+            unitGfx.moveTo(bx0, by0);
+            unitGfx.lineTo(bx1, by1);
+            unitGfx.stroke({ color: 0xffd43b, width: 0.1, cap: 'round' });
+          }
+
+          // 正面 ±82° 玄铁重盾弧（未破甲时高亮金属巨盾，破甲后消失）
+          if (shieldUp) {
+            const span = 1.42;
+            const sr = r + 0.22;
+            const a0 = ang - span;
+            const a1 = ang + span;
+            unitGfx.moveTo(x + Math.cos(a0) * sr, y + Math.sin(a0) * sr);
+            unitGfx.arc(x, y, sr, a0, a1);
+            unitGfx.stroke({ color: 0x0f172a, width: 0.36, cap: 'round' });
+            unitGfx.moveTo(x + Math.cos(a0) * sr, y + Math.sin(a0) * sr);
+            unitGfx.arc(x, y, sr, a0, a1);
+            unitGfx.stroke({ color: 0x94a3b8, width: 0.22, cap: 'round' });
+          } else {
+            unitGfx.circle(x, y, r + 0.32 + pulse * 0.12);
+            unitGfx.stroke({ color: 0xffe066, width: 0.13, alpha: 0.9 });
+          }
+
+          drawHpStrip(unitGfx, x, y - r - 0.38, 1.85, 0.21, b.hp / b.maxHp, shieldUp ? 0x74c0fc : 0xffe066);
+          labelIdx = placeLabel(
+            labelIdx,
+            x,
+            y - r - 0.74,
+            shieldUp ? '🛡️正面巨盾! 按【1·侧闪】瞬闪车尾破甲!' : '⚡护盾瘫痪 (×2.3) · 【回印+掠刃】连刺!',
+            shieldUp ? 0x99e9f2 : 0xffe066,
+            0.007,
+          );
+        } else if (role === 'shadowCourier') {
+          // 第五章第二幕紧急军令：影刃传令骑（紫电披风快马斥候 + 背负密令金卷）
+          unitGfx.circle(x, y, r + 0.24 + pulse * 0.12);
+          unitGfx.stroke({ color: 0xe599f7, width: 0.1, alpha: 0.82 });
+
+          unitGfx.circle(x - ca * 0.25, y - sa * 0.25, r * 0.92);
+          unitGfx.fill({ color: 0x5f3dc4, alpha: 0.85 });
+
+          unitGfx.circle(x, y, r * 0.88);
+          unitGfx.fill({ color: 0x1e293b });
+          unitGfx.stroke({ color: 0xb197fc, width: 0.11 });
+
+          // 背负密令雷纹卷轴
+          unitGfx.roundRect(x - 0.38, y - 0.16, 0.76, 0.32, 0.08);
+          unitGfx.fill({ color: 0xffd43b });
+          unitGfx.stroke({ color: 0x3b1f06, width: 0.05 });
+
+          drawHpStrip(unitGfx, x, y - r - 0.32, 1.35, 0.18, b.hp / b.maxHp, 0xe599f7);
+          labelIdx = placeLabel(labelIdx, x, y - r - 0.66, '⚡紧急·【1·侧闪】追袭传令骑!', 0xe599f7, 0.0068);
+        } else if (role === 'phantomClone') {
+          // 第五章第三幕：影刃幻象分身（半透明闪烁紫影残像，脚下无金色雷核真身星芒！）
+          const flicker = 0.56 + 0.24 * Math.sin(clock * 13 + b.id * 2.1);
+          unitGfx.circle(x, y, r + 0.2);
+          unitGfx.stroke({ color: 0x9775fa, width: 0.1, alpha: flicker * 0.75 });
+
+          unitGfx.circle(x, y, r);
+          unitGfx.fill({ color: 0x261b47, alpha: flicker });
+          unitGfx.stroke({ color: 0xb197fc, width: 0.12, alpha: flicker });
+
+          for (const side of [-1, 1] as const) {
+            const bx1 = x + ca * (r + 0.68) - sa * side * 0.42;
+            const by1 = y + sa * (r + 0.68) + ca * side * 0.42;
+            unitGfx.moveTo(x - sa * side * 0.4, y + ca * side * 0.4);
+            unitGfx.lineTo(bx1, by1);
+            unitGfx.stroke({ color: 0xd0bfff, width: 0.12, cap: 'round', alpha: flicker });
+          }
+
+          unitGfx.circle(x, y, r * 0.44);
+          unitGfx.fill({ color: 0x5f3dc4, alpha: flicker });
+        } else if (role === 'boss' && isCh5) {
+          // 第五章第三幕主帅：暗夜影刃统领 · 影牙（夜紫雷纹阵羽织 + 双持紫电影刃 + 脚下真身四芒金青雷核纹）
+          const broken = Boolean(b.pveBossBroken);
+          const postureRatio = pve.boss ? pve.boss.posture / Math.max(1, pve.boss.maxPosture) : 1;
+
+          // 真身专属视觉破绽：脚下呼吸律动的金青四芒雷核印（与无星芒的 phantomClone 形成可看穿的细节区分！）
+          for (let k = 0; k < 4; k += 1) {
+            const a = clock * 1.8 + (k * Math.PI) / 2;
+            underGfx.moveTo(x + Math.cos(a) * (r * 0.55), y + Math.sin(a) * (r * 0.55));
+            underGfx.lineTo(x + Math.cos(a) * (r + 0.52 + pulse * 0.16), y + Math.sin(a) * (r + 0.52 + pulse * 0.16));
+            underGfx.stroke({ color: 0xffe066, width: 0.11, cap: 'round', alpha: 0.68 + pulse * 0.22 });
+          }
+          underGfx.circle(x, y, r + 0.22);
+          underGfx.stroke({ color: 0x66d9e8, width: 0.09, alpha: 0.72 });
+
+          if (broken) {
+            unitGfx.circle(x, y, r + 0.44 + pulse * 0.18);
+            unitGfx.stroke({ color: 0xffe066, width: 0.16, alpha: 0.94 });
+          } else if (postureRatio > 0.01) {
+            const pr = r + 0.35;
+            unitGfx.circle(x, y, pr);
+            unitGfx.stroke({ color: 0x121826, width: 0.23, alpha: 0.7 });
+            const sweep = Math.PI * 2 * postureRatio;
+            const p0 = -Math.PI / 2;
+            unitGfx.moveTo(x + Math.cos(p0) * pr, y + Math.sin(p0) * pr);
+            unitGfx.arc(x, y, pr, p0, p0 + sweep);
+            unitGfx.stroke({ color: 0xf8f9fa, width: 0.15, cap: 'round', alpha: 0.95 });
+          }
+
+          // 夜幕影刃披风与重忍战铠
+          unitGfx.circle(x - ca * 0.3, y - sa * 0.3, r * 1.02);
+          unitGfx.fill({ color: 0x3b1f6e });
+
+          unitGfx.circle(x, y, r);
+          unitGfx.fill({ color: broken ? 0x3d2a4d : 0x192036 });
+          unitGfx.stroke({ color: broken ? 0xffe066 : 0x66d9e8, width: 0.15 });
+
+          // 双持前探紫电影刃太刀
+          for (const side of [-1, 1] as const) {
+            const sx0 = x - sa * side * r * 0.56;
+            const sy0 = y + ca * side * r * 0.56;
+            const tx1 = x + ca * (r + 0.92) - sa * side * 0.34;
+            const ty1 = y + sa * (r + 0.92) + ca * side * 0.34;
+            unitGfx.moveTo(sx0, sy0);
+            unitGfx.lineTo(tx1, ty1);
+            unitGfx.stroke({ color: side > 0 ? 0x66d9e8 : 0xe599f7, width: 0.15, cap: 'round' });
+          }
+
+          // 胸口真身金青雷核
+          unitGfx.circle(x, y, r * 0.48);
+          unitGfx.fill({ color: broken ? 0xf59f00 : 0x5f3dc4 });
+          unitGfx.stroke({ color: 0xffe066, width: 0.09 });
+          unitGfx.circle(x, y, r * 0.2);
+          unitGfx.fill({ color: 0x99e9f2 });
+
+          if (broken) {
+            for (let s = 0; s < 3; s += 1) {
+              const sa2 = clock * 4.8 + (s * Math.PI * 2) / 3;
+              unitGfx.circle(x + Math.cos(sa2) * 1.15, y + Math.sin(sa2) * 1.15, 0.21);
+              unitGfx.fill({ color: 0xffe066 });
+            }
+          }
+
+          labelIdx = placeLabel(
+            labelIdx,
+            x,
+            y - r - 0.62,
+            broken
+              ? '★ 影刃崩解破防 (伤害×2.3)!'
+              : '★影牙·真身 (开【5·千雷穿影】或【1·侧闪】背刺破幻!)',
+            broken ? 0xffe066 : 0x99e9f2,
+            0.008,
+          );
+        } else if (role === 'outlawRider') {
+          // 第六章第一幕：荒原突围掠夺骑（狂奔狼皮冲锋甲 + 劫掠金囊；被【回索】绊倒后破甲定身）
+          const galloping = Boolean(b.pveShieldIntact);
+          unitGfx.circle(x, y, r + 0.22 + (galloping ? pulse * 0.1 : 0));
+          unitGfx.stroke({ color: galloping ? 0xff922b : 0xffe066, width: 0.1, alpha: 0.82 });
+
+          unitGfx.circle(x - ca * 0.24, y - sa * 0.24, r * 0.94);
+          unitGfx.fill({ color: 0x7c2d12 });
+
+          unitGfx.circle(x, y, r);
+          unitGfx.fill({ color: galloping ? 0x432818 : 0x5c3b28 });
+          unitGfx.stroke({ color: galloping ? 0xf76707 : 0xffe066, width: 0.13 });
+
+          // 背负劫掠黄金包袱与前冲骨矛
+          unitGfx.circle(x - ca * r * 0.42, y - sa * r * 0.42, r * 0.36);
+          unitGfx.fill({ color: 0xfab005 });
+          unitGfx.moveTo(x + ca * r * 0.2, y + sa * r * 0.2);
+          unitGfx.lineTo(x + ca * (r + 0.65), y + sa * (r + 0.65));
+          unitGfx.stroke({ color: 0xf1e4c6, width: 0.12, cap: 'round' });
+
+          drawHpStrip(unitGfx, x, y - r - 0.34, 1.55, 0.19, b.hp / b.maxHp, galloping ? 0xff922b : 0xffe066);
+          labelIdx = placeLabel(
+            labelIdx,
+            x,
+            y - r - 0.68,
+            galloping ? '🐎突围骑(冲势减伤)·横拉【索桩+回索】绊马!' : '⛓️已绊翻破甲(×2.4)·按【1·索爆】!',
+            galloping ? 0xffb84d : 0xffe066,
+            0.0068,
+          );
+        } else if (role === 'cliffCannon') {
+          // 第六章第二幕：铁障重炮官（金铁堡圈内披 90% 护罩，被【2·易位】换进铁夹坑后碎甲暴露）
+          const armored = Boolean(b.pveShieldIntact);
+          if (armored) {
+            unitGfx.circle(x, y, r + 0.34 + pulse * 0.12);
+            unitGfx.fill({ color: 0xf59f00, alpha: 0.16 });
+            unitGfx.stroke({ color: 0xffd43b, width: 0.14, alpha: 0.9 });
+          } else {
+            unitGfx.circle(x, y, r + 0.28 + pulse * 0.1);
+            unitGfx.stroke({ color: 0xff6b6b, width: 0.12, alpha: 0.88 });
+          }
+
+          unitGfx.circle(x, y, r);
+          unitGfx.fill({ color: armored ? 0x3b332b : 0x4f2622 });
+          unitGfx.stroke({ color: armored ? 0xf59f00 : 0xffe066, width: 0.13 });
+
+          // 前探粗管重型臼炮筒
+          unitGfx.moveTo(x - ca * 0.2, y - sa * 0.2);
+          unitGfx.lineTo(x + ca * (r + 0.58), y + sa * (r + 0.58));
+          unitGfx.stroke({ color: 0x212529, width: 0.32, cap: 'round' });
+          unitGfx.circle(x, y, r * 0.45);
+          unitGfx.fill({ color: armored ? 0xd97706 : 0xe03131 });
+
+          drawHpStrip(unitGfx, x, y - r - 0.38, 1.75, 0.2, b.hp / b.maxHp, armored ? 0xffd43b : 0xff6b6b);
+          labelIdx = placeLabel(
+            labelIdx,
+            x,
+            y - r - 0.74,
+            armored ? '🏰铁障重炮官(90%减伤)·站铁夹按【2·易位】!' : '🪤护障已碎(×2.5)·投桩开【1·索爆】!',
+            armored ? 0xffd43b : 0xffe066,
+            0.007,
+          );
+        } else if (role === 'goldenStag') {
+          // 第六章第二幕紧急军令：荒原金角灵兽（璀璨金鹿躯干 + 双叉黄金巨角）
+          unitGfx.circle(x, y, r + 0.24 + pulse * 0.14);
+          unitGfx.stroke({ color: 0xffe066, width: 0.1, alpha: 0.85 });
+
+          unitGfx.circle(x, y, r * 0.9);
+          unitGfx.fill({ color: 0xd97706 });
+          unitGfx.stroke({ color: 0xfff3bf, width: 0.11 });
+
+          for (const side of [-1, 1] as const) {
+            const hx0 = x + ca * r * 0.4 - sa * side * r * 0.35;
+            const hy0 = y + sa * r * 0.4 + ca * side * r * 0.35;
+            const hx1 = x + ca * (r + 0.65) - sa * side * r * 0.78;
+            const hy1 = y + sa * (r + 0.65) + ca * side * r * 0.78;
+            unitGfx.moveTo(hx0, hy0);
+            unitGfx.lineTo(hx1, hy1);
+            unitGfx.stroke({ color: 0xffe066, width: 0.12, cap: 'round' });
+          }
+
+          drawHpStrip(unitGfx, x, y - r - 0.32, 1.35, 0.18, b.hp / b.maxHp, 0xffe066);
+          labelIdx = placeLabel(labelIdx, x, y - r - 0.66, '⚡紧急·【回索/易位】生擒金角灵兽!', 0xffe066, 0.0068);
+        } else if (role === 'boss' && isCh6) {
+          // 第六章第三幕主帅：狂暴巨角兽王 · 饕鬃（岩甲荒原巨兽 + 双弯象牙金巨角 + 白色架势环）
+          const broken = Boolean(b.pveBossBroken);
+          const postureRatio = pve.boss ? pve.boss.posture / Math.max(1, pve.boss.maxPosture) : 1;
+
+          if (broken) {
+            unitGfx.circle(x, y, r + 0.46 + pulse * 0.18);
+            unitGfx.stroke({ color: 0xffe066, width: 0.16, alpha: 0.94 });
+          } else if (postureRatio > 0.01) {
+            const pr = r + 0.36;
+            unitGfx.circle(x, y, pr);
+            unitGfx.stroke({ color: 0x241608, width: 0.24, alpha: 0.7 });
+            const sweep = Math.PI * 2 * postureRatio;
+            const p0 = -Math.PI / 2;
+            unitGfx.moveTo(x + Math.cos(p0) * pr, y + Math.sin(p0) * pr);
+            unitGfx.arc(x, y, pr, p0, p0 + sweep);
+            unitGfx.stroke({ color: 0xf8f9fa, width: 0.15, cap: 'round', alpha: 0.95 });
+          }
+
+          // 狂暴鬃毛披甲与巨兽躯干
+          unitGfx.circle(x - ca * 0.32, y - sa * 0.32, r * 1.06);
+          unitGfx.fill({ color: 0x7c2d12 });
+
+          unitGfx.circle(x, y, r);
+          unitGfx.fill({ color: broken ? 0x5c341d : 0x3b2313 });
+          unitGfx.stroke({ color: broken ? 0xffe066 : 0xf59f00, width: 0.16 });
+
+          // 前弯双股黄金巨角
+          for (const side of [-1, 1] as const) {
+            const bx0 = x + ca * r * 0.35 - sa * side * r * 0.65;
+            const by0 = y + sa * r * 0.35 + ca * side * r * 0.65;
+            const cx1 = x + ca * (r + 0.55) - sa * side * r * 1.15;
+            const cy1 = y + sa * (r + 0.55) + ca * side * r * 1.15;
+            const tx2 = x + ca * (r + 1.05) - sa * side * r * 0.42;
+            const ty2 = y + sa * (r + 1.05) + ca * side * r * 0.42;
+            unitGfx.moveTo(bx0, by0);
+            unitGfx.quadraticCurveTo(cx1, cy1, tx2, ty2);
+            unitGfx.stroke({ color: 0xfff3bf, width: 0.2, cap: 'round' });
+          }
+
+          unitGfx.circle(x, y, r * 0.5);
+          unitGfx.fill({ color: broken ? 0xf59f00 : 0x9a3412 });
+          unitGfx.stroke({ color: 0xffd43b, width: 0.09 });
+
+          if (broken) {
+            for (let s = 0; s < 3; s += 1) {
+              const sa2 = clock * 4.8 + (s * Math.PI * 2) / 3;
+              unitGfx.circle(x + Math.cos(sa2) * 1.2, y + Math.sin(sa2) * 1.2, 0.22);
+              unitGfx.fill({ color: 0xffe066 });
+            }
+          }
+
+          labelIdx = placeLabel(
+            labelIdx,
+            x,
+            y - r - 0.64,
+            broken
+              ? '★ 兽甲崩裂倒地 (伤害×2.35)!'
+              : '★巨角兽王·饕鬃 (【5·天罗锁井】或【索桩+回索】绊翻冲锋!)',
+            broken ? 0xffe066 : 0xffb84d,
+            0.008,
           );
         } else if (role === 'boss') {
           // 第一章主帅 Boss / 新手引导结业靶：重锤督军 · 铁屠

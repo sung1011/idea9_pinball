@@ -312,6 +312,14 @@ export function createWellCaster(
     openActiveRam(ball);
     resolveArenaObstacles(ball);
     resolveArenaObstacles(target);
+    if (ball.pinRemain > 0) {
+      ball.pinX = ball.x;
+      ball.pinY = ball.y;
+    }
+    if (target.pinRemain > 0) {
+      target.pinX = target.x;
+      target.pinY = target.y;
+    }
     spawnWellBurst({
       kind: 'swapLasso',
       ownerId: ball.id,

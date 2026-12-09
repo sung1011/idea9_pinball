@@ -414,10 +414,17 @@ export function pickFanAllyOrEnemyConeBody(
   range: number,
   bodyPad = FAN_CONE_BODY_PAD,
 ): FanPick | null {
-  return nearer(
-    pickFanAllyConeBody(caster, roster, aimX, aimY, halfRad, range, bodyPad),
-    pickFanEnemyConeBody(caster, roster, aimX, aimY, halfRad, range, false, bodyPad),
-  );
+  const allyPick = pickFanAllyConeBody(caster, roster, aimX, aimY, halfRad, range, bodyPad);
+  const enemyPick = pickFanEnemyConeBody(caster, roster, aimX, aimY, halfRad, range, false, bodyPad);
+  if (
+    allyPick &&
+    enemyPick &&
+    (allyPick.target.pveRole === 'oathKnight' || allyPick.target.pveRole === 'martyr') &&
+    enemyPick.target.pveRole === 'minion'
+  ) {
+    return allyPick;
+  }
+  return nearer(allyPick, enemyPick);
 }
 
 /** 距内最近友军（勾友）。无友则空。 */
@@ -505,13 +512,14 @@ export function pickEnemiesInRange(
   return pickEnemiesAround(caster, roster, caster.x, caster.y, range);
 }
 
-/** 距内最近敌人（标记回响）。无敌不选。 */
+/** 距内最近敌人（标记回响 / 盾脉 / 易位）。无敌不选；PvE 下高优目标优先于普通杂兵。 */
 export function pickNearestEnemy(
   caster: BallBody,
   roster: readonly BallBody[],
   range: number,
 ): FanPick | null {
-  const out: FanPick[] = [];
+  let best: FanPick | null = null;
+  let bestPrio = Number.NEGATIVE_INFINITY;
   for (const other of roster) {
     if (!other.inPlay || other.id === caster.id) {
       continue;
@@ -526,7 +534,11 @@ export function pickNearestEnemy(
     if (dist > range || dist < EPS) {
       continue;
     }
-    out.push({ target: other, dist });
+    const prio = other.pveHookPriority ?? 0;
+    if (!best || prio > bestPrio || (prio === bestPrio && dist < best.dist)) {
+      best = { target: other, dist };
+      bestPrio = prio;
+    }
   }
-  return nearestOf(out);
+  return best;
 }

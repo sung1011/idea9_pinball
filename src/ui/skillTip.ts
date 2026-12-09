@@ -45,18 +45,26 @@ export function createSkillTip(host: HTMLElement, getClearance?: () => HTMLEleme
     const maxCenter = host.clientWidth - tipW / 2 - 6;
     const x = Math.min(maxCenter, Math.max(minCenter, center.x));
     let top = Math.max(6, localTop - 8);
-    const clearance = getClearance?.() ?? host.querySelector<HTMLElement>('.touchCancel');
-    if (clearance && !clearance.hidden) {
-      const cancelRect = clearance.getBoundingClientRect();
-      const hostRect = host.getBoundingClientRect();
-      if (cancelRect.width > 0 && cancelRect.height > 0 && hostRect.width > 0) {
-        const tipLeft = hostRect.left + x - tipW / 2;
-        const tipRight = tipLeft + tipW;
-        const overlapsX = tipRight > cancelRect.left && tipLeft < cancelRect.right;
-        if (overlapsX) {
-          top = cancelRect.top - hostRect.top - 8;
+    const hostRect = host.getBoundingClientRect();
+    if (hostRect.width > 0) {
+      const tipLeft = hostRect.left + x - tipW / 2;
+      const tipRight = tipLeft + tipW;
+      const clearance = getClearance?.() ?? host.querySelector<HTMLElement>('.touchCancel');
+      const obstacles: HTMLElement[] = [...host.querySelectorAll<HTMLElement>('.touchSkillLabel')];
+      if (clearance && !clearance.hidden) {
+        obstacles.push(clearance);
+      }
+      for (const item of obstacles) {
+        if (item.hidden) {
+          continue;
+        }
+        const rect = item.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0 && tipRight > rect.left && tipLeft < rect.right) {
+          const pad = item === clearance ? 8 : 6;
+          top = Math.min(top, rect.top - hostRect.top - pad);
         }
       }
+      top = Math.max(6, top);
     }
     root.style.left = `${x}px`;
     root.style.top = `${top}px`;

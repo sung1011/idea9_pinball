@@ -50,6 +50,7 @@ type Effect =
       speed: number;
       lastX: number;
       lastY: number;
+      trampledIds: Set<number>;
     };
 
 function emptyCds(): SkillCds {
@@ -213,6 +214,7 @@ export function createNailCaster(
       speed,
       lastX: ball.x,
       lastY: ball.y,
+      trampledIds: new Set<number>(),
     };
     setNailActiveFx(ball.id, {
       kind: 'ramDash',
@@ -476,6 +478,10 @@ export function createNailCaster(
     for (let i = 0; i < cds.length; i += 1) {
       cds[i] = Math.max(0, cds[i] - step);
     }
+    if (ball.pveThornRefund) {
+      ball.pveThornRefund = false;
+      cds[1] = Math.min(cds[1], 1.0);
+    }
     ball.frictionMul = 1;
     ball.suppressCombat = false;
 
@@ -574,7 +580,23 @@ export function createNailCaster(
         continue;
       }
       const dist = Math.hypot(other.x - ball.x, other.y - ball.y);
-      if (dist <= ball.radius + other.radius + TOUCH_PAD && dist < best) {
+      if (dist > ball.radius + other.radius + TOUCH_PAD) {
+        continue;
+      }
+      if (other.pveRole === 'minion') {
+        if (!effect.trampledIds.has(other.id)) {
+          effect.trampledIds.add(other.id);
+          const mHit = applySkillDamage(other, ball, NAIL_RAM.damage);
+          if (mHit) {
+            hits.push(mHit);
+          }
+          other.vx += effect.dirX * 8.5;
+          other.vy += effect.dirY * 8.5;
+          other.pveTumbleRemain = Math.max(other.pveTumbleRemain ?? 0, 0.55);
+        }
+        continue;
+      }
+      if (dist < best) {
         best = dist;
         touched = other;
       }
@@ -610,7 +632,7 @@ export function createNailCaster(
     if (wallHit) {
       effect = null;
       clearNailActiveFx(ball.id);
-      return [];
+      return hits;
     }
     effect.remainTime -= Math.max(0, dt);
     effect.remainDist -= effect.speed * Math.max(0, dt);
@@ -628,7 +650,7 @@ export function createNailCaster(
         total: NAIL_RAM.dashTime,
       });
     }
-    return [];
+    return hits;
   };
 
   return {

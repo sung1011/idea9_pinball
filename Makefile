@@ -184,13 +184,15 @@ verify: build ## 无头浏览器启动自检 (运行 boot 内全部 verify* 用�
 		exit 1; \
 	fi; \
 	echo "正在无头 Chrome 中执行启动自检 (verify*)..."; \
+	ERR_LOG="$$TMP_PROFILE/chrome_err.log"; \
 	DOM=$$("$(CHROME)" --headless=new --disable-gpu --no-first-run --no-default-browser-check \
-		--user-data-dir="$$TMP_PROFILE" --virtual-time-budget=5000 \
-		--dump-dom "http://127.0.0.1:$(VERIFY_PORT)$(BASE_PATH)" 2>/dev/null || true); \
+		--enable-logging=stderr --user-data-dir="$$TMP_PROFILE" --virtual-time-budget=5000 \
+		--dump-dom "http://127.0.0.1:$(VERIFY_PORT)$(BASE_PATH)" 2>"$$ERR_LOG" || true); \
 	if printf '%s' "$$DOM" | grep -q 'data-verify-boot="ok"'; then \
 		echo "✓ 启动自检全部通过 (data-verify-boot=\"ok\")"; \
 	else \
 		echo "✗ 启动自检未通过，未检测到 data-verify-boot=\"ok\""; \
+		grep -E "CONSOLE|Uncaught|Error" "$$ERR_LOG" | head -n 20 || true; \
 		exit 1; \
 	fi
 

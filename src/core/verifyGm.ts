@@ -196,8 +196,9 @@ export function verifyGm(): void {
       uiMeta.getState().pveRecords.ch2_ring?.bestGrade === 'S' &&
       uiMeta.getState().tutorialCompleted === true &&
       uiMeta.getState().trophies === 300 &&
-      uiMeta.unlockedHeroes().join() === 'hook',
-    'GM：战役全通应通关全部战役章节（S级）并开启已开放章节出征，不改动荣耀杯与骑士解锁',
+      uiMeta.isPvpUnlocked() &&
+      CAMPAIGN_CHAPTERS.every((c) => uiMeta.isHeroUnlocked(c.hero)),
+    'GM：战役全通应通关全部战役章节（S级）、解锁对应骑士并开启全部 PvP，不改动荣耀杯',
   );
   assert(
     [...host.querySelectorAll('.settingsGmFloat')].some((el) => el.textContent === '战役已全通'),
@@ -309,13 +310,14 @@ export function verifyGm(): void {
   assert(resetCalls === 1, 'GM：确认初始化应只执行一次');
   assert(
     resetMeta.getState().trophies === 0 &&
-      resetMeta.unlockedHeroes().length === 1 &&
-      resetMeta.isHeroUnlocked('hook') &&
+      resetMeta.unlockedHeroes().length === 0 &&
+      !resetMeta.isHeroUnlocked('hook') &&
       !resetMeta.isHeroUnlocked('ring') &&
+      !resetMeta.isPvpUnlocked() &&
       !resetMeta.isTechUnlocked('hookBrake') &&
       !resetMeta.isChapterCleared('ch1_hook') &&
       !resetMeta.isChapterUnlocked('ch2_ring'),
-    'GM：确认后应恢复 0 杯 / 仅钩刺解锁 / 未解锁强化 / 战役未通关',
+    'GM：确认后应恢复 0 杯 / 全部英雄与 PvP 锁定 / 未解锁强化 / 战役未通关',
   );
   assert(
     [...resetHost.querySelectorAll('.settingsGmFloat')].some((el) => el.textContent === '已初始化'),

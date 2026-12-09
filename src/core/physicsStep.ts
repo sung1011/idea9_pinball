@@ -52,12 +52,28 @@ export type PhysicsExtras = {
 };
 
 function isPveTramplePair(a: BallBody, b: BallBody): boolean {
+  if (
+    a.pveRole === 'oathKnight' ||
+    a.pveRole === 'martyr' ||
+    a.pveRole === 'thunderRoller' ||
+    b.pveRole === 'oathKnight' ||
+    b.pveRole === 'martyr' ||
+    b.pveRole === 'thunderRoller'
+  ) {
+    return true;
+  }
+  if (
+    ((a.pveRole === 'shadowSteed' || a.pveRole === 'outlawRider') && b.pveRole === 'minion') ||
+    ((b.pveRole === 'shadowSteed' || b.pveRole === 'outlawRider') && a.pveRole === 'minion')
+  ) {
+    return true;
+  }
   const rider = !a.pveRole && b.pveRole ? a : !b.pveRole && a.pveRole ? b : null;
   const pveUnit = rider === a ? b : rider === b ? a : null;
   if (!rider || !pveUnit) {
     return false;
   }
-  if (pveUnit.pveRole === 'astrolabe') {
+  if (pveUnit.pveRole === 'astrolabe' || pveUnit.pveRole === 'bastion') {
     return true;
   }
   if (
@@ -77,7 +93,14 @@ function isPveTramplePair(a: BallBody, b: BallBody): boolean {
     return false;
   }
   const spd = Math.hypot(rider.vx, rider.vy);
-  return spd >= 3.3 || rider.activeRamRemain > 0 || rider.suppressCombat || rider.fieldRemain > 0 || rider.slideWalls;
+  return (
+    spd >= 3.3 ||
+    rider.activeRamRemain > 0 ||
+    rider.suppressCombat ||
+    rider.fieldRemain > 0 ||
+    rider.slideWalls ||
+    rider.armorRemain > 0
+  );
 }
 
 const MAX_DT = 1 / 20;

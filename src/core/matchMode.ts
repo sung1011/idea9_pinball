@@ -1,7 +1,14 @@
 export const MATCH_MODE_IDS = ['eightKill', 'controlPoint', 'royalPolo', 'fourTeams', 'bounty8'] as const;
 
 export type PvpMatchModeId = (typeof MATCH_MODE_IDS)[number];
-export type PveMatchModeId = 'pveCh1' | 'pveCh2' | 'pveTutorial';
+export type PveMatchModeId =
+  | 'pveCh1'
+  | 'pveCh2'
+  | 'pveCh3'
+  | 'pveCh4'
+  | 'pveCh5'
+  | 'pveCh6'
+  | 'pveTutorial';
 export type MatchModeId = PvpMatchModeId | PveMatchModeId;
 
 export const DEFAULT_MATCH_MODE: MatchModeId = 'eightKill';
@@ -14,6 +21,10 @@ export const MATCH_MODE_LABEL: Record<MatchModeId, string> = {
   bounty8: '八骑赏金',
   pveCh1: '战役·第一章',
   pveCh2: '战役·第二章',
+  pveCh3: '战役·第三章',
+  pveCh4: '战役·第四章',
+  pveCh5: '战役·第五章',
+  pveCh6: '战役·第六章',
   pveTutorial: '新手引导',
 };
 
@@ -52,12 +63,29 @@ export function isTutorialMode(mode: MatchModeId): boolean {
 }
 
 export function isPveMode(mode: MatchModeId): boolean {
-  return mode === 'pveCh1' || mode === 'pveCh2' || mode === 'pveTutorial';
+  return (
+    mode === 'pveCh1' ||
+    mode === 'pveCh2' ||
+    mode === 'pveCh3' ||
+    mode === 'pveCh4' ||
+    mode === 'pveCh5' ||
+    mode === 'pveCh6' ||
+    mode === 'pveTutorial'
+  );
 }
 
 /** 大地图玩法（玩家视角 1:1 不缩放、镜头跟随，不可一眼看全图） */
 export function isLargeMapMode(mode: MatchModeId): boolean {
-  return mode === 'fourTeams' || mode === 'bounty8' || mode === 'pveCh1' || mode === 'pveCh2';
+  return (
+    mode === 'fourTeams' ||
+    mode === 'bounty8' ||
+    mode === 'pveCh1' ||
+    mode === 'pveCh2' ||
+    mode === 'pveCh3' ||
+    mode === 'pveCh4' ||
+    mode === 'pveCh5' ||
+    mode === 'pveCh6'
+  );
 }
 
 export function modeRiderCount(mode: MatchModeId): number {

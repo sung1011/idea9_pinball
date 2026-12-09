@@ -1,9 +1,34 @@
 import { HERO_IDS, heroZh, type HeroId } from '../heroes/heroIds';
-import { isBounty8Mode, isFourTeamsMode, type MatchModeId } from './matchMode';
+import {
+  isBounty8Mode,
+  isFourTeamsMode,
+  MATCH_MODE_LABEL,
+  type MatchModeId,
+  type PvpMatchModeId,
+} from './matchMode';
 import { BOUNTY8_TEAM_IDS, FOUR_TEAM_IDS, TEAM_META, type TeamId } from './teamMeta';
 import type { HookTechId } from './techIds';
 
 export type LobbyModeChoice = MatchModeId | 'random';
+export type PvpUnlockChoice = PvpMatchModeId | 'random';
+
+/** PvP 玩法按序解锁链：首开八杀 -> 打1局八杀解锁四军争霸 -> 打1局四军解锁占点 -> 打1局占点解锁八骑赏金 -> 打1局八骑解锁皇家马球 -> 打1局马球解锁随机 */
+export const PVP_CHOICE_UNLOCK_ORDER: readonly PvpUnlockChoice[] = [
+  'eightKill',
+  'fourTeams',
+  'controlPoint',
+  'bounty8',
+  'royalPolo',
+  'random',
+] as const;
+
+export function isPvpUnlockChoice(choice: LobbyModeChoice): choice is PvpUnlockChoice {
+  return choice === 'random' || (PVP_CHOICE_UNLOCK_ORDER as readonly string[]).includes(choice);
+}
+
+export function pvpChoiceLabel(choice: LobbyModeChoice): string {
+  return choice === 'random' ? '随机' : MATCH_MODE_LABEL[choice];
+}
 
 export type ArenaTier = {
   index: number;
@@ -147,13 +172,13 @@ export type TrophyMilestone = {
 
 export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
   {
-    id: 'm_0_hook',
+    id: 'm_0_title',
     trophies: 0,
-    kind: 'hero',
-    hero: 'hook',
-    title: '钩刺',
-    subtitle: '初始出战骑士 · 皇家骏马',
-    desc: '初始直接解锁的王庭先锋枪骑，兼备【钩矛】远距飞索抓人与【连刺 / 盾冲 / 蓄势 / 三步崩枪】全能冲阵战技。',
+    kind: 'title',
+    knightTitle: '见习骑士',
+    title: '见习骑士',
+    subtitle: '初入王庭荣誉徽记',
+    desc: '踏入见习草场授予的初始骑士头衔，可佩戴于皇家比武大厅与对战战书之上。',
     arenaIndex: 0,
     arenaBanner: '见习草场',
   },
@@ -167,16 +192,6 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     title: '远距钩矛',
     subtitle: '钩刺 · 一技【钩矛】强化',
     desc: '钩矛飞行路径达到最大射程 70% 命中非无敌敌方时，立即返还本次完整冷却的 20%（每次释放最多触发 1 次）。',
-    arenaIndex: 0,
-  },
-  {
-    id: 'm_120_ring',
-    trophies: 120,
-    kind: 'hero',
-    hero: 'ring',
-    title: '磁环',
-    subtitle: '新骑士解锁 · 星角灵鹿',
-    desc: '驾驭星角灵鹿的磁力控场骑士，拥有【辉环】电磁光环、【斥波】推射、【壁行】沿墙加速、【囚环】困阵与【沉磁井】旋涡聚敌。',
     arenaIndex: 0,
   },
   {
@@ -205,16 +220,6 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     arenaIndex: 1,
   },
   {
-    id: 'm_260_nail',
-    trophies: 260,
-    kind: 'hero',
-    hero: 'nail',
-    title: '钉壳',
-    subtitle: '新骑士解锁 · 重甲战猪',
-    desc: '跨乘重甲战猪的破阵铁卫，擅长【甲垒】高额减伤、【刺盾】刚体反伤、【钉锚】锁敌牵制与【碎甲崩山】重装碾压。',
-    arenaIndex: 1,
-  },
-  {
     id: 'm_300_shove',
     trophies: 300,
     kind: 'tech',
@@ -238,16 +243,6 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     desc: '披挂甲垒瞬间立即修缮回复 14 点生命值，且重甲高额减伤持续时间延长 +1.0 秒。',
     arenaIndex: 2,
     arenaBanner: '白银比武场',
-  },
-  {
-    id: 'm_400_chain',
-    trophies: 400,
-    kind: 'hero',
-    hero: 'chain',
-    title: '链生',
-    subtitle: '新骑士解锁 · 白金狮鹫',
-    desc: '乘白金狮鹫巡弋战场的圣链统帅，可立【圣标】庇护友军、【盾脉】虹吸护航、【援勾】救友拉敌并施展【均血结界】逆转战局。',
-    arenaIndex: 2,
   },
   {
     id: 'm_450_brake',
@@ -274,16 +269,6 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     arenaIndex: 2,
   },
   {
-    id: 'm_550_arc',
-    trophies: 550,
-    kind: 'hero',
-    hero: 'arc',
-    title: '闪弧',
-    subtitle: '新骑士解锁 · 暗夜猎豹',
-    desc: '驱暗夜猎豹疾袭的雷刃刺客，精通【侧闪】瞬移绕背、【回印】雷印引爆、【虚影】无敌潜行、【掠刃】重置枪尖与【千雷穿影】连斩。',
-    arenaIndex: 2,
-  },
-  {
     id: 'm_600_title',
     trophies: 600,
     kind: 'title',
@@ -307,16 +292,6 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     arenaIndex: 3,
   },
   {
-    id: 'm_760_well',
-    trophies: 760,
-    kind: 'hero',
-    hero: 'well',
-    title: '井绳',
-    subtitle: '新骑士解锁 · 高地盘羊',
-    desc: '驭高地盘羊设伏封路的索桩猎手，可砸下【索桩】架设【回索】绊马线、【换桩】奇袭易位、【索爆】双心共振并以【天罗绞杀】封锁全场。',
-    arenaIndex: 3,
-  },
-  {
     id: 'm_840_well_blast',
     trophies: 840,
     kind: 'tech',
@@ -329,27 +304,6 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     arenaIndex: 3,
   },
   {
-    id: 'm_900_mirror',
-    trophies: 900,
-    kind: 'hero',
-    hero: 'mirror',
-    title: '镜卫',
-    subtitle: '新骑士解锁 · 水晶独角兽',
-    desc: '跨水晶独角兽的圣堂棱镜骑士，以【折光】吸收伤害积攒账本、激发【反照】高额光束、架设【镜壁】折射敌骑并轰出【圣镜棱光】。',
-    arenaIndex: 4,
-    arenaBanner: '皇家锦标赛',
-  },
-  {
-    id: 'm_960_quake',
-    trophies: 960,
-    kind: 'hero',
-    hero: 'quake',
-    title: '震锤',
-    subtitle: '新骑士解锁 · 玄甲战犀',
-    desc: '跨玄甲战犀的重锤破城统帅，借马速挥出【摆锤】重击、【裂地】一锤震碎敌障迸发余震、【踏岳】腾空越障跳劈，并以【怒铠】贯甲破盾、【陨星贯阵】顶敌碎墙。',
-    arenaIndex: 4,
-  },
-  {
     id: 'm_1020_mirror_reflect',
     trophies: 1020,
     kind: 'tech',
@@ -360,6 +314,7 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     subtitle: '镜卫 · 二技【反照】强化',
     desc: '反照圣镜光束的基础保底伤害提升 +10 点（0 账本亦可轰出 34 点），且满账本单发伤害上限提升 +12 点至 90 点。',
     arenaIndex: 4,
+    arenaBanner: '皇家锦标赛',
   },
   {
     id: 'm_1080_quake_leap',
@@ -371,16 +326,6 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     title: '裂岳踏破',
     subtitle: '震锤 · 三技【踏岳】强化',
     desc: '踏岳腾空越过障碍物或落地命中敌骑时立即返还本次冷却的 25%，且落地重踏范围扩大 +0.4 格、伤害提升 +8 点。',
-    arenaIndex: 4,
-  },
-  {
-    id: 'm_1140_gale',
-    trophies: 1140,
-    kind: 'hero',
-    hero: 'gale',
-    title: '风镰',
-    subtitle: '新骑士解锁 · 苍岚羽驹',
-    desc: '驭苍岚羽驹驰骋的疾风游骑，投出【旋镰】随走位去回双斩并接刀刷冷却，铺设【风轨】破限加速高敏转弯，借【燕返】切刀环斩并以【龙卷】与【暴风骑阵】席卷战场。',
     arenaIndex: 4,
   },
   {
@@ -444,8 +389,9 @@ export function milestoneById(id: string): TrophyMilestone | undefined {
   return TROPHY_MILESTONES.find((item) => item.id === id);
 }
 
-export function milestoneForHero(hero: HeroId): TrophyMilestone | undefined {
-  return TROPHY_MILESTONES.find((item) => item.kind === 'hero' && item.hero === hero);
+/** 英雄解锁已统一归于英雄战役逐章破关；荣耀大道仅保留技能强化与称号，此函数返回 undefined。 */
+export function milestoneForHero(_hero: HeroId): TrophyMilestone | undefined {
+  return undefined;
 }
 
 export function milestoneForTech(techId: HookTechId): TrophyMilestone | undefined {
@@ -720,14 +666,21 @@ export function describeMilestone(m: TrophyMilestone): string {
   return `获得称号「${m.knightTitle ?? m.title}」`;
 }
 
-/** 按荣耀大道解锁顺序列出全部七位骑士（钩刺初始解锁 -> 磁环 -> 钉壳 -> 链生 -> 闪弧 -> 井绳 -> 镜卫）。 */
+/** 按英雄战役第 1–9 章破关解锁顺序列出全部九位骑士。 */
+const CAMPAIGN_HERO_ORDER: readonly HeroId[] = [
+  'hook',
+  'ring',
+  'nail',
+  'chain',
+  'arc',
+  'well',
+  'mirror',
+  'quake',
+  'gale',
+];
+
 export function allHeroesRankOrder(): readonly HeroId[] {
-  const ordered: HeroId[] = [];
-  for (const m of TROPHY_MILESTONES) {
-    if (m.kind === 'hero' && m.hero && !ordered.includes(m.hero)) {
-      ordered.push(m.hero);
-    }
-  }
+  const ordered: HeroId[] = [...CAMPAIGN_HERO_ORDER];
   for (const h of HERO_IDS) {
     if (!ordered.includes(h)) {
       ordered.push(h);

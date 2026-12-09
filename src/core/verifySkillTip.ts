@@ -105,6 +105,27 @@ export function verifySkillTip(): void {
   document.body.appendChild(overlapHost);
   try {
     const overlapBtns = overlapHost.querySelectorAll<HTMLButtonElement>('button.touchSkillBtn');
+    const overlapLabel2 = overlapHost.querySelector<HTMLElement>('.touchSkillLabel[data-slot-label="2"]');
+    if (!overlapLabel2) {
+      throw new Error('技能提示：2 技能上方应有常驻技能名');
+    }
+    overlapPad.sync({
+      aimingSlot: 0,
+      skillCds: [0, 0, 0, 0],
+      fineTuneOn: false,
+      hero: 'hook',
+    });
+    firePointer(overlapBtns[1], 'pointerdown', 'mouse');
+    const idleTip = overlapHost.querySelector<HTMLElement>('.skillTip.isOn');
+    if (!idleTip) {
+      throw new Error('技能提示：常规态长按应看到浮层');
+    }
+    assert(
+      idleTip.getBoundingClientRect().bottom <= overlapLabel2.getBoundingClientRect().top + 1,
+      '技能提示：常规态长按浮层应位于常驻技能名上方，不遮挡常驻名',
+    );
+    firePointer(overlapBtns[1], 'pointerup', 'mouse');
+
     overlapPad.sync({
       aimingSlot: 2,
       skillCds: [0, 0, 0, 0],
@@ -125,9 +146,14 @@ export function verifySkillTip(): void {
     });
     const tipBox = overlapTip.getBoundingClientRect();
     const cancelBox = overlapCancel.getBoundingClientRect();
+    const aimingLabelBox = overlapLabel2.getBoundingClientRect();
     assert(
       tipBox.bottom <= cancelBox.top + 1,
       `技能提示：与取消键重叠时应再上移，不盖住取消 (tipBottom=${tipBox.bottom.toFixed(1)} cancelTop=${cancelBox.top.toFixed(1)})`,
+    );
+    assert(
+      tipBox.bottom <= aimingLabelBox.top + 1,
+      '技能提示：瞄准中长按浮层也应位于上移后的常驻技能名上方',
     );
     firePointer(overlapBtns[1], 'pointerup', 'mouse');
   } finally {

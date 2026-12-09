@@ -89,11 +89,15 @@ import { verifyWarhorseGait } from './core/verifyWarhorseGait';
 import { verifyLargeMapModes } from './core/verifyLargeMapModes';
 import { verifyPveChapter1 } from './core/verifyPveChapter1';
 import { verifyPveChapter2 } from './core/verifyPveChapter2';
+import { verifyPveChapter3 } from './core/verifyPveChapter3';
+import { verifyPveChapter4 } from './core/verifyPveChapter4';
+import { verifyPveChapter5 } from './core/verifyPveChapter5';
+import { verifyPveChapter6 } from './core/verifyPveChapter6';
 import { verifyPveTutorial } from './core/verifyPveTutorial';
 import { verifyQuake } from './core/verifyQuake';
 import { verifyGale } from './core/verifyGale';
 import { creditUltCombat } from './core/ultEnergy';
-import { pickRandomHero, type HeroId } from './heroes/heroIds';
+import { heroZh, pickRandomHero, type HeroId } from './heroes/heroIds';
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
 import { takeHookShieldGrants } from './core/hookShield';
 import { EMPTY_COMBAT_TECHS, type CombatTechSnapshot } from './core/techIds';
@@ -201,6 +205,10 @@ async function boot(): Promise<void> {
   verifyLargeMapModes();
   verifyPveChapter1();
   verifyPveChapter2();
+  verifyPveChapter3();
+  verifyPveChapter4();
+  verifyPveChapter5();
+  verifyPveChapter6();
   verifyPveTutorial();
   verifyQuake();
   verifyGale();
@@ -801,7 +809,20 @@ async function boot(): Promise<void> {
     settings.close();
     // 关卡默认强制指定对应英雄（无视该英雄是否已解锁），并激活满配英雄特质
     control.setHero(player, chapter.hero);
-    applyMatchMode(chapter.id === 'ch2_ring' ? 'pveCh2' : 'pveCh1', false);
+    applyMatchMode(
+      chapter.id === 'ch6_well'
+        ? 'pveCh6'
+        : chapter.id === 'ch5_arc'
+          ? 'pveCh5'
+          : chapter.id === 'ch4_chain'
+            ? 'pveCh4'
+            : chapter.id === 'ch3_nail'
+              ? 'pveCh3'
+              : chapter.id === 'ch2_ring'
+                ? 'pveCh2'
+                : 'pveCh1',
+      false,
+    );
     lobby.hide();
     setAppScene('battle');
     restart(true);
@@ -825,7 +846,7 @@ async function boot(): Promise<void> {
   lobbySync = () => lobby.sync();
 
   const enterBattleWithPlan = (plan: MatchPlan): void => {
-    if (metaStore.unlockedHeroes().length === 0) {
+    if (!metaStore.isPvpUnlocked()) {
       returnToLobby();
       lobby.show('campaign');
       return;
@@ -846,13 +867,14 @@ async function boot(): Promise<void> {
   };
 
   startMatchmaking = (choice = metaStore.getState().preferredMode): void => {
-    if (metaStore.unlockedHeroes().length === 0) {
+    if (!metaStore.isPvpUnlocked()) {
       help.close();
       settings.close();
       setAppScene('lobby');
       lobby.show('campaign');
       return;
     }
+    const safeChoice: LobbyModeChoice = metaStore.isPvpChoiceUnlocked(choice) ? choice : 'eightKill';
     if (!metaStore.isHeroUnlocked(player.hero)) {
       control.setHero(player, firstUnlockedHero());
     }
@@ -863,7 +885,7 @@ async function boot(): Promise<void> {
     setAppScene('matching');
     const mState = metaStore.getState();
     matchmaking.start({
-      modeChoice: choice,
+      modeChoice: safeChoice,
       playerHero: player.hero,
       playerTrophies: mState.trophies,
       playerTitle: mState.equippedTitle,
@@ -889,7 +911,9 @@ async function boot(): Promise<void> {
     setAppScene('lobby');
     restart();
     resultPanel.sync(match.snapshot());
-    lobby.show(wasCampaign ? 'campaign' : wasTutorial ? 'play' : undefined);
+    lobby.show(
+      wasCampaign ? 'campaign' : wasTutorial ? (metaStore.isPvpUnlocked() ? 'play' : 'campaign') : undefined,
+    );
   };
 
   // 全新初始号自动开启【钩刺】五技与 1-5 键鼠配合实战新手引导；已完成引导则进入皇家比武主大厅
@@ -1136,7 +1160,9 @@ async function boot(): Promise<void> {
         lastTechReward = {
           practice: false,
           rank: null,
-          note: '★ 新骑授枪礼成！已掌握快捷键 1-5 与鼠标瞄准释放，可前往主大厅开启匹配或英雄战役',
+          note: metaStore.isPvpUnlocked()
+            ? '★ 新骑授枪礼成！已重温快捷键 1-5 与鼠标瞄准释放，可返回主大厅出战'
+            : '★ 新骑授枪礼成！下一步前往「英雄战役 · 第一章」破关即可解锁【钩刺】并开启 PvP「八杀」玩法',
         };
         settledMatchId = next.matchId;
       } else if (isPveMode(next.mode) && next.pve) {
@@ -1144,7 +1170,7 @@ async function boot(): Promise<void> {
         const chIdx = CAMPAIGN_CHAPTERS.findIndex((c) => c.id === next.pve!.chapterId);
         const nextCh = chIdx >= 0 ? CAMPAIGN_CHAPTERS[chIdx + 1] : undefined;
         const nextWasUnlocked = nextCh ? metaStore.isChapterUnlocked(nextCh.id) : false;
-        metaStore.recordPveRun({
+        const pveRec = metaStore.recordPveRun({
           matchId: next.matchId,
           chapterId: next.pve.chapterId,
           cleared: pveCleared,
@@ -1152,16 +1178,30 @@ async function boot(): Promise<void> {
           elapsedSec: next.elapsedSec,
           urgentCompleted: Boolean(next.pve.urgent?.completed),
         });
+        if (pveRec.newlyUnlockedHero && (pveRec.newlyUnlockedPvp || !metaStore.isHeroUnlocked(savedPvpHero))) {
+          savedPvpHero = pveRec.newlyUnlockedHero;
+          saveLastHeroId(savedPvpHero);
+        }
         const nextJustUnlocked =
           pveCleared && Boolean(nextCh) && !nextWasUnlocked && metaStore.isChapterUnlocked(nextCh!.id);
+        const clearParts: string[] = [];
+        if (pveRec.newlyUnlockedHero) {
+          clearParts.push(
+            pveRec.newlyUnlockedPvp
+              ? `★ 首通解锁骑士【${heroZh(pveRec.newlyUnlockedHero)}】并开启 PvP「八杀」玩法！`
+              : `★ 首通解锁新骑士【${heroZh(pveRec.newlyUnlockedHero)}】！`,
+          );
+        } else {
+          clearParts.push('破关战绩已记入英雄战役卷宗');
+        }
+        if (nextJustUnlocked && nextCh) {
+          clearParts.push(`已开启${nextCh.chapterNum}「${nextCh.title}」挑战`);
+        }
+        clearParts.push('皇冠宝箱 +1');
         lastTechReward = {
           practice: false,
           rank: null,
-          note: pveCleared
-            ? nextJustUnlocked && nextCh
-              ? `破关战绩已记入英雄战役卷宗（皇冠宝箱 +1 · 已开启${nextCh.chapterNum}「${nextCh.title}」挑战）`
-              : '破关战绩已记入英雄战役卷宗（皇冠宝箱进度 +1）'
-            : '闯关未竟，重整旗鼓再战敌营（不扣排位荣耀杯）',
+          note: pveCleared ? clearParts.join(' · ') : '闯关未竟，重整旗鼓再战敌营（不扣排位荣耀杯）',
         };
         settledMatchId = next.matchId;
       } else {

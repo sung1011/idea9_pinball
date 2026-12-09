@@ -88,6 +88,10 @@ const MODE_GOAL_TAG: Record<MatchModeId, string> = {
   bounty8: '大地图八骑 Elo 猎赏 · 先达 300 夺魁',
   pveCh1: '英雄战役 · 第一章：铁索断关',
   pveCh2: '英雄战役 · 第二章：星磁双极',
+  pveCh3: '英雄战役 · 第三章：玄甲孤城',
+  pveCh4: '英雄战役 · 第四章：圣链誓约',
+  pveCh5: '英雄战役 · 第五章：暗夜惊雷',
+  pveCh6: '英雄战役 · 第六章：荒原猎阵',
   pveTutorial: '新骑校场 · 钩刺五技与键鼠实战引导',
 };
 

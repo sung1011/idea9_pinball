@@ -102,6 +102,10 @@ const GRASS_BLADE_COLORS = {
   bounty8: [0x3b4d1b, 0x627c28, 0xa8a83e] as const,
   pveCh1: [0x283e1c, 0x43622a, 0x739240] as const,
   pveCh2: [0x153638, 0x21585c, 0x3ba39c] as const,
+  pveCh3: [0x2a3322, 0x465435, 0x768750] as const,
+  pveCh4: [0x1a422b, 0x2d6a46, 0x56a874] as const,
+  pveCh5: [0x16263a, 0x264463, 0x4a82a8] as const,
+  pveCh6: [0x4a3b18, 0x786126, 0xb8963c] as const,
   pveTutorial: [0x274d1b, 0x43782a, 0x74ae45] as const,
 } as const;
 
@@ -119,7 +123,16 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 function modeDimensions(mode: MatchModeId): { w: number; h: number } {
-  if (mode === 'fourTeams' || mode === 'bounty8' || mode === 'pveCh1' || mode === 'pveCh2') {
+  if (
+    mode === 'fourTeams' ||
+    mode === 'bounty8' ||
+    mode === 'pveCh1' ||
+    mode === 'pveCh2' ||
+    mode === 'pveCh3' ||
+    mode === 'pveCh4' ||
+    mode === 'pveCh5' ||
+    mode === 'pveCh6'
+  ) {
     return { w: 84, h: 46 };
   }
   return { w: MAP_WIDTH, h: MAP_HEIGHT };
@@ -134,6 +147,105 @@ export function surfaceKindAt(mode: MatchModeId, x: number, y: number): GroundSu
   if (mode === 'pveTutorial') {
     if (Math.abs(y - cy) <= 3.6 && x >= 3.2 && x <= dims.w - 2.6) {
       return 'sand';
+    }
+    return 'grass';
+  }
+
+  if (mode === 'pveCh6') {
+    // 第六章·断崖猎谷（荒原兽栏）：中轴红砂峡口突围兽道（sand）+ 东谷巨骨围猎石圈与捕兽夹石座（stone），南北两翼为苍黄荒原猎草坡
+    if (Math.hypot(x - 50.0, y - cy) <= 7.8) {
+      return 'stone';
+    }
+    for (const [tx, ty, tr] of [
+      [41.0, 10.5, 3.0],
+      [36.4, 10.5, 2.8],
+      [68.0, 23.0, 3.0],
+      [63.4, 23.0, 2.8],
+      [41.0, 35.5, 3.0],
+      [36.4, 35.5, 2.8],
+    ] as const) {
+      if (Math.hypot(x - tx, y - ty) <= tr) {
+        return 'stone';
+      }
+    }
+    if (Math.abs(y - cy) <= 5.2 && x >= 6.0 && x <= 79.0) {
+      return 'sand';
+    }
+    return 'grass';
+  }
+
+  if (mode === 'pveCh5') {
+    // 第五章·夜幕雷林（影刃禁苑）：中央八角玄石演武坪 + 三座暗哨雷烽石台 + 南北传令夜林石径，外围为月影寒竹草甸
+    if (Math.hypot(x - 50.0, y - cy) <= 7.4) {
+      return 'stone';
+    }
+    if (
+      (Math.abs(y - cy) <= 2.3 && x >= 13.0 && x <= 70.0) ||
+      (Math.abs(y - 7.5) <= 1.5 && x >= 22.0 && x <= 64.0) ||
+      (Math.abs(y - 38.5) <= 1.5 && x >= 22.0 && x <= 64.0)
+    ) {
+      return 'stone';
+    }
+    for (const [wx, wy, wr] of [
+      [38.0, 10.5, 3.2],
+      [66.0, 23.0, 3.2],
+      [38.0, 35.5, 3.2],
+    ] as const) {
+      if (Math.hypot(x - wx, y - wy) <= wr) {
+        return 'stone';
+      }
+    }
+    return 'grass';
+  }
+
+  if (mode === 'pveCh4') {
+    // 第四章·沉沦圣堂：中轴白银圣礼十字回廊 + 中央天平星坛 + 三处暗蚀死域石井 + 三座禁咒高台，其余为翡翠圣殿草坪
+    if (Math.hypot(x - 42.0, y - cy) <= 8.2) {
+      return 'stone';
+    }
+    if (
+      (Math.abs(y - cy) <= 2.6 && x >= 17.0 && x <= 69.0) ||
+      (Math.abs(x - 42.0) <= 2.5 && y >= 6.5 && y <= 39.5)
+    ) {
+      return 'stone';
+    }
+    for (const [sx2, sy2, r2] of [
+      [21.0, 23.0, 3.4],
+      [52.0, 11.0, 3.4],
+      [52.0, 35.0, 3.4],
+      [42.0, 9.5, 3.2],
+      [66.0, 23.0, 3.2],
+      [42.0, 36.5, 3.2],
+    ] as const) {
+      if (Math.hypot(x - sx2, y - sy2) <= r2) {
+        return 'stone';
+      }
+    }
+    return 'grass';
+  }
+
+  if (mode === 'pveCh3') {
+    // 第三章·玄甲孤城：中央八角铁砧军阵 + 三条重型攻城槌黑铁轨 + 三座赤焰熔铁火壕石窖 + 十字迎锋驰道，外围为灰烬铁木草坪
+    if (Math.hypot(x - 42.0, y - cy) <= 8.4) {
+      return 'stone';
+    }
+    if (
+      (Math.abs(x - 20.0) <= 2.3 && y >= 7.8 && y <= 38.2) ||
+      (Math.abs(y - 12.0) <= 2.3 && x >= 27.2 && x <= 56.8) ||
+      (Math.abs(x - 64.0) <= 2.3 && y >= 7.8 && y <= 38.2) ||
+      (Math.abs(y - cy) <= 2.2 && x >= 18.0 && x <= 66.0) ||
+      (Math.abs(x - 42.0) <= 2.2 && y >= 6.0 && y <= 40.0)
+    ) {
+      return 'stone';
+    }
+    for (const [kx, ky] of [
+      [20.0, 23.0],
+      [42.0, 12.0],
+      [64.0, 23.0],
+    ] as const) {
+      if (Math.hypot(x - kx, y - ky) <= 4.35) {
+        return 'stone';
+      }
     }
     return 'grass';
   }
@@ -253,7 +365,16 @@ function insideModeInner(mode: MatchModeId, x: number, y: number, pad = 0.52): b
 }
 
 function overlapsObstacle(mode: MatchModeId, x: number, y: number): boolean {
-  if (mode === 'fourTeams' || mode === 'bounty8' || mode === 'pveCh1' || mode === 'pveCh2') {
+  if (
+    mode === 'fourTeams' ||
+    mode === 'bounty8' ||
+    mode === 'pveCh1' ||
+    mode === 'pveCh2' ||
+    mode === 'pveCh3' ||
+    mode === 'pveCh4' ||
+    mode === 'pveCh5' ||
+    mode === 'pveCh6'
+  ) {
     for (const [px, py] of [
       [26, 15],
       [58, 15],
@@ -290,7 +411,15 @@ function overlapsObstacle(mode: MatchModeId, x: number, y: number): boolean {
 function buildTuftsForMode(mode: MatchModeId): GrassTuft[] {
   const tufts: GrassTuft[] = [];
   const { w, h } = modeDimensions(mode);
-  const isLarge = mode === 'fourTeams' || mode === 'bounty8' || mode === 'pveCh1' || mode === 'pveCh2';
+  const isLarge =
+    mode === 'fourTeams' ||
+    mode === 'bounty8' ||
+    mode === 'pveCh1' ||
+    mode === 'pveCh2' ||
+    mode === 'pveCh3' ||
+    mode === 'pveCh4' ||
+    mode === 'pveCh5' ||
+    mode === 'pveCh6';
   const modeSalt =
     mode === 'royalPolo'
       ? 11
@@ -304,7 +433,15 @@ function buildTuftsForMode(mode: MatchModeId): GrassTuft[] {
               ? 107
               : mode === 'pveCh2'
                 ? 131
-                : 53;
+                : mode === 'pveCh3'
+                  ? 149
+                  : mode === 'pveCh4'
+                    ? 167
+                    : mode === 'pveCh5'
+                      ? 191
+                      : mode === 'pveCh6'
+                        ? 211
+                        : 53;
   const stepX = isLarge ? 2.75 : mode === 'royalPolo' ? 1.56 : mode === 'controlPoint' ? 1.5 : 1.24;
   const stepY = isLarge ? 2.45 : mode === 'royalPolo' ? 1.38 : mode === 'controlPoint' ? 1.32 : 1.12;
 
@@ -445,6 +582,10 @@ export function createGroundInteractView(initialMode: MatchModeId = 'eightKill')
     bounty8: buildTuftsForMode('bounty8'),
     pveCh1: buildTuftsForMode('pveCh1'),
     pveCh2: buildTuftsForMode('pveCh2'),
+    pveCh3: buildTuftsForMode('pveCh3'),
+    pveCh4: buildTuftsForMode('pveCh4'),
+    pveCh5: buildTuftsForMode('pveCh5'),
+    pveCh6: buildTuftsForMode('pveCh6'),
     pveTutorial: buildTuftsForMode('pveTutorial'),
   };
 

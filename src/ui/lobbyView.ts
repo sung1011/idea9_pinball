@@ -9,20 +9,21 @@ import { lobbySkillOverview } from '../heroes/kitLabels';
 import { skillIconUrl } from '../heroes/skillIcons';
 import type { SkillSlot } from '../input/actionTypes';
 import { heroTechSlots } from '../core/heroTechSlots';
-import { MATCH_MODE_IDS, MATCH_MODE_LABEL } from '../core/matchMode';
+import { MATCH_MODE_LABEL } from '../core/matchMode';
 import type { MetaStore } from '../core/metaSave';
 import {
   CROWN_CHEST_TARGET,
   DOUBLE_VOUCHER_BONUS,
+  PVP_CHOICE_UNLOCK_ORDER,
   TROPHY_MILESTONES,
   allHeroesRankOrder,
   arenaFloorFor,
   arenaForTrophies,
   milestoneById,
-  milestoneForHero,
   milestoneForHeroSkill,
   milestoneForTech,
   nextArenaFor,
+  pvpChoiceLabel,
   type ArenaTier,
   type LobbyModeChoice,
   type TrophyMilestone,
@@ -30,6 +31,7 @@ import {
 import {
   CAMPAIGN_CHAPTERS,
   campaignChapterById,
+  campaignChapterForHero,
   type CampaignChapterId,
 } from '../core/pveTypes';
 
@@ -303,6 +305,15 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     render();
   };
 
+  const jumpToCampaignChapter = (chapterId: CampaignChapterId): void => {
+    openSkillSlot = null;
+    openRoadMilestoneId = null;
+    focusedRoadMilestoneId = null;
+    selectedChapterId = chapterId;
+    activeTab = 'campaign';
+    render();
+  };
+
   const renderTopBeam = (): void => {
     const state = opts.meta.getState();
     const arena = arenaForTrophies(state.trophies);
@@ -413,7 +424,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
   /**
    * 主界面选英雄：选中的英雄即为实际出战英雄；
    * - 已解锁：立即切换为当前出战英雄；
-   * - 未解锁：保持当前出战英雄不变，并弹出荣耀大道杯数解锁提示。
+   * - 未解锁：保持当前出战英雄不变，并提示前往英雄战役逐章解锁对应骑士。
    */
   const tryPickBattleHero = (id: HeroId): void => {
     const unlocked = opts.meta.isHeroUnlocked(id);
@@ -426,12 +437,13 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       render();
       return;
     }
-    const m = milestoneForHero(id);
-    const claimable = m ? opts.meta.isMilestoneReached(m.id) && !opts.meta.isMilestoneClaimed(m.id) : false;
-    if (claimable && m) {
-      showToast(`「${heroZh(id)}」已在荣耀大道达标（${m.trophies}杯）· 前往「荣耀大道」或「骑士名册」即可领取解锁！`);
+    const ch = campaignChapterForHero(id);
+    if (!opts.meta.isPvpUnlocked() && id === 'hook') {
+      showToast('「钩刺」未解锁 · 请先通关「英雄战役 · 第一章」解锁【钩刺】并开启 PvP「八杀」！');
+    } else if (!ch.available) {
+      showToast(`「${heroZh(id)}」未解锁 · 对应「英雄战役 · ${ch.chapterNum}」试炼筹备中`);
     } else {
-      showToast(`「${heroZh(id)}」未解锁 · 达到 ${m?.trophies ?? 0} 荣耀杯在「荣耀大道」解锁`);
+      showToast(`「${heroZh(id)}」未解锁 · 请在「英雄战役」逐章通关至${ch.chapterNum}「${ch.title}」解锁`);
     }
     const orb = root.querySelector<HTMLElement>(`.lobbyAvatarOrb[data-lobby-hero="${id}"]`);
     if (orb) {
@@ -447,8 +459,10 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const next = nextArenaFor(state.trophies);
     const floor = arenaFloorFor(state.bestTrophies);
     const unlockedList = opts.meta.unlockedHeroes();
+    const pvpUnlocked = opts.meta.isPvpUnlocked();
     const equippedHero = opts.getHero();
-    const showHero: HeroId = opts.meta.isHeroUnlocked(equippedHero) ? equippedHero : (unlockedList[0] ?? 'hook');
+    const showHero: HeroId =
+      pvpUnlocked && opts.meta.isHeroUnlocked(equippedHero) ? equippedHero : (unlockedList[0] ?? 'hook');
 
     const grid = el('div', 'lobbyPlayStage');
 
@@ -467,9 +481,13 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       el('span', 'lobbyScrollMountTag', HERO_MOUNT_TAG[showHero]),
     );
     scrollHeader.appendChild(nameGroup);
-    scrollHeader.appendChild(el('span', 'lobbyScrollActionTag isReady', `${state.equippedTitle} · 出战就绪`));
+    scrollHeader.appendChild(
+      pvpUnlocked
+        ? el('span', 'lobbyScrollActionTag isReady', `${state.equippedTitle} · 出战就绪`)
+        : el('span', 'lobbyScrollActionTag isLocked', '未解锁 · 先闯战役第一章'),
+    );
 
-    const standeeWrap = el('div', 'lobbyStandeeWrap');
+    const standeeWrap = el('div', pvpUnlocked ? 'lobbyStandeeWrap' : 'lobbyStandeeWrap isPreviewLocked');
     const standeeImg = makeImg(heroStandeeUrl(showHero), 'lobbyStandeeImg', `${heroZh(showHero)}与坐骑`);
     standeeWrap.appendChild(standeeImg);
 
@@ -514,23 +532,22 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       const idx = (centerIdx + off + ordered.length) % ordered.length;
       const id = ordered[idx];
       const unlocked = opts.meta.isHeroUnlocked(id);
-      const mile = milestoneForHero(id);
-      const claimable = mile ? opts.meta.isMilestoneReached(mile.id) && !opts.meta.isMilestoneClaimed(mile.id) : false;
+      const ch = campaignChapterForHero(id);
 
       const btn = el('button', 'lobbyAvatarOrb');
       btn.type = 'button';
       btn.dataset.lobbyHero = id;
       btn.title = unlocked
         ? heroZh(id)
-        : claimable
-          ? `${heroZh(id)}（荣耀大道 ${mile?.trophies ?? 0} 杯已达标 · 可领取解锁！）`
-          : `${heroZh(id)}（荣耀大道 ${mile?.trophies ?? 0} 杯解锁）`;
+        : ch.available
+          ? `${heroZh(id)}（英雄战役 · ${ch.chapterNum}通关解锁）`
+          : `${heroZh(id)}（英雄战役 · ${ch.chapterNum}筹备中）`;
       if (off === 0) {
         btn.classList.add('isCenter');
       } else if (Math.abs(off) === 2) {
         btn.classList.add('isEdge');
       }
-      if (unlocked && id === showHero) {
+      if (pvpUnlocked && unlocked && id === showHero) {
         btn.classList.add('isEquipped');
       }
       if (!unlocked) {
@@ -672,26 +689,29 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const svgHolder = el('div', 'lobbyBannerArt');
     svgHolder.innerHTML = hangingArenaBannerSvg(arena);
     const ribbon = el('div', 'lobbyBannerRibbon');
-    const ribbonText = next
-      ? `${arena.name} · 距${next.shortName}差 ${Math.max(0, next.minTrophies - state.trophies)}杯`
-      : `${arena.name} · 最高 ${state.bestTrophies}杯`;
+    const ribbonText = !pvpUnlocked
+      ? '初入军帐 · 通关战役第一章开启 PvP「八杀」'
+      : next
+        ? `${arena.name} · 距${next.shortName}差 ${Math.max(0, next.minTrophies - state.trophies)}杯`
+        : `${arena.name} · 最高 ${state.bestTrophies}杯`;
     ribbon.appendChild(el('span', 'lobbyBannerRibbonText', ribbonText));
-    if (state.winStreak >= 2) {
+    if (pvpUnlocked && state.winStreak >= 2) {
       ribbon.appendChild(el('span', 'lobbyStreakFlame', `${state.winStreak}连胜`));
-    } else if (floor > 0) {
+    } else if (pvpUnlocked && floor > 0) {
       ribbon.appendChild(el('span', 'lobbyFloorChip', `保底${floor}`));
     }
     bannerBox.append(svgHolder, ribbon);
 
+    const activeChoice: LobbyModeChoice = opts.meta.isPvpChoiceUnlocked(state.preferredMode)
+      ? state.preferredMode
+      : 'eightKill';
     const modeRow = el('div', 'lobbyTurfModeRow');
-    const choices: readonly { id: LobbyModeChoice; label: string; multiKind?: 'fourTeams' | 'bounty8' }[] = [
-      ...MATCH_MODE_IDS.map((id) => ({
+    const choices: readonly { id: LobbyModeChoice; label: string; multiKind?: 'fourTeams' | 'bounty8' }[] =
+      PVP_CHOICE_UNLOCK_ORDER.map((id) => ({
         id,
-        label: MATCH_MODE_LABEL[id],
+        label: pvpChoiceLabel(id),
         multiKind: id === 'fourTeams' ? ('fourTeams' as const) : id === 'bounty8' ? ('bounty8' as const) : undefined,
-      })),
-      { id: 'random', label: '随机' },
-    ];
+      }));
     const multiIconSvg = (kind: 'fourTeams' | 'bounty8'): string =>
       kind === 'fourTeams'
         ? `<svg viewBox="0 0 20 18" width="14" height="13" aria-hidden="true">
@@ -712,16 +732,26 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
             <path d="M5.4 16 C5.4 12.6 7.3 10.8 10 10.8 C12.7 10.8 14.6 12.6 14.6 16 Z" fill="currentColor"/>
           </svg>`;
 
-    for (const item of choices) {
+    for (const [choiceIdx, item] of choices.entries()) {
+      const choiceUnlocked = opts.meta.isPvpChoiceUnlocked(item.id);
+      const directPrev = choiceIdx > 0 ? choices[choiceIdx - 1]!.id : null;
       const pill = el('button', 'lobbyModePill');
       pill.type = 'button';
       pill.dataset.lobbyMode = item.id;
-      pill.classList.toggle('isOn', state.preferredMode === item.id);
+      pill.dataset.pvpLocked = choiceUnlocked ? '0' : '1';
+      pill.classList.toggle('isOn', choiceUnlocked && activeChoice === item.id);
+      pill.classList.toggle('isPvpLocked', !choiceUnlocked);
+      const lockReason = !pvpUnlocked
+        ? '已锁定 · 先通关战役第一章解锁【钩刺】开启八杀'
+        : directPrev
+          ? `已锁定 · 完成 1 局「${pvpChoiceLabel(directPrev)}」（不论胜负）解锁`
+          : '已解锁';
       if (item.multiKind) {
         pill.classList.add('isMulti', `is-${item.multiKind}`);
         pill.dataset.multiplayer = '8';
-        pill.title =
-          item.multiKind === 'fourTeams'
+        pill.title = !choiceUnlocked
+          ? `${item.label}（${lockReason}）`
+          : item.multiKind === 'fourTeams'
             ? '四军争霸 · 8人四队大地图多人混战'
             : '八骑赏金 · 8人各自为战大地图多人猎赏';
         const iconSpan = el('span', 'lobbyModeIcon');
@@ -731,31 +761,61 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         tagSpan.setAttribute('aria-hidden', 'true');
         pill.append(iconSpan, labelSpan, tagSpan);
       } else {
+        if (!choiceUnlocked) {
+          pill.title = `${item.label}（${lockReason}）`;
+        }
         pill.appendChild(el('span', 'lobbyModeLabel', item.label));
+      }
+      if (!choiceUnlocked) {
+        const lockSpan = el('span', 'lobbyModeLock');
+        lockSpan.setAttribute('aria-hidden', 'true');
+        lockSpan.innerHTML = padlockSvg(11);
+        pill.appendChild(lockSpan);
       }
       pill.addEventListener('click', (ev) => {
         ev.preventDefault();
+        if (!pvpUnlocked) {
+          showToast('尚未解锁英雄 · 请先通关「英雄战役 · 第一章」解锁【钩刺】并开启 PvP「八杀」！');
+          return;
+        }
+        if (!choiceUnlocked) {
+          const prereq = directPrev ?? opts.meta.pvpChoicePrerequisite(item.id) ?? 'eightKill';
+          showToast(`「${item.label}」未解锁 · 完成 1 局「${pvpChoiceLabel(prereq)}」（不论胜负）即可解锁！`);
+          return;
+        }
         opts.meta.setPreferredMode(item.id);
         render();
       });
       modeRow.appendChild(pill);
     }
 
-    const startFrame = el('button', 'lobbyOakMatchBtn');
+    const startFrame = el('button', pvpUnlocked ? 'lobbyOakMatchBtn' : 'lobbyOakMatchBtn isPvpLocked');
     startFrame.type = 'button';
     startFrame.dataset.lobbyAction = 'start-match';
-    startFrame.dataset.pvpLocked = '0';
+    startFrame.dataset.pvpLocked = pvpUnlocked ? '0' : '1';
     const goldPlate = el('span', 'lobbyGoldMatchPlate');
-    const stakeLose = arena.loseDelta === 0 ? '败局不掉杯' : `负 ${arena.loseDelta}`;
-    const voucherNote = state.doubleVoucherCount > 0 ? ` · 双倍+${DOUBLE_VOUCHER_BONUS}` : '';
-    goldPlate.append(
-      el('span', 'lobbyMatchBtnTitle', '开始匹配'),
-      el('span', 'lobbyMatchBtnStake', `胜 +${arena.winDelta} / ${stakeLose}${voucherNote}`),
-    );
+    if (pvpUnlocked) {
+      const stakeLose = arena.loseDelta === 0 ? '败局不掉杯' : `负 ${arena.loseDelta}`;
+      const voucherNote = state.doubleVoucherCount > 0 ? ` · 双倍+${DOUBLE_VOUCHER_BONUS}` : '';
+      goldPlate.append(
+        el('span', 'lobbyMatchBtnTitle', '开始匹配'),
+        el('span', 'lobbyMatchBtnStake', `胜 +${arena.winDelta} / ${stakeLose}${voucherNote}`),
+      );
+    } else {
+      goldPlate.append(
+        el('span', 'lobbyMatchBtnTitle', '🔒 先闯战役解锁英雄与八杀'),
+        el('span', 'lobbyMatchBtnStake', '全部英雄与 PvP 初始锁定 · 点击前往第一章解锁【钩刺】'),
+      );
+    }
     startFrame.appendChild(goldPlate);
     startFrame.addEventListener('click', (ev) => {
       ev.preventDefault();
-      opts.onStartMatch(state.preferredMode);
+      if (!pvpUnlocked) {
+        showToast('全部英雄与 PvP 初始锁定 · 请先通关「英雄战役 · 第一章」解锁【钩刺】并开启 PvP「八杀」！');
+        jumpToCampaignChapter('ch1_hook');
+        return;
+      }
+      opts.onStartMatch(activeChoice);
     });
 
     const nextQuickChapter =
@@ -764,11 +824,15 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       ) ??
       [...CAMPAIGN_CHAPTERS].reverse().find((c) => opts.meta.isChapterUnlocked(c.id)) ??
       CAMPAIGN_CHAPTERS[0];
-    const pveQuickBtn = el('button', 'lobbyPveQuickBtn');
+    const pveQuickBtn = el('button', pvpUnlocked ? 'lobbyPveQuickBtn' : 'lobbyPveQuickBtn isMustPlay');
     pveQuickBtn.type = 'button';
     pveQuickBtn.dataset.lobbyAction = 'open-campaign';
     const quickRec = state.pveRecords[nextQuickChapter.id];
-    const recBadgeText = quickRec?.bestGrade ? `${quickRec.bestGrade}级通关` : '免解锁满配试炼';
+    const recBadgeText = !pvpUnlocked
+      ? '★ 首战必闯 · 解锁钩刺与八杀'
+      : quickRec?.bestGrade
+        ? `${quickRec.bestGrade}级通关`
+        : `通关解锁${heroZh(nextQuickChapter.hero)}`;
     pveQuickBtn.append(
       el('span', 'lobbyPveQuickTag', 'PvE 战役'),
       el(
@@ -780,10 +844,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     );
     pveQuickBtn.addEventListener('click', (ev) => {
       ev.preventDefault();
-      openSkillSlot = null;
-      selectedChapterId = nextQuickChapter.id;
-      activeTab = 'campaign';
-      render();
+      jumpToCampaignChapter(nextQuickChapter.id);
     });
 
     rightCol.append(bannerBox, modeRow, startFrame, pveQuickBtn);
@@ -799,6 +860,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
    */
   const renderKnightsTab = (): void => {
     const curHero = opts.getHero();
+    const pvpUnlocked = opts.meta.isPvpUnlocked();
     const board = el('div', 'lobbyOakBoard');
     const sheet = el('div', 'lobbyParchmentInner isKnights');
 
@@ -809,15 +871,13 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const list = el('div', 'armoryRosterList');
     for (const id of allHeroesRankOrder()) {
       const unlocked = opts.meta.isHeroUnlocked(id);
-      const mile = milestoneForHero(id);
-      const claimable = mile ? opts.meta.isMilestoneReached(mile.id) && !opts.meta.isMilestoneClaimed(mile.id) : false;
+      const ch = campaignChapterForHero(id);
 
       const row = el('button', 'lobbyRosterItem');
       row.type = 'button';
       row.dataset.knightHero = id;
       row.classList.toggle('isSelected', inspectHero === id);
       row.classList.toggle('isLocked', !unlocked);
-      row.classList.toggle('isClaimable', claimable);
 
       const avatarWrap = el('span', 'armoryAvatarWrap');
       avatarWrap.appendChild(makeImg(heroAvatarUrl(id), 'armoryAvatarImg', heroZh(id)));
@@ -827,15 +887,13 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         el(
           'span',
           'armoryHeroSub',
-          unlocked && id === curHero
+          unlocked && pvpUnlocked && id === curHero
             ? '当前出战'
             : unlocked
-              ? id === 'hook'
-                ? '初始解锁'
-                : '已解锁'
-              : claimable
-                ? '可领取解锁！'
-                : `荣耀大道 ${mile?.trophies ?? 0} 杯`,
+              ? `已解锁 · ${ch.chapterNum}`
+              : ch.available
+                ? `战役${ch.chapterNum}解锁`
+                : `${ch.chapterNum}筹备中`,
         ),
       );
       row.append(avatarWrap, meta);
@@ -850,10 +908,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
 
     const detailCol = el('section', 'armoryDetailCol');
     const heroUnlocked = opts.meta.isHeroUnlocked(inspectHero);
-    const heroMile = milestoneForHero(inspectHero);
-    const heroClaimable = heroMile
-      ? opts.meta.isMilestoneReached(heroMile.id) && !opts.meta.isMilestoneClaimed(heroMile.id)
-      : false;
+    const heroCh = campaignChapterForHero(inspectHero);
 
     const heroBanner = el('div', 'armoryHeroBanner');
     const standeeThumb = makeImg(heroStandeeUrl(inspectHero), 'armoryStandeeImg', heroZh(inspectHero));
@@ -867,12 +922,10 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         'span',
         heroUnlocked ? 'armoryUnlockOrigin isUnlocked' : 'armoryUnlockOrigin isLocked',
         heroUnlocked
-          ? inspectHero === 'hook'
-            ? '已解锁（初始出战骑士）'
-            : `已解锁（荣耀大道 ${heroMile?.trophies ?? 0} 杯）`
-          : heroClaimable
-            ? `✨ 荣耀大道 ${heroMile?.trophies ?? 0} 杯已达标 · 可领取`
-            : `未解锁 · 荣耀大道 ${heroMile?.trophies ?? 0} 杯解锁`,
+          ? `已解锁（英雄战役 · ${heroCh.chapterNum}通关）`
+          : heroCh.available
+            ? `未解锁 · 通关英雄战役${heroCh.chapterNum}「${heroCh.title}」解锁`
+            : `未解锁 · 英雄战役${heroCh.chapterNum}筹备中`,
       ),
     );
     infoBox.append(titleLine, el('p', 'armoryHeroDesc', HERO_BIO_INTRO[inspectHero]));
@@ -893,31 +946,20 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         render();
       });
       actBox.appendChild(btn);
-    } else if (heroClaimable && heroMile) {
-      const claimBtn = el('button', 'armoryBtn isGold', '领取解锁');
-      claimBtn.type = 'button';
-      claimBtn.dataset.claimMilestone = heroMile.id;
-      claimBtn.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        const got = opts.meta.claimMilestone(heroMile.id);
-        showToast(got.message);
-        if (got.ok) {
-          opts.onPickHero(inspectHero);
-          opts.onChanged?.();
-          render();
-        }
-      });
-      actBox.appendChild(claimBtn);
-    } else if (heroMile) {
-      const gotoRoadBtn = el('button', 'armoryBtn isGold', `前往荣耀大道 (${heroMile.trophies}杯) →`);
-      gotoRoadBtn.type = 'button';
-      gotoRoadBtn.dataset.gotoRoadMilestone = heroMile.id;
-      gotoRoadBtn.addEventListener('click', (ev) => {
+    } else {
+      const gotoPveBtn = el(
+        'button',
+        'armoryBtn isGold',
+        heroCh.available ? `前往英雄战役（${heroCh.chapterNum}）→` : `查看战役（${heroCh.chapterNum}）→`,
+      );
+      gotoPveBtn.type = 'button';
+      gotoPveBtn.dataset.gotoCampaignChapter = heroCh.id;
+      gotoPveBtn.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
-        jumpToRoadMilestone(heroMile.id);
+        jumpToCampaignChapter(heroCh.id);
       });
-      actBox.appendChild(gotoRoadBtn);
+      actBox.appendChild(gotoPveBtn);
     }
     heroBanner.append(standeeThumb, infoBox, actBox);
 
@@ -1456,6 +1498,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
 
   const renderCampaignTab = (): void => {
     const state = opts.meta.getState();
+    const pvpUnlocked = opts.meta.isPvpUnlocked();
     const chapter = campaignChapterById(selectedChapterId);
     const rec = state.pveRecords[chapter.id];
     const prereq = opts.meta.chapterPrerequisite(chapter.id);
@@ -1464,7 +1507,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const board = el('div', 'lobbyOakBoard');
     const sheet = el('div', 'lobbyParchmentInner isCampaign');
 
-    // 左列：英雄列传 9 章目录（须按章节顺序逐章破关推进）
+    // 左列：英雄列传 9 章目录（须按章节顺序逐章破关推进，不可跳章）
     const listCol = el('aside', 'campaignListCol');
     listCol.appendChild(el('div', 'armoryColTitle', '英雄战役 · 九骑列传试炼'));
 
@@ -1485,10 +1528,14 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       avWrap.appendChild(makeImg(heroAvatarUrl(item.hero), 'armoryAvatarImg', heroZh(item.hero)));
 
       const subLabel = !item.available
-        ? `主角：${heroZh(item.hero)} · 免解锁试炼筹备中`
+        ? `解锁：${heroZh(item.hero)} · 试炼筹备中`
         : itemPrereq
-          ? `主角：${heroZh(item.hero)} · 需先完成${itemPrereq.chapterNum}`
-          : `主角：${heroZh(item.hero)} · 免解锁试炼`;
+          ? `解锁：${heroZh(item.hero)} · 需先完成${itemPrereq.chapterNum}`
+          : itemCleared
+            ? `已解锁骑士：${heroZh(item.hero)}`
+            : item.id === 'ch1_hook' && !pvpUnlocked
+              ? '通关解锁【钩刺】与 PvP 八杀'
+              : `通关解锁骑士：${heroZh(item.hero)}`;
 
       const meta = el('span', 'campaignItemMeta');
       meta.append(
@@ -1533,7 +1580,6 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const headInfo = el('div', 'campaignHeadInfo');
     const topLine = el('div', 'campaignTitleRow');
     const heroOwned = opts.meta.isHeroUnlocked(chapter.hero);
-    const heroRoadMile = milestoneForHero(chapter.hero);
     topLine.append(
       el('span', 'campaignChapterBadge', chapter.chapterNum),
       el('h2', 'campaignDetailTitle', chapter.title),
@@ -1542,24 +1588,29 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         'span',
         heroOwned ? 'campaignUnlockChip isOwned' : 'campaignUnlockChip',
         heroOwned
-          ? `★ 已拥有骑士：${heroZh(chapter.hero)}`
-          : `★ 免解锁免费试驾（荣耀大道 ${heroRoadMile?.trophies ?? 0} 杯解锁骑士）`,
+          ? `★ 已解锁骑士：${heroZh(chapter.hero)}`
+          : chapter.id === 'ch1_hook' && !pvpUnlocked
+            ? '★ 通关解锁【钩刺】+ PvP「八杀」'
+            : `★ 通关本章解锁骑士：${heroZh(chapter.hero)}`,
       ),
     );
 
     const subtitleEl = el('p', 'campaignDetailSub', chapter.subtitle);
     const traitBanner = el('div', 'campaignTraitRibbon', `★ ${chapter.traitNote}`);
 
+    const isFirstGate = !pvpUnlocked && chapter.id === 'ch1_hook';
     const recLine = el(
       'div',
-      'campaignRecordRow',
+      isFirstGate ? 'campaignRecordRow isFirstGate' : 'campaignRecordRow',
       !chapter.available
         ? '章节状态：试炼关卡筹备中（敬请期待）'
         : rec && rec.clears > 0
           ? `最佳评级：${rec.bestGrade} 级 · 最快用时 ${formatClearSec(rec.bestTimeSec)} · 累计破关 ${rec.clears} 次`
-          : prereq
-            ? `挑战条件：需先完成${prereq.chapterNum}「${prereq.title}」挑战后开启`
-            : '最佳战绩：尚未破关（通关不扣荣耀杯，胜利推进皇冠宝箱 +1）',
+          : isFirstGate
+            ? '★ 首战指引：初始全部英雄与 PvP 均已锁定，通关本章即可永久解锁【钩刺】并开启 PvP「八杀」（后续对战逐一解锁其余 PvP 模式）！'
+            : prereq
+              ? `挑战条件：需先完成${prereq.chapterNum}「${prereq.title}」挑战后开启`
+              : `最佳战绩：尚未破关（通关永久解锁骑士【${heroZh(chapter.hero)}】，皇冠宝箱 +1）`,
     );
 
     headInfo.append(topLine, subtitleEl, traitBanner, recLine);
@@ -1587,7 +1638,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       el(
         'span',
         'campaignLoadoutLabel',
-        `本章特配战技（${heroZh(chapter.hero)} · 免解锁全强化）：`,
+        `本章特配战技（${heroZh(chapter.hero)} · 关卡内满强化出战）：`,
       ),
     );
     const loadoutPills = el('div', 'campaignLoadoutPills');

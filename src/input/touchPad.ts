@@ -68,6 +68,8 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
   skills.className = 'touchSkills';
   skills.dataset.touchControl = 'skills';
   const buttons: HTMLButtonElement[] = [];
+  const slotWraps: HTMLDivElement[] = [];
+  const labels: HTMLSpanElement[] = [];
   const faces: SkillCdFace[] = [];
   const cdTotals = [0, 0, 0, 0];
   let hero: HeroId = 'hook';
@@ -80,6 +82,11 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
   const ultWrap = document.createElement('div');
   ultWrap.className = 'touchUlt';
   ultWrap.dataset.touchControl = 'ult';
+  const ultLabel = document.createElement('span');
+  ultLabel.className = 'touchSkillLabel isUltLabel';
+  ultLabel.dataset.slotLabel = '5';
+  ultLabel.setAttribute('aria-hidden', 'true');
+  ultLabel.textContent = ultName('hook');
   const ultRing = document.createElement('span');
   ultRing.className = 'touchUltRing';
   ultRing.setAttribute('aria-hidden', 'true');
@@ -104,7 +111,7 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
   const ultTodo = document.createElement('div');
   ultTodo.className = 'touchUltTodo';
   ultTodo.textContent = ULT_TODO_COPY;
-  ultWrap.append(ultRing, ultBtn, ultTodo);
+  ultWrap.append(ultLabel, ultRing, ultBtn, ultTodo);
 
   const hideTodo = (): void => {
     if (todoTimer) {
@@ -176,6 +183,14 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
   });
 
   for (let slot = 1; slot <= 4; slot += 1) {
+    const slotWrap = document.createElement('div');
+    slotWrap.className = 'touchSkillSlot';
+    slotWrap.dataset.slotWrap = String(slot);
+    const labelEl = document.createElement('span');
+    labelEl.className = 'touchSkillLabel';
+    labelEl.dataset.slotLabel = String(slot);
+    labelEl.setAttribute('aria-hidden', 'true');
+    labelEl.textContent = skillNames('hook')[slot - 1] ?? String(slot);
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'touchSkillBtn';
@@ -209,7 +224,10 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
     btn.addEventListener('contextmenu', (ev: Event) => {
       ev.preventDefault();
     });
-    skills.appendChild(btn);
+    slotWrap.append(labelEl, btn);
+    skills.appendChild(slotWrap);
+    slotWraps.push(slotWrap);
+    labels.push(labelEl);
     buttons.push(btn);
   }
 
@@ -302,7 +320,7 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
       cancel.hidden = true;
       return;
     }
-    const targetEl = slot === 5 ? ultWrap : buttons[slot - 1];
+    const targetEl = slot === 5 ? ultWrap : slotWraps[slot - 1];
     cancel.hidden = false;
     cancel.style.left = `${targetEl.offsetLeft + targetEl.offsetWidth / 2}px`;
     cancel.style.top = `${targetEl.offsetTop - 7}px`;
@@ -325,13 +343,22 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
       for (let i = 0; i < buttons.length; i += 1) {
         const slot = (i + 1) as SkillSlot;
         const remain = status.skillCds[i] ?? 0;
+        const isSlotAiming = status.aimingSlot === slot || status.windupSlot === slot;
+        const nextLabel = names[i] ?? shorts[i] ?? String(slot);
         cdTotals[i] = nextSkillCdTotal(remain, cdTotals[i]);
         faces[i].name.textContent = shorts[i] ?? String(slot);
-        buttons[i].setAttribute('aria-label', names[i] ?? shorts[i] ?? String(slot));
+        if (labels[i].textContent !== nextLabel) {
+          labels[i].textContent = nextLabel;
+        }
+        buttons[i].setAttribute('aria-label', nextLabel);
         bindSkillIcon(faces[i], skillIconUrl(hero, slot));
-        buttons[i].classList.toggle('isAiming', status.aimingSlot === slot || status.windupSlot === slot);
+        buttons[i].classList.toggle('isAiming', isSlotAiming);
         buttons[i].classList.toggle('isTutorialFocus', tutSlot === slot);
         syncSkillCdFace(buttons[i], faces[i], remain, cdTotals[i]);
+        slotWraps[i].classList.toggle('isAiming', isSlotAiming);
+        slotWraps[i].classList.toggle('isCancelAbove', status.aimingSlot === slot);
+        slotWraps[i].classList.toggle('isTutorialFocus', tutSlot === slot);
+        slotWraps[i].classList.toggle('isCd', remain > 0);
       }
       const energy = Math.max(0, Math.min(ULT_ENERGY_MAX, status.energy ?? 0));
       const filled = energy >= ULT_ENERGY_MAX - 1e-6;
@@ -349,14 +376,20 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
         ultIcon.classList.add('isMiss');
         ultBtn.classList.remove('hasIcon');
       }
+      const nextUltLabel = ultName(hero);
+      if (ultLabel.textContent !== nextUltLabel) {
+        ultLabel.textContent = nextUltLabel;
+      }
       ultNameEl.textContent = ultShort(hero);
-      ultBtn.setAttribute('aria-label', ultName(hero));
+      ultBtn.setAttribute('aria-label', nextUltLabel);
       ultBtn.setAttribute('aria-disabled', canCastUlt ? 'false' : 'true');
       ultBtn.classList.toggle('isAiming', isUltAiming);
       ultBtn.classList.toggle('isTutorialFocus', tutSlot === 5);
       ultBtn.classList.toggle('isReady', canCastUlt);
       ultBtn.classList.toggle('isUnavailable', !canCastUlt);
       ultWrap.classList.toggle('isHook', heroHasUlt(hero));
+      ultWrap.classList.toggle('isAiming', isUltAiming);
+      ultWrap.classList.toggle('isCancelAbove', status.aimingSlot === 5);
       ultWrap.classList.toggle('isTutorialFocus', tutSlot === 5);
       ultWrap.classList.toggle('isReady', canCastUlt);
       ultWrap.classList.toggle('isUnavailable', !canCastUlt);

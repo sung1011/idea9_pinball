@@ -36,7 +36,7 @@ export function verifyPveChapter2(): void {
 
   try {
     const meta = createMetaStore(memoryMetaStorage());
-    assert(!meta.isHeroUnlocked('ring'), '初始号磁环应未解锁（由荣耀大道 120 杯解锁）');
+    assert(!meta.isHeroUnlocked('ring'), '初始号磁环应未解锁（通关战役第二章解锁）');
     assert(
       meta.isChapterUnlocked('ch1_hook') &&
         !meta.isChapterUnlocked('ch2_ring') &&
@@ -376,11 +376,11 @@ export function verifyPveChapter2(): void {
     assert(
       rec.clears === 1 &&
         rec.bestGrade === 'S' &&
-        !meta.isHeroUnlocked('ring') &&
+        meta.isHeroUnlocked('ring') &&
         !meta.isHeroUnlocked('nail') &&
         meta.getState().crownProgress === crownsBefore + 1 &&
         meta.getState().trophies === cupsBefore,
-      '通关第二章应记录最佳评级 S 与皇冠进度 +1，且不通过 PvE 解锁【磁环】',
+      '通关第二章应记录最佳评级 S 与皇冠进度 +1，并永久解锁对应英雄【磁环】',
     );
   } finally {
     resetMatchFieldFx();

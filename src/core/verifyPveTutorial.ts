@@ -43,25 +43,29 @@ export function verifyPveTutorial(): void {
   const freshMeta = createMetaStore(freshMem);
   assert(
     freshMeta.getState().tutorialCompleted === false &&
-      freshMeta.unlockedHeroes().length === 1 &&
-      freshMeta.isHeroUnlocked('hook'),
-    '全新初始号默认应标记 tutorialCompleted=false 且仅解锁初始骑士【钩刺】',
+      freshMeta.unlockedHeroes().length === 0 &&
+      !freshMeta.isHeroUnlocked('hook') &&
+      !freshMeta.isPvpUnlocked(),
+    '全新初始号默认应标记 tutorialCompleted=false 且锁定全部英雄与全部 PvP',
   );
   freshMeta.completeTutorial();
-  assert(freshMeta.getState().tutorialCompleted === true, '完成引导后应持久化 tutorialCompleted=true');
-  const reloadedV5 = createMetaStore(freshMem);
-  assert(reloadedV5.getState().tutorialCompleted === true, '同纪元 v5 存档刷新后应保留 tutorialCompleted=true');
+  assert(
+    freshMeta.getState().tutorialCompleted === true && !freshMeta.isPvpUnlocked(),
+    '完成引导后应持久化 tutorialCompleted=true，且需打通 PvE 第一章才解锁英雄与 PvP',
+  );
+  const reloadedV6 = createMetaStore(freshMem);
+  assert(reloadedV6.getState().tutorialCompleted === true, '同纪元存档刷新后应保留 tutorialCompleted=true');
 
   freshMeta.resetToNewSave();
   assert(
-    freshMeta.getState().tutorialCompleted === false,
-    'GM 初始化回到初始号后应重置 tutorialCompleted=false',
+    freshMeta.getState().tutorialCompleted === false && !freshMeta.isPvpUnlocked(),
+    'GM 初始化回到初始号后应重置 tutorialCompleted=false 并重新锁定英雄与 PvP',
   );
 
-  // 全服账号初始化校验：低于 v5 的历史存档（即便曾有奖杯、解锁英雄或 tutorialCompleted=true）一律重置为新号并需先过新手引导
+  // 全服账号初始化校验：低于 v6 的历史存档（即便曾有奖杯、解锁英雄或 tutorialCompleted=true）一律重置为新号并需先过新手引导
   const legacyMem = memoryMetaStorage({
     [META_SAVE_KEY]: JSON.stringify({
-      version: 4,
+      version: 5,
       trophies: 680,
       bestTrophies: 680,
       wins: 12,
@@ -72,11 +76,12 @@ export function verifyPveTutorial(): void {
   const resetOldMeta = createMetaStore(legacyMem);
   assert(
     resetOldMeta.getState().trophies === 0 &&
-      resetOldMeta.unlockedHeroes().length === 1 &&
-      resetOldMeta.isHeroUnlocked('hook') &&
+      resetOldMeta.unlockedHeroes().length === 0 &&
+      !resetOldMeta.isHeroUnlocked('hook') &&
       !resetOldMeta.isHeroUnlocked('ring') &&
+      !resetOldMeta.isPvpUnlocked() &&
       resetOldMeta.getState().tutorialCompleted === false,
-    '低于 v5 的旧账号加载时应自动初始化为 0 杯、仅钩刺解锁且需先通过新手引导',
+    '低于 v6 的旧账号加载时应自动初始化为 0 杯、全部英雄与 PvP 锁定且需先通过新手引导',
   );
 
   // 2. 六幕钩刺实战场景 + 键盘 1/2/3/4/5 与鼠标配合全流程模拟
