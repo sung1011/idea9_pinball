@@ -7,6 +7,7 @@ import {
   type PvpMatchModeId,
 } from './matchMode';
 import {
+  CAMPAIGN_CHAPTER_IDS,
   CAMPAIGN_CHAPTERS,
   campaignChapterById,
   canChallengeCampaignChapter,
@@ -69,6 +70,8 @@ export type MatchHistoryItem = {
   at: number;
 };
 
+export type NewableLobbyTabId = 'play' | 'campaign' | 'knights';
+
 export type MetaState = {
   version: number;
   trophies: number;
@@ -88,6 +91,10 @@ export type MetaState = {
   equippedTitle: string;
   preferredMode: LobbyModeChoice;
   playedPvpModes: readonly PvpMatchModeId[];
+  seenHeroes: readonly HeroId[];
+  seenPvpChoices: readonly PvpUnlockChoice[];
+  seenChapters: readonly CampaignChapterId[];
+  seenLobbyTabs: readonly NewableLobbyTabId[];
   history: readonly MatchHistoryItem[];
   lastSettledMatchId: string;
   pveRecords: Readonly<Record<string, PveChapterRecord>>;
@@ -147,13 +154,21 @@ export type MetaStore = {
   currentArena: () => ArenaTier;
   isPvpUnlocked: () => boolean;
   isPvpChoiceUnlocked: (choice: LobbyModeChoice) => boolean;
+  isPvpChoiceNew: (choice: LobbyModeChoice) => boolean;
+  markPvpChoiceSeen: (choice: LobbyModeChoice) => void;
   unlockedPvpChoices: () => PvpUnlockChoice[];
   pvpChoicePrerequisite: (choice: LobbyModeChoice) => PvpMatchModeId | null;
   isHeroUnlocked: (hero: HeroId) => boolean;
+  isHeroNew: (hero: HeroId) => boolean;
+  markHeroSeen: (hero: HeroId) => void;
   unlockedHeroes: () => HeroId[];
   isChapterCleared: (chapterId: CampaignChapterId) => boolean;
   chapterPrerequisite: (chapterId: CampaignChapterId) => CampaignChapterMeta | null;
   isChapterUnlocked: (chapterId: CampaignChapterId) => boolean;
+  isChapterNew: (chapterId: CampaignChapterId) => boolean;
+  markChapterSeen: (chapterId: CampaignChapterId) => void;
+  isLobbyTabNew: (tab: NewableLobbyTabId) => boolean;
+  markLobbyTabSeen: (tab: NewableLobbyTabId) => void;
   isTechUnlocked: (techId: HookTechId) => boolean;
   isTechEnabled: (techId: HookTechId) => boolean;
   isMilestoneReached: (id: string) => boolean;
@@ -196,6 +211,10 @@ type RawMetaSave = {
   equippedTitle?: unknown;
   preferredMode?: unknown;
   playedPvpModes?: unknown;
+  seenHeroes?: unknown;
+  seenPvpChoices?: unknown;
+  seenChapters?: unknown;
+  seenLobbyTabs?: unknown;
   history?: unknown;
   lastSettledMatchId?: unknown;
   pveRecords?: unknown;
@@ -222,6 +241,10 @@ function defaultMetaState(): MetaState {
     equippedTitle: '见习骑士',
     preferredMode: 'eightKill',
     playedPvpModes: [],
+    seenHeroes: [],
+    seenPvpChoices: [],
+    seenChapters: [],
+    seenLobbyTabs: [],
     history: [],
     lastSettledMatchId: '',
     pveRecords: {},
@@ -412,6 +435,66 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
       : 'eightKill';
   const tutorialCompleted = raw.tutorialCompleted === true;
 
+  const seenHeroSet = new Set<HeroId>();
+  if (Array.isArray(raw.seenHeroes)) {
+    for (const h of raw.seenHeroes) {
+      if (typeof h === 'string' && isHeroId(h) && unlockedHeroSet.has(h)) {
+        seenHeroSet.add(h);
+      }
+    }
+  } else {
+    for (const item of history) {
+      if (unlockedHeroSet.has(item.hero)) {
+        seenHeroSet.add(item.hero);
+      }
+    }
+  }
+
+  const seenChoiceSet = new Set<PvpUnlockChoice>();
+  if (Array.isArray(raw.seenPvpChoices)) {
+    for (const c of raw.seenPvpChoices) {
+      if (
+        typeof c === 'string' &&
+        isPvpUnlockChoice(c as LobbyModeChoice) &&
+        choiceUnlockedWith(unlockedHeroes, playedPvpModes, c as LobbyModeChoice)
+      ) {
+        seenChoiceSet.add(c as PvpUnlockChoice);
+      }
+    }
+  } else {
+    for (const m of playedPvpModes) {
+      if (choiceUnlockedWith(unlockedHeroes, playedPvpModes, m)) {
+        seenChoiceSet.add(m);
+      }
+    }
+  }
+
+  const isCampaignId = (v: string): v is CampaignChapterId =>
+    (CAMPAIGN_CHAPTER_IDS as readonly string[]).includes(v);
+  const seenChapterSet = new Set<CampaignChapterId>();
+  if (Array.isArray(raw.seenChapters)) {
+    for (const cid of raw.seenChapters) {
+      if (typeof cid === 'string' && isCampaignId(cid)) {
+        seenChapterSet.add(cid);
+      }
+    }
+  }
+  for (const ch of CAMPAIGN_CHAPTERS) {
+    if ((pveRecords[ch.id]?.clears ?? 0) > 0) {
+      seenChapterSet.add(ch.id);
+    }
+  }
+
+  const validTabs: readonly NewableLobbyTabId[] = ['play', 'campaign', 'knights'];
+  const seenTabSet = new Set<NewableLobbyTabId>();
+  if (Array.isArray(raw.seenLobbyTabs)) {
+    for (const t of raw.seenLobbyTabs) {
+      if (typeof t === 'string' && (validTabs as readonly string[]).includes(t)) {
+        seenTabSet.add(t as NewableLobbyTabId);
+      }
+    }
+  }
+
   return {
     version: META_SAVE_VERSION,
     trophies,
@@ -431,6 +514,10 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
     equippedTitle,
     preferredMode,
     playedPvpModes,
+    seenHeroes: HERO_IDS.filter((h) => seenHeroSet.has(h)),
+    seenPvpChoices: PVP_CHOICE_UNLOCK_ORDER.filter((c) => seenChoiceSet.has(c)),
+    seenChapters: CAMPAIGN_CHAPTER_IDS.filter((c) => seenChapterSet.has(c)),
+    seenLobbyTabs: validTabs.filter((t) => seenTabSet.has(t)),
     history,
     lastSettledMatchId: typeof raw.lastSettledMatchId === 'string' ? raw.lastSettledMatchId : '',
     pveRecords,
@@ -511,10 +598,49 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
 
   const isHeroUnlocked = (hero: HeroId): boolean => state.unlockedHeroes.includes(hero);
 
+  const isHeroNew = (hero: HeroId): boolean =>
+    isHeroUnlocked(hero) && !state.seenHeroes.includes(hero);
+
   const isPvpUnlocked = (): boolean => state.unlockedHeroes.length > 0;
 
   const isPvpChoiceUnlocked = (choice: LobbyModeChoice): boolean =>
     choiceUnlockedWith(state.unlockedHeroes, state.playedPvpModes, choice);
+
+  const isPvpChoiceNew = (choice: LobbyModeChoice): boolean =>
+    isPvpUnlockChoice(choice) &&
+    isPvpChoiceUnlocked(choice) &&
+    !state.seenPvpChoices.includes(choice);
+
+  const isChapterClearedFn = (chapterId: CampaignChapterId): boolean =>
+    (state.pveRecords[chapterId]?.clears ?? 0) > 0;
+
+  const isChapterUnlockedFn = (chapterId: CampaignChapterId): boolean =>
+    canChallengeCampaignChapter(chapterId, isChapterClearedFn);
+
+  const hasAnyChapterClears = (): boolean =>
+    CAMPAIGN_CHAPTERS.some((c) => isChapterClearedFn(c.id));
+
+  const isChapterNew = (chapterId: CampaignChapterId): boolean =>
+    (state.tutorialCompleted || hasAnyChapterClears()) &&
+    isChapterUnlockedFn(chapterId) &&
+    !isChapterClearedFn(chapterId) &&
+    !state.seenChapters.includes(chapterId);
+
+  const isLobbyTabNew = (tab: NewableLobbyTabId): boolean => {
+    if (state.seenLobbyTabs.includes(tab)) {
+      return false;
+    }
+    if (tab === 'play') {
+      return (
+        PVP_CHOICE_UNLOCK_ORDER.some((c) => isPvpChoiceNew(c)) ||
+        HERO_IDS.some((h) => isHeroNew(h))
+      );
+    }
+    if (tab === 'campaign') {
+      return CAMPAIGN_CHAPTERS.some((c) => isChapterNew(c.id));
+    }
+    return HERO_IDS.some((h) => isHeroNew(h));
+  };
 
   const unlockedPvpChoices = (): PvpUnlockChoice[] =>
     PVP_CHOICE_UNLOCK_ORDER.filter((c) => isPvpChoiceUnlocked(c));
@@ -578,15 +704,51 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     currentArena: () => arenaForTrophies(state.trophies),
     isPvpUnlocked,
     isPvpChoiceUnlocked,
+    isPvpChoiceNew,
+    markPvpChoiceSeen(choice) {
+      if (!isPvpUnlockChoice(choice) || !isPvpChoiceUnlocked(choice)) {
+        return;
+      }
+      if (state.seenPvpChoices.includes(choice)) {
+        return;
+      }
+      const nextSeen = PVP_CHOICE_UNLOCK_ORDER.filter(
+        (c) => c === choice || state.seenPvpChoices.includes(c),
+      );
+      persist({ ...state, seenPvpChoices: nextSeen });
+    },
     unlockedPvpChoices,
     pvpChoicePrerequisite,
     isHeroUnlocked,
+    isHeroNew,
+    markHeroSeen(hero) {
+      if (!isHeroUnlocked(hero) || state.seenHeroes.includes(hero)) {
+        return;
+      }
+      const nextSeen = HERO_IDS.filter((h) => h === hero || state.seenHeroes.includes(h));
+      persist({ ...state, seenHeroes: nextSeen });
+    },
     unlockedHeroes,
-    isChapterCleared: (chapterId) => (state.pveRecords[chapterId]?.clears ?? 0) > 0,
-    chapterPrerequisite: (chapterId) =>
-      prerequisiteChapterFor(chapterId, (id) => (state.pveRecords[id]?.clears ?? 0) > 0),
-    isChapterUnlocked: (chapterId) =>
-      canChallengeCampaignChapter(chapterId, (id) => (state.pveRecords[id]?.clears ?? 0) > 0),
+    isChapterCleared: isChapterClearedFn,
+    chapterPrerequisite: (chapterId) => prerequisiteChapterFor(chapterId, isChapterClearedFn),
+    isChapterUnlocked: isChapterUnlockedFn,
+    isChapterNew,
+    markChapterSeen(chapterId) {
+      if (!isChapterUnlockedFn(chapterId) || state.seenChapters.includes(chapterId)) {
+        return;
+      }
+      const nextSeen = CAMPAIGN_CHAPTER_IDS.filter(
+        (c) => c === chapterId || state.seenChapters.includes(c),
+      );
+      persist({ ...state, seenChapters: nextSeen });
+    },
+    isLobbyTabNew,
+    markLobbyTabSeen(tab) {
+      if (state.seenLobbyTabs.includes(tab)) {
+        return;
+      }
+      persist({ ...state, seenLobbyTabs: [...state.seenLobbyTabs, tab] });
+    },
     isTechUnlocked,
     isTechEnabled,
     isMilestoneReached,
@@ -796,6 +958,18 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         }
       }
 
+      const nextSeenChoices = isMatchModeId(input.mode)
+        ? PVP_CHOICE_UNLOCK_ORDER.filter(
+            (c) => c === input.mode || state.seenPvpChoices.includes(c),
+          )
+        : state.seenPvpChoices;
+      const nextSeenHeroes = state.unlockedHeroes.includes(input.hero)
+        ? HERO_IDS.filter((h) => h === input.hero || state.seenHeroes.includes(h))
+        : state.seenHeroes;
+      const nextSeenTabs = newlyUnlockedPvpChoice
+        ? state.seenLobbyTabs.filter((t) => t !== 'play')
+        : state.seenLobbyTabs;
+
       const historyItem: MatchHistoryItem = {
         matchId: input.matchId,
         mode: input.mode,
@@ -818,6 +992,9 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         crownProgress: nextCrown,
         doubleVoucherCount: nextVouchers,
         playedPvpModes: nextPlayed,
+        seenHeroes: nextSeenHeroes,
+        seenPvpChoices: nextSeenChoices,
+        seenLobbyTabs: nextSeenTabs,
         history: [historyItem, ...state.history].slice(0, 10),
         lastSettledMatchId: input.matchId,
       };
@@ -884,15 +1061,38 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         bestTimeSec,
         urgentClears: prev.urgentClears + (input.urgentCompleted ? 1 : 0),
       };
+      const nextPveRecords = {
+        ...state.pveRecords,
+        [input.chapterId]: nextRec,
+      };
+      const chIdx = CAMPAIGN_CHAPTERS.findIndex((c) => c.id === input.chapterId);
+      const nextCh = chIdx >= 0 ? CAMPAIGN_CHAPTERS[chIdx + 1] : undefined;
+      const nextChWasUnlocked = nextCh ? isChapterUnlockedFn(nextCh.id) : false;
+      const nextChNowUnlocked = nextCh
+        ? canChallengeCampaignChapter(nextCh.id, (id) => (nextPveRecords[id]?.clears ?? 0) > 0)
+        : false;
+      const nextSeenChapters = CAMPAIGN_CHAPTER_IDS.filter(
+        (c) => c === input.chapterId || state.seenChapters.includes(c),
+      );
+      const wakeTabs = new Set<NewableLobbyTabId>();
+      if (!wasHeroUnlocked) {
+        wakeTabs.add('play');
+        wakeTabs.add('knights');
+      }
+      if (!wasPvpUnlocked && nextHeroSet.size > 0) {
+        wakeTabs.add('play');
+      }
+      if (!nextChWasUnlocked && nextChNowUnlocked) {
+        wakeTabs.add('campaign');
+      }
       persist({
         ...state,
         unlockedHeroes: HERO_IDS.filter((h) => nextHeroSet.has(h)),
         crownProgress: state.crownProgress + 1,
         lastSettledMatchId: input.matchId,
-        pveRecords: {
-          ...state.pveRecords,
-          [input.chapterId]: nextRec,
-        },
+        seenChapters: nextSeenChapters,
+        seenLobbyTabs: state.seenLobbyTabs.filter((t) => !wakeTabs.has(t)),
+        pveRecords: nextPveRecords,
       });
       return {
         ...nextRec,
@@ -907,6 +1107,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       const ok = persist({
         ...state,
         tutorialCompleted: true,
+        seenLobbyTabs: state.seenLobbyTabs.filter((t) => t !== 'campaign'),
       });
       return ok
         ? { ok: true, message: '已完成新手实战引导' }
@@ -925,21 +1126,28 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         : { ok: false, message: statusMessage || '保存失败' };
     },
     gmUnlockAllHeroes() {
+      const addedAny = HERO_IDS.some((h) => !state.unlockedHeroes.includes(h));
       const ok = persist({
         ...state,
         unlockedHeroes: [...HERO_IDS],
+        seenLobbyTabs: addedAny
+          ? state.seenLobbyTabs.filter((t) => t !== 'play' && t !== 'knights')
+          : state.seenLobbyTabs,
       });
       return ok
         ? { ok: true, message: `已解锁全部 ${HERO_IDS.length} 位骑士英雄（已开启 PvP「八杀」）` }
         : { ok: false, message: statusMessage || '保存失败' };
     },
     gmUnlockAllPvp() {
-      const nextHeroes: HeroId[] =
-        state.unlockedHeroes.length > 0 ? [...state.unlockedHeroes] : ['hook'];
+      const hadHook = state.unlockedHeroes.length > 0;
+      const nextHeroes: HeroId[] = hadHook ? [...state.unlockedHeroes] : ['hook'];
       const ok = persist({
         ...state,
         unlockedHeroes: nextHeroes,
         playedPvpModes: [...MATCH_MODE_IDS],
+        seenLobbyTabs: state.seenLobbyTabs.filter(
+          (t) => t !== 'play' && (hadHook || t !== 'knights'),
+        ),
         tutorialCompleted: true,
       });
       return ok
@@ -949,6 +1157,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     gmClearAllCampaigns() {
       const nextPveRecords: Record<string, PveChapterRecord> = { ...state.pveRecords };
       const nextHeroSet = new Set<HeroId>(state.unlockedHeroes);
+      let addedHero = false;
       for (const ch of CAMPAIGN_CHAPTERS) {
         const prev = nextPveRecords[ch.id];
         nextPveRecords[ch.id] = {
@@ -957,11 +1166,18 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
           bestTimeSec: prev?.bestTimeSec && prev.bestTimeSec > 0 ? prev.bestTimeSec : 90,
           urgentClears: Math.max(1, prev?.urgentClears ?? 0),
         };
+        if (!nextHeroSet.has(ch.hero)) {
+          addedHero = true;
+        }
         nextHeroSet.add(ch.hero);
       }
       const ok = persist({
         ...state,
         unlockedHeroes: HERO_IDS.filter((h) => nextHeroSet.has(h)),
+        seenChapters: [...CAMPAIGN_CHAPTER_IDS],
+        seenLobbyTabs: addedHero
+          ? state.seenLobbyTabs.filter((t) => t !== 'play' && t !== 'knights')
+          : state.seenLobbyTabs,
         pveRecords: nextPveRecords,
         tutorialCompleted: true,
       });
@@ -988,6 +1204,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         titles: [...titles],
         equippedTitle: '传奇王座',
         playedPvpModes: [...MATCH_MODE_IDS],
+        seenLobbyTabs: state.seenLobbyTabs.filter((t) => t !== 'play' && t !== 'knights'),
         tutorialCompleted: true,
       });
       return ok

@@ -5013,6 +5013,7 @@ canvas {
 
 /* ==================== PvE 英雄战役大厅入口与章节卷宗 (v0.0.105) ==================== */
 .lobbyPveQuickBtn {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -6781,5 +6782,90 @@ canvas {
     display: none;
   }
 }
+
+/* ==================== 新开启玩法 / 新解锁英雄入口红色 New 标记 ==================== */
+.lobbyNewBadge {
+  display: inline-block;
+  pointer-events: none;
+  user-select: none;
+  font-family: "Arial Black", "Helvetica Neue", system-ui, sans-serif;
+  font-size: 10.5px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  color: #EA1919;
+  text-transform: none;
+  text-shadow:
+    -1.05px -1.05px 0 #FFFDF6,
+    1.05px -1.05px 0 #FFFDF6,
+    -1.05px 1.05px 0 #FFFDF6,
+    1.05px 1.05px 0 #FFFDF6,
+    0 -1.25px 0 #FFFDF6,
+    0 1.25px 0 #FFFDF6,
+    -1.25px 0 0 #FFFDF6,
+    1.25px 0 0 #FFFDF6,
+    0 1.6px 2.5px rgba(20, 8, 2, 0.72);
+  z-index: 6;
+}
+
+.lobbyNewBadge.isModeBadge {
+  position: absolute;
+  top: -6px;
+  left: 4px;
+  font-size: 9.8px;
+}
+
+.lobbyNewBadge.isOrbBadge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  font-size: 9.5px;
+}
+
+.lobbyAvatarOrb.isEdge .lobbyNewBadge.isOrbBadge {
+  top: -4px;
+  right: -4px;
+  font-size: 8.8px;
+}
+
+.lobbyAvatarOrb.isCenter .lobbyNewBadge.isOrbBadge {
+  top: -3px;
+  right: -3px;
+  font-size: 10.5px;
+}
+
+.lobbyNewBadge.isArrowBadge {
+  position: absolute;
+  top: -6px;
+  right: -5px;
+  font-size: 9px;
+}
+
+.lobbyNewBadge.isQuickBadge {
+  position: absolute;
+  top: -7px;
+  left: 2px;
+  font-size: 10.5px;
+}
+
+.lobbyNewBadge.isTabBadge {
+  position: absolute;
+  top: -7px;
+  right: 7px;
+  font-size: 11px;
+}
+
+.lobbyNewBadge.isInline {
+  position: relative;
+  flex: none;
+  font-size: 10.8px;
+  padding: 0 2px;
+}
+
+.lobbyRosterItem .lobbyNewBadge.isInline {
+  margin-left: auto;
+}
+
 
 

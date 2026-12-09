@@ -188,6 +188,12 @@ function greenCheckSvg(): string {
   </svg>`;
 }
 
+function makeNewBadge(variant = ''): HTMLSpanElement {
+  const badge = el('span', variant ? `lobbyNewBadge ${variant}` : 'lobbyNewBadge', 'New');
+  badge.setAttribute('aria-hidden', 'true');
+  return badge;
+}
+
 function hangingArenaBannerSvg(arena: ArenaTier): string {
   const pal = ARENA_BANNER_PALETTE[arena.id];
   return `<svg class="lobbyWarBannerSvg" viewBox="0 0 250 152" width="226" height="136" aria-hidden="true">
@@ -440,6 +446,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
   const tryPickBattleHero = (id: HeroId, hintDir?: -1 | 1): void => {
     const unlocked = opts.meta.isHeroUnlocked(id);
     if (unlocked) {
+      opts.meta.markHeroSeen(id);
       const prevHero = opts.getHero();
       if (prevHero !== id) {
         openSkillSlot = null;
@@ -563,16 +570,20 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     });
 
     const avatarStrip = el('div', 'lobbyAvatarCarousel');
+    const visibleHeroIds = new Set<HeroId>();
     const offsets = [-2, -1, 0, 1, 2];
     for (const off of offsets) {
       const idx = (centerIdx + off + ordered.length) % ordered.length;
       const id = ordered[idx];
+      visibleHeroIds.add(id);
       const unlocked = opts.meta.isHeroUnlocked(id);
+      const heroIsNew = unlocked && opts.meta.isHeroNew(id);
       const ch = campaignChapterForHero(id);
 
       const btn = el('button', 'lobbyAvatarOrb');
       btn.type = 'button';
       btn.dataset.lobbyHero = id;
+      btn.dataset.isNew = heroIsNew ? '1' : '0';
       btn.title = unlocked
         ? heroZh(id)
         : ch.available
@@ -598,6 +609,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         const lockEl = el('span', 'lobbyAvatarLock');
         lockEl.innerHTML = padlockSvg(12);
         btn.appendChild(lockEl);
+      } else if (heroIsNew) {
+        btn.appendChild(makeNewBadge('isOrbBadge'));
       }
 
       btn.addEventListener('click', (ev) => {
@@ -605,6 +618,14 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         tryPickBattleHero(id, off < 0 ? -1 : off > 0 ? 1 : undefined);
       });
       avatarStrip.appendChild(btn);
+    }
+
+    const hasOffCarouselNewHero = ordered.some(
+      (h) => !visibleHeroIds.has(h) && opts.meta.isHeroNew(h),
+    );
+    if (hasOffCarouselNewHero) {
+      nextBtn.dataset.isNew = '1';
+      nextBtn.appendChild(makeNewBadge('isArrowBadge'));
     }
 
     const hexWrap = el('div', 'lobbyHexWrap');
@@ -777,11 +798,13 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
 
     for (const [choiceIdx, item] of choices.entries()) {
       const choiceUnlocked = opts.meta.isPvpChoiceUnlocked(item.id);
+      const modeIsNew = choiceUnlocked && opts.meta.isPvpChoiceNew(item.id);
       const directPrev = choiceIdx > 0 ? choices[choiceIdx - 1]!.id : null;
       const pill = el('button', 'lobbyModePill');
       pill.type = 'button';
       pill.dataset.lobbyMode = item.id;
       pill.dataset.pvpLocked = choiceUnlocked ? '0' : '1';
+      pill.dataset.isNew = modeIsNew ? '1' : '0';
       pill.classList.toggle('isOn', choiceUnlocked && activeChoice === item.id);
       pill.classList.toggle('isPvpLocked', !choiceUnlocked);
       const lockReason = !pvpUnlocked
@@ -814,6 +837,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         lockSpan.setAttribute('aria-hidden', 'true');
         lockSpan.innerHTML = padlockSvg(11);
         pill.appendChild(lockSpan);
+      } else if (modeIsNew) {
+        pill.appendChild(makeNewBadge('isModeBadge'));
       }
       pill.addEventListener('click', (ev) => {
         ev.preventDefault();
@@ -827,6 +852,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
           return;
         }
         clearHeroSwitchAnim();
+        opts.meta.markPvpChoiceSeen(item.id);
         opts.meta.setPreferredMode(item.id);
         render();
       });
@@ -856,9 +882,13 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       ev.preventDefault();
       if (!pvpUnlocked) {
         showToast('全部英雄与 PvP 初始锁定 · 请先通关「英雄战役 · 第一章」解锁【钩刺】并开启 PvP「八杀」！');
+        opts.meta.markChapterSeen('ch1_hook');
+        opts.meta.markLobbyTabSeen('campaign');
         jumpToCampaignChapter('ch1_hook');
         return;
       }
+      opts.meta.markPvpChoiceSeen(activeChoice);
+      opts.meta.markHeroSeen(showHero);
       opts.onStartMatch(activeChoice);
     });
 
@@ -868,9 +898,11 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       ) ??
       [...CAMPAIGN_CHAPTERS].reverse().find((c) => opts.meta.isChapterUnlocked(c.id)) ??
       CAMPAIGN_CHAPTERS[0];
+    const quickIsNew = opts.meta.isChapterNew(nextQuickChapter.id);
     const pveQuickBtn = el('button', pvpUnlocked ? 'lobbyPveQuickBtn' : 'lobbyPveQuickBtn isMustPlay');
     pveQuickBtn.type = 'button';
     pveQuickBtn.dataset.lobbyAction = 'open-campaign';
+    pveQuickBtn.dataset.isNew = quickIsNew ? '1' : '0';
     const quickRec = state.pveRecords[nextQuickChapter.id];
     const recBadgeText = !pvpUnlocked
       ? '★ 首战必闯 · 解锁钩刺与八杀'
@@ -886,8 +918,13 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       ),
       el('span', 'lobbyPveQuickBadge', recBadgeText),
     );
+    if (quickIsNew) {
+      pveQuickBtn.appendChild(makeNewBadge('isQuickBadge'));
+    }
     pveQuickBtn.addEventListener('click', (ev) => {
       ev.preventDefault();
+      opts.meta.markChapterSeen(nextQuickChapter.id);
+      opts.meta.markLobbyTabSeen('campaign');
       jumpToCampaignChapter(nextQuickChapter.id);
     });
 
@@ -915,11 +952,13 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const list = el('div', 'armoryRosterList');
     for (const id of allHeroesRankOrder()) {
       const unlocked = opts.meta.isHeroUnlocked(id);
+      const heroIsNew = unlocked && opts.meta.isHeroNew(id);
       const ch = campaignChapterForHero(id);
 
       const row = el('button', 'lobbyRosterItem');
       row.type = 'button';
       row.dataset.knightHero = id;
+      row.dataset.isNew = heroIsNew ? '1' : '0';
       row.classList.toggle('isSelected', inspectHero === id);
       row.classList.toggle('isLocked', !unlocked);
 
@@ -941,8 +980,14 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         ),
       );
       row.append(avatarWrap, meta);
+      if (heroIsNew) {
+        row.appendChild(makeNewBadge('isInline'));
+      }
       row.addEventListener('click', (ev) => {
         ev.preventDefault();
+        if (unlocked) {
+          opts.meta.markHeroSeen(id);
+        }
         inspectHero = id;
         render();
       });
@@ -985,6 +1030,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       btn.disabled = curHero === inspectHero;
       btn.addEventListener('click', (ev) => {
         ev.preventDefault();
+        opts.meta.markHeroSeen(inspectHero);
         opts.onPickHero(inspectHero);
         showToast(`已切换出战骑士：${heroZh(inspectHero)}`);
         render();
@@ -1560,11 +1606,13 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       const itemRec = state.pveRecords[item.id];
       const itemPrereq = opts.meta.chapterPrerequisite(item.id);
       const itemUnlocked = opts.meta.isChapterUnlocked(item.id);
+      const itemIsNew = itemUnlocked && opts.meta.isChapterNew(item.id);
       const itemCleared = (itemRec?.clears ?? 0) > 0;
       const row = el('button', 'campaignChapterItem');
       row.type = 'button';
       row.dataset.campaignChapter = item.id;
       row.dataset.campaignUnlocked = itemUnlocked ? '1' : '0';
+      row.dataset.isNew = itemIsNew ? '1' : '0';
       row.classList.toggle('isSelected', item.id === chapter.id);
       row.classList.toggle('isLocked', !itemUnlocked);
 
@@ -1603,9 +1651,16 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
             : '可出征';
       const statusChip = el('span', chipClass, chipText);
 
-      row.append(avWrap, meta, statusChip);
+      if (itemIsNew) {
+        row.append(avWrap, meta, makeNewBadge('isInline'), statusChip);
+      } else {
+        row.append(avWrap, meta, statusChip);
+      }
       row.addEventListener('click', (ev) => {
         ev.preventDefault();
+        if (itemUnlocked) {
+          opts.meta.markChapterSeen(item.id);
+        }
         selectedChapterId = item.id;
         render();
       });
@@ -1725,6 +1780,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         showToast(`请先完成${prereq.chapterNum}「${prereq.title}」挑战，再挑战${chapter.chapterNum}！`);
         return;
       }
+      opts.meta.markChapterSeen(chapter.id);
       opts.onStartCampaign?.(chapter.id);
     });
     footerBar.appendChild(launchBtn);
@@ -1749,12 +1805,22 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       btn.type = 'button';
       btn.dataset.lobbyNav = item.id;
       btn.classList.toggle('isOn', activeTab === item.id);
+      const tabIsNew =
+        activeTab !== item.id &&
+        (item.id === 'play' || item.id === 'campaign' || item.id === 'knights') &&
+        opts.meta.isLobbyTabNew(item.id);
+      btn.dataset.isNew = tabIsNew ? '1' : '0';
       btn.appendChild(el('span', 'lobbyTabLabel', item.label));
       if (item.badge && item.badge > 0) {
         btn.appendChild(el('span', 'lobbyGoldOrbBadge', String(item.badge)));
+      } else if (tabIsNew) {
+        btn.appendChild(makeNewBadge('isTabBadge'));
       }
       btn.addEventListener('click', (ev) => {
         ev.preventDefault();
+        if (item.id === 'play' || item.id === 'campaign' || item.id === 'knights') {
+          opts.meta.markLobbyTabSeen(item.id);
+        }
         openSkillSlot = null;
         if (item.id !== 'road') {
           openRoadMilestoneId = null;

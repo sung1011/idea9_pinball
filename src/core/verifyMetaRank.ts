@@ -548,6 +548,39 @@ export function verifyMetaRank(): void {
         cpPill.querySelector('.lobbyModeLock') !== null,
       '打过八杀但尚未打四军争霸时，八杀与四军争霸已解锁，占点及后续模式应保持锁定并带锁图标',
     );
+    const fourNewBadge = fourPill?.querySelector<HTMLElement>('.lobbyNewBadge') ?? null;
+    const fourBadgeStyle = fourNewBadge ? getComputedStyle(fourNewBadge) : null;
+    const fourBadgeRgb = fourBadgeStyle ? fourBadgeStyle.color : '';
+    const rgbMatch = fourBadgeRgb.match(/(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+    const badgeR = rgbMatch ? Number(rgbMatch[1]) : 0;
+    const badgeG = rgbMatch ? Number(rgbMatch[2]) : 0;
+    const badgeB = rgbMatch ? Number(rgbMatch[3]) : 0;
+    assert(
+      eightPill?.dataset.isNew === '0' &&
+        eightPill.querySelector('.lobbyNewBadge') === null &&
+        fourPill?.dataset.isNew === '1' &&
+        fourNewBadge?.textContent?.trim() === 'New' &&
+        fourBadgeStyle?.textTransform !== 'uppercase' &&
+        badgeR >= 200 &&
+        badgeR > badgeG * 2 &&
+        badgeR > badgeB * 2 &&
+        cpPill?.dataset.isNew === '0' &&
+        cpPill.querySelector('.lobbyNewBadge') === null,
+      '新开启尚未点击/游玩的四军争霸应带红色 New 标记，已游玩的八杀与未解锁的占点不应带 New 标记',
+    );
+    assert(
+      host.querySelector<HTMLElement>('[data-lobby-hero="hook"]')?.dataset.isNew === '0' &&
+        host.querySelector('[data-lobby-hero="hook"] .lobbyNewBadge') === null &&
+        host.querySelector<HTMLElement>('[data-lobby-hero="ring"]')?.dataset.isNew === '1' &&
+        host.querySelector('[data-lobby-hero="ring"] .lobbyNewBadge')?.textContent?.trim() === 'New' &&
+        host.querySelector<HTMLElement>('[data-lobby-hero="nail"]')?.dataset.isNew === '0' &&
+        host.querySelector('[data-lobby-hero="nail"] .lobbyNewBadge') === null &&
+        host.querySelector<HTMLElement>('.lobbyPveQuickBtn')?.dataset.isNew === '1' &&
+        host.querySelector('.lobbyPveQuickBtn .lobbyNewBadge')?.textContent?.trim() === 'New' &&
+        host.querySelector('[data-lobby-nav="knights"] .lobbyNewBadge')?.textContent?.trim() === 'New' &&
+        host.querySelector('[data-lobby-nav="campaign"] .lobbyNewBadge')?.textContent?.trim() === 'New',
+      '新解锁尚未点击的磁环、新开启的第三章快捷入口及对应底栏页签应显示红色 New 标记',
+    );
     cpPill?.click();
     assert(
       meta.getState().preferredMode === 'eightKill' &&
@@ -555,13 +588,18 @@ export function verifyMetaRank(): void {
       '点击未解锁的占点胶囊不得切换模式，且应提示先完成 1 局四军争霸解锁',
     );
     fourPill?.click();
-    assert(meta.getState().preferredMode === 'fourTeams', '点击已解锁的四军争霸胶囊应正常切换选中模式');
+    assert(
+      meta.getState().preferredMode === 'fourTeams' &&
+        host.querySelector<HTMLElement>('.lobbyModePill[data-lobby-mode="fourTeams"]')?.dataset.isNew === '0' &&
+        host.querySelector('.lobbyModePill[data-lobby-mode="fourTeams"] .lobbyNewBadge') === null,
+      '点击已新开启的四军争霸胶囊应切换模式并立即消除其红色 N 标记',
+    );
     assert(
       !(host.textContent ?? '').includes('科技') && !(host.textContent ?? '').includes('训练'),
       '匹配出战页不应残留“科技”或“训练”文案',
     );
     assert(
-      host.querySelector('[data-lobby-nav="knights"]')?.textContent?.trim() === '骑士名册',
+      host.querySelector('[data-lobby-nav="knights"] .lobbyTabLabel')?.textContent?.trim() === '骑士名册',
       '底栏页签应更名为骑士名册',
     );
     assert(host.querySelectorAll('[data-lobby-skill-slot]').length === 5, '匹配出战页应展示当前英雄全部 5 个技能徽章');
@@ -619,8 +657,11 @@ export function verifyMetaRank(): void {
       pickedHero === 'ring' &&
         (host.querySelector('.lobbyScrollHeroName')?.textContent ?? '') === '磁环' &&
         !!switchedShowcase?.classList.contains('isHeroSwitching') &&
-        switchedShowcase.dataset.switchDir === 'next',
-      '主界面点击右侧已解锁骑士应立即切换为实际出战英雄并触发正向入场切换动效',
+        switchedShowcase.dataset.switchDir === 'next' &&
+        host.querySelector<HTMLElement>('[data-lobby-hero="ring"]')?.dataset.isNew === '0' &&
+        host.querySelector('[data-lobby-hero="ring"] .lobbyNewBadge') === null &&
+        host.querySelector('[data-lobby-nav="knights"] .lobbyNewBadge') === null,
+      '主界面点击新解锁的磁环应立即切换为实际出战英雄、触发正向入场切换动效并消除其红色 N 标记',
     );
     host.querySelector<HTMLButtonElement>('[data-lobby-hero="chain"]')?.click();
     const lockedToast = host.querySelector('.lobbyToast.isOn')?.textContent ?? '';
@@ -651,7 +692,8 @@ export function verifyMetaRank(): void {
     assert(startedChoice !== '', '解锁首个英雄后点击开始匹配应触发 onStartMatch');
 
     // 英雄战役：9 章逐章解锁对应骑士，不可跳章；前两章通关后第三章已开启可出征，第四至六章与未开放的第七章保持锁定
-    lobby.setTab('campaign');
+    host.querySelector<HTMLButtonElement>('[data-lobby-nav="campaign"]')?.click();
+    assert(lobby.getTab() === 'campaign', '点击底栏英雄战役页签应切入英雄战役页');
     assert(host.querySelectorAll('.campaignChapterItem').length === 9, '英雄战役应展示全部 9 章对应 9 位骑士列传');
     const ch2RowAfter = host.querySelector<HTMLButtonElement>('[data-campaign-chapter="ch2_ring"]');
     const ch3RowAfter = host.querySelector<HTMLButtonElement>('[data-campaign-chapter="ch3_nail"]');
@@ -662,17 +704,27 @@ export function verifyMetaRank(): void {
     assert(
       ch2RowAfter?.dataset.campaignUnlocked === '1' &&
         !ch2RowAfter.classList.contains('isLocked') &&
+        ch2RowAfter.querySelector('.lobbyNewBadge') === null &&
         ch3RowAfter?.dataset.campaignUnlocked === '1' &&
         !ch3RowAfter.classList.contains('isLocked') &&
+        ch3RowAfter.dataset.isNew === '1' &&
+        ch3RowAfter.querySelector('.lobbyNewBadge')?.textContent?.trim() === 'New' &&
         ch4RowAfter?.dataset.campaignUnlocked === '0' &&
         ch4RowAfter.classList.contains('isLocked') &&
+        ch4RowAfter.querySelector('.lobbyNewBadge') === null &&
         ch5RowAfter?.dataset.campaignUnlocked === '0' &&
         ch5RowAfter.classList.contains('isLocked') &&
         ch6RowAfter?.dataset.campaignUnlocked === '0' &&
         ch6RowAfter.classList.contains('isLocked') &&
         ch7RowAfter?.dataset.campaignUnlocked === '0' &&
         ch7RowAfter.classList.contains('isLocked'),
-      '完成第一、二章后，第三章应解锁可挑战，尚未通关前置章节的第四至六章与未开放的第七章仍处于锁定态',
+      '完成第一、二章后，新开启的第三章应解锁并显示红色大写 N 标记，已通关与未解锁章节不显示 N 标记',
+    );
+    ch3RowAfter?.click();
+    assert(
+      host.querySelector<HTMLElement>('[data-campaign-chapter="ch3_nail"]')?.dataset.isNew === '0' &&
+        host.querySelector('[data-campaign-chapter="ch3_nail"] .lobbyNewBadge') === null,
+      '点击新开启的第三章入口后其红色 N 标记应立即消失',
     );
     assert(
       !(host.textContent ?? '').includes('训练') &&
@@ -758,6 +810,90 @@ export function verifyMetaRank(): void {
     assert(host.querySelector('.roadMilestonePopover') === null, '点击关闭按钮应收起荣耀大道悬浮说明窗');
 
     lobby.dispose();
+
+    // 专项验证：新号引导 -> 首通第一章解锁【钩刺】与「八杀」 -> 各入口红色大写 N 标记点击即消失并持久化
+    const freshNStorage = memoryMetaStorage();
+    const freshNMeta = createMetaStore(freshNStorage);
+    let freshPickedHero = 'hook';
+    const freshLobby = createLobbyView(host, {
+      meta: freshNMeta,
+      getHero: () => freshPickedHero as 'hook',
+      onPickHero: (h) => {
+        freshPickedHero = h;
+      },
+      onStartMatch: () => {},
+      onOpenHelp: () => {},
+      onOpenSettings: () => {},
+    });
+    freshLobby.show('play');
+    assert(
+      host.querySelectorAll('.lobbyNewBadge').length === 0,
+      '新手引导完成前全部 PvP 与英雄未开启，大厅不应出现任何红色 N 标记',
+    );
+    freshNMeta.completeTutorial();
+    assert(
+      freshNMeta.isChapterNew('ch1_hook') &&
+        host.querySelector('.lobbyPveQuickBtn .lobbyNewBadge')?.textContent?.trim() === 'New' &&
+        host.querySelector('[data-lobby-nav="campaign"] .lobbyNewBadge')?.textContent?.trim() === 'New' &&
+        host.querySelector('.lobbyModePill .lobbyNewBadge') === null,
+      '完成新手引导开启英雄战役第一章后，快捷战役入口与英雄战役页签应显示红色 New 标记',
+    );
+    freshNMeta.recordPveRun({
+      matchId: 'fresh-n-ch1',
+      chapterId: 'ch1_hook',
+      cleared: true,
+      grade: 'S',
+      elapsedSec: 72,
+      urgentCompleted: true,
+    });
+    assert(
+      freshNMeta.isHeroNew('hook') &&
+        freshNMeta.isPvpChoiceNew('eightKill') &&
+        freshNMeta.isChapterNew('ch2_ring') &&
+        host.querySelector('.lobbyModePill[data-lobby-mode="eightKill"] .lobbyNewBadge')?.textContent?.trim() === 'New' &&
+        host.querySelector('[data-lobby-hero="hook"] .lobbyNewBadge')?.textContent?.trim() === 'New' &&
+        host.querySelector('.lobbyPveQuickBtn .lobbyNewBadge')?.textContent?.trim() === 'New' &&
+        host.querySelector('[data-lobby-nav="knights"] .lobbyNewBadge')?.textContent?.trim() === 'New',
+      '首通第一章解锁【钩刺】、开启「八杀」与第二章后，对应入口处均应出现红色 New 标记',
+    );
+    host.querySelector<HTMLButtonElement>('.lobbyModePill[data-lobby-mode="eightKill"]')?.click();
+    assert(
+      !freshNMeta.isPvpChoiceNew('eightKill') &&
+        host.querySelector('.lobbyModePill[data-lobby-mode="eightKill"] .lobbyNewBadge') === null,
+      '点击已选中的新开启玩法「八杀」胶囊后，其红色 New 标记应立即消失',
+    );
+    host.querySelector<HTMLButtonElement>('[data-lobby-nav="knights"]')?.click();
+    assert(
+      freshLobby.getTab() === 'knights' &&
+        host.querySelector('[data-knight-hero="hook"] .lobbyNewBadge')?.textContent?.trim() === 'New' &&
+        host.querySelector('[data-knight-hero="ring"] .lobbyNewBadge') === null,
+      '点击底栏骑士名册进入后，新解锁骑士【钩刺】行应带红色 New 标记而未解锁骑士不带 New',
+    );
+    host.querySelector<HTMLButtonElement>('[data-knight-hero="hook"]')?.click();
+    assert(
+      !freshNMeta.isHeroNew('hook') &&
+        host.querySelector('[data-knight-hero="hook"] .lobbyNewBadge') === null,
+      '在骑士名册点击新解锁骑士【钩刺】后，其红色 New 标记应立即消失',
+    );
+    const reloadedNMeta = createMetaStore(freshNStorage);
+    assert(
+      !reloadedNMeta.isPvpChoiceNew('eightKill') &&
+        !reloadedNMeta.isHeroNew('hook') &&
+        reloadedNMeta.isChapterNew('ch2_ring'),
+      '点击消除红色 New 标记后的已读状态应持久化到存档，未点击的新章节仍保持 New 标记',
+    );
+    freshLobby.setTab('play');
+    assert(
+      host.querySelector('[data-lobby-nav="knights"] .lobbyNewBadge') === null &&
+        host.querySelector('[data-lobby-hero="hook"] .lobbyNewBadge') === null,
+      '返回匹配出战页后，已点击过的【钩刺】与骑士名册底栏页签不应再显示 New 标记',
+    );
+    freshNMeta.gmUnlockAllHeroes();
+    assert(
+      host.querySelector('.lobbyTriArrow.isNext .lobbyNewBadge')?.textContent?.trim() === 'New',
+      '轮盘可视范围外存在新解锁英雄时，右侧轮盘翻页箭头应提示红色 New 标记',
+    );
+    freshLobby.dispose();
 
     const mm = createMatchmakingOverlay(host);
     let cancelled = false;
