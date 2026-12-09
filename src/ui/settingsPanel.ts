@@ -27,6 +27,8 @@ export type SettingsActions = {
   onGrantTrophies?: (delta: number) => boolean;
   /** 仅 GM 页解锁所有英雄（可选）。 */
   onUnlockAllHeroes?: () => boolean;
+  /** 仅 GM 页解锁全部 PvP 模式（可选）。 */
+  onUnlockAllPvp?: () => boolean;
   /** 仅 GM 页英雄战役全通（可选）。 */
   onClearAllCampaigns?: () => boolean;
   /** 仅 GM 页满段位与全骑士解锁（可选）。 */
@@ -300,6 +302,34 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
       });
       heroesRow.appendChild(heroesBtn);
       body.appendChild(heroesRow);
+    }
+
+    if (actions.onUnlockAllPvp) {
+      const pvpRow = el('div', 'settingsGmGrant');
+      const pvpBtn = el('button', 'settingsGmBtn', '解锁全部PvP');
+      pvpBtn.type = 'button';
+      pvpBtn.setAttribute('data-touch-control', '');
+      pvpBtn.setAttribute('data-gm-grant', 'unlock-all-pvp');
+      pvpBtn.setAttribute('aria-label', '解锁全部PvP');
+      pvpBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (granting) {
+          return;
+        }
+        granting = true;
+        let ok = false;
+        try {
+          ok = !!actions.onUnlockAllPvp?.();
+        } finally {
+          granting = false;
+        }
+        if (ok) {
+          spawnGmFloat(pvpRow, '全部PvP已解锁');
+        }
+      });
+      pvpRow.appendChild(pvpBtn);
+      body.appendChild(pvpRow);
     }
 
     if (actions.onClearAllCampaigns) {

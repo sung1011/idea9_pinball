@@ -42,7 +42,7 @@ import { applyPotionToBall, createPotionField, potionCorners, potionFocalSpots }
 import { createRiftHazard } from './riftHazard';
 import type { AppVersions } from '../ui/appVersion';
 import { createMatchHud } from '../ui/matchHud';
-import { createHelpCard } from '../ui/helpCard';
+import { createHelpCard, HELP_CONTROL_POINT_LINE } from '../ui/helpCard';
 import { createSettingsPanel } from '../ui/settingsPanel';
 import {
   arenaPillarsEnabled,
@@ -622,7 +622,8 @@ export function verifyEightKill(): void {
   assert(!eightCopy.includes('先到 100 分'), '八杀：说明卡不应写占点百分');
   help.setMode('controlPoint');
   const pointCopy = helpHost.querySelector('.helpCardBody')?.textContent ?? '';
-  assert(pointCopy.includes('击破和占圈获得积分，先到 100 分获胜，时间到比分。'), '占点：说明卡末条应为精简占点句');
+  assert(pointCopy.includes(HELP_CONTROL_POINT_LINE), '占点：说明卡末条应为精简占点句');
+  assert(pointCopy.includes('8 秒回场'), '说明卡：应同步 8 秒回场说明');
   assert(!pointCopy.includes('先到 8 杀'), '占点：说明卡不应残留八杀句');
   help.close();
 }

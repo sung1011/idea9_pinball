@@ -17,32 +17,43 @@ export const BALL_RADIUS = 1.0;
 /** 圆角矩形场地的角半径（格） */
 export const ARENA_CORNER_RADIUS = 1.5;
 
-/** 领地：圆心在地图中心，半径 3.6 格（大于保底速最小盘旋半径 3.18 格，支持圈内巡航） */
+/** 拔河圣坛起始圆心在地图中心，半径 3.6 格（大于保底速最小盘旋半径 3.18 格，支持圈内巡航） */
 export const CONTROL_POINT = {
   x: MAP_WIDTH / 2,
   y: MAP_HEIGHT / 2,
   radius: 3.6,
 } as const;
 
-/** 占点掠阵余温（秒）：高速穿掠出圈后，若无敌方实际入圈抵消，仍保留 2.0s 占领权重 */
+/** 占点掠阵余温（秒）：高速穿掠出圈后，若无敌方实际入圈抵消，仍保留 2.0s 占领推进权重 */
 export const CONTROL_AFTERGLOW_SEC = 2;
 
+/** 拔河圣坛铁轨单侧推进全行程（格）：从中央推抵任一端终线（±14.2 格 = 100% 进度）即刻绝杀获胜 */
+export const ALTAR_RAIL_HALF_SPAN = 14.2;
+export const ALTAR_MIN_X = CONTROL_POINT.x - ALTAR_RAIL_HALF_SPAN;
+export const ALTAR_MAX_X = CONTROL_POINT.x + ALTAR_RAIL_HALF_SPAN;
+
+/** 圣坛中央实体「撞钟铜柱」半径与高速撞钟寸进参数 */
+export const ALTAR_BELL_RADIUS = 0.56;
+export const ALTAR_PUSH_SPEED_SOLO = 0.72;
+export const ALTAR_PUSH_SPEED_DUO = 1.08;
+export const ALTAR_BELL_RAM_MIN_SPEED = 5.8;
+export const ALTAR_BELL_RAM_SHIFT = 1.14;
+export const ALTAR_BELL_RAM_ICD = 1.6;
+
 /**
- * 矮柱尺寸：设计锁「1×2 格」，俯视长轴水平，与示意扁椭圆一致。
+ * 矮柱尺寸：设计锁「1×2 格」，俯视长轴水平，斜对角护卫中轴推轨南北两翼，让开圣坛铁轨与出生栏。
  */
 export const PILLAR_WIDTH = 2;
 export const PILLAR_HEIGHT = 1;
 
-/** 左矮柱中心：左半场四分位、垂直居中，让开 Stall */
 export const LEFT_PILLAR = {
-  x: MAP_WIDTH * 0.25,
-  y: MAP_HEIGHT / 2,
+  x: MAP_WIDTH * 0.22,
+  y: MAP_HEIGHT * 0.8,
 } as const;
 
-/** 右矮柱中心：右半场四分位、垂直居中 */
 export const RIGHT_PILLAR = {
-  x: MAP_WIDTH * 0.75,
-  y: MAP_HEIGHT / 2,
+  x: MAP_WIDTH * 0.78,
+  y: MAP_HEIGHT * 0.2,
 } as const;
 
 /** 八杀马术折返圆桩：斜对角对称布置，让开中央主冲锋航道与出生栏 */
@@ -172,15 +183,16 @@ export const STALL_DEPTH = 2.4;
 /** stall 上下留白，对齐圆角半径，避开死角 */
 export const STALL_Y_PAD = ARENA_CORNER_RADIUS;
 
-/** 先到此分立即结束 */
+/** 先到此推进百分比（100%）立即绝杀结束 */
 export const MATCH_SCORE_LIMIT = 100;
 
-export const KNOCKOUT_SCORE = 6;
+/** 占点拔河模式下击破不直接加比分，而是制造 8s 多打少清圈推坛窗口 */
+export const KNOCKOUT_SCORE = 0;
 export const ASSIST_SCORE = 0;
 export const ASSIST_WINDOW_SEC = 3;
 
-/** 击破离场后回场等待（秒） */
-export const RESPAWN_SEC = 5;
+/** 击破离场后回场等待（秒）：8 秒回场 */
+export const RESPAWN_SEC = 8;
 /** 回场无敌（秒）；开局无敌并入冲锋段，不另叠 */
 export const SPAWN_INVINCIBLE_SEC = 2;
 

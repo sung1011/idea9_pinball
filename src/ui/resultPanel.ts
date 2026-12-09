@@ -29,7 +29,13 @@ function formatElapsed(sec: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
-function addScoreRow(host: HTMLElement, label: string, red: number, blue: number, strong = false): void {
+function addScoreRow(
+  host: HTMLElement,
+  label: string,
+  red: number | string,
+  blue: number | string,
+  strong = false,
+): void {
   const row = document.createElement('div');
   row.className = strong ? 'resultPanelRow isTotal' : 'resultPanelRow';
   const name = document.createElement('span');
@@ -317,14 +323,8 @@ export function createResultPanel(
       addScoreRow(scores, '进球', snap.redGoals ?? 0, snap.blueGoals ?? 0, true);
       addScoreRow(scores, '击杀', snap.redKills, snap.blueKills);
     } else {
-      addScoreRow(scores, '总分', snap.redScore, snap.blueScore, true);
-      addScoreRow(scores, '击破', snap.redBreakScore, snap.blueBreakScore);
-      addScoreRow(scores, '领地', snap.redHoldScore, snap.blueHoldScore);
-      const redOther = snap.redScore - snap.redBreakScore - snap.redHoldScore;
-      const blueOther = snap.blueScore - snap.blueBreakScore - snap.blueHoldScore;
-      if (redOther !== 0 || blueOther !== 0) {
-        addScoreRow(scores, '其他', redOther, blueOther);
-      }
+      addScoreRow(scores, '推进进度', `${snap.redScore}%`, `${snap.blueScore}%`, true);
+      addScoreRow(scores, '击杀', snap.redKills, snap.blueKills);
     }
 
     elapsed.textContent = `用时 ${formatElapsed(snap.elapsedSec)}`;

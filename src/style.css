@@ -4566,8 +4566,126 @@ canvas {
   display: flex;
 }
 
-.matchHudStandings.isOn ~ .matchHudToast {
+.matchHudStandings.isOn ~ .matchHudToast,
+.matchHudTugBar.isOn ~ .matchHudToast {
   top: calc(var(--hud-safe-top) + var(--hud-pad) + 56px);
+}
+
+/* 顶中比分胶囊下方的占点拔河圣坛铁轨进度条 */
+.matchHudTugBar {
+  display: none;
+  position: absolute;
+  top: calc(var(--hud-safe-top) + var(--hud-pad) + 33px);
+  left: 50%;
+  transform: translateX(-50%);
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1.5px solid var(--wood-frame);
+  background: rgba(243, 230, 200, 0.93);
+  box-shadow: 0 2px 5px rgba(24, 15, 7, 0.34);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.matchHudTugBar.isOn {
+  display: flex;
+}
+
+.matchHudTugCap {
+  font: 800 10px/1 "WenQuanYi Micro Hei", system-ui, sans-serif;
+  letter-spacing: 0.02em;
+}
+
+.matchHudTugCap.isRedGate {
+  color: var(--team-red);
+}
+
+.matchHudTugCap.isBlueGate {
+  color: var(--team-blue);
+}
+
+.matchHudTugTrack {
+  position: relative;
+  width: 118px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(74, 55, 36, 0.24);
+  border: 1px solid rgba(92, 58, 26, 0.62);
+  overflow: visible;
+}
+
+.matchHudTugFill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 0%;
+  border-radius: 999px;
+}
+
+.matchHudTugFill[data-lead='red'] {
+  background: linear-gradient(90deg, var(--team-red) 0%, var(--team-red-highlight) 100%);
+}
+
+.matchHudTugFill[data-lead='blue'] {
+  background: linear-gradient(270deg, var(--team-blue) 0%, var(--team-blue-highlight) 100%);
+}
+
+.matchHudTugCenter {
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--wood-frame-dark);
+  border-radius: 1px;
+}
+
+.matchHudTugPip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 35% 35%, #ffe699 0%, #c89128 70%, #6e4a10 100%);
+  border: 1.5px solid var(--wood-frame-dark);
+  box-shadow: 0 1px 3px rgba(26, 16, 6, 0.55);
+}
+
+.matchHudTugBar[data-push='red'] .matchHudTugPip {
+  border-color: var(--team-red);
+}
+
+.matchHudTugBar[data-push='blue'] .matchHudTugPip {
+  border-color: var(--team-blue);
+}
+
+.matchHudTugBar[data-push='contested'] .matchHudTugPip {
+  border-color: #d97706;
+}
+
+.matchHudTugTag {
+  min-width: 3.1em;
+  text-align: center;
+  font: 800 10px/1 "WenQuanYi Micro Hei", system-ui, sans-serif;
+  color: var(--ink-muted);
+}
+
+.matchHudTugBar[data-push='red'] .matchHudTugTag {
+  color: var(--team-red);
+}
+
+.matchHudTugBar[data-push='blue'] .matchHudTugTag {
+  color: var(--team-blue);
+}
+
+.matchHudTugBar[data-push='contested'] .matchHudTugTag {
+  color: #b45309;
 }
 
 .matchHudRankChip {

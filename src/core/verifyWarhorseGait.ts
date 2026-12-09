@@ -1,6 +1,7 @@
 import { createBallBody, type BallBody } from './ballBody';
 import { FLOOR_SPEED, MAP_HEIGHT, POTION_SPEED_CAP, SPEED_CAP } from './constants';
 import { stepPhysics } from './physicsStep';
+import { arenaPillarsEnabled, setArenaPillarsEnabled } from './wallBounce';
 import { createPlayerControl } from '../input/playerControl';
 import type { ActionSample } from '../input/actionTypes';
 
@@ -36,6 +37,16 @@ function stepFrame(
 }
 
 export function verifyWarhorseGait(): void {
+  const prevPillars = arenaPillarsEnabled();
+  setArenaPillarsEnabled(false);
+  try {
+    runVerifyWarhorseGait();
+  } finally {
+    setArenaPillarsEnabled(prevPillars);
+  }
+}
+
+function runVerifyWarhorseGait(): void {
   const dt = 1 / 60;
 
   // 1. 保持前进时越跑越快的重骑冲锋（约 2.4s 直道助跑渐进冲满 8 速，前段沉稳蓄步、中段加速更猛）

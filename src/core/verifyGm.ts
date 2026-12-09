@@ -9,6 +9,7 @@ import { clearLastHeroId, LAST_HERO_STORAGE_KEY } from '../heroes/lastHeroId';
 import { LAST_MODE_STORAGE_KEY } from './lastModeId';
 import { createMetaStore, META_SAVE_KEY, META_SAVE_VERSION, memoryMetaStorage } from './metaSave';
 import { CAMPAIGN_CHAPTERS } from './pveTypes';
+import { PVP_CHOICE_UNLOCK_ORDER } from './rankSystem';
 import {
   createTechStore,
   emptyTechSave,
@@ -153,6 +154,7 @@ export function verifyGm(): void {
       grants += 1;
       return uiMeta.gmAdjustTrophies(delta).ok;
     },
+    onUnlockAllPvp: () => uiMeta.gmUnlockAllPvp().ok,
     onClearAllCampaigns: () => uiMeta.gmClearAllCampaigns().ok,
     onUnlockAllRanks: () => uiMeta.gmUnlockAll().ok,
     versions: dummyVersions(),
@@ -183,6 +185,29 @@ export function verifyGm(): void {
   grantBtn.click();
   grantBtn.click();
   assert(grants === 3 && uiMeta.getState().trophies === 300, 'GM：连点应各加 100 杯');
+
+  const unlockPvpBtn = host.querySelector<HTMLButtonElement>('[data-gm-grant="unlock-all-pvp"]');
+  assert(!!unlockPvpBtn && unlockPvpBtn.textContent === '解锁全部PvP', 'GM：应有解锁全部PvP按钮');
+  assert(
+    !uiMeta.isPvpUnlocked() && uiMeta.unlockedPvpChoices().length === 0,
+    'GM：新档未点解锁全部PvP前所有 PvP 模式应处于锁定',
+  );
+  unlockPvpBtn?.click();
+  assert(
+    uiMeta.isPvpUnlocked() &&
+      PVP_CHOICE_UNLOCK_ORDER.every((c) => uiMeta.isPvpChoiceUnlocked(c)) &&
+      uiMeta.unlockedPvpChoices().join('/') ===
+        'eightKill/fourTeams/controlPoint/bounty8/royalPolo/random' &&
+      uiMeta.unlockedHeroes().join('/') === 'hook' &&
+      !uiMeta.isChapterCleared('ch1_hook') &&
+      uiMeta.getState().tutorialCompleted === true &&
+      uiMeta.getState().trophies === 300,
+    'GM：解锁全部PvP应开启全部 PvP 玩法与随机匹配（新档仅补齐初始钩刺），不窜改荣耀杯与战役通关进度',
+  );
+  assert(
+    [...host.querySelectorAll('.settingsGmFloat')].some((el) => el.textContent === '全部PvP已解锁'),
+    'GM：解锁全部PvP成功后应漂全部PvP已解锁',
+  );
 
   const clearPveBtn = host.querySelector<HTMLButtonElement>('[data-gm-grant="clear-all-campaigns"]');
   assert(!!clearPveBtn && clearPveBtn.textContent === '战役全通', 'GM：应有战役全通按钮');
@@ -235,12 +260,15 @@ export function verifyGm(): void {
     onRestart: () => {},
     onReload: () => {},
     onGrantTrophies: (delta) => failMeta.gmAdjustTrophies(delta).ok,
+    onUnlockAllPvp: () => failMeta.gmUnlockAllPvp().ok,
     onClearAllCampaigns: () => failMeta.gmClearAllCampaigns().ok,
     versions: dummyVersions(),
   });
   failSettings.open();
   openGmTrophyBtn(failHost).click();
   assert(failMeta.getState().trophies === 0, 'GM：写入失败奖杯不变');
+  failHost.querySelector<HTMLButtonElement>('[data-gm-grant="unlock-all-pvp"]')?.click();
+  assert(!failMeta.isPvpUnlocked() && failMeta.unlockedPvpChoices().length === 0, 'GM：写入失败 PvP 解锁态不变');
   failHost.querySelector<HTMLButtonElement>('[data-gm-grant="clear-all-campaigns"]')?.click();
   assert(!failMeta.isChapterCleared('ch1_hook'), 'GM：写入失败战役进度不变');
   assert(!failHost.querySelector('.settingsGmFloat'), 'GM：失败不得漂成功文案');

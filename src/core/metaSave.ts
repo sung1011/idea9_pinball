@@ -171,6 +171,7 @@ export type MetaStore = {
   completeTutorial: () => MetaActionResult;
   gmAdjustTrophies: (delta: number) => MetaActionResult;
   gmUnlockAllHeroes: () => MetaActionResult;
+  gmUnlockAllPvp: () => MetaActionResult;
   gmClearAllCampaigns: () => MetaActionResult;
   gmUnlockAll: () => MetaActionResult;
   resetToNewSave: () => MetaActionResult;
@@ -930,6 +931,19 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       });
       return ok
         ? { ok: true, message: `已解锁全部 ${HERO_IDS.length} 位骑士英雄（已开启 PvP「八杀」）` }
+        : { ok: false, message: statusMessage || '保存失败' };
+    },
+    gmUnlockAllPvp() {
+      const nextHeroes: HeroId[] =
+        state.unlockedHeroes.length > 0 ? [...state.unlockedHeroes] : ['hook'];
+      const ok = persist({
+        ...state,
+        unlockedHeroes: nextHeroes,
+        playedPvpModes: [...MATCH_MODE_IDS],
+        tutorialCompleted: true,
+      });
+      return ok
+        ? { ok: true, message: '已解锁全部 PvP 对战模式（含随机匹配）' }
         : { ok: false, message: statusMessage || '保存失败' };
     },
     gmClearAllCampaigns() {

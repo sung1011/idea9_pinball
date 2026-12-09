@@ -82,7 +82,7 @@ function resolveMode(choice: LobbyModeChoice): MatchModeId {
 
 const MODE_GOAL_TAG: Record<MatchModeId, string> = {
   eightKill: '先到 8 杀获胜',
-  controlPoint: '领地积分先到 100',
+  controlPoint: '拔河推坛抵终线获胜',
   royalPolo: '战球先入 3 球获胜',
   fourTeams: '大地图四军夺 12 分 · 烈焰缩圈',
   bounty8: '大地图八骑 Elo 猎赏 · 先达 300 夺魁',

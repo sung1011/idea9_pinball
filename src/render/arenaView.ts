@@ -7,6 +7,10 @@ import {
 } from '../core/arenaBounds';
 import type { BallBody } from '../core/ballBody';
 import {
+  ALTAR_BELL_RADIUS,
+  ALTAR_MAX_X,
+  ALTAR_MIN_X,
+  ALTAR_RAIL_HALF_SPAN,
   ARENA_CORNER_RADIUS,
   BLUE_SPAWNS,
   CONTROL_POINT,
@@ -32,7 +36,7 @@ import {
   isRoyalPoloMode,
   type MatchModeId,
 } from '../core/matchMode';
-import type { MidpointHold } from '../core/matchSession';
+import type { AltarSnapshot, MidpointHold } from '../core/matchSession';
 import type { PoloBallSnapshot } from '../core/poloBall';
 import { potionFocalSpots, potionLargeFocalSpots } from '../core/potionField';
 import type { StallFence } from '../core/stallFences';
@@ -227,19 +231,54 @@ function drawHelmetCrest(g: Graphics, cx: number, cy: number, accent: number, he
   g.fill({ color: 0x3b352c, alpha: 0.78 });
 }
 
-/** 中央石砌纹章占点圆坛：严格对齐 3.6 格判定半径，支持圈内巡航轨道刻环与 2.0s 掠阵余温金辉环。 */
-function paintControl(g: Graphics, hold: MidpointHold, afterglow = false): void {
+/** 拔河移动圣坛与中央实体「撞钟铜柱」：对齐 3.6 格移动判定圆 + 0.56 格实体铜钟柱、轨道发光进度带与 2.0s 余温金辉环。 */
+function paintControl(
+  g: Graphics,
+  hold: MidpointHold,
+  afterglow = false,
+  altar?: AltarSnapshot | null,
+): void {
   const color = holdColor(hold);
   const held = hold !== 'none';
-  const cx = CONTROL_POINT.x;
-  const cy = CONTROL_POINT.y;
-  const r = CONTROL_POINT.radius;
+  const contested = Boolean(altar?.contested);
+  const cx = altar ? altar.x : CONTROL_POINT.x;
+  const cy = altar ? altar.y : CONTROL_POINT.y;
+  const r = altar ? altar.radius : CONTROL_POINT.radius;
+  const bellR = altar ? altar.bellRadius : ALTAR_BELL_RADIUS;
+  const pulseRemain = altar?.bellPulseRemain ?? 0;
+  const pulseTeam = altar?.bellPulseTeam ?? 'none';
   g.clear();
 
-  g.circle(cx, cy + 0.06, r + 0.14);
-  g.fill({ color: 0x333029, alpha: 0.36 });
+  // 中央起点至圣坛当前位置的铁轨拔河进度光带
+  const dxFromOrigin = cx - CONTROL_POINT.x;
+  if (Math.abs(dxFromOrigin) > 0.12) {
+    const leadCol = dxFromOrigin > 0 ? 0xe25548 : 0x4f8ee8;
+    const x0 = Math.min(CONTROL_POINT.x, cx);
+    const spanW = Math.abs(dxFromOrigin);
+    g.roundRect(x0, cy - 0.44, spanW, 0.88, 0.22);
+    g.fill({ color: leadCol, alpha: 0.34 });
+    g.roundRect(x0, cy - 0.22, spanW, 0.44, 0.14);
+    g.fill({ color: dxFromOrigin > 0 ? 0xffa68a : 0x9ec8ff, alpha: 0.46 });
+  }
 
-  if (held && afterglow) {
+  // 圣坛底盘锻铁滑靴（卡扣在上下双轨 cy ± 0.54 上）
+  for (const sx of [-2.18, 2.18]) {
+    for (const sy of [-0.54, 0.54]) {
+      g.roundRect(cx + sx - 0.38, cy + sy - 0.15, 0.76, 0.3, 0.08);
+      g.fill({ color: 0x3b352e, alpha: 0.94 });
+      g.stroke({ color: 0x1d1914, width: 0.04 });
+      g.roundRect(cx + sx - 0.24, cy + sy - 0.07, 0.48, 0.12, 0.04);
+      g.fill({ color: 0x9b9286, alpha: 0.76 });
+    }
+  }
+
+  g.circle(cx, cy + 0.08, r + 0.16);
+  g.fill({ color: 0x26231d, alpha: 0.4 });
+
+  if (contested) {
+    g.circle(cx, cy, r + 0.2);
+    g.stroke({ color: 0xf59f00, width: 0.13, alpha: 0.86 });
+  } else if (held && afterglow) {
     g.circle(cx, cy, r + 0.18);
     g.stroke({ color, width: 0.11, alpha: 0.38 });
     const segs = 12;
@@ -253,8 +292,8 @@ function paintControl(g: Graphics, hold: MidpointHold, afterglow = false): void 
   }
 
   g.circle(cx, cy, r);
-  g.fill({ color: STONE_BASE, alpha: 0.88 });
-  g.stroke({ color: STONE_SHADOW, width: 0.075, alpha: 0.88 });
+  g.fill({ color: STONE_BASE, alpha: 0.9 });
+  g.stroke({ color: STONE_SHADOW, width: 0.08, alpha: 0.9 });
 
   for (let i = 0; i < 12; i += 1) {
     const ang = (i * Math.PI) / 6 + Math.PI / 12;
@@ -262,20 +301,87 @@ function paintControl(g: Graphics, hold: MidpointHold, afterglow = false): void 
     const s = Math.sin(ang);
     g.moveTo(cx + c * (r * 0.78), cy + s * (r * 0.78));
     g.lineTo(cx + c * (r - 0.04), cy + s * (r - 0.04));
-    g.stroke({ color: STONE_SHADOW, width: 0.04, alpha: 0.54 });
+    g.stroke({ color: STONE_SHADOW, width: 0.042, alpha: 0.56 });
   }
 
   g.circle(cx, cy, r - 0.08);
-  g.stroke({ color: STONE_LIGHT, width: 0.045, alpha: 0.74 });
+  g.stroke({ color: STONE_LIGHT, width: 0.048, alpha: 0.76 });
 
   g.circle(cx, cy, r * 0.78);
-  g.fill({ color: held ? color : 0xbdb097, alpha: held ? (afterglow ? 0.24 : 0.34) : 0.9 });
-  g.stroke({ color: STONE_SHADOW, width: 0.055, alpha: 0.72 });
+  g.fill({
+    color: contested ? 0xd9a13b : held ? color : 0xbdb097,
+    alpha: contested ? 0.26 : held ? (afterglow ? 0.25 : 0.36) : 0.9,
+  });
+  g.stroke({ color: STONE_SHADOW, width: 0.055, alpha: 0.74 });
+
+  // 圣坛盘面推进方向箭纹（红方向右 >>> / 蓝方向左 <<< / 无人时双向暗纹）
+  const drawPushChevron = (px: number, dir: 1 | -1, col: number, alpha: number): void => {
+    g.moveTo(px - dir * 0.26, cy - 0.44);
+    g.lineTo(px + dir * 0.24, cy);
+    g.lineTo(px - dir * 0.26, cy + 0.44);
+    g.stroke({ color: col, width: 0.11, cap: 'round', join: 'round', alpha });
+  };
+  if (hold === 'red') {
+    drawPushChevron(cx + 1.38, 1, 0xffe3d6, 0.88);
+    drawPushChevron(cx + 2.02, 1, 0xe86a5a, 0.94);
+  } else if (hold === 'blue') {
+    drawPushChevron(cx - 1.38, -1, 0xdbeeff, 0.88);
+    drawPushChevron(cx - 2.02, -1, 0x6a9ae0, 0.94);
+  } else {
+    drawPushChevron(cx - 1.72, -1, STONE_SHADOW, 0.38);
+    drawPushChevron(cx + 1.72, 1, STONE_SHADOW, 0.38);
+  }
 
   g.circle(cx, cy, r);
-  g.stroke({ color, width: held ? 0.13 : 0.08, alpha: held ? 0.96 : 0.78 });
+  g.stroke({
+    color: contested ? 0xf59f00 : color,
+    width: held || contested ? 0.14 : 0.085,
+    alpha: held || contested ? 0.96 : 0.8,
+  });
 
-  drawHelmetCrest(g, cx, cy, color, held);
+  // 撞钟寸进音波扩散金环
+  if (pulseRemain > 0) {
+    const t = 1 - Math.max(0, Math.min(1, pulseRemain / 0.55));
+    const waveR = bellR + 0.15 + t * (r - bellR - 0.2);
+    const waveCol = pulseTeam === 'red' ? 0xffb36b : pulseTeam === 'blue' ? 0x82c7ff : 0xffe066;
+    g.circle(cx, cy, waveR);
+    g.stroke({ color: 0xffe38a, width: 0.14 * (1 - t * 0.45), alpha: (1 - t) * 0.92 });
+    g.circle(cx, cy, Math.max(bellR + 0.08, waveR - 0.28));
+    g.stroke({ color: waveCol, width: 0.08, alpha: (1 - t) * 0.72 });
+  }
+
+  // 中央实体「皇家撞钟铜柱」（严格对齐物理半径 bellR = 0.56）
+  g.circle(cx, cy, bellR + 0.24);
+  g.stroke({ color: STONE_SHADOW, width: 0.045, alpha: 0.55 });
+  g.ellipse(cx + 0.08, cy + 0.1, bellR * 1.12, bellR * 1.08);
+  g.fill({ color: 0x241a0e, alpha: 0.46 });
+
+  // 锻铁防撞底座环
+  g.circle(cx, cy, bellR);
+  g.fill({ color: 0x463d34 });
+  g.stroke({ color: 0x1e1812, width: 0.055 });
+
+  // 钟体青铜穹顶
+  const bellHot = pulseRemain > 0;
+  g.circle(cx - 0.015, cy - 0.02, bellR * 0.82);
+  g.fill({ color: bellHot ? 0xf2c14e : 0xb8842c });
+  g.stroke({ color: 0x5c3c10, width: 0.048 });
+
+  // 四方撞钟铜钉
+  for (let i = 0; i < 4; i += 1) {
+    const a = (i * Math.PI) / 2 + Math.PI / 4;
+    g.circle(cx + Math.cos(a) * (bellR * 0.64), cy + Math.sin(a) * (bellR * 0.64), 0.052);
+    g.fill({ color: 0xffe6a3 });
+    g.stroke({ color: 0x4d310c, width: 0.02 });
+  }
+
+  // 钟顶鎏金蒲牢钮与高光
+  g.circle(cx - 0.025, cy - 0.03, bellR * 0.48);
+  g.fill({ color: bellHot ? 0xffe48f : 0xd9a63c });
+  g.stroke({ color: 0x704a14, width: 0.032, alpha: 0.8 });
+  g.roundRect(cx - 0.16, cy - 0.085, 0.28, 0.11, 0.04);
+  g.fill({ color: 0xfff3c4, alpha: 0.92 });
+  g.stroke({ color: 0x59390e, width: 0.026 });
 }
 
 /** 在指定草地区域铺设细腻静态草纹底层（短草绒与受光草尖），衬托上层动态互动草簇。 */
@@ -511,9 +617,6 @@ function drawControlPointTerrain(): Container {
     for (let tx = 1.2 - xOffset; tx < MAP_WIDTH - 1.2; tx += tileW) {
       const midX = tx + tileW * 0.5;
       const midY = ty + tileH * 0.5;
-      if (Math.hypot(midX - cx, midY - cy) < CONTROL_POINT.radius - 0.35) {
-        continue;
-      }
       const inZone =
         ((midX - cx) / 8.7) ** 2 + ((midY - cy) / 6.8) ** 2 <= 1 ||
         (Math.abs(midY - cy) <= 2.8 && midX >= 1.2 && midX <= MAP_WIDTH - 1.2);
@@ -554,6 +657,66 @@ function drawControlPointTerrain(): Container {
   trim.moveTo(cx, 0.45);
   trim.lineTo(cx, MAP_HEIGHT - 0.45);
   trim.stroke({ color: 0xebe6d6, width: 0.055, alpha: 0.28 });
+
+  // 中轴拔河圣坛双轨石槽与左右终线圣印底座（ALTAR_MIN_X .. ALTAR_MAX_X）
+  const railSpan = ALTAR_RAIL_HALF_SPAN * 2;
+  trim.roundRect(ALTAR_MIN_X - 0.65, cy - 0.88, railSpan + 1.3, 1.76, 0.42);
+  trim.fill({ color: 0x3b372f, alpha: 0.72 });
+  trim.stroke({ color: 0x24201a, width: 0.065, alpha: 0.85 });
+
+  // 枕木石梁
+  for (let rx = ALTAR_MIN_X; rx <= ALTAR_MAX_X + 0.01; rx += 1.18) {
+    trim.roundRect(rx - 0.14, cy - 0.74, 0.28, 1.48, 0.05);
+    trim.fill({ color: 0x5c4630, alpha: 0.88 });
+    trim.stroke({ color: 0x2a1d11, width: 0.028, alpha: 0.76 });
+  }
+
+  // 上下双道包铜重铁轨
+  for (const ry of [cy - 0.54, cy + 0.54]) {
+    trim.moveTo(ALTAR_MIN_X - 0.45, ry);
+    trim.lineTo(ALTAR_MAX_X + 0.45, ry);
+    trim.stroke({ color: 0x26221d, width: 0.19, cap: 'round' });
+    trim.moveTo(ALTAR_MIN_X - 0.42, ry - 0.02);
+    trim.lineTo(ALTAR_MAX_X + 0.42, ry - 0.02);
+    trim.stroke({ color: 0x9f9688, width: 0.085, cap: 'round' });
+    trim.moveTo(ALTAR_MIN_X - 0.4, ry - 0.045);
+    trim.lineTo(ALTAR_MAX_X + 0.4, ry - 0.045);
+    trim.stroke({ color: 0xdfd6c5, width: 0.028, cap: 'round', alpha: 0.75 });
+  }
+
+  // 中点起点刻度与 50% 半程路标
+  trim.roundRect(cx - 0.12, cy - 1.12, 0.24, 2.24, 0.06);
+  trim.fill({ color: ROYAL_GOLD, alpha: 0.75 });
+  for (const halfSign of [-1, 1] as const) {
+    const mx = cx + halfSign * ALTAR_RAIL_HALF_SPAN * 0.5;
+    trim.moveTo(mx - halfSign * 0.22, cy - 0.26);
+    trim.lineTo(mx + halfSign * 0.2, cy);
+    trim.lineTo(mx - halfSign * 0.22, cy + 0.26);
+    trim.stroke({
+      color: halfSign > 0 ? 0xe86a5a : 0x6a9ae0,
+      width: 0.085,
+      cap: 'round',
+      join: 'round',
+      alpha: 0.72,
+    });
+  }
+
+  // 左右两端的终线嵌合祭座（左端 ALTAR_MIN_X = 蓝方推抵绝杀座；右端 ALTAR_MAX_X = 红方推抵绝杀座）
+  for (const endCfg of [
+    { x: ALTAR_MIN_X, col: 0x4f8ee8, rim: 0x9ec8ff },
+    { x: ALTAR_MAX_X, col: 0xe25548, rim: 0xffb39e },
+  ] as const) {
+    trim.circle(endCfg.x, cy, CONTROL_POINT.radius);
+    trim.stroke({ color: endCfg.col, width: 0.075, alpha: 0.34 });
+    trim.circle(endCfg.x, cy, 1.18);
+    trim.fill({ color: 0x2c2822, alpha: 0.86 });
+    trim.stroke({ color: endCfg.col, width: 0.11, alpha: 0.9 });
+    trim.circle(endCfg.x, cy, 0.76);
+    trim.fill({ color: endCfg.col, alpha: 0.32 });
+    trim.stroke({ color: endCfg.rim, width: 0.055, alpha: 0.85 });
+    trim.circle(endCfg.x, cy, 0.3);
+    trim.fill({ color: ROYAL_GOLD, alpha: 0.92 });
+  }
 
   trim.roundRect(0.22, 0.22, MAP_WIDTH - 0.44, MAP_HEIGHT - 0.44, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
   trim.stroke({ color: 0x1a2614, width: 0.3, alpha: 0.42 });
@@ -1542,7 +1705,7 @@ function paintStalls(g: Graphics, stalls: readonly StallFence[]): void {
 
 export type ArenaView = {
   root: Container;
-  syncHold: (hold: MidpointHold, afterglow?: boolean) => void;
+  syncHold: (hold: MidpointHold, afterglow?: boolean, altar?: AltarSnapshot | null) => void;
   syncStalls: (stalls: readonly StallFence[]) => void;
   syncMode: (mode: MatchModeId) => void;
   syncInteract: (balls: readonly BallBody[], dt: number, poloBall?: PoloBallSnapshot | null) => void;
@@ -1672,17 +1835,23 @@ export function createArenaView(): ArenaView {
 
   let lastHold: MidpointHold = 'none';
   let lastAfterglow = false;
+  let lastAltar: AltarSnapshot | null | undefined = null;
   let controlOn = false;
   let activeMode: MatchModeId = 'eightKill';
 
-  const paintHold = (hold: MidpointHold, afterglow = false): void => {
+  const paintHold = (
+    hold: MidpointHold,
+    afterglow = false,
+    altar: AltarSnapshot | null | undefined = lastAltar,
+  ): void => {
     lastHold = hold;
     lastAfterglow = afterglow;
+    lastAltar = altar;
     if (!controlOn) {
       control.clear();
       return;
     }
-    paintControl(control, hold, afterglow);
+    paintControl(control, hold, afterglow, altar);
   };
 
   const applyMode = (mode: MatchModeId): void => {
@@ -1749,7 +1918,7 @@ export function createArenaView(): ArenaView {
     largePosts.visible = large;
 
     groundInteract.syncMode(mode);
-    paintHold(lastHold, lastAfterglow);
+    paintHold(lastHold, lastAfterglow, lastAltar);
   };
 
   applyMode(activeMode);

@@ -25,11 +25,12 @@ export const HELP_SHARED_LINES = [
   '骑士自动滑行，点地或摇杆只调整朝向；电脑用鼠标瞄准。',
   '技能按一下瞄准，再按一次释放；长按技能键查看效果。',
   '枪尖命中才造成普攻伤害，身体相撞只弹开。',
-  '被击破后 5 秒回场，回场后 2 秒无敌。',
+  '被击破后 8 秒回场，回场后 2 秒无敌。',
 ] as const;
 
 export const HELP_EIGHT_KILL_LINE = '八杀：先到 8 杀获胜，时间到比杀数。';
-export const HELP_CONTROL_POINT_LINE = '击破和占圈获得积分，先到 100 分获胜，时间到比分。';
+export const HELP_CONTROL_POINT_LINE =
+  '占点拔河：占领移动圣坛或高速撞钟将其推向敌门，推抵终点立即获胜，时间到比推进距离。';
 export const HELP_ROYAL_POLO_LINE = '皇家马球：撞击或枪尖抽射战球攻入敌门，先入 3 球获胜。';
 export const HELP_FOUR_TEAMS_LINE =
   '四军争霸：大地图 4 队混战（视角不缩放），战鼓烈焰缩圈，击破与圣物先夺 12 分获胜。';

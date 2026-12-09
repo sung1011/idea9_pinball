@@ -1,4 +1,5 @@
 import {
+  openActiveRam,
   openFineTune,
   tickActiveRam,
   tickSpearCd,
@@ -29,7 +30,7 @@ import { tickGaleFields } from './galeFields';
 import { finishHookBrakeConvoy, prepareHookBrakeConvoy, tryHookBrakeConvoyAttach } from './hookBrakeConvoy';
 import { tickHookBleeds } from './hookBleed';
 import { tickHookShoveShield } from './hookShield';
-import { FRICTION } from './constants';
+import { ALTAR_BELL_RAM_MIN_SPEED, FRICTION } from './constants';
 import { takeChainEqualizeHeals, tickEqualizeFlashes } from './chainEqualize';
 import { applyMagnetWellPull, tickMagnetWellBlasts } from './magnetWells';
 import { spawnMirrorBurst } from './mirrorSkillFx';
@@ -49,6 +50,8 @@ export type PhysicsExtras = {
   stalls?: readonly StallFence[];
   /** PvE 第二幕未轰破前的玄铁锁链营门 X 坐标屏障 */
   pveGateX?: number | null;
+  /** 占点拔河移动圣坛中央实体「撞钟铜柱」碰撞圆 */
+  altarBell?: { x: number; y: number; radius: number } | null;
 };
 
 function isPveTramplePair(a: BallBody, b: BallBody): boolean {
@@ -167,6 +170,7 @@ export type PhysicsStepResult = {
   heals: HealPulse[];
   collidedIds: number[];
   wallHitIds: number[];
+  bellRamIds: number[];
 };
 
 /** 每帧：沉磁井吸力 → 积分位移 → 墙/柱/桩/镜壁/路障/球/困圈夹边 → 枪尖碰撞掉血弹开 → 摩擦 / 保底 → 速度盖帽 → 场地信标 / 沉磁井爆炸 / 均血入账。 */
@@ -196,6 +200,7 @@ export function stepPhysics(
   const seen = new Set<string>();
   const collided = new Set<number>();
   const wallHits = new Set<number>();
+  const bellRams = new Set<number>();
   const trapRimHitIds = new Set<number>();
   const obstacleHits: CollisionHit[] = [];
   const pending: Array<{
@@ -222,6 +227,29 @@ export function stepPhysics(
         }
         if (resolveAllMirrorWalls(ball, balls, obstacleHits)) {
           blocked = true;
+        }
+        if (extras.altarBell && !ball.pveRole) {
+          const bell = extras.altarBell;
+          const dx = ball.x - bell.x;
+          const dy = ball.y - bell.y;
+          const dist = Math.hypot(dx, dy);
+          const minDist = ball.radius + bell.radius;
+          if (dist < minDist) {
+            const nx = dist > 1e-6 ? dx / dist : ball.vx >= 0 ? -1 : 1;
+            const ny = dist > 1e-6 ? dy / dist : 0;
+            const preSpeed = Math.hypot(ball.vx, ball.vy);
+            const hadRam = ball.activeRamRemain > 0;
+            const approaching = ball.vx * nx + ball.vy * ny < -0.05;
+            ball.x = bell.x + nx * minDist;
+            ball.y = bell.y + ny * minDist;
+            if (bounceAlongInwardNormal(ball, nx, ny)) {
+              blocked = true;
+            }
+            openActiveRam(ball);
+            if (approaching && (preSpeed >= ALTAR_BELL_RAM_MIN_SPEED || hadRam)) {
+              bellRams.add(ball.id);
+            }
+          }
         }
       }
       const fence = extras.stalls && extras.stalls.length > 0 ? stallForBall(ball, extras.stalls) : null;
@@ -461,5 +489,11 @@ export function stepPhysics(
   heals.push(...takeChainEqualizeHeals());
   tickEqualizeFlashes(stepDt);
 
-  return { hits, heals, collidedIds: [...collided], wallHitIds: [...wallHits] };
+  return {
+    hits,
+    heals,
+    collidedIds: [...collided],
+    wallHitIds: [...wallHits],
+    bellRamIds: [...bellRams],
+  };
 }

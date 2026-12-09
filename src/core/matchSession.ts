@@ -12,6 +12,14 @@ import { clearUltEnergy, ULT_ENERGY_MAX } from './ultEnergy';
 import { pickRandomHero, type HeroId } from '../heroes/heroIds';
 import type { CollisionHit } from './collisionDamage';
 import {
+  ALTAR_BELL_RADIUS,
+  ALTAR_BELL_RAM_ICD,
+  ALTAR_BELL_RAM_SHIFT,
+  ALTAR_MAX_X,
+  ALTAR_MIN_X,
+  ALTAR_PUSH_SPEED_DUO,
+  ALTAR_PUSH_SPEED_SOLO,
+  ALTAR_RAIL_HALF_SPAN,
   ASSIST_SCORE,
   ASSIST_WINDOW_SEC,
   BLUE_SPAWNS,
@@ -25,13 +33,10 @@ import {
   EIGHT_KILL_MATCH_POINT,
   EIGHT_KILL_RIFT_ENABLED,
   facingTowardControl,
-  KNOCKOUT_SCORE,
   MATCH_COUNTDOWN_SEC,
   MATCH_OVERTIME_SEC,
   MATCH_PLAY_SEC,
   MATCH_SCORE_LIMIT,
-  MIDPOINT_SCORE_PER_SEC,
-  MIDPOINT_TICK_SEC,
   OPENING_CHARGE_SEC,
   POLO_GOAL_LIMIT,
   POLO_MATCH_POINT,
@@ -45,6 +50,7 @@ import {
 import {
   DEFAULT_MATCH_MODE,
   isBounty8Mode,
+  isControlPointMode,
   isEightKill,
   isFourTeamsMode,
   isLargeMapMode,
@@ -230,6 +236,21 @@ export type BountyFloatNotice = {
   scaleMul?: number;
 };
 
+export type AltarSnapshot = {
+  x: number;
+  y: number;
+  radius: number;
+  bellRadius: number;
+  minX: number;
+  maxX: number;
+  /** 推进归一化进度（-1 蓝方推抵左端终线 .. 0 中央起始点 .. +1 红方推抵右端终线） */
+  progress: number;
+  pushing: MidpointHold;
+  contested: boolean;
+  bellPulseRemain: number;
+  bellPulseTeam: MidpointHold;
+};
+
 export type MatchSnapshot = {
   phase: MatchPhase;
   timeLeft: number;
@@ -249,6 +270,7 @@ export type MatchSnapshot = {
   finishReason: string;
   midpoint: MidpointHold;
   midpointAfterglow?: boolean;
+  altar?: AltarSnapshot | null;
   matchPoint?: boolean;
   winner: MatchWinner;
   events: MatchEvent[];
@@ -276,16 +298,21 @@ type DamageMark = {
   at: number;
 };
 
-export function inControlPoint(ball: BallBody): boolean {
-  const dx = ball.x - CONTROL_POINT.x;
-  const dy = ball.y - CONTROL_POINT.y;
+export function inControlPoint(ball: BallBody, cx = CONTROL_POINT.x, cy = CONTROL_POINT.y): boolean {
+  const dx = ball.x - cx;
+  const dy = ball.y - cy;
   return Math.hypot(dx, dy) <= CONTROL_POINT.radius;
 }
 
-export function countTeamInPoint(balls: readonly BallBody[], team: TeamId): number {
+export function countTeamInPoint(
+  balls: readonly BallBody[],
+  team: TeamId,
+  cx = CONTROL_POINT.x,
+  cy = CONTROL_POINT.y,
+): number {
   let n = 0;
   for (const ball of balls) {
-    if (ball.inPlay && ball.team === team && inControlPoint(ball)) {
+    if (ball.inPlay && ball.team === team && inControlPoint(ball, cx, cy)) {
       n += 1;
     }
   }
@@ -745,9 +772,13 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   let finishReason = '';
   let hold: MidpointHold = 'none';
   let midpointAfterglow = false;
+  let altarX = CONTROL_POINT.x;
+  let altarContested = false;
+  let bellRamIcd = 0;
+  let bellPulseRemain = 0;
+  let bellPulseTeam: MidpointHold = 'none';
   let winner: MatchWinner = null;
   let now = 0;
-  let midpointAcc = 0;
   const respawns: Record<number, number> = {};
   const afterglows: Record<number, number> = {};
   const marks: DamageMark[] = [];
@@ -980,9 +1011,82 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     return false;
   };
 
+  const altarProgress = (): number =>
+    Math.max(-1, Math.min(1, (altarX - CONTROL_POINT.x) / ALTAR_RAIL_HALF_SPAN));
+
+  const syncAltarScores = (): void => {
+    const dx = altarX - CONTROL_POINT.x;
+    const rawPct = Math.min(100, Math.round(Math.abs(altarProgress()) * 100));
+    if (dx > 1e-5) {
+      redScore = dx > 0.04 ? Math.max(1, rawPct) : rawPct;
+      blueScore = 0;
+    } else if (dx < -1e-5) {
+      blueScore = dx < -0.04 ? Math.max(1, rawPct) : rawPct;
+      redScore = 0;
+    } else {
+      redScore = 0;
+      blueScore = 0;
+    }
+    teamScores.red = redScore;
+    teamScores.blue = blueScore;
+    redHoldScore = redScore;
+    blueHoldScore = blueScore;
+    redBreakScore = 0;
+    blueBreakScore = 0;
+  };
+
+  const nudgeBallsFromBell = (): void => {
+    for (const ball of balls) {
+      if (!ball.inPlay || ball.pveRole || ball.airborneRemain > 0) {
+        continue;
+      }
+      const dx = ball.x - altarX;
+      const dy = ball.y - CONTROL_POINT.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = ball.radius + ALTAR_BELL_RADIUS;
+      if (dist < minDist) {
+        if (dist > 1e-6) {
+          const s = (minDist + 0.02) / dist;
+          ball.x = altarX + dx * s;
+          ball.y = CONTROL_POINT.y + dy * s;
+        } else {
+          ball.y = CONTROL_POINT.y + minDist + 0.02;
+        }
+      }
+    }
+  };
+
+  const tryFinishByAltar = (): boolean => {
+    if (!isControlPointMode(mode) || suddenDeath) {
+      return false;
+    }
+    const targetRatio = Math.max(0.05, Math.min(1, scoreLimit / MATCH_SCORE_LIMIT));
+    const prog = altarProgress();
+    if (prog >= targetRatio - 1e-6) {
+      if (targetRatio >= 1 - 1e-6) {
+        altarX = ALTAR_MAX_X;
+      }
+      syncAltarScores();
+      finish('red', '圣坛推抵终线');
+      return true;
+    }
+    if (prog <= -targetRatio + 1e-6) {
+      if (targetRatio >= 1 - 1e-6) {
+        altarX = ALTAR_MIN_X;
+      }
+      syncAltarScores();
+      finish('blue', '圣坛推抵终线');
+      return true;
+    }
+    return false;
+  };
+
   const tryFinishByScore = (): boolean => {
     if (isLargeMapMode(mode)) {
       return tryFinishMultiMode();
+    }
+    if (isControlPointMode(mode)) {
+      return tryFinishByAltar();
     }
     if (isEightKill(mode) || isRoyalPoloMode(mode) || suddenDeath) {
       return false;
@@ -1077,6 +1181,18 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       const board = computeStandings();
       if (board.length >= 2 && board[0].score > board[1].score) {
         finish(board[0].team, phase === 'overtime' ? '加时夺魁' : '时间到夺魁');
+      }
+      return;
+    }
+    if (isControlPointMode(mode)) {
+      syncAltarScores();
+      const dx = altarX - CONTROL_POINT.x;
+      if (dx > 0.04) {
+        finish('red', phase === 'overtime' ? '加时推进占优' : '推进距离占优');
+        return;
+      }
+      if (dx < -0.04) {
+        finish('blue', phase === 'overtime' ? '加时推进占优' : '推进距离占优');
       }
       return;
     }
@@ -1456,9 +1572,15 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       pushEvent({
         kind: 'knockout',
         team: killerTeam,
-        text: `${source.label}击破${victim.label}（5s以多打少）`,
+        text: `${source.label}击破${victim.label}（${RESPAWN_SEC}s以多打少）`,
       });
       return;
+    }
+
+    if (killerTeam === 'red') {
+      redKills += 1;
+    } else if (killerTeam === 'blue') {
+      blueKills += 1;
     }
 
     if (suddenDeath) {
@@ -1471,30 +1593,20 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       return;
     }
 
-    if (phase === 'playing') {
-      addScore(killerTeam, KNOCKOUT_SCORE, {
-        kind: 'knockout',
+    const assist = findAssistSource(marks, victim.id, source.id, killerTeam, now, balls);
+    if (assist && assist.team === killerTeam && ASSIST_SCORE > 0) {
+      addScore(killerTeam, ASSIST_SCORE, {
+        kind: 'assist',
         team: killerTeam,
-        points: KNOCKOUT_SCORE,
-        text: `${source.label}击破${victim.label} +${KNOCKOUT_SCORE}`,
+        points: ASSIST_SCORE,
+        text: `${assist.label}助攻 +${ASSIST_SCORE}`,
       });
-      const assist = findAssistSource(marks, victim.id, source.id, killerTeam, now, balls);
-      if (assist && assist.team === killerTeam && ASSIST_SCORE > 0) {
-        addScore(killerTeam, ASSIST_SCORE, {
-          kind: 'assist',
-          team: killerTeam,
-          points: ASSIST_SCORE,
-          text: `${assist.label}助攻 +${ASSIST_SCORE}`,
-        });
-      }
-      tryFinishByScore();
-      return;
     }
-
     pushEvent({
       kind: 'knockout',
       team: killerTeam,
-      text: `${source.label}击破${victim.label}（加时不计击破分）`,
+      points: 0,
+      text: `${source.label}击破${victim.label}（${RESPAWN_SEC}s多打少推坛）`,
     });
   };
 
@@ -1600,15 +1712,15 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   };
 
   const refreshPhysicalAfterglows = (): { physRed: number; physBlue: number } => {
-    const physRed = countTeamInPoint(balls, 'red');
-    const physBlue = countTeamInPoint(balls, 'blue');
+    const physRed = countTeamInPoint(balls, 'red', altarX, CONTROL_POINT.y);
+    const physBlue = countTeamInPoint(balls, 'blue', altarX, CONTROL_POINT.y);
     for (const ball of balls) {
       if (!ball.inPlay || !ball.team) {
         delete afterglows[ball.id];
         continue;
       }
       const foeInCircle = ball.team === 'red' ? physBlue > 0 : physRed > 0;
-      if (inControlPoint(ball)) {
+      if (inControlPoint(ball, altarX, CONTROL_POINT.y)) {
         afterglows[ball.id] = CONTROL_AFTERGLOW_SEC;
       } else if (foeInCircle) {
         delete afterglows[ball.id];
@@ -1624,13 +1736,15 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       if (!ball.inPlay || !ball.team) {
         continue;
       }
-      const warm = inControlPoint(ball) || (afterglows[ball.id] ?? 0) >= minOutsideRemain;
+      const warm =
+        inControlPoint(ball, altarX, CONTROL_POINT.y) ||
+        (afterglows[ball.id] ?? 0) >= minOutsideRemain;
       if (!warm) {
         continue;
       }
       if (ball.team === 'red') {
         effRed += 1;
-      } else {
+      } else if (ball.team === 'blue') {
         effBlue += 1;
       }
     }
@@ -1642,7 +1756,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       return;
     }
     for (const ball of balls) {
-      if (!ball.inPlay || !ball.team || inControlPoint(ball)) {
+      if (!ball.inPlay || !ball.team || inControlPoint(ball, altarX, CONTROL_POINT.y)) {
         continue;
       }
       const prev = afterglows[ball.id] ?? 0;
@@ -1658,61 +1772,143 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     }
   };
 
-  const tickMidpoint = (dt: number): void => {
+  const nextOutsideAfterglowExpiry = (): number => {
+    let minRemain = Infinity;
+    for (const ball of balls) {
+      if (!ball.inPlay || !ball.team || inControlPoint(ball, altarX, CONTROL_POINT.y)) {
+        continue;
+      }
+      const rem = afterglows[ball.id] ?? 0;
+      if (rem > 1e-9 && rem < minRemain) {
+        minRemain = rem;
+      }
+    }
+    return minRemain;
+  };
+
+  const tickMidpoint = (dt: number, bellRamIds: readonly number[] = []): void => {
     if (isEightKill(mode) || isRoyalPoloMode(mode) || isLargeMapMode(mode)) {
       hold = 'none';
       midpointAfterglow = false;
-      midpointAcc = 0;
+      altarContested = false;
       for (const key of Object.keys(afterglows)) {
         delete afterglows[Number(key)];
       }
       return;
     }
-    const { physRed, physBlue } = refreshPhysicalAfterglows();
-    const scoring = phase === 'playing' || (phase === 'overtime' && !suddenDeath);
-    if (!scoring) {
-      decayOutsideAfterglows(dt);
-      const { effRed, effBlue } = countEffectivePresence();
-      hold = midpointHold(effRed, effBlue);
-      midpointAfterglow =
-        (hold === 'red' && physRed === 0) || (hold === 'blue' && physBlue === 0);
-      midpointAcc = 0;
-      return;
-    }
 
-    let remDt = Math.max(0, dt);
-    while (remDt > 1e-9) {
-      const need = MIDPOINT_TICK_SEC - midpointAcc;
-      if (remDt + 1e-9 >= need) {
-        const { effRed, effBlue } = countEffectivePresence(Math.max(1e-9, need - 1e-6));
-        const tickHold = midpointHold(effRed, effBlue);
-        decayOutsideAfterglows(need);
-        midpointAcc = 0;
-        remDt = Math.max(0, remDt - need);
-        hold = tickHold;
-        if (tickHold !== 'none') {
-          addScore(tickHold, MIDPOINT_SCORE_PER_SEC, {
-            kind: 'midpoint',
-            team: tickHold,
-            points: MIDPOINT_SCORE_PER_SEC,
-            text: `领地 ${tickHold === 'red' ? '红' : '蓝'} +${MIDPOINT_SCORE_PER_SEC}`,
-          });
-          if (tryFinishByScore()) {
-            midpointAfterglow = false;
-            return;
-          }
-        }
-      } else {
-        decayOutsideAfterglows(remDt);
-        midpointAcc += remDt;
-        remDt = 0;
+    if (bellRamIcd > 0) {
+      bellRamIcd = Math.max(0, bellRamIcd - Math.max(0, dt));
+    }
+    if (bellPulseRemain > 0) {
+      bellPulseRemain = Math.max(0, bellPulseRemain - Math.max(0, dt));
+      if (bellPulseRemain <= 0) {
+        bellPulseTeam = 'none';
       }
     }
 
+    const scoring = phase === 'playing' || (phase === 'overtime' && !suddenDeath);
+    if (!scoring) {
+      const { physRed, physBlue } = refreshPhysicalAfterglows();
+      decayOutsideAfterglows(dt);
+      const { effRed, effBlue } = countEffectivePresence();
+      hold = midpointHold(effRed, effBlue);
+      altarContested = physRed > 0 && physBlue > 0 && hold === 'none';
+      midpointAfterglow =
+        (hold === 'red' && physRed === 0) || (hold === 'blue' && physBlue === 0);
+      return;
+    }
+
+    // 先结算本帧高速撞击圣坛中央铜钟柱的「撞钟寸进」爆发推进
+    if (bellRamIds.length > 0 && bellRamIcd <= 0) {
+      refreshPhysicalAfterglows();
+      const { effRed, effBlue } = countEffectivePresence();
+      for (const ramId of bellRamIds) {
+        const rider = balls.find((b) => b.id === ramId && b.inPlay && !b.pveRole);
+        if (!rider || (rider.team !== 'red' && rider.team !== 'blue')) {
+          continue;
+        }
+        const canJolt = rider.team === 'red' ? effRed >= effBlue : effBlue >= effRed;
+        if (!canJolt) {
+          continue;
+        }
+        const dir = rider.team === 'red' ? 1 : -1;
+        const prevX = altarX;
+        altarX = Math.max(ALTAR_MIN_X, Math.min(ALTAR_MAX_X, altarX + dir * ALTAR_BELL_RAM_SHIFT));
+        const shifted = Math.abs(altarX - prevX);
+        if (shifted > 1e-5) {
+          bellRamIcd = ALTAR_BELL_RAM_ICD;
+          bellPulseRemain = 0.55;
+          bellPulseTeam = rider.team;
+          nudgeBallsFromBell();
+          syncAltarScores();
+          const pctGain = Math.max(1, Math.round((shifted / ALTAR_RAIL_HALF_SPAN) * 100));
+          bountyFloats.push({
+            x: altarX,
+            y: CONTROL_POINT.y - 0.55,
+            text: `撞钟寸进 +${pctGain}%!`,
+            color: rider.team === 'red' ? 0xffb36b : 0x7cc4ff,
+            scaleMul: 1.24,
+          });
+          pushEvent({
+            kind: 'midpoint',
+            team: rider.team,
+            points: pctGain,
+            text: `${rider.label}撞钟寸进 +${pctGain}%`,
+          });
+          if (tryFinishByAltar()) {
+            midpointAfterglow = false;
+            altarContested = false;
+            return;
+          }
+        }
+        break;
+      }
+    }
+
+    let remDt = Math.max(0, dt);
+    if (remDt <= 1e-9) {
+      const { physRed, physBlue } = refreshPhysicalAfterglows();
+      const { effRed, effBlue } = countEffectivePresence();
+      hold = midpointHold(effRed, effBlue);
+      altarContested = physRed > 0 && physBlue > 0 && hold === 'none';
+      midpointAfterglow =
+        (hold === 'red' && physRed === 0) || (hold === 'blue' && physBlue === 0);
+      syncAltarScores();
+      return;
+    }
+
+    while (remDt > 1e-9) {
+      refreshPhysicalAfterglows();
+      const expiry = nextOutsideAfterglowExpiry();
+      const sliceDt = Math.min(remDt, expiry, 0.1);
+      const { effRed, effBlue } = countEffectivePresence(Math.max(1e-9, sliceDt * 0.5));
+      const sliceHold = midpointHold(effRed, effBlue);
+      decayOutsideAfterglows(sliceDt);
+      remDt = Math.max(0, remDt - sliceDt);
+      if (sliceHold !== 'none') {
+        const netAdv = Math.abs(effRed - effBlue);
+        const pushSpd = netAdv >= 2 ? ALTAR_PUSH_SPEED_DUO : ALTAR_PUSH_SPEED_SOLO;
+        const dir = sliceHold === 'red' ? 1 : -1;
+        altarX = Math.max(ALTAR_MIN_X, Math.min(ALTAR_MAX_X, altarX + dir * pushSpd * sliceDt));
+        nudgeBallsFromBell();
+        syncAltarScores();
+        if (tryFinishByAltar()) {
+          hold = sliceHold;
+          midpointAfterglow = false;
+          altarContested = false;
+          return;
+        }
+      }
+    }
+
+    const { physRed, physBlue } = refreshPhysicalAfterglows();
     const { effRed, effBlue } = countEffectivePresence();
     hold = midpointHold(effRed, effBlue);
+    altarContested = physRed > 0 && physBlue > 0 && hold === 'none';
     midpointAfterglow =
       (hold === 'red' && physRed === 0) || (hold === 'blue' && physBlue === 0);
+    syncAltarScores();
   };
 
   const beginCharge = (): void => {
@@ -1745,7 +1941,6 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     phase = 'overtime';
     timeLeft = overtimeSec;
     suddenDeath = false;
-    midpointAcc = 0;
     pushEvent({
       kind: 'phase',
       text: isEightKill(mode)
@@ -1754,14 +1949,13 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
           ? '加时 30 秒 · 黄金入球'
           : isLargeMapMode(mode)
             ? '加时 30 秒 · 榜首争锋'
-            : '加时 30 秒 · 只计领地分',
+            : '加时 30 秒 · 拔河推过中线占优',
     });
   };
 
   const enterSuddenDeath = (): void => {
     suddenDeath = true;
     timeLeft = 0;
-    midpointAcc = 0;
     pushEvent({
       kind: 'phase',
       text: isRoyalPoloMode(mode)
@@ -1813,6 +2007,15 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         enterOvertime();
         return;
       }
+      if (isControlPointMode(mode)) {
+        syncAltarScores();
+        if (Math.abs(altarX - CONTROL_POINT.x) > 0.04) {
+          finishByTime();
+          return;
+        }
+        enterOvertime();
+        return;
+      }
       if (redScore !== blueScore) {
         finishByTime();
         return;
@@ -1835,6 +2038,15 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       }
       if (isRoyalPoloMode(mode)) {
         if (redGoals !== blueGoals) {
+          finishByTime();
+          return;
+        }
+        enterSuddenDeath();
+        return;
+      }
+      if (isControlPointMode(mode)) {
+        syncAltarScores();
+        if (Math.abs(altarX - CONTROL_POINT.x) > 0.04) {
           finishByTime();
           return;
         }
@@ -1895,9 +2107,13 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     openingChargeRemain = 0;
     hold = 'none';
     midpointAfterglow = false;
+    altarX = CONTROL_POINT.x;
+    altarContested = false;
+    bellRamIcd = 0;
+    bellPulseRemain = 0;
+    bellPulseTeam = 'none';
     winner = null;
     now = 0;
-    midpointAcc = 0;
     marks.length = 0;
     recent.length = 0;
     potionHeals.length = 0;
@@ -1930,7 +2146,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   applyReset();
 
   return {
-    tick(dt: number, hits: readonly CollisionHit[]): MatchEvent[] {
+    tick(dt: number, hits: readonly CollisionHit[], bellRamIds: readonly number[] = []): MatchEvent[] {
       if (phase === 'result') {
         return [];
       }
@@ -2006,7 +2222,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
 
       processKnockouts(hits);
       tickRespawns(clockDt);
-      tickMidpoint(clockDt);
+      tickMidpoint(clockDt, bellRamIds);
 
       const poloOn = isRoyalPoloMode(mode);
       if (poloOn) {
@@ -2167,6 +2383,10 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         isLargeMapMode(mode) &&
         phase === 'playing' &&
         topScore >= multiScoreLimitOf() - (isBounty8Mode(mode) ? 40 : 2);
+      const isControlMp =
+        isControlPointMode(mode) &&
+        (phase === 'playing' || phase === 'overtime') &&
+        Math.abs(altarProgress()) >= 0.85;
       const selfEntry = board.find((s) => s.isPlayerTeam);
       return {
         phase,
@@ -2187,7 +2407,22 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         finishReason,
         midpoint: hold,
         midpointAfterglow,
-        matchPoint: isEightMp || isPoloMp || isMultiMp,
+        altar: isControlPointMode(mode)
+          ? {
+              x: altarX,
+              y: CONTROL_POINT.y,
+              radius: CONTROL_POINT.radius,
+              bellRadius: ALTAR_BELL_RADIUS,
+              minX: ALTAR_MIN_X,
+              maxX: ALTAR_MAX_X,
+              progress: altarProgress(),
+              pushing: hold,
+              contested: altarContested,
+              bellPulseRemain,
+              bellPulseTeam,
+            }
+          : null,
+        matchPoint: isEightMp || isPoloMp || isMultiMp || isControlMp,
         winner,
         events: [...recent],
         respawns: { ...respawns },
@@ -2275,6 +2510,26 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
           return;
         }
         tryFinishByKills();
+        return;
+      }
+      if (isControlPointMode(mode)) {
+        if (points < 0) {
+          const current = team === 'red' ? redScore : blueScore;
+          points = Math.max(points, -current);
+        }
+        if (points === 0) {
+          return;
+        }
+        const shift = (team === 'red' ? 1 : -1) * (points / MATCH_SCORE_LIMIT) * ALTAR_RAIL_HALF_SPAN;
+        altarX = Math.max(ALTAR_MIN_X, Math.min(ALTAR_MAX_X, altarX + shift));
+        syncAltarScores();
+        pushEvent({
+          kind: 'score',
+          team,
+          points,
+          text: `调试 ${team === 'red' ? '红' : '蓝'}推进 ${points > 0 ? '+' : ''}${points}%`,
+        });
+        tryFinishByAltar();
         return;
       }
       if (points < 0) {

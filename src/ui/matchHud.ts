@@ -2,6 +2,7 @@ import type { MatchSnapshot } from '../core/matchSession';
 import type { BallBody } from '../core/ballBody';
 import {
   isBounty8Mode,
+  isControlPointMode,
   isEightKill,
   isLargeMapMode,
   isPveMode,
@@ -103,6 +104,27 @@ export function createMatchHud(host: HTMLElement): MatchHud {
   const standingsRow = document.createElement('div');
   standingsRow.className = 'matchHudStandings';
 
+  const tugBar = document.createElement('div');
+  tugBar.className = 'matchHudTugBar';
+  const tugLeftCap = document.createElement('span');
+  tugLeftCap.className = 'matchHudTugCap isRedGate';
+  tugLeftCap.textContent = '红门';
+  const tugTrack = document.createElement('div');
+  tugTrack.className = 'matchHudTugTrack';
+  const tugFill = document.createElement('div');
+  tugFill.className = 'matchHudTugFill';
+  const tugCenter = document.createElement('span');
+  tugCenter.className = 'matchHudTugCenter';
+  const tugPip = document.createElement('span');
+  tugPip.className = 'matchHudTugPip';
+  tugTrack.append(tugFill, tugCenter, tugPip);
+  const tugRightCap = document.createElement('span');
+  tugRightCap.className = 'matchHudTugCap isBlueGate';
+  tugRightCap.textContent = '蓝门';
+  const tugTag = document.createElement('span');
+  tugTag.className = 'matchHudTugTag';
+  tugBar.append(tugLeftCap, tugTrack, tugRightCap, tugTag);
+
   const toast = document.createElement('div');
   toast.className = 'matchHudToast';
 
@@ -114,7 +136,7 @@ export function createMatchHud(host: HTMLElement): MatchHud {
   openingHint.className = 'openingHudHint';
   opening.append(openingNum, openingHint);
 
-  root.append(cluster, standingsRow, toast);
+  root.append(cluster, standingsRow, tugBar, toast);
   host.append(root, opening);
 
   return {
@@ -144,6 +166,7 @@ export function createMatchHud(host: HTMLElement): MatchHud {
             ? (snap.blueGoals ?? 0)
             : snap.blueScore;
       }
+      const controlTug = isControlPointMode(snap.mode);
       red.value.textContent = String(redVal);
       blue.value.textContent = String(blueVal);
       clock.textContent = formatClock(snap);
@@ -153,6 +176,43 @@ export function createMatchHud(host: HTMLElement): MatchHud {
         large || isEightKill(snap.mode) || isRoyalPoloMode(snap.mode) ? 'none' : snap.midpoint;
       cluster.dataset.mode = snap.mode;
       cluster.classList.toggle('isMatchPoint', !!snap.matchPoint);
+
+      if (controlTug && snap.altar) {
+        tugBar.classList.add('isOn');
+        const prog = Math.max(-1, Math.min(1, snap.altar.progress));
+        const pipPct = 50 + prog * 50;
+        tugPip.style.left = `${pipPct.toFixed(1)}%`;
+        if (prog > 0.005) {
+          tugFill.style.left = '50%';
+          tugFill.style.width = `${(prog * 50).toFixed(1)}%`;
+          tugFill.dataset.lead = 'red';
+        } else if (prog < -0.005) {
+          tugFill.style.left = `${(50 + prog * 50).toFixed(1)}%`;
+          tugFill.style.width = `${(-prog * 50).toFixed(1)}%`;
+          tugFill.dataset.lead = 'blue';
+        } else {
+          tugFill.style.left = '50%';
+          tugFill.style.width = '0%';
+          tugFill.dataset.lead = 'none';
+        }
+        const pushState = snap.altar.contested
+          ? 'contested'
+          : snap.altar.pushing !== 'none'
+            ? snap.altar.pushing
+            : 'idle';
+        tugBar.dataset.push = pushState;
+        tugTag.textContent =
+          pushState === 'contested'
+            ? '僵持'
+            : pushState === 'red'
+              ? '红推▶'
+              : pushState === 'blue'
+                ? '◀蓝推'
+                : '拔河';
+      } else {
+        tugBar.classList.remove('isOn');
+        delete tugBar.dataset.push;
+      }
 
       if (large && snap.standings && snap.standings.length > 0) {
         standingsRow.classList.add('isOn');

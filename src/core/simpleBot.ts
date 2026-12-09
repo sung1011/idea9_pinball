@@ -37,6 +37,14 @@ export type SimpleBotTickContext = {
   potionWarn?: { x: number; y: number; remain: number } | null;
   poloBall?: { inPlay: boolean; x: number; y: number; vx: number; vy: number } | null;
   fireRing?: { cx: number; cy: number; radius: number; active: boolean } | null;
+  altar?: {
+    x: number;
+    y: number;
+    radius: number;
+    bellRadius: number;
+    pushing: 'red' | 'blue' | 'none';
+    contested: boolean;
+  } | null;
 };
 
 export type SimpleBot = {
@@ -163,8 +171,9 @@ function pickApproachAim(
   bot: BallBody,
   enemy: BallBody | null,
   seekMid: boolean,
+  midOverride?: { x: number; y: number } | null,
 ): { x: number; y: number; enemyD: number; midD: number } {
-  const mid = arenaCenter();
+  const mid = midOverride ?? arenaCenter();
   const toMidX = mid.x - bot.x;
   const toMidY = mid.y - bot.y;
   const midD = Math.hypot(toMidX, toMidY);
@@ -508,7 +517,8 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
 
       const enemy = pickPriorityEnemy(bot, roster);
       const ally = nearestAlly(bot, roster);
-      const approach = pickApproachAim(bot, enemy, seekMid);
+      const altar = seekMid && ctx?.altar ? ctx.altar : null;
+      const approach = pickApproachAim(bot, enemy, seekMid, altar);
       const aimLen = Math.hypot(approach.x, approach.y);
       let aimX = bot.facingX;
       let aimY = bot.facingY;
@@ -563,6 +573,63 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
         if (fDist > Math.max(4, ctx.fireRing.radius - 2.6) && fDist > 1e-6) {
           aimX = fdx / fDist;
           aimY = fdy / fDist;
+        }
+      }
+
+      if (altar) {
+        const pushDir = bot.team === 'blue' ? -1 : 1;
+        let intruder: BallBody | null = null;
+        let intruderD = Number.POSITIVE_INFINITY;
+        for (const other of roster) {
+          if (!other.inPlay || other.id === bot.id || other.team === bot.team) {
+            continue;
+          }
+          const dAltar = Math.hypot(other.x - altar.x, other.y - altar.y);
+          if (dAltar <= altar.radius + 1.35) {
+            const dBot = Math.hypot(other.x - bot.x, other.y - bot.y);
+            if (dBot < intruderD) {
+              intruderD = dBot;
+              intruder = other;
+            }
+          }
+        }
+        const botAltarD = Math.hypot(altar.x - bot.x, altar.y - bot.y);
+        const allyInAltar = Boolean(
+          ally && Math.hypot(ally.x - altar.x, ally.y - altar.y) <= altar.radius * 0.92,
+        );
+        const curSpd = Math.hypot(bot.vx, bot.vy);
+        let tx = altar.x;
+        let ty = altar.y;
+        if (intruder) {
+          // 敌骑占坛/争坛：优先入圈直扑入侵敌骑将其撞出圣坛
+          const lead = leadTargetPos(bot, intruder);
+          tx = (lead.x * 2 + altar.x) / 3;
+          ty = (lead.y * 2 + altar.y) / 3;
+        } else if (
+          bot.teamSlot === 2 &&
+          allyInAltar &&
+          enemy &&
+          Math.hypot(enemy.x - altar.x, enemy.y - altar.y) <= 8.5
+        ) {
+          // 队友已在坛内推车且敌骑逼近：2 号位在圣坛前侧卡位拦截图谋入圈的敌骑
+          const lead = leadTargetPos(bot, enemy);
+          tx = (altar.x + pushDir * 1.4 + lead.x) * 0.5;
+          ty = (altar.y + lead.y) * 0.5;
+        } else if (botAltarD <= altar.radius + 1.5 && (curSpd >= 5.0 || bot.teamSlot === 1)) {
+          // 圈内无敌且速度充沛：对准圣坛中央青铜钟柱发起「撞钟寸进」并借反弹继续护车
+          tx = altar.x;
+          ty = altar.y;
+        } else {
+          // 稳健跟车入圈维持 2v0 极速推进（或 2.0s 掠阵余温）
+          tx = clamp(altar.x + pushDir * 0.85, 2.0, arenaWidth() - 2.0);
+          ty = altar.y + (bot.teamSlot === 2 ? 0.95 : -0.95);
+        }
+        const adx = tx - bot.x;
+        const ady = ty - bot.y;
+        const alen = Math.hypot(adx, ady);
+        if (alen > 1e-6) {
+          aimX = adx / alen;
+          aimY = ady / alen;
         }
       }
 

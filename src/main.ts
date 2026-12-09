@@ -749,6 +749,12 @@ async function boot(): Promise<void> {
       lobbySync();
       return res.ok;
     },
+    onUnlockAllPvp: () => {
+      const res = metaStore.gmUnlockAllPvp();
+      settings.setHero(player.hero);
+      lobbySync();
+      return res.ok;
+    },
     onClearAllCampaigns: () => {
       const res = metaStore.gmClearAllCampaigns();
       lobbySync();
@@ -1046,12 +1052,16 @@ async function boot(): Promise<void> {
             potionWarn: snap.potionWarn,
             poloBall: snap.poloBall,
             fireRing: snap.fireRing,
+            altar: snap.altar,
           }),
         );
       }
       const step = stepPhysics(balls, dt, {
         stalls: snap.stallsOn ? snap.stalls : [],
         pveGateX: match.pveGateBarrierX(),
+        altarBell: snap.altar
+          ? { x: snap.altar.x, y: snap.altar.y, radius: snap.altar.bellRadius }
+          : null,
       });
       if (charging) {
         applyOpeningCharge(player, 0, snap.openingChargeRemain);
@@ -1085,7 +1095,7 @@ async function boot(): Promise<void> {
         }
       }
       const frameHits = [...step.hits, ...skillHits];
-      match.tick(dt, frameHits);
+      match.tick(dt, frameHits, step.bellRamIds);
       const extraHits = match.takeExtraHits();
       const potionHeals = match.takePotionHeals();
       const knockouts = match.takeKnockouts();
@@ -1211,7 +1221,7 @@ async function boot(): Promise<void> {
             ? `${next.redKills}:${next.blueKills}`
             : next.mode === 'royalPolo'
               ? `${next.redGoals ?? 0}:${next.blueGoals ?? 0}`
-              : `${next.redScore}:${next.blueScore}`;
+              : `${next.redScore}%:${next.blueScore}%`;
         const rank = metaStore.recordMatch({
           matchId: next.matchId,
           mode: next.mode,
@@ -1247,7 +1257,7 @@ async function boot(): Promise<void> {
       canExit: metaStore.getState().tutorialCompleted,
     });
     resultPanel.sync(next, lastTechReward);
-    arena.syncHold(next.midpoint, next.midpointAfterglow);
+    arena.syncHold(next.midpoint, next.midpointAfterglow, next.altar);
     arena.syncStalls(next.stalls);
     arena.syncMode(next.mode);
     arena.syncInteract(balls, dt, next.poloBall ?? null);
