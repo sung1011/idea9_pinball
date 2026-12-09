@@ -66,8 +66,8 @@ function dummyResultSnap(partial: Partial<MatchSnapshot> = {}): MatchSnapshot {
 export function verifyMetaRank(): void {
   assert(ARENA_TIERS.length === 6, '应有 6 个比武场段位');
   assert(
-    PVP_CHOICE_UNLOCK_ORDER.join('/') === 'eightKill/fourTeams/controlPoint/bounty8/royalPolo/random',
-    'PvP 玩法解锁顺序应为 八杀 -> 四军争霸 -> 占点 -> 八骑赏金 -> 皇家马球 -> 随机',
+    PVP_CHOICE_UNLOCK_ORDER.join('/') === 'controlPoint/fourTeams/eightKill/bounty8/royalPolo/random',
+    'PvP 玩法解锁顺序应为 圣坛 -> 四军争霸 -> 八杀 -> 八骑赏金 -> 皇家马球 -> 随机',
   );
   assert(TROPHY_MILESTONES.length === 15, '应有 15 个荣耀大道里程碑（12技能强化+3段位称号，骑士归英雄战役解锁）');
   const heroMiles = TROPHY_MILESTONES.filter((m) => m.kind === 'hero');
@@ -82,6 +82,30 @@ export function verifyMetaRank(): void {
   assert(arenaForTrophies(900).id === 'royal', '900杯应为皇家锦标赛');
   assert(arenaForTrophies(1250).id === 'legend', '1250杯应为传奇王座');
   assert(arenaFloorFor(360) === 350, '白银段位底线应为 350 杯');
+
+  // 低段位（见习草场 / 橡木校场）败局仍可获得少量荣耀杯；中高段位（白银起）败局扣杯并受段位底线保护
+  const meadowLoss = computeMatchTrophyDelta({
+    trophies: 20,
+    bestTrophies: 20,
+    winStreak: 2,
+    outcome: 'loss',
+  });
+  const oakLoss = computeMatchTrophyDelta({
+    trophies: 180,
+    bestTrophies: 180,
+    winStreak: 1,
+    outcome: 'loss',
+  });
+  assert(
+    meadowLoss.delta === 4 &&
+      meadowLoss.after === 24 &&
+      meadowLoss.nextWinStreak === 0 &&
+      !meadowLoss.floorProtected &&
+      oakLoss.delta === 2 &&
+      oakLoss.after === 182 &&
+      oakLoss.nextWinStreak === 0,
+    '低段位（见习草场+4、橡木校场+2）PvP 战败也应获得少量荣耀杯并重置连胜',
+  );
 
   // 底线保护：白银 355 败局(-15)应停在 350 并标记保护
   const protectedLoss = computeMatchTrophyDelta({
@@ -117,7 +141,7 @@ export function verifyMetaRank(): void {
     '段位宝箱解锁耗时应满足：最低初始段位 5 分钟（300 秒），且段位越低耗时越短、段位越高金币奖励越高',
   );
 
-  // MetaStore v8 完整成长闭环：初始直接进主大厅（仅解锁钩刺与八杀、新手引导带 New 指向提示）；打完 1 局八杀开启 PvE 与四军争霸
+  // MetaStore v8 完整成长闭环：初始直接进主大厅（仅解锁钩刺与圣坛、新手引导带 New 指向提示）；打完 1 局圣坛开启 PvE 与四军争霸
   const storage = memoryMetaStorage();
   const meta = createMetaStore(storage);
   assert(
@@ -131,21 +155,21 @@ export function verifyMetaRank(): void {
       meta.isHeroUnlocked('hook') &&
       !meta.isHeroUnlocked('ring') &&
       meta.isPvpUnlocked() &&
-      meta.unlockedPvpChoices().join('/') === 'eightKill' &&
+      meta.unlockedPvpChoices().join('/') === 'controlPoint' &&
       !meta.isPvpChoiceUnlocked('fourTeams') &&
       !meta.isPveUnlocked() &&
       !meta.isChapterUnlocked('ch1_hook') &&
       !meta.isChapterUnlocked('ch2_ring'),
-    '新档默认应标记 tutorialCompleted=false、0 金币、4 个空宝箱位，初始仅解锁【钩刺】与 PvP「八杀」',
+    '新档默认应标记 tutorialCompleted=false、0 金币、4 个空宝箱位，初始仅解锁【钩刺】与 PvP「圣坛」',
   );
   meta.completeTutorial();
   assert(
     meta.getState().tutorialCompleted === true &&
       meta.unlockedHeroes().join('/') === 'hook' &&
-      meta.unlockedPvpChoices().join('/') === 'eightKill' &&
+      meta.unlockedPvpChoices().join('/') === 'controlPoint' &&
       !meta.isPveUnlocked() &&
       !meta.isChapterUnlocked('ch1_hook'),
-    '完成新手引导后仍应仅开放【钩刺】与「八杀」，须完成 1 局「八杀」（不论胜负）方可开启英雄战役与四军争霸',
+    '完成新手引导后仍应仅开放【钩刺】与「圣坛」，须完成 1 局「圣坛」（不论胜负）方可开启英雄战役与四军争霸',
   );
   assert(!meta.isTechUnlocked('hookPull') && !meta.combatTechSnapshot().pull, '新档远距钩矛应锁定');
   assert(!meta.claimMilestone('m_60_pull').ok, '未达 60 杯不能领取远距钩矛');
@@ -172,11 +196,11 @@ export function verifyMetaRank(): void {
     const initPills = [...gateHost.querySelectorAll<HTMLButtonElement>('.lobbyModePill')];
     assert(
       initPills.length === 6 &&
-        initPills[0]?.dataset.lobbyMode === 'eightKill' &&
+        initPills[0]?.dataset.lobbyMode === 'controlPoint' &&
         initPills[0].dataset.pvpLocked === '0' &&
         initPills[0].classList.contains('isOn') &&
         initPills.slice(1).every((p) => p.dataset.pvpLocked === '1' && p.classList.contains('isPvpLocked')),
-      '初始未打首局八杀时，仅「八杀」胶囊解锁并默认选中，其余 5 个 PvP 玩法胶囊均处于锁定态',
+      '初始未打首局圣坛时，仅「圣坛」胶囊解锁并默认选中，其余 5 个 PvP 玩法胶囊均处于锁定态',
     );
     const hookOrbInit = gateHost.querySelector<HTMLButtonElement>('.lobbyAvatarOrb[data-lobby-hero="hook"]');
     const ringOrbInit = gateHost.querySelector<HTMLButtonElement>('.lobbyAvatarOrb[data-lobby-hero="ring"]');
@@ -190,28 +214,28 @@ export function verifyMetaRank(): void {
     );
     initPills[1]?.click();
     assert(
-      meta.getState().preferredMode === 'eightKill' &&
-        (gateHost.querySelector('.lobbyToast.isOn')?.textContent ?? '').includes('八杀'),
-      '未打首局八杀前点击锁定的四军争霸胶囊不得切换玩法，且应提示先完成 1 局八杀',
+      meta.getState().preferredMode === 'controlPoint' &&
+        (gateHost.querySelector('.lobbyToast.isOn')?.textContent ?? '').includes('圣坛'),
+      '未打首局圣坛前点击锁定的四军争霸胶囊不得切换玩法，且应提示先完成 1 局圣坛',
     );
     const pveQuickLocked = gateHost.querySelector<HTMLButtonElement>('.lobbyPveQuickBtn');
     assert(
       pveQuickLocked?.dataset.pveLocked === '1' && pveQuickLocked.classList.contains('isPveLocked'),
-      '初始未打首局八杀前，主大厅 PvE 战役快捷条应处于锁定态',
+      '初始未打首局圣坛前，主大厅 PvE 战役快捷条应处于锁定态',
     );
     pveQuickLocked?.click();
     assert(
       gateLobby.getTab() === 'play' &&
-        (gateHost.querySelector('.lobbyToast.isOn')?.textContent ?? '').includes('八杀'),
-      'PvE 未解锁时点击主大厅战役快捷条不得跳转战役页，且应提示完成 1 局八杀开启',
+        (gateHost.querySelector('.lobbyToast.isOn')?.textContent ?? '').includes('圣坛'),
+      'PvE 未解锁时点击主大厅战役快捷条不得跳转战役页，且应提示完成 1 局圣坛开启',
     );
     const initMatchBtn = gateHost.querySelector<HTMLButtonElement>('[data-lobby-action="start-match"]');
     assert(
       initMatchBtn?.dataset.pvpLocked === '0' && !initMatchBtn.classList.contains('isPvpLocked'),
-      '初始状态下主大厅开始匹配按钮应已就绪可出战八杀',
+      '初始状态下主大厅开始匹配按钮应已就绪可出战圣坛',
     );
     initMatchBtn?.click();
-    assert(gateStarted === 'eightKill', '初始点击开始匹配应直接发起八杀匹配');
+    assert(gateStarted === 'controlPoint', '初始点击开始匹配应直接发起圣坛匹配');
 
     gateLobby.setTab('campaign');
     assert(
@@ -228,29 +252,29 @@ export function verifyMetaRank(): void {
         ch1RowLocked.classList.contains('isLocked') &&
         ch2RowLocked?.dataset.campaignUnlocked === '0' &&
         ch2RowLocked.classList.contains('isLocked'),
-      '未完成首局八杀前，英雄战役第一章与第二章均应处于未解锁锁定态',
+      '未完成首局圣坛前，英雄战役第一章与第二章均应处于未解锁锁定态',
     );
     const ch1LaunchBeforePvp = gateHost.querySelector<HTMLButtonElement>('[data-lobby-action="start-campaign"]');
     assert(
       Boolean(ch1LaunchBeforePvp?.classList.contains('isDisabled')) &&
-        (ch1LaunchBeforePvp?.textContent ?? '').includes('八杀'),
-      '未完成首局八杀前，第一章出征按钮应置灰并提示先完成 1 局八杀开启英雄战役',
+        (ch1LaunchBeforePvp?.textContent ?? '').includes('圣坛'),
+      '未完成首局圣坛前，第一章出征按钮应置灰并提示先完成 1 局圣坛开启英雄战役',
     );
     ch1LaunchBeforePvp?.click();
     assert(
-      launchedCampaign === '' && (gateHost.querySelector('.lobbyToast.isOn')?.textContent ?? '').includes('八杀'),
-      '未完成首局八杀前点击出征按钮不得启动战役，且应弹出先打 1 局八杀提示',
+      launchedCampaign === '' && (gateHost.querySelector('.lobbyToast.isOn')?.textContent ?? '').includes('圣坛'),
+      '未完成首局圣坛前点击出征按钮不得启动战役，且应弹出先打 1 局圣坛提示',
     );
 
-    // 打完首局八杀（即便战败）：应同时解锁 PvE 英雄战役（第一章）与四军争霸，且仍不可跳章打第二章
+    // 打完首局圣坛（即便战败）：应同时解锁 PvE 英雄战役（第一章）与四军争霸，且仍不可跳章打第二章
     const firstEightLoss = meta.recordMatch({
-      matchId: 'init-eight-loss',
-      mode: 'eightKill',
+      matchId: 'init-cp-loss',
+      mode: 'controlPoint',
       hero: 'hook',
       winner: 'blue',
       playerTeam: 'red',
       practice: false,
-      scoreText: '4:8',
+      scoreText: '35%:100%',
     });
     assert(
       firstEightLoss.outcome === 'loss' &&
@@ -260,8 +284,8 @@ export function verifyMetaRank(): void {
         meta.isChapterUnlocked('ch1_hook') &&
         !meta.isChapterUnlocked('ch2_ring') &&
         meta.chapterPrerequisite('ch2_ring')?.id === 'ch1_hook' &&
-        meta.unlockedPvpChoices().join('/') === 'eightKill/fourTeams',
-      '完成首局八杀（即使战败）后应同时解锁 PvE 英雄战役第一章与四军争霸，第二章仍保持前置锁定不可跳章',
+        meta.unlockedPvpChoices().join('/') === 'controlPoint/fourTeams',
+      '完成首局圣坛（即使战败）后应同时解锁 PvE 英雄战役第一章与四军争霸，第二章仍保持前置锁定不可跳章',
     );
     const ch1RowInit = gateHost.querySelector<HTMLButtonElement>('[data-campaign-chapter="ch1_hook"]');
     const ch2RowInit = gateHost.querySelector<HTMLButtonElement>('[data-campaign-chapter="ch2_ring"]');
@@ -328,33 +352,33 @@ export function verifyMetaRank(): void {
       meta.isHeroUnlocked('hook') &&
       !meta.isHeroUnlocked('ring') &&
       meta.isPvpUnlocked() &&
-      meta.unlockedPvpChoices().join('/') === 'eightKill/fourTeams' &&
-      !meta.isPvpChoiceUnlocked('controlPoint') &&
+      meta.unlockedPvpChoices().join('/') === 'controlPoint/fourTeams' &&
+      !meta.isPvpChoiceUnlocked('eightKill') &&
       meta.isChapterCleared('ch1_hook') &&
       meta.isChapterUnlocked('ch2_ring') &&
       meta.chapterPrerequisite('ch2_ring') === null &&
       !meta.isChapterUnlocked('ch3_nail'),
     '通关第一章后应开启第二章挑战资格（第三章仍保持前置锁定）',
   );
-  meta.setPreferredMode('controlPoint');
-  assert(meta.getState().preferredMode === 'eightKill', '占点未解锁前不得切换为默认匹配模式');
+  meta.setPreferredMode('eightKill');
+  assert(meta.getState().preferredMode === 'controlPoint', '八杀未解锁前不得切换为默认匹配模式');
 
-  // 验证初始即解锁八杀，首局八杀（不论输赢）同时解锁 PvE 与四军争霸，后续按序各打 1 局解锁：占点 -> 八骑赏金 -> 皇家马球 -> 随机
+  // 验证初始即解锁圣坛，首局圣坛（不论输赢）同时解锁 PvE 与四军争霸，后续按序各打 1 局解锁：八杀 -> 八骑赏金 -> 皇家马球 -> 随机
   const seqMeta = createMetaStore(memoryMetaStorage());
   assert(
     seqMeta.unlockedHeroes().join('/') === 'hook' &&
-      seqMeta.unlockedPvpChoices().join('/') === 'eightKill' &&
+      seqMeta.unlockedPvpChoices().join('/') === 'controlPoint' &&
       !seqMeta.isPveUnlocked(),
-    '全新账号初始应仅解锁钩刺与八杀，且 PvE 锁定',
+    '全新账号初始应仅解锁钩刺与圣坛，且 PvE 锁定',
   );
   const s1 = seqMeta.recordMatch({
     matchId: 'seq-1',
-    mode: 'eightKill',
+    mode: 'controlPoint',
     hero: 'hook',
     winner: 'blue',
     playerTeam: 'red',
     practice: false,
-    scoreText: '3:8',
+    scoreText: '40%:100%',
   });
   assert(
     s1.outcome === 'loss' &&
@@ -362,8 +386,8 @@ export function verifyMetaRank(): void {
       s1.newlyUnlockedPvpChoice === 'fourTeams' &&
       seqMeta.isPveUnlocked() &&
       seqMeta.isChapterUnlocked('ch1_hook') &&
-      seqMeta.unlockedPvpChoices().join('/') === 'eightKill/fourTeams',
-    '打过 1 次八杀（即使战败）应同时解锁 PvE 英雄战役与四军争霸，且占点仍锁定',
+      seqMeta.unlockedPvpChoices().join('/') === 'controlPoint/fourTeams',
+    '打过 1 次圣坛（即使战败）应同时解锁 PvE 英雄战役与四军争霸，且八杀仍锁定',
   );
   const s2 = seqMeta.recordMatch({
     matchId: 'seq-2',
@@ -377,24 +401,24 @@ export function verifyMetaRank(): void {
   });
   assert(
     s2.outcome === 'loss' &&
-      s2.newlyUnlockedPvpChoice === 'controlPoint' &&
-      seqMeta.unlockedPvpChoices().join('/') === 'eightKill/fourTeams/controlPoint',
-    '打过 1 次四军争霸（即使战败）应立即解锁占点，且八骑赏金仍锁定',
+      s2.newlyUnlockedPvpChoice === 'eightKill' &&
+      seqMeta.unlockedPvpChoices().join('/') === 'controlPoint/fourTeams/eightKill',
+    '打过 1 次四军争霸（即使战败）应立即解锁八杀，且八骑赏金仍锁定',
   );
   const s3 = seqMeta.recordMatch({
     matchId: 'seq-3',
-    mode: 'controlPoint',
+    mode: 'eightKill',
     hero: 'hook',
     winner: 'draw',
     playerTeam: 'red',
     practice: false,
-    scoreText: '60:60',
+    scoreText: '6:6',
   });
   assert(
     s3.outcome === 'draw' &&
       s3.newlyUnlockedPvpChoice === 'bounty8' &&
-      seqMeta.unlockedPvpChoices().join('/') === 'eightKill/fourTeams/controlPoint/bounty8',
-    '打过 1 次占点（平局）应立即解锁八骑赏金，且皇家马球仍锁定',
+      seqMeta.unlockedPvpChoices().join('/') === 'controlPoint/fourTeams/eightKill/bounty8',
+    '打过 1 次八杀（平局）应立即解锁八骑赏金，且皇家马球仍锁定',
   );
   const s4 = seqMeta.recordMatch({
     matchId: 'seq-4',
@@ -409,7 +433,7 @@ export function verifyMetaRank(): void {
   assert(
     s4.outcome === 'loss' &&
       s4.newlyUnlockedPvpChoice === 'royalPolo' &&
-      seqMeta.unlockedPvpChoices().join('/') === 'eightKill/fourTeams/controlPoint/bounty8/royalPolo',
+      seqMeta.unlockedPvpChoices().join('/') === 'controlPoint/fourTeams/eightKill/bounty8/royalPolo',
     '打过 1 次八骑赏金（战败）应立即解锁皇家马球，且随机仍锁定',
   );
   const s5 = seqMeta.recordMatch({
@@ -424,7 +448,7 @@ export function verifyMetaRank(): void {
   assert(
     s5.outcome === 'win' &&
       s5.newlyUnlockedPvpChoice === 'random' &&
-      seqMeta.unlockedPvpChoices().join('/') === 'eightKill/fourTeams/controlPoint/bounty8/royalPolo/random',
+      seqMeta.unlockedPvpChoices().join('/') === 'controlPoint/fourTeams/eightKill/bounty8/royalPolo/random',
     '打过 1 次皇家马球后应解锁最终的随机模式',
   );
   seqMeta.setPreferredMode('random');
@@ -445,9 +469,9 @@ export function verifyMetaRank(): void {
       !meta.isHeroUnlocked('nail') &&
       meta.isChapterUnlocked('ch3_nail') &&
       !meta.isChapterUnlocked('ch4_chain') &&
-      meta.getState().trophies === 0 &&
+      meta.getState().trophies === 4 &&
       meta.getState().crownProgress === 2,
-    '通关英雄战役第二章应永久解锁对应英雄【磁环】并开启第三章挑战（第四章仍保持前置锁定）',
+    '通关英雄战役第二章应永久解锁对应英雄【磁环】并开启第三章挑战（排位荣耀杯保持首局战败所得 4 杯不变）',
   );
 
   // 练习赛不加杯
@@ -460,41 +484,41 @@ export function verifyMetaRank(): void {
     practice: true,
     scoreText: '3:0',
   });
-  assert(prac.practice && prac.trophy.delta === 0 && meta.getState().trophies === 0, '练习模式不得结算奖杯');
+  assert(prac.practice && prac.trophy.delta === 0 && meta.getState().trophies === 4, '练习模式不得结算奖杯');
 
-  // 连赢 3 局：0 -> 30 -> 60 -> 95(3连胜+5)，每次 PvP 获胜掉落当前段位计时宝箱（见习草场初始 5 分钟），开箱得金币解锁荣耀大道节点
+  // 连赢 3 局：4 -> 34 -> 64 -> 99(3连胜+5)，每次 PvP 获胜掉落当前段位计时宝箱（见习草场初始 5 分钟），开箱得金币解锁荣耀大道节点
   const baseChestNow = 1_700_000_000_000;
   const w1 = meta.recordMatch({
     matchId: 'm1',
-    mode: 'eightKill',
+    mode: 'controlPoint',
     hero: 'hook',
     winner: 'red',
     playerTeam: 'red',
     practice: false,
-    scoreText: '8:4',
+    scoreText: '100%:40%',
     nowMs: baseChestNow,
   });
   assert(
     w1.settled &&
-      w1.trophy.after === 30 &&
+      w1.trophy.after === 34 &&
       w1.crownProgress === 3 &&
       w1.grantedChest?.durationSec === 5 * 60 &&
       w1.grantedChest.goldReward === chestSpecForArena(0).goldReward &&
       w1.chestSlotIndex === 0 &&
       meta.chestSlotStatus(0, baseChestNow).state === 'sealed',
-    '见习草场首胜应升至 30 杯并在 0 号宝箱槽掉落 5 分钟（300 秒）见习木箱',
+    '见习草场首胜应升至 34 杯并在 0 号宝箱槽掉落 5 分钟（300 秒）见习木箱',
   );
   const dup = meta.recordMatch({
     matchId: 'm1',
-    mode: 'eightKill',
+    mode: 'controlPoint',
     hero: 'hook',
     winner: 'red',
     playerTeam: 'red',
     practice: false,
-    scoreText: '8:4',
+    scoreText: '100%:40%',
     nowMs: baseChestNow + 1000,
   });
-  assert(dup.duplicate && meta.getState().trophies === 30, '重复 matchId 不得重复加杯');
+  assert(dup.duplicate && meta.getState().trophies === 34, '重复 matchId 不得重复加杯');
 
   const w2 = meta.recordMatch({
     matchId: 'm2',
@@ -507,11 +531,11 @@ export function verifyMetaRank(): void {
     nowMs: baseChestNow + 2000,
   });
   assert(
-    w2.trophy.after === 60 &&
+    w2.trophy.after === 64 &&
       w2.newlyClaimable === 0 &&
       w2.chestSlotIndex === 1 &&
       !meta.claimMilestone('m_60_pull').ok,
-    '达到 60 杯但尚未开启宝箱获得金币（当前 0 金币）时，不得无金币直接解锁远距钩矛节点',
+    '达到 64 杯但尚未开启宝箱获得金币（当前 0 金币）时，不得无金币直接解锁远距钩矛节点',
   );
   assert(
     !meta.openBattleChest(0, baseChestNow + 3000).ok,
@@ -554,7 +578,7 @@ export function verifyMetaRank(): void {
     scoreText: '3:1',
     nowMs: baseChestNow + 400_000,
   });
-  assert(w3.trophy.after === 95 && w3.chestReady && meta.getState().crownProgress >= CROWN_CHEST_TARGET, '三胜应积满皇冠宝箱');
+  assert(w3.trophy.after === 99 && w3.chestReady && meta.getState().crownProgress >= CROWN_CHEST_TARGET, '三胜应积满皇冠宝箱');
   const chest = meta.openCrownChest();
   assert(
     chest.ok &&
@@ -566,7 +590,7 @@ export function verifyMetaRank(): void {
     '开启皇冠宝箱应发放大量金币（≥200金）与双倍奖杯券',
   );
 
-  // 第四胜消耗双倍券：95 + 30 + 5 + 15 = 145
+  // 第四胜消耗双倍券：99 + 30 + 5 + 15 = 149
   const w4 = meta.recordMatch({
     matchId: 'm4',
     mode: 'royalPolo',
@@ -578,11 +602,11 @@ export function verifyMetaRank(): void {
     nowMs: baseChestNow + 500_000,
   });
   assert(
-    w4.trophy.after === 145 &&
+    w4.trophy.after === 149 &&
       w4.trophy.consumedVoucher &&
       meta.getState().doubleVoucherCount === 0 &&
       meta.getState().chestSlots.filter((s) => s !== null).length === 3,
-    '四胜（0号箱已开）后当前应持有 3 个待解锁胜场宝箱并升至 145 杯',
+    '四胜（0号箱已开）后当前应持有 3 个待解锁胜场宝箱并升至 149 杯',
   );
 
   // 全服账号初始化校验：低于 v7 的旧版存档（含 v6 玩家进度）与 ks.techSave 均应清空并初始化为 v7 新号
@@ -611,13 +635,13 @@ export function verifyMetaRank(): void {
     resetLegacy.getState().version === META_SAVE_VERSION &&
       resetLegacy.getState().trophies === 0 &&
       resetLegacy.unlockedHeroes().join('/') === 'hook' &&
-      resetLegacy.unlockedPvpChoices().join('/') === 'eightKill' &&
+      resetLegacy.unlockedPvpChoices().join('/') === 'controlPoint' &&
       !resetLegacy.isPveUnlocked() &&
       !resetLegacy.isChapterUnlocked('ch1_hook') &&
       Object.keys(resetLegacy.getState().pveRecords).length === 0 &&
       !resetLegacy.isTechUnlocked('hookPull') &&
       resetLegacy.getState().tutorialCompleted === false,
-    '低于 v7 的全部玩家旧存档均应清空并初始化为 v7 初始号（仅解锁钩刺与八杀、锁定 PvE、需重新过新手引导）',
+    '低于 v8 的全部玩家旧存档均应清空并初始化为初始号（仅解锁钩刺与圣坛、锁定 PvE）',
   );
 
   for (const h of HERO_IDS) {
@@ -666,8 +690,8 @@ export function verifyMetaRank(): void {
       lobby.isVisible() &&
         allModePills.length === 6 &&
         allModePills.map((p) => p.dataset.lobbyMode).join('/') ===
-          'eightKill/fourTeams/controlPoint/bounty8/royalPolo/random',
-      '大厅应按解锁顺序展示 6 玩法胶囊：八杀/四军争霸/占点/八骑赏金/皇家马球/随机',
+          'controlPoint/fourTeams/eightKill/bounty8/royalPolo/random',
+      '大厅应按解锁顺序展示 6 玩法胶囊：圣坛/四军争霸/八杀/八骑赏金/皇家马球/随机',
     );
     const fourPill = host.querySelector<HTMLButtonElement>('.lobbyModePill[data-lobby-mode="fourTeams"]');
     const cpPill = host.querySelector<HTMLButtonElement>('.lobbyModePill[data-lobby-mode="controlPoint"]');
@@ -696,12 +720,12 @@ export function verifyMetaRank(): void {
       '四军争霸与八骑赏金胶囊应展示多人专属图标与配色样式',
     );
     assert(
-      eightPill?.dataset.pvpLocked === '0' &&
+      cpPill?.dataset.pvpLocked === '0' &&
         fourPill?.dataset.pvpLocked === '0' &&
-        cpPill?.dataset.pvpLocked === '1' &&
-        cpPill.classList.contains('isPvpLocked') &&
-        cpPill.querySelector('.lobbyModeLock') !== null,
-      '打过八杀但尚未打四军争霸时，八杀与四军争霸已解锁，占点及后续模式应保持锁定并带锁图标',
+        eightPill?.dataset.pvpLocked === '1' &&
+        eightPill.classList.contains('isPvpLocked') &&
+        eightPill.querySelector('.lobbyModeLock') !== null,
+      '打过圣坛但尚未打四军争霸时，圣坛与四军争霸已解锁，八杀及后续模式应保持锁定并带锁图标',
     );
     const fourNewBadge = fourPill?.querySelector<HTMLElement>('.lobbyNewBadge') ?? null;
     const fourBadgeStyle = fourNewBadge ? getComputedStyle(fourNewBadge) : null;
@@ -711,17 +735,17 @@ export function verifyMetaRank(): void {
     const badgeG = rgbMatch ? Number(rgbMatch[2]) : 0;
     const badgeB = rgbMatch ? Number(rgbMatch[3]) : 0;
     assert(
-      eightPill?.dataset.isNew === '0' &&
-        eightPill.querySelector('.lobbyNewBadge') === null &&
+      cpPill?.dataset.isNew === '0' &&
+        cpPill.querySelector('.lobbyNewBadge') === null &&
         fourPill?.dataset.isNew === '1' &&
         fourNewBadge?.textContent?.trim() === 'New' &&
         fourBadgeStyle?.textTransform !== 'uppercase' &&
         badgeR >= 200 &&
         badgeR > badgeG * 2 &&
         badgeR > badgeB * 2 &&
-        cpPill?.dataset.isNew === '0' &&
-        cpPill.querySelector('.lobbyNewBadge') === null,
-      '新开启尚未点击/游玩的四军争霸应带红色 New 标记，已游玩的八杀与未解锁的占点不应带 New 标记',
+        eightPill?.dataset.isNew === '0' &&
+        eightPill.querySelector('.lobbyNewBadge') === null,
+      '新开启尚未点击/游玩的四军争霸应带红色 New 标记，已游玩的圣坛与未解锁的八杀不应带 New 标记',
     );
     assert(
       host.querySelector<HTMLElement>('[data-lobby-hero="hook"]')?.dataset.isNew === '0' &&
@@ -736,11 +760,11 @@ export function verifyMetaRank(): void {
         host.querySelector('[data-lobby-nav="campaign"] .lobbyNewBadge')?.textContent?.trim() === 'New',
       '新解锁尚未点击的磁环、新开启的第三章快捷入口及对应底栏页签应显示红色 New 标记',
     );
-    cpPill?.click();
+    eightPill?.click();
     assert(
-      meta.getState().preferredMode === 'eightKill' &&
+      meta.getState().preferredMode === 'controlPoint' &&
         (host.querySelector('.lobbyToast.isOn')?.textContent ?? '').includes('四军争霸'),
-      '点击未解锁的占点胶囊不得切换模式，且应提示先完成 1 局四军争霸解锁',
+      '点击未解锁的八杀胶囊不得切换模式，且应提示先完成 1 局四军争霸解锁',
     );
     fourPill?.click();
     assert(
@@ -900,9 +924,50 @@ export function verifyMetaRank(): void {
     const rosterImgSrc = host.querySelector<HTMLImageElement>('.armoryAvatarImg')?.src ?? '';
     assert(rosterImgSrc.includes('heroAvatars/avatar-'), '骑士名册应使用专属英雄头像而非技能图标');
 
+    const pullJumpBtn = host.querySelector<HTMLButtonElement>('[data-goto-road-milestone="m_60_pull"]');
     const jumpBtn = host.querySelector<HTMLButtonElement>('[data-goto-road-milestone="m_150_stab"]');
-    assert(jumpBtn !== null && (jumpBtn.textContent ?? '').includes('连刺流血'), '骑士名册技能下应显示其荣耀大道强化入口');
-    jumpBtn?.click();
+    assert(
+      host.querySelector('.armoryRoadJumpDesc') === null &&
+        pullJumpBtn?.dataset.upgradeState === 'unlocked' &&
+        (pullJumpBtn.textContent ?? '').includes('60杯/60金 · 已解锁') &&
+        !(pullJumpBtn.textContent ?? '').includes('70%') &&
+        jumpBtn !== null &&
+        jumpBtn.dataset.upgradeState === 'locked' &&
+        (jumpBtn.textContent ?? '').includes('连刺流血') &&
+        (jumpBtn.textContent ?? '').includes('150杯/90金 · 未解锁') &&
+        !(jumpBtn.textContent ?? '').includes('流血（每秒'),
+      '骑士名册技能强化项应仅保留单行摘要（不含详细描述），并区分已解锁与未解锁状态',
+    );
+    const unlockedStatusBg = getComputedStyle(
+      pullJumpBtn!.querySelector<HTMLElement>('.armoryRoadJumpStatus')!,
+    ).backgroundColor;
+    const lockedStatusBg = getComputedStyle(
+      jumpBtn!.querySelector<HTMLElement>('.armoryRoadJumpStatus')!,
+    ).backgroundColor;
+    // 验证达到 150 杯但金币不足时显示红色「不可解锁」，金币充足时显示金色「可解锁」，且四态背景色各不相同
+    meta.gmAdjustTrophies(10); // 145 -> 155 杯，达标 m_150_stab (90 金)
+    meta.gmAdjustGold(-400); // 金币清 0 -> 杯数够但金币不足 -> 不可解锁
+    const cannotJumpBtn = host.querySelector<HTMLButtonElement>('[data-goto-road-milestone="m_150_stab"]');
+    const cannotStatusBg = getComputedStyle(
+      cannotJumpBtn!.querySelector<HTMLElement>('.armoryRoadJumpStatus')!,
+    ).backgroundColor;
+    assert(
+      cannotJumpBtn?.dataset.upgradeState === 'cannot' &&
+        (cannotJumpBtn.textContent ?? '').includes('150杯/90金 · 不可解锁'),
+      '杯数已达标但金币不足时，骑士名册强化项状态应显示为「不可解锁」',
+    );
+    meta.gmAdjustGold(200); // 金币 200 >= 90 -> 杯数+金币均够 -> 可解锁
+    const claimableJumpBtn = host.querySelector<HTMLButtonElement>('[data-goto-road-milestone="m_150_stab"]');
+    const claimableStatusBg = getComputedStyle(
+      claimableJumpBtn!.querySelector<HTMLElement>('.armoryRoadJumpStatus')!,
+    ).backgroundColor;
+    assert(
+      claimableJumpBtn?.dataset.upgradeState === 'claimable' &&
+        (claimableJumpBtn.textContent ?? '').includes('150杯/90金 · 可解锁') &&
+        new Set([unlockedStatusBg, claimableStatusBg, cannotStatusBg, lockedStatusBg]).size === 4,
+      '杯数与金币均达标时状态应显示为「可解锁」，且已解锁/可解锁/不可解锁/未解锁四态应具备独立颜色区分',
+    );
+    claimableJumpBtn?.click();
     assert(lobby.getTab() === 'road', '点击骑士名册中的荣耀大道强化应跳转到荣耀大道页签');
     const focusedStabNode = host.querySelector<HTMLElement>('[data-road-node="m_150_stab"]');
     const jumpedPop = host.querySelector<HTMLElement>('.roadMilestonePopover');
@@ -999,7 +1064,7 @@ export function verifyMetaRank(): void {
     );
     // 玩家可直接点击开始匹配打 PvP，不被新手引导强制拦截
     host.querySelector<HTMLButtonElement>('[data-lobby-action="start-match"]')?.click();
-    assert(directPvpStarted === 'eightKill', '新号在主界面无需先过新手引导即可直接发起八杀 PvP 匹配');
+    assert(directPvpStarted === 'controlPoint', '新号在主界面无需先过新手引导即可直接发起圣坛 PvP 匹配');
 
     // 点击新手引导后，指向提示气泡与红色 New 标记均应立即消失并触发引导回调
     host.querySelector<HTMLButtonElement>('[data-lobby-action="start-tutorial"]')?.click();
@@ -1013,16 +1078,16 @@ export function verifyMetaRank(): void {
     freshNMeta.completeTutorial();
     assert(
       !freshNMeta.isPveUnlocked() && host.querySelectorAll('.lobbyNewBadge').length === 0,
-      '尚未打首局八杀时，PvE 与四军争霸仍未开启，大厅不应出现其他 New 标记',
+      '尚未打首局圣坛时，PvE 与四军争霸仍未开启，大厅不应出现其他 New 标记',
     );
     freshNMeta.recordMatch({
-      matchId: 'fresh-n-eight-1',
-      mode: 'eightKill',
+      matchId: 'fresh-n-cp-1',
+      mode: 'controlPoint',
       hero: 'hook',
       winner: 'blue',
       playerTeam: 'red',
       practice: false,
-      scoreText: '2:8',
+      scoreText: '20%:100%',
     });
     assert(
       freshNMeta.isPveUnlocked() &&
@@ -1032,26 +1097,26 @@ export function verifyMetaRank(): void {
         host.querySelector('.lobbyModePill[data-lobby-mode="fourTeams"] .lobbyNewBadge')?.textContent?.trim() === 'New' &&
         host.querySelector('.lobbyPveQuickBtn .lobbyNewBadge')?.textContent?.trim() === 'New' &&
         host.querySelector('[data-lobby-nav="campaign"] .lobbyNewBadge')?.textContent?.trim() === 'New',
-      '首局八杀战败应同时开启英雄战役与四军争霸（不掉落胜场宝箱），四军争霸胶囊与战役入口显示红色 New',
+      '首局圣坛战败应同时开启英雄战役与四军争霸（不掉落胜场宝箱），四军争霸胶囊与战役入口显示红色 New',
     );
     // 赢下 2 局 PvP：掉落 5 分钟见习木箱 -> UI 点击宝箱开始解锁 -> 秒开完成后点击领取金币 -> 荣耀大道消耗金币解锁 60 杯节点
     freshNMeta.recordMatch({
       matchId: 'fresh-win-chest-1',
-      mode: 'eightKill',
+      mode: 'controlPoint',
       hero: 'hook',
       winner: 'red',
       playerTeam: 'red',
       practice: false,
-      scoreText: '8:3',
+      scoreText: '100%:30%',
     });
     freshNMeta.recordMatch({
       matchId: 'fresh-win-chest-2',
-      mode: 'eightKill',
+      mode: 'controlPoint',
       hero: 'hook',
       winner: 'red',
       playerTeam: 'red',
       practice: false,
-      scoreText: '8:5',
+      scoreText: '100%:50%',
     });
     const chestSlot0 = host.querySelector<HTMLButtonElement>('[data-battle-chest-slot="0"]');
     assert(

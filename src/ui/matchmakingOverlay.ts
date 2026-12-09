@@ -77,7 +77,7 @@ function resolveMode(choice: LobbyModeChoice): MatchModeId {
     return choice;
   }
   const idx = Math.floor(Math.random() * MATCH_MODE_IDS.length);
-  return MATCH_MODE_IDS[idx] ?? 'eightKill';
+  return MATCH_MODE_IDS[idx] ?? 'controlPoint';
 }
 
 const MODE_GOAL_TAG: Record<MatchModeId, string> = {

@@ -699,7 +699,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     if (!ch.available) {
       showToast(`「${heroZh(id)}」未解锁 · 对应「英雄战役 · ${ch.chapterNum}」试炼筹备中`);
     } else if (!opts.meta.isPveUnlocked()) {
-      showToast(`「${heroZh(id)}」未解锁 · 先完成 1 局「八杀」开启「英雄战役」，再逐章通关至${ch.chapterNum}「${ch.title}」解锁`);
+      showToast(`「${heroZh(id)}」未解锁 · 先完成 1 局「圣坛」开启「英雄战役」，再逐章通关至${ch.chapterNum}「${ch.title}」解锁`);
     } else {
       showToast(`「${heroZh(id)}」未解锁 · 请在「英雄战役」逐章通关至${ch.chapterNum}「${ch.title}」解锁`);
     }
@@ -977,7 +977,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     svgHolder.innerHTML = hangingArenaBannerSvg(arena);
     const ribbon = el('div', 'lobbyBannerRibbon');
     const ribbonText = !pvpUnlocked
-      ? '初入军帐 · 通关战役第一章开启 PvP「八杀」'
+      ? '初入军帐 · 通关战役第一章开启 PvP「圣坛」'
       : next
         ? `${arena.name} · 距${next.shortName}差 ${Math.max(0, next.minTrophies - state.trophies)}杯`
         : `${arena.name} · 最高 ${state.bestTrophies}杯`;
@@ -991,7 +991,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
 
     const activeChoice: LobbyModeChoice = opts.meta.isPvpChoiceUnlocked(state.preferredMode)
       ? state.preferredMode
-      : 'eightKill';
+      : 'controlPoint';
     const modeRow = el('div', 'lobbyTurfModeRow');
     const choices: readonly { id: LobbyModeChoice; label: string; multiKind?: 'fourTeams' | 'bounty8' }[] =
       PVP_CHOICE_UNLOCK_ORDER.map((id) => ({
@@ -1031,7 +1031,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       pill.classList.toggle('isOn', choiceUnlocked && activeChoice === item.id);
       pill.classList.toggle('isPvpLocked', !choiceUnlocked);
       const lockReason = !pvpUnlocked
-        ? '已锁定 · 先通关战役第一章解锁【钩刺】开启八杀'
+        ? '已锁定 · 先通关战役第一章解锁【钩刺】开启圣坛'
         : directPrev
           ? `已锁定 · 完成 1 局「${pvpChoiceLabel(directPrev)}」（不论胜负）解锁`
           : '已解锁';
@@ -1066,11 +1066,11 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       pill.addEventListener('click', (ev) => {
         ev.preventDefault();
         if (!pvpUnlocked) {
-          showToast('尚未解锁英雄 · 请先通关「英雄战役 · 第一章」解锁【钩刺】并开启 PvP「八杀」！');
+          showToast('尚未解锁英雄 · 请先通关「英雄战役 · 第一章」解锁【钩刺】并开启 PvP「圣坛」！');
           return;
         }
         if (!choiceUnlocked) {
-          const prereq = directPrev ?? opts.meta.pvpChoicePrerequisite(item.id) ?? 'eightKill';
+          const prereq = directPrev ?? opts.meta.pvpChoicePrerequisite(item.id) ?? 'controlPoint';
           showToast(`「${item.label}」未解锁 · 完成 1 局「${pvpChoiceLabel(prereq)}」（不论胜负）即可解锁！`);
           return;
         }
@@ -1088,7 +1088,12 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     startFrame.dataset.pvpLocked = pvpUnlocked ? '0' : '1';
     const goldPlate = el('span', 'lobbyGoldMatchPlate');
     if (pvpUnlocked) {
-      const stakeLose = arena.loseDelta === 0 ? '败局不掉杯' : `负 ${arena.loseDelta}`;
+      const stakeLose =
+        arena.loseDelta > 0
+          ? `败 +${arena.loseDelta}`
+          : arena.loseDelta === 0
+            ? '败局不掉杯'
+            : `负 ${arena.loseDelta}`;
       const voucherNote = state.doubleVoucherCount > 0 ? ` · 双倍+${DOUBLE_VOUCHER_BONUS}` : '';
       goldPlate.append(
         el('span', 'lobbyMatchBtnTitle', '开始匹配'),
@@ -1096,7 +1101,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       );
     } else {
       goldPlate.append(
-        el('span', 'lobbyMatchBtnTitle', '🔒 先闯战役解锁英雄与八杀'),
+        el('span', 'lobbyMatchBtnTitle', '🔒 先闯战役解锁英雄与圣坛'),
         el('span', 'lobbyMatchBtnStake', '全部英雄与 PvP 初始锁定 · 点击前往第一章解锁【钩刺】'),
       );
     }
@@ -1104,7 +1109,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     startFrame.addEventListener('click', (ev) => {
       ev.preventDefault();
       if (!pvpUnlocked) {
-        showToast('全部英雄与 PvP 初始锁定 · 请先通关「英雄战役 · 第一章」解锁【钩刺】并开启 PvP「八杀」！');
+        showToast('全部英雄与 PvP 初始锁定 · 请先通关「英雄战役 · 第一章」解锁【钩刺】并开启 PvP「圣坛」！');
         opts.meta.markChapterSeen('ch1_hook');
         opts.meta.markLobbyTabSeen('campaign');
         jumpToCampaignChapter('ch1_hook');
@@ -1138,7 +1143,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     pveQuickBtn.dataset.isNew = quickIsNew ? '1' : '0';
     const quickRec = state.pveRecords[nextQuickChapter.id];
     const recBadgeText = !pveUnlocked
-      ? '🔒 打 1 局八杀开启'
+      ? '🔒 打 1 局圣坛开启'
       : quickRec?.bestGrade
         ? `${quickRec.bestGrade}级通关`
         : opts.meta.isHeroUnlocked(nextQuickChapter.hero)
@@ -1159,7 +1164,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     pveQuickBtn.addEventListener('click', (ev) => {
       ev.preventDefault();
       if (!pveUnlocked) {
-        showToast('「英雄战役」未解锁 · 完成 1 局「八杀」（不论胜负）即可开启英雄战役与四军争霸！');
+        showToast('「英雄战役」未解锁 · 完成 1 局「圣坛」（不论胜负）即可开启英雄战役与四军争霸！');
         return;
       }
       opts.meta.markChapterSeen(nextQuickChapter.id);
@@ -1421,32 +1426,47 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         const reached = opts.meta.isMilestoneReached(roadMile.id);
         const affordable = opts.meta.isMilestoneAffordable(roadMile.id);
         const claimable = reached && !unlocked && affordable;
-
-        const statusText = unlocked
-          ? enabled
-            ? '已激活'
-            : '已暂停'
+        const cannotUnlock = reached && !unlocked && !affordable;
+        const stateKey: 'unlocked' | 'claimable' | 'cannot' | 'locked' = unlocked
+          ? 'unlocked'
           : claimable
-            ? '可解锁!'
-            : reached
-              ? `差${Math.max(1, roadMile.goldCost - opts.meta.getState().gold)}金币`
-              : '未解锁';
+            ? 'claimable'
+            : cannotUnlock
+              ? 'cannot'
+              : 'locked';
 
-        const jumpBtn = el('button', 'armoryRoadJumpBtn');
+        const statusText =
+          stateKey === 'unlocked'
+            ? enabled
+              ? '已解锁'
+              : '已解锁(已暂停)'
+            : stateKey === 'claimable'
+              ? '可解锁'
+              : stateKey === 'cannot'
+                ? '不可解锁'
+                : '未解锁';
+
+        const jumpBtn = el('button', `armoryRoadJumpBtn is-state-${stateKey}`);
         jumpBtn.type = 'button';
         jumpBtn.dataset.gotoRoadMilestone = roadMile.id;
+        jumpBtn.dataset.upgradeState = stateKey;
         jumpBtn.classList.toggle('isUnlocked', unlocked && enabled);
         jumpBtn.classList.toggle('isClaimable', claimable);
-        jumpBtn.title = '点击跳转到荣耀大道对应强化位置并查看详情';
+        jumpBtn.classList.toggle('isCannotUnlock', cannotUnlock);
+        jumpBtn.classList.toggle('isLocked', stateKey === 'locked');
+        jumpBtn.title = '点击跳转到荣耀大道对应强化位置并查看详细描述';
 
         const jumpTop = el('span', 'armoryRoadJumpHead');
         jumpTop.append(
           el('strong', 'armoryRoadJumpTitle', `★ 荣耀大道强化：${roadMile.title}`),
-          el('span', 'armoryRoadJumpStatus', `${roadMile.trophies}杯/${roadMile.goldCost}金 · ${statusText}`),
+          el(
+            'span',
+            `armoryRoadJumpStatus is-state-${stateKey}`,
+            `${roadMile.trophies}杯/${roadMile.goldCost}金 · ${statusText}`,
+          ),
           el('span', 'armoryRoadJumpArrow', '前往荣耀大道 →'),
         );
-        const jumpDesc = el('span', 'armoryRoadJumpDesc', roadMile.desc);
-        jumpBtn.append(jumpTop, jumpDesc);
+        jumpBtn.appendChild(jumpTop);
 
         jumpBtn.addEventListener('click', (ev) => {
           ev.preventDefault();
@@ -1756,15 +1776,17 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
               ? '★ 骑士已解锁'
               : '★ 已解锁'
           : canClaim
-            ? '✨ 杯数与金币已达标 · 可解锁'
+            ? '✨ 可解锁（杯数与金币已达标）'
             : readyToUnlock
-              ? `杯数已达标 · 还差 ${Math.max(1, activeM.goldCost - state.gold)} 金币`
+              ? `不可解锁 · 还差 ${Math.max(1, activeM.goldCost - state.gold)} 金币`
               : `未解锁 · 还差 ${Math.max(1, activeM.trophies - state.bestTrophies)} 杯（需 ${activeM.goldCost} 金币）`;
         const statusClass = claimed
           ? 'roadPopoverStatus isUnlocked'
           : canClaim
             ? 'roadPopoverStatus isClaimable'
-            : 'roadPopoverStatus isLocked';
+            : readyToUnlock
+              ? 'roadPopoverStatus isCannotUnlock'
+              : 'roadPopoverStatus isLocked';
 
         const subRow = el('div', 'roadPopoverSubRow');
         subRow.append(
@@ -1970,7 +1992,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const board = el('div', 'lobbyOakBoard');
     const sheet = el('div', 'lobbyParchmentInner isCampaign');
 
-    // 左列：英雄列传 9 章目录（完成首局八杀后开启，须按章节顺序逐章破关推进，不可跳章）
+    // 左列：英雄列传 9 章目录（完成首局圣坛后开启，须按章节顺序逐章破关推进，不可跳章）
     const listCol = el('aside', 'campaignListCol');
     listCol.appendChild(el('div', 'armoryColTitle', '英雄战役 · 九骑列传试炼'));
 
@@ -1996,8 +2018,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         ? `解锁：${heroZh(item.hero)} · 试炼筹备中`
         : !pveUnlocked
           ? item.id === 'ch1_hook'
-            ? '需先完成 1 局「八杀」（不论胜负）开启'
-            : `解锁：${heroZh(item.hero)} · 先打 1 局八杀开启战役`
+            ? '需先完成 1 局「圣坛」（不论胜负）开启'
+            : `解锁：${heroZh(item.hero)} · 先打 1 局圣坛开启战役`
           : itemPrereq
             ? `解锁：${heroZh(item.hero)} · 需先完成${itemPrereq.chapterNum}`
             : itemCleared
@@ -2022,7 +2044,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       const chipText = !item.available
         ? '筹备中'
         : !pveUnlocked
-          ? '先打八杀'
+          ? '先打圣坛'
           : itemPrereq
             ? '先破前章'
             : itemCleared && itemRec?.bestGrade
@@ -2080,7 +2102,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       !chapter.available
         ? '章节状态：试炼关卡筹备中（敬请期待）'
         : !pveUnlocked
-          ? '★ 开启条件：先完成 1 局 PvP「八杀」（不论胜负）即可开启英雄战役，逐章通关解锁其余骑士！'
+          ? '★ 开启条件：先完成 1 局 PvP「圣坛」（不论胜负）即可开启英雄战役，逐章通关解锁其余骑士！'
           : rec && rec.clears > 0
             ? `最佳评级：${rec.bestGrade} 级 · 最快用时 ${formatClearSec(rec.bestTimeSec)} · 累计破关 ${rec.clears} 次`
             : prereq
@@ -2148,7 +2170,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       : !chapter.available
         ? `${chapter.chapterNum}（${heroZh(chapter.hero)}篇）筹备中`
         : !pveUnlocked
-          ? '需先完成 1 局「八杀」（不论胜负）开启英雄战役'
+          ? '需先完成 1 局「圣坛」（不论胜负）开启英雄战役'
           : `需先完成${prereq!.chapterNum}「${prereq!.title}」挑战`;
     launchBtn.addEventListener('click', (ev) => {
       ev.preventDefault();
@@ -2157,7 +2179,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         return;
       }
       if (!pveUnlocked) {
-        showToast('「英雄战役」未解锁 · 请先完成 1 局「八杀」（不论胜负）开启英雄战役！');
+        showToast('「英雄战役」未解锁 · 请先完成 1 局「圣坛」（不论胜负）开启英雄战役！');
         return;
       }
       if (prereq) {

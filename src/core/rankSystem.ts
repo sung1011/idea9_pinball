@@ -12,11 +12,11 @@ import type { HookTechId } from './techIds';
 export type LobbyModeChoice = MatchModeId | 'random';
 export type PvpUnlockChoice = PvpMatchModeId | 'random';
 
-/** PvP 玩法按序解锁链：首开八杀 -> 打1局八杀解锁四军争霸 -> 打1局四军解锁占点 -> 打1局占点解锁八骑赏金 -> 打1局八骑解锁皇家马球 -> 打1局马球解锁随机 */
+/** PvP 玩法按序解锁链：首开圣坛 -> 打1局圣坛解锁四军争霸 -> 打1局四军解锁八杀 -> 打1局八杀解锁八骑赏金 -> 打1局八骑解锁皇家马球 -> 打1局马球解锁随机 */
 export const PVP_CHOICE_UNLOCK_ORDER: readonly PvpUnlockChoice[] = [
-  'eightKill',
-  'fourTeams',
   'controlPoint',
+  'fourTeams',
+  'eightKill',
   'bounty8',
   'royalPolo',
   'random',
@@ -59,12 +59,12 @@ export const ARENA_TIERS: readonly ArenaTier[] = [
     color: '#4E8742',
     accent: '#A9D67A',
     winDelta: 30,
-    drawDelta: 5,
-    loseDelta: 0,
+    drawDelta: 8,
+    loseDelta: 4,
     streakBonus: 5,
     botIntervalScale: 1.45,
     botJitterScale: 1.35,
-    desc: '新晋骑士试炼草场，败局不扣杯',
+    desc: '新晋骑士试炼草场，败局亦可获得少量荣耀杯',
   },
   {
     index: 1,
@@ -77,11 +77,11 @@ export const ARENA_TIERS: readonly ArenaTier[] = [
     accent: '#E0AE46',
     winDelta: 30,
     drawDelta: 5,
-    loseDelta: -10,
+    loseDelta: 2,
     streakBonus: 5,
     botIntervalScale: 1.2,
     botJitterScale: 1.15,
-    desc: '踏入正式校场，轻度扣杯，胜场连胜加杯',
+    desc: '初入橡木校场，败局仍获微薄历练杯，胜场连胜加杯',
   },
   {
     index: 2,
@@ -509,7 +509,7 @@ export function computeMatchTrophyDelta(input: TrophyDeltaInput): TrophyDeltaRes
 
   const rawAfter = before + baseDelta + streakBonus + voucherBonus;
   const clampedAfter = input.outcome === 'loss' ? Math.max(floor, rawAfter) : Math.max(0, rawAfter);
-  const floorProtected = input.outcome === 'loss' && rawAfter < floor;
+  const floorProtected = input.outcome === 'loss' && baseDelta < 0 && rawAfter < floor;
   const delta = clampedAfter - before;
   const arenaAfter = arenaForTrophies(clampedAfter);
 

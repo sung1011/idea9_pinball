@@ -5796,16 +5796,15 @@ canvas {
 .armoryRoadJumpBtn {
   width: 100%;
   margin-top: 2px;
-  padding: 6px 9px;
+  padding: 5px 9px;
   border-radius: 8px;
-  border: 1.5px solid #8c6232;
-  background: linear-gradient(180deg, #f3e2bc 0%, #e5cda0 100%);
+  border: 1.5px solid #8e7f6b;
+  background: linear-gradient(180deg, #eae1ce 0%, #ddd1ba 100%);
   color: #2b1a0c;
   text-align: left;
   cursor: pointer;
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  align-items: center;
   box-shadow: inset 0 1px 0 rgba(255, 250, 232, 0.82);
   transition: filter 0.12s ease, transform 0.1s ease, border-color 0.12s ease;
 }
@@ -5819,43 +5818,85 @@ canvas {
   transform: translateY(1px);
 }
 
-.armoryRoadJumpBtn.isUnlocked {
-  border-color: #b87c10;
-  background: linear-gradient(180deg, #fff5c8 0%, #f4da88 100%);
+/* 状态1：已解锁（绿色） */
+.armoryRoadJumpBtn.is-state-unlocked {
+  border-color: #2e7d32;
+  background: linear-gradient(180deg, #e8f6e5 0%, #d1ebcc 100%);
 }
 
-.armoryRoadJumpBtn.isClaimable {
-  border-color: #24150b;
-  background: linear-gradient(180deg, #fff2a6 0%, #f2be38 100%);
-  box-shadow: 0 0 8px rgba(245, 192, 48, 0.65);
+/* 状态2：可解锁（金色，杯数+金币均够） */
+.armoryRoadJumpBtn.is-state-claimable {
+  border-color: #9e6004;
+  background: linear-gradient(180deg, #fff5b8 0%, #f3c84b 100%);
+  box-shadow:
+    0 0 8px rgba(245, 192, 48, 0.6),
+    inset 0 1px 0 #fffdf0;
+}
+
+/* 状态3：不可解锁（红色，杯数已够但金币不足） */
+.armoryRoadJumpBtn.is-state-cannot {
+  border-color: #b84239;
+  background: linear-gradient(180deg, #fce7e4 0%, #f2cdc7 100%);
+}
+
+/* 状态4：未解锁（灰色，杯数未达标） */
+.armoryRoadJumpBtn.is-state-locked {
+  border-color: #8e7f6b;
+  background: linear-gradient(180deg, #eae1ce 0%, #ddd1ba 100%);
 }
 
 .armoryRoadJumpHead {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-wrap: nowrap;
+  gap: 7px;
   width: 100%;
+  min-width: 0;
 }
 
 .armoryRoadJumpTitle {
   font-size: 11.5px;
   font-weight: 900;
   color: #361f0a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .armoryRoadJumpStatus {
-  padding: 1px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(68, 42, 16, 0.14);
+  border: 1px solid #4a4640;
+  background: #6e6a63;
   font-size: 10px;
-  font-weight: 800;
-  color: #4d2f12;
+  font-weight: 900;
+  color: #f7f4ee;
+  white-space: nowrap;
+  flex: none;
 }
 
-.armoryRoadJumpBtn.isUnlocked .armoryRoadJumpStatus {
-  background: #2f7a34;
-  color: #fffdf5;
+.armoryRoadJumpStatus.is-state-unlocked {
+  background: #257930;
+  border-color: #17521f;
+  color: #fffdf6;
+}
+
+.armoryRoadJumpStatus.is-state-claimable {
+  background: #b86504;
+  border-color: #703b00;
+  color: #fff9db;
+}
+
+.armoryRoadJumpStatus.is-state-cannot {
+  background: #c02f27;
+  border-color: #7a1813;
+  color: #fff8f6;
+}
+
+.armoryRoadJumpStatus.is-state-locked {
+  background: #6e6a63;
+  border-color: #4a4640;
+  color: #f7f4ee;
 }
 
 .armoryRoadJumpArrow {
@@ -5864,12 +5905,12 @@ canvas {
   font-weight: 900;
   color: #7d3c0d;
   white-space: nowrap;
+  flex: none;
 }
 
-.armoryRoadJumpDesc {
-  font-size: 11px;
-  line-height: 1.34;
-  color: #4f351c;
+.roadPopoverStatus.isCannotUnlock {
+  color: #b4261e;
+  font-weight: 900;
 }
 
 /* 荣耀大道：节点可点击高亮 + 任意节点悬浮说明窗 */

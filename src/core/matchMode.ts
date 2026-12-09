@@ -1,4 +1,4 @@
-export const MATCH_MODE_IDS = ['eightKill', 'controlPoint', 'royalPolo', 'fourTeams', 'bounty8'] as const;
+export const MATCH_MODE_IDS = ['controlPoint', 'eightKill', 'royalPolo', 'fourTeams', 'bounty8'] as const;
 
 export type PvpMatchModeId = (typeof MATCH_MODE_IDS)[number];
 export type PveMatchModeId =

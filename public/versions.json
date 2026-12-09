@@ -1,5 +1,11 @@
 [
   {
+    "id": "v0.0.129-swap-altar-and-eightkill-order",
+    "version": "0.0.129",
+    "date": "2026-12-09",
+    "summary": "互换圣坛与八杀的开启顺序及主界面排列顺序，初始默认解锁圣坛，依次解锁四军争霸与八杀"
+  },
+  {
     "id": "v0.0.128-optimize-tutorial-skill3-shove",
     "version": "0.0.128",
     "date": "2026-12-09",

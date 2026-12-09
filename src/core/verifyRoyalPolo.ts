@@ -38,8 +38,8 @@ function assert(cond: boolean, message: string): void {
 /** 皇家马球自检：球场与球门柱物理、2.24 重枪抽射、英雄技能联动（镜壁/钩矛/斥波）、先入3球与黄金入球加时。 */
 export function verifyRoyalPolo(): void {
   assert(
-    MATCH_MODE_IDS.join('/') === 'eightKill/controlPoint/royalPolo/fourTeams/bounty8',
-    '皇家马球：玩法列表应含八杀/占点/皇家马球/四军争霸/八骑赏金',
+    MATCH_MODE_IDS.join('/') === 'controlPoint/eightKill/royalPolo/fourTeams/bounty8',
+    '皇家马球：玩法列表应含圣坛/八杀/皇家马球/四军争霸/八骑赏金',
   );
   assert(MATCH_MODE_LABEL.royalPolo === '皇家马球' && isRoyalPoloMode('royalPolo'), '皇家马球：文案与模式断言');
   assert(

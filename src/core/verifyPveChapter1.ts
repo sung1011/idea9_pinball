@@ -17,8 +17,8 @@ function assert(cond: boolean, msg: string): void {
 export function verifyPveChapter1(): void {
   // 1. 章节英雄指定与 PvP 列表隔离校验：第一章钩刺、第二章磁环、第三章钉壳
   assert(
-    MATCH_MODE_IDS.join('/') === 'eightKill/controlPoint/royalPolo/fourTeams/bounty8',
-    'MATCH_MODE_IDS 应保持 5 个 PvP 匹配模式不变',
+    MATCH_MODE_IDS.join('/') === 'controlPoint/eightKill/royalPolo/fourTeams/bounty8',
+    'MATCH_MODE_IDS 应保持 5 个 PvP 匹配模式不变（圣坛优先于八杀）',
   );
   assert(isPveMode('pveCh1') && isLargeMapMode('pveCh1'), 'pveCh1 应识别为大地图 PvE 模式');
   assert(
@@ -30,31 +30,31 @@ export function verifyPveChapter1(): void {
     '战役九章应对应九位骑士，且第一章三幕主目标与分色标签简洁醒目',
   );
 
-  // 新档初始仅解锁钩刺与八杀、锁定 PvE；打过 1 局八杀（不论胜负）后开启 PvE 第一章与四军争霸
+  // 新档初始仅解锁钩刺与圣坛、锁定 PvE；打过 1 局圣坛（不论胜负）后开启 PvE 第一章与四军争霸
   const meta = createMetaStore(memoryMetaStorage());
   assert(
     meta.unlockedHeroes().join('/') === 'hook' &&
       !meta.isHeroUnlocked('ring') &&
-      meta.unlockedPvpChoices().join('/') === 'eightKill' &&
+      meta.unlockedPvpChoices().join('/') === 'controlPoint' &&
       !meta.isPveUnlocked() &&
       !meta.isChapterUnlocked('ch1_hook'),
-    '新档默认应仅解锁【钩刺】与「八杀」，PvE 英雄战役初始锁定',
+    '新档默认应仅解锁【钩刺】与「圣坛」，PvE 英雄战役初始锁定',
   );
   meta.recordMatch({
     matchId: 'pve-ch1-unlock-gate',
-    mode: 'eightKill',
+    mode: 'controlPoint',
     hero: 'hook',
     winner: 'blue',
     playerTeam: 'red',
     practice: false,
-    scoreText: '3:8',
+    scoreText: '30%:100%',
   });
   assert(
     meta.isPveUnlocked() &&
       meta.isChapterUnlocked('ch1_hook') &&
       !meta.isChapterUnlocked('ch2_ring') &&
       meta.isPvpChoiceUnlocked('fourTeams'),
-    '完成 1 局八杀（即使战败）后应开启 PvE 第一章与四军争霸',
+    '完成 1 局圣坛（即使战败）后应开启 PvE 第一章与四军争霸',
   );
 
   // 2. 第一幕初始化与铁骑践踏 + 钩矛越阵锁定高价值目标校验

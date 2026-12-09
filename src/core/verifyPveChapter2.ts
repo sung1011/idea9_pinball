@@ -39,22 +39,22 @@ export function verifyPveChapter2(): void {
     assert(!meta.isHeroUnlocked('ring'), '初始号磁环应未解锁（通关战役第二章解锁）');
     assert(
       !meta.isPveUnlocked() && !meta.isChapterUnlocked('ch1_hook'),
-      '新档未打首局八杀前，PvE 第一章应处于锁定态',
+      '新档未打首局圣坛前，PvE 第一章应处于锁定态',
     );
     meta.recordMatch({
       matchId: 'pve-ch2-unlock-gate',
-      mode: 'eightKill',
+      mode: 'controlPoint',
       hero: 'hook',
       winner: 'blue',
       playerTeam: 'red',
       practice: false,
-      scoreText: '2:8',
+      scoreText: '20%:100%',
     });
     assert(
       meta.isChapterUnlocked('ch1_hook') &&
         !meta.isChapterUnlocked('ch2_ring') &&
         meta.chapterPrerequisite('ch2_ring')?.id === 'ch1_hook',
-      '首局八杀解锁 PvE 后，未通关第一章前第二章不得直接挑战',
+      '首局圣坛解锁 PvE 后，未通关第一章前第二章不得直接挑战',
     );
     meta.recordPveRun({
       matchId: 'pve-ch1-prereq',

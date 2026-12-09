@@ -53,9 +53,9 @@ export function verifyPveTutorial(): void {
       freshMeta.isHeroUnlocked('hook') &&
       !freshMeta.isHeroUnlocked('ring') &&
       freshMeta.isPvpUnlocked() &&
-      freshMeta.unlockedPvpChoices().join('/') === 'eightKill' &&
+      freshMeta.unlockedPvpChoices().join('/') === 'controlPoint' &&
       !freshMeta.isPveUnlocked(),
-    '全新初始号默认应标记 tutorialCompleted=false 且 isTutorialNew=true，初始解锁【钩刺】与「八杀」',
+    '全新初始号默认应标记 tutorialCompleted=false 且 isTutorialNew=true，初始解锁【钩刺】与「圣坛」',
   );
   freshMeta.markTutorialSeen();
   assert(!freshMeta.isTutorialNew(), '点击新手引导入口后 isTutorialNew 应变为 false');
@@ -63,9 +63,9 @@ export function verifyPveTutorial(): void {
   assert(
     freshMeta.getState().tutorialCompleted === true &&
       !freshMeta.isTutorialNew() &&
-      freshMeta.unlockedPvpChoices().join('/') === 'eightKill' &&
+      freshMeta.unlockedPvpChoices().join('/') === 'controlPoint' &&
       !freshMeta.isPveUnlocked(),
-    '完成引导后应持久化 tutorialCompleted=true，且须完成 1 局「八杀」才开启 PvE 与四军争霸',
+    '完成引导后应持久化 tutorialCompleted=true，且须完成 1 局「圣坛」才开启 PvE 与四军争霸',
   );
   const reloadedV8 = createMetaStore(freshMem);
   assert(reloadedV8.getState().tutorialCompleted === true, '同纪元存档刷新后应保留 tutorialCompleted=true');
@@ -75,9 +75,9 @@ export function verifyPveTutorial(): void {
     freshMeta.getState().tutorialCompleted === false &&
       freshMeta.isTutorialNew() &&
       freshMeta.unlockedHeroes().join('/') === 'hook' &&
-      freshMeta.unlockedPvpChoices().join('/') === 'eightKill' &&
+      freshMeta.unlockedPvpChoices().join('/') === 'controlPoint' &&
       !freshMeta.isPveUnlocked(),
-    'GM 初始化回到初始号后应重置 tutorialCompleted=false、恢复新手引导 New 提示并仅解锁钩刺与八杀',
+    'GM 初始化回到初始号后应重置 tutorialCompleted=false、恢复新手引导 New 提示并仅解锁钩刺与圣坛',
   );
 
   // 全服账号初始化校验：低于 v8 的历史存档一律清空并重置为初始号
@@ -101,11 +101,11 @@ export function verifyPveTutorial(): void {
       resetOldMeta.getState().gold === 0 &&
       resetOldMeta.unlockedHeroes().join('/') === 'hook' &&
       !resetOldMeta.isHeroUnlocked('ring') &&
-      resetOldMeta.unlockedPvpChoices().join('/') === 'eightKill' &&
+      resetOldMeta.unlockedPvpChoices().join('/') === 'controlPoint' &&
       !resetOldMeta.isPveUnlocked() &&
       resetOldMeta.getState().tutorialCompleted === false &&
       resetOldMeta.isTutorialNew(),
-    '低于 v8 的旧账号加载时应自动清空旧进度并初始化为 0 杯 0 金币、仅解锁钩刺与八杀并恢复新手引导 New 标记',
+    '低于 v8 的旧账号加载时应自动清空旧进度并初始化为 0 杯 0 金币、仅解锁钩刺与圣坛并恢复新手引导 New 标记',
   );
 
   // 2. 六幕钩刺实战场景 + 键盘 1/2/3/4/5 与鼠标配合全流程模拟

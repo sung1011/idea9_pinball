@@ -269,13 +269,13 @@ async function boot(): Promise<void> {
   const firstUnlockedHero = (): HeroId => metaStore.unlockedHeroes()[0] ?? 'hook';
   if (!metaStore.getState().tutorialCompleted) {
     clearLastHeroId();
-    saveLastModeId('eightKill');
+    saveLastModeId('controlPoint');
   }
   const wantedHero = loadLastHeroId();
   const startHero = metaStore.isHeroUnlocked(wantedHero) ? wantedHero : firstUnlockedHero();
   let savedPvpHero: HeroId = startHero;
   const rawMode = loadLastModeId();
-  let matchMode: MatchModeId = metaStore.isPvpChoiceUnlocked(rawMode) ? rawMode : 'eightKill';
+  let matchMode: MatchModeId = metaStore.isPvpChoiceUnlocked(rawMode) ? rawMode : 'controlPoint';
   let savedPvpMode: MatchModeId = matchMode;
   let rosterMode: MatchModeId = matchMode;
   const freezeCombatTechs = (): void => {
@@ -787,9 +787,9 @@ async function boot(): Promise<void> {
       practice = false;
       activeCampaignId = null;
       clearLastHeroId();
-      saveLastModeId('eightKill');
+      saveLastModeId('controlPoint');
       savedPvpHero = 'hook';
-      savedPvpMode = 'eightKill';
+      savedPvpMode = 'controlPoint';
       control.setHero(player, 'hook');
       returnToLobby();
       lobby.show('play');
@@ -896,7 +896,7 @@ async function boot(): Promise<void> {
       lobby.show('campaign');
       return;
     }
-    const safeChoice: LobbyModeChoice = metaStore.isPvpChoiceUnlocked(choice) ? choice : 'eightKill';
+    const safeChoice: LobbyModeChoice = metaStore.isPvpChoiceUnlocked(choice) ? choice : 'controlPoint';
     if (!metaStore.isHeroUnlocked(player.hero)) {
       control.setHero(player, firstUnlockedHero());
     }
@@ -1185,7 +1185,7 @@ async function boot(): Promise<void> {
           rank: null,
           note:
             firstTimeTutorial && !metaStore.isPveUnlocked()
-              ? '★ 新骑授枪礼成！初始已解锁【钩刺】与 PvP「八杀」，完成 1 局「八杀」（不论胜负）即可开启「英雄战役」与「四军争霸」'
+              ? '★ 新骑授枪礼成！初始已解锁【钩刺】与 PvP「圣坛」，完成 1 局「圣坛」（不论胜负）即可开启「英雄战役」与「四军争霸」'
               : '★ 新骑授枪礼成！已重温快捷键 1-5 与鼠标瞄准释放，可返回主大厅出战',
         };
         settledMatchId = next.matchId;
@@ -1212,7 +1212,7 @@ async function boot(): Promise<void> {
         if (pveRec.newlyUnlockedHero) {
           clearParts.push(
             pveRec.newlyUnlockedPvp
-              ? `★ 首通解锁骑士【${heroZh(pveRec.newlyUnlockedHero)}】并开启 PvP「八杀」玩法！`
+              ? `★ 首通解锁骑士【${heroZh(pveRec.newlyUnlockedHero)}】并开启 PvP「圣坛」玩法！`
               : `★ 首通解锁新骑士【${heroZh(pveRec.newlyUnlockedHero)}】！`,
           );
         } else {

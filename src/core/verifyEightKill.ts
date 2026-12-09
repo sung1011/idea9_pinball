@@ -568,8 +568,8 @@ export function verifyEightKill(): void {
   assert(!host.querySelector('.matchHudHeroRow'), '八杀：左上不应再有我/队友下拉');
   settings.open();
   assert(
-    MATCH_MODE_IDS.join('/') === 'eightKill/controlPoint/royalPolo/fourTeams/bounty8',
-    '八杀：玩法顺序应为八杀/占点/皇家马球/四军争霸/八骑赏金',
+    MATCH_MODE_IDS.join('/') === 'controlPoint/eightKill/royalPolo/fourTeams/bounty8',
+    '八杀：玩法顺序应为圣坛/八杀/皇家马球/四军争霸/八骑赏金',
   );
   assert(
     !host.querySelector('select.settingsModePick') &&
