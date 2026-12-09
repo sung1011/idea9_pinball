@@ -66,7 +66,7 @@ export type CampaignChapterMeta = {
   acts: readonly CampaignActMeta[];
 };
 
-/** 英雄战役前 7 章：对应 7 位骑士专属传记试炼与英雄解锁（通关对应章节即永久解锁该骑士）。 */
+/** 英雄战役七骑列传：对应 7 位骑士专属传记关卡（关卡指定对应英雄免解锁满强化试炼，骑士本体通过荣耀大道解锁）。 */
 export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
   {
     id: 'ch1_hook',
@@ -76,7 +76,7 @@ export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
     subtitle: '越阵拔旗 · 爆炎轰门 · 智破重锤督军',
     hero: 'hook',
     available: true,
-    traitNote: '指定出战：钩刺（钩刺初始已解锁 · 通关第一章可获战绩评级与皇冠宝箱进度，关卡内全技能强化免费激活）',
+    traitNote: '指定出战：钩刺（关卡内全技能强化免费激活 · 通关获战绩评级与皇冠宝箱进度 +1）',
     acts: [
       {
         badge: '第一幕',
@@ -109,7 +109,7 @@ export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
     subtitle: '壁行引雷 · 斥波弹石 · 司南星兽试炼',
     hero: 'ring',
     available: true,
-    traitNote: '指定出战：磁环（通关永久解锁骑士【磁环】· 关卡内全技能强化免费激活）',
+    traitNote: '指定出战：磁环（未解锁亦可满强化免费试驾 · 骑士本体于荣耀大道 120 杯解锁）',
     acts: [
       {
         badge: '第一幕',
@@ -142,7 +142,7 @@ export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
     subtitle: '刺盾反震 · 定锚锁关 · 破城巨像决战',
     hero: 'nail',
     available: false,
-    traitNote: '指定出战：钉壳（通关永久解锁骑士【钉壳】· 免解锁试炼筹备中）',
+    traitNote: '指定出战：钉壳（免解锁满配试炼筹备中 · 骑士本体于荣耀大道 260 杯解锁）',
     acts: [
       {
         badge: '第一幕',
@@ -175,7 +175,7 @@ export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
     subtitle: '圣标护阵 · 破魔断咏 · 堕落圣骑裁决',
     hero: 'chain',
     available: false,
-    traitNote: '指定出战：链生（通关永久解锁骑士【链生】· 免解锁试炼筹备中）',
+    traitNote: '指定出战：链生（免解锁满配试炼筹备中 · 骑士本体于荣耀大道 400 杯解锁）',
     acts: [
       {
         badge: '第一幕',
@@ -208,7 +208,7 @@ export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
     subtitle: '雷影潜袭 · 连环破印 · 影刃统领猎杀',
     hero: 'arc',
     available: false,
-    traitNote: '指定出战：闪弧（通关永久解锁骑士【闪弧】· 免解锁试炼筹备中）',
+    traitNote: '指定出战：闪弧（免解锁满配试炼筹备中 · 骑士本体于荣耀大道 550 杯解锁）',
     acts: [
       {
         badge: '第一幕',
@@ -241,7 +241,7 @@ export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
     subtitle: '立桩绊马 · 换位奇袭 · 狂暴兽王围猎',
     hero: 'well',
     available: false,
-    traitNote: '指定出战：井绳（通关永久解锁骑士【井绳】· 免解锁试炼筹备中）',
+    traitNote: '指定出战：井绳（免解锁满配试炼筹备中 · 骑士本体于荣耀大道 760 杯解锁）',
     acts: [
       {
         badge: '第一幕',
@@ -274,7 +274,7 @@ export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
     subtitle: '折光蓄能 · 镜壁折射 · 圣堂魔像审判',
     hero: 'mirror',
     available: false,
-    traitNote: '指定出战：镜卫（通关永久解锁骑士【镜卫】· 免解锁试炼筹备中）',
+    traitNote: '指定出战：镜卫（免解锁满配试炼筹备中 · 骑士本体于荣耀大道 900 杯解锁）',
     acts: [
       {
         badge: '第一幕',

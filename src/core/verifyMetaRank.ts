@@ -1,6 +1,6 @@
 import { HERO_IDS } from '../heroes/heroIds';
 import { heroAvatarUrl, heroStandeeUrl } from '../heroes/heroAvatars';
-import { createMetaStore, memoryMetaStorage } from './metaSave';
+import { createMetaStore, META_SAVE_KEY, META_SAVE_VERSION, memoryMetaStorage } from './metaSave';
 import {
   ARENA_TIERS,
   CROWN_CHEST_TARGET,
@@ -9,6 +9,7 @@ import {
   arenaFloorFor,
   arenaForTrophies,
   computeMatchTrophyDelta,
+  milestoneForHero,
 } from './rankSystem';
 import { TECH_SAVE_KEY } from './techSave';
 import { createLobbyView } from '../ui/lobbyView';
@@ -56,14 +57,25 @@ function dummyResultSnap(partial: Partial<MatchSnapshot> = {}): MatchSnapshot {
   };
 }
 
-/** 段位积分、荣耀大道强化与悬浮说明窗、PvE前7章解锁7骑士、骑士名册跳转与大厅自检。 */
+/** 段位积分、全服 v5 账号初始化、钩刺与PvP初始解锁、荣耀大道其余骑士与强化解锁及悬浮窗、骑士名册跳转与大厅自检。 */
 export function verifyMetaRank(): void {
   assert(ARENA_TIERS.length === 6, '应有 6 个比武场段位');
-  assert(TROPHY_MILESTONES.length === 13, '应有 13 个荣耀大道里程碑');
+  assert(TROPHY_MILESTONES.length === 19, '应有 19 个荣耀大道里程碑（7骑士+10强化+2高段称号）');
+  const heroMiles = TROPHY_MILESTONES.filter((m) => m.kind === 'hero');
   assert(
-    !TROPHY_MILESTONES.some((m) => (m as { kind: string }).kind === 'hero'),
-    '荣耀大道不应再解锁英雄（7 位英雄改由 PvE 前 7 章解锁）',
+    heroMiles.length === 7 &&
+      HERO_IDS.every((h) => Boolean(milestoneForHero(h))),
+    '荣耀大道应覆盖全部 7 位骑士里程碑（钩刺 0 杯初始，其余 6 位按杯数解锁）',
   );
+  for (const m of TROPHY_MILESTONES) {
+    if (m.kind === 'tech' && m.hero) {
+      const hMile = milestoneForHero(m.hero);
+      assert(
+        Boolean(hMile) && hMile!.trophies < m.trophies,
+        `骑士 ${m.hero} 的解锁杯数(${hMile?.trophies})应早于其技能强化 ${m.id}(${m.trophies})`,
+      );
+    }
+  }
   assert(arenaForTrophies(0).id === 'meadow', '0杯应为见习草场');
   assert(arenaForTrophies(150).id === 'oak', '150杯应为橡木校场');
   assert(arenaForTrophies(350).id === 'silver', '350杯应为白银比武场');
@@ -94,15 +106,20 @@ export function verifyMetaRank(): void {
     '3连胜+双倍券应计 +30+5+15',
   );
 
-  // MetaStore 完整成长闭环：初始仅钩刺直接解锁，其余 6 位英雄经英雄战役 PvE 解锁
+  // MetaStore 完整成长闭环：初始仅钩刺直接解锁且需先过新手引导，其余 6 位英雄经荣耀大道解锁
   const storage = memoryMetaStorage();
   const meta = createMetaStore(storage);
   assert(
-    meta.unlockedHeroes().length === 1 && meta.isHeroUnlocked('hook') && !meta.isHeroUnlocked('ring'),
-    '新档默认应仅直接解锁钩刺，其余英雄需通过 PvE 战役解锁',
+    meta.getState().version === META_SAVE_VERSION &&
+      meta.getState().tutorialCompleted === false &&
+      meta.unlockedHeroes().length === 1 &&
+      meta.isHeroUnlocked('hook') &&
+      !meta.isHeroUnlocked('ring'),
+    '新档默认应标记 tutorialCompleted=false，且仅直接解锁钩刺，其余英雄需通过荣耀大道解锁',
   );
   assert(!meta.isTechUnlocked('hookPull') && !meta.combatTechSnapshot().pull, '新档远距钩矛应锁定');
   assert(!meta.claimMilestone('m_60_pull').ok, '未达 60 杯不能领取远距钩矛');
+  assert(!meta.claimMilestone('m_120_ring').ok, '未达 120 杯不能领取磁环');
 
   // 新档即可以钩刺直接开始 PvP，且英雄战役页仍分色标出三幕主目标
   const gateHost = document.createElement('div');
@@ -123,7 +140,7 @@ export function verifyMetaRank(): void {
     const readyMatchBtn = gateHost.querySelector<HTMLButtonElement>('[data-lobby-action="start-match"]');
     assert(
       readyMatchBtn?.dataset.pvpLocked === '0' && !readyMatchBtn.classList.contains('isPvpLocked'),
-      '钩刺初始直接解锁，主大厅开始匹配按钮应默认可用',
+      '钩刺与 PvP 初始直接解锁，主大厅开始匹配按钮应默认可用',
     );
     readyMatchBtn?.click();
     assert(gateStarted !== '', '钩刺初始已解锁时点击开始匹配应直接触发 PvP 匹配');
@@ -140,26 +157,25 @@ export function verifyMetaRank(): void {
     gateHost.remove();
   }
 
-  // GM 一键解锁所有英雄（通关 PvE）：解锁全 7 位英雄并标记全 7 章 PvE 通关，同时保持 0 荣耀杯与未解锁强化
-  const pveGmStorage = memoryMetaStorage();
-  const pveGmMeta = createMetaStore(pveGmStorage);
-  assert(pveGmMeta.unlockedHeroes().length === 1 && pveGmMeta.isHeroUnlocked('hook'), 'GM 测前应仅解锁钩刺');
-  const pveGmRes = pveGmMeta.gmUnlockAllHeroes();
+  // GM 一键解锁所有英雄：解锁全 7 位英雄并标记荣耀大道骑士节点已领取，同时保持 0 荣耀杯、未解锁强化且不伪造 PvE 记录
+  const heroGmStorage = memoryMetaStorage();
+  const heroGmMeta = createMetaStore(heroGmStorage);
+  assert(heroGmMeta.unlockedHeroes().length === 1 && heroGmMeta.isHeroUnlocked('hook'), 'GM 测前应仅解锁钩刺');
+  const heroGmRes = heroGmMeta.gmUnlockAllHeroes();
   assert(
-    pveGmRes.ok &&
-      pveGmMeta.unlockedHeroes().length === HERO_IDS.length &&
-      HERO_IDS.every((h) => pveGmMeta.isHeroUnlocked(h)) &&
-      pveGmMeta.getState().trophies === 0 &&
-      !pveGmMeta.isTechUnlocked('hookPull') &&
-      (pveGmMeta.getState().pveRecords['ch1_hook']?.clears ?? 0) >= 1 &&
-      (pveGmMeta.getState().pveRecords['ch7_mirror']?.clears ?? 0) >= 1,
-    'GM 解锁所有英雄(通关PVE)应解锁全 7 骑士并标记全章通关，同时不改荣耀杯与强化',
+    heroGmRes.ok &&
+      heroGmMeta.unlockedHeroes().length === HERO_IDS.length &&
+      HERO_IDS.every((h) => heroGmMeta.isHeroUnlocked(h)) &&
+      heroGmMeta.getState().trophies === 0 &&
+      !heroGmMeta.isTechUnlocked('hookPull') &&
+      Object.keys(heroGmMeta.getState().pveRecords).length === 0,
+    'GM 解锁所有英雄应解锁全 7 骑士且不改动荣耀杯、强化与 PvE 通关记录',
   );
-  const pveGmReload = createMetaStore(pveGmStorage);
-  assert(pveGmReload.unlockedHeroes().length === HERO_IDS.length, 'GM 解锁所有英雄应持久化生效');
+  const heroGmReload = createMetaStore(heroGmStorage);
+  assert(heroGmReload.unlockedHeroes().length === HERO_IDS.length, 'GM 解锁所有英雄应持久化生效');
 
-  // 通关 PvE 第一章：钩刺原本已解锁（newlyUnlockedHero 为 undefined），不加荣耀杯但推进 1 格皇冠宝箱
-  const ch1Clear = meta.recordPveRun({
+  // 通关 PvE 第一章与第二章：仅记录战役评级与皇冠宝箱进度，不再通过 PvE 解锁英雄
+  meta.recordPveRun({
     matchId: 'pve-ch1-init',
     chapterId: 'ch1_hook',
     cleared: true,
@@ -167,9 +183,20 @@ export function verifyMetaRank(): void {
     elapsedSec: 96,
     urgentCompleted: true,
   });
+  const ch2Clear = meta.recordPveRun({
+    matchId: 'pve-ch2-clear',
+    chapterId: 'ch2_ring',
+    cleared: true,
+    grade: 'A',
+    elapsedSec: 118,
+    urgentCompleted: true,
+  });
   assert(
-    ch1Clear.newlyUnlockedHero === undefined && meta.isHeroUnlocked('hook') && meta.getState().trophies === 0,
-    '钩刺初始已解锁，通关第一章记入 S 级战绩与皇冠宝箱且不改动 0 荣耀杯',
+    ch2Clear.clears === 1 &&
+      !meta.isHeroUnlocked('ring') &&
+      meta.getState().trophies === 0 &&
+      meta.getState().crownProgress === 2,
+    '通关英雄战役第二章不应再解锁磁环，仅记入战役战绩与皇冠宝箱进度',
   );
 
   // 练习赛不加杯
@@ -184,7 +211,7 @@ export function verifyMetaRank(): void {
   });
   assert(prac.practice && prac.trophy.delta === 0 && meta.getState().trophies === 0, '练习模式不得结算奖杯');
 
-  // 连赢 3 局：0 -> 30 -> 60 -> 95(3连胜+5)，同时攒满 3 枚皇冠
+  // 连赢 3 局：0 -> 30 -> 60 -> 95(3连胜+5)，同时积满皇冠宝箱
   const w1 = meta.recordMatch({
     matchId: 'm1',
     mode: 'eightKill',
@@ -194,7 +221,7 @@ export function verifyMetaRank(): void {
     practice: false,
     scoreText: '8:4',
   });
-  assert(w1.settled && w1.trophy.after === 30 && w1.crownProgress === 2, '首胜应升至 30 杯与累计 2 皇冠（含战役首通 1 冠）');
+  assert(w1.settled && w1.trophy.after === 30 && w1.crownProgress === 3, '首胜应升至 30 杯与累计 3 皇冠');
   const dup = meta.recordMatch({
     matchId: 'm1',
     mode: 'eightKill',
@@ -234,7 +261,7 @@ export function verifyMetaRank(): void {
   const chest = meta.openCrownChest();
   assert(chest.ok && chest.voucherGranted === 1 && meta.getState().doubleVoucherCount === 1, '开启皇冠宝箱应发双倍券');
 
-  // 第四胜消耗双倍券：95 + 30 + 5 + 15 = 145（荣耀杯不解锁英雄）
+  // 第四胜消耗双倍券：95 + 30 + 5 + 15 = 145 -> 达到 120 杯在荣耀大道领取解锁【磁环】！
   const w4 = meta.recordMatch({
     matchId: 'm4',
     mode: 'royalPolo',
@@ -248,24 +275,22 @@ export function verifyMetaRank(): void {
     w4.trophy.after === 145 && w4.trophy.consumedVoucher && meta.getState().doubleVoucherCount === 0,
     '四胜应消耗双倍券并升至 145 杯',
   );
-  assert(!meta.isHeroUnlocked('ring'), '仅提升荣耀杯不应自动解锁磁环');
-
-  // PvE 前 7 章通关解锁对应骑士（通关第二章 ch2_ring 解锁磁环）
-  const pveUnlock = meta.recordPveRun({
-    matchId: 'pve-ch2-clear',
-    chapterId: 'ch2_ring',
-    cleared: true,
-    grade: 'A',
-    elapsedSec: 118,
-    urgentCompleted: true,
-  });
+  assert(!meta.isHeroUnlocked('ring'), '未在荣耀大道领取前磁环仍为待领取态');
+  const claimRing = meta.claimMilestone('m_120_ring');
   assert(
-    pveUnlock.newlyUnlockedHero === 'ring' && meta.isHeroUnlocked('ring') && meta.getState().trophies === 145,
-    '通关英雄战役第二章应永久解锁磁环且不改动排位荣耀杯',
+    claimRing.ok && meta.isHeroUnlocked('ring') && !meta.isHeroUnlocked('nail'),
+    '达到 120 杯在荣耀大道领取 m_120_ring 后应永久解锁新骑士【磁环】',
   );
 
-  // 旧档无损迁移
+  // 全服账号初始化校验：旧版 ks.metaSave (v4) 与旧版 ks.techSave 均应重置为初始新号（0杯、仅钩刺、tutorialCompleted=false）
   const legacyStorage = memoryMetaStorage({
+    [META_SAVE_KEY]: JSON.stringify({
+      version: 4,
+      trophies: 520,
+      bestTrophies: 520,
+      unlockedHeroes: ['hook', 'ring', 'chain'],
+      tutorialCompleted: true,
+    }),
     [TECH_SAVE_KEY]: JSON.stringify({
       version: 1,
       points: 40,
@@ -273,10 +298,14 @@ export function verifyMetaRank(): void {
       litTechs: ['hookPull', 'hookStab'],
     }),
   });
-  const migrated = createMetaStore(legacyStorage);
+  const resetLegacy = createMetaStore(legacyStorage);
   assert(
-    migrated.isHeroUnlocked('chain') && migrated.isTechUnlocked('hookStab') && migrated.getState().trophies >= 150,
-    '旧版 ks.techSave 已解锁骑士与强化应无损迁移',
+    resetLegacy.getState().version === META_SAVE_VERSION &&
+      resetLegacy.getState().trophies === 0 &&
+      resetLegacy.unlockedHeroes().join(',') === 'hook' &&
+      !resetLegacy.isTechUnlocked('hookPull') &&
+      resetLegacy.getState().tutorialCompleted === false,
+    '旧版 v4 段位档与 ks.techSave 均应统一初始化为 v5 初始号并需先完成新手引导',
   );
 
   for (const h of HERO_IDS) {
@@ -373,7 +402,7 @@ export function verifyMetaRank(): void {
     const standeeSrc = host.querySelector<HTMLImageElement>('.lobbyStandeeImg')?.src ?? '';
     assert(standeeSrc.includes('heroStandees/standee-hook.webp'), '大厅羊皮卷轴应渲染英雄与坐骑立绘');
 
-    // 主界面选已通过战役解锁的磁环 -> 立即切换；点未解锁的链生 -> 提示通关第四章解锁
+    // 主界面选已通过荣耀大道解锁的磁环 -> 立即切换；点未解锁的链生 -> 提示荣耀大道 400 杯解锁
     host.querySelector<HTMLButtonElement>('[data-lobby-hero="ring"]')?.click();
     assert(
       pickedHero === 'ring' && (host.querySelector('.lobbyScrollHeroName')?.textContent ?? '') === '磁环',
@@ -385,8 +414,9 @@ export function verifyMetaRank(): void {
       pickedHero === 'ring' &&
         lockedToast.includes('链生') &&
         lockedToast.includes('未解锁') &&
-        lockedToast.includes('第四章'),
-      '主界面点击未解锁骑士应提示通关对应英雄战役章节解锁',
+        lockedToast.includes('荣耀大道') &&
+        lockedToast.includes('400'),
+      '主界面点击未解锁骑士应提示在荣耀大道达到对应杯数解锁',
     );
     host.querySelector<HTMLButtonElement>('[data-lobby-hero="hook"]')?.click();
     assert(pickedHero === 'hook', '主界面点击钩刺应切回钩刺出战');
@@ -394,15 +424,17 @@ export function verifyMetaRank(): void {
     host.querySelector<HTMLButtonElement>('[data-lobby-action="start-match"]')?.click();
     assert(startedChoice !== '', '点击开始匹配应触发 onStartMatch');
 
-    // 英雄战役：前 7 章对应 7 位骑士解锁
+    // 英雄战役：前 7 章免解锁满配试炼，不应再宣称通关解锁骑士
     lobby.setTab('campaign');
-    assert(host.querySelectorAll('.campaignChapterItem').length === 7, '英雄战役应展示前 7 章对应 7 位骑士');
+    assert(host.querySelectorAll('.campaignChapterItem').length === 7, '英雄战役应展示前 7 章对应 7 位骑士列传');
     assert(
-      !(host.textContent ?? '').includes('训练') && !(host.textContent ?? '').includes('科技'),
-      '英雄战役页不应残留训练或科技文案',
+      !(host.textContent ?? '').includes('训练') &&
+        !(host.textContent ?? '').includes('科技') &&
+        !(host.textContent ?? '').includes('通关解锁'),
+      '英雄战役页不应残留训练、科技或通关解锁骑士文案',
     );
 
-    // 骑士名册：显示骑士介绍、5 项技能说明与荣耀大道强化，点击强化跳转到荣耀大道对应位置并弹出悬浮窗
+    // 骑士名册：显示骑士介绍、5 项技能说明与荣耀大道强化；未解锁骑士横幅按钮与技能强化均跳转到荣耀大道对应节点
     lobby.setTab('knights');
     assert(host.querySelectorAll('.lobbyRosterItem').length === 7, '骑士名册应展示全部 7 位骑士');
     assert(
@@ -427,8 +459,21 @@ export function verifyMetaRank(): void {
       '跳转至荣耀大道后应高亮目标节点并自动弹出该强化项的悬浮描述窗',
     );
 
-    // 荣耀大道：不论已解锁（m_60_pull）还是未解锁（m_960_mirror_reflect），点击均可悬浮窗查看描述
-    assert(host.querySelectorAll('.roadNode').length === 13, '荣耀大道应渲染 13 个里程碑节点');
+    // 骑士名册查看未解锁骑士（链生）：点击「前往荣耀大道 (400杯) →」应跳转到 m_400_chain 节点并弹出骑士解锁悬浮窗
+    lobby.setTab('knights');
+    host.querySelector<HTMLButtonElement>('[data-knight-hero="chain"]')?.click();
+    const heroJumpBtn = host.querySelector<HTMLButtonElement>('[data-goto-road-milestone="m_400_chain"]');
+    assert(heroJumpBtn !== null, '骑士名册查看未解锁骑士时应提供前往荣耀大道对应骑士节点按钮');
+    heroJumpBtn?.click();
+    assert(
+      lobby.getTab() === 'road' &&
+        host.querySelector<HTMLElement>('.roadMilestonePopover')?.dataset.roadPopover === 'm_400_chain',
+      '点击前往荣耀大道解锁骑士按钮应跳转并展开对应骑士悬浮说明窗',
+    );
+
+    // 荣耀大道：19 个节点（7骑士+10强化+2称号），不论已解锁或未解锁点击均可悬浮窗查看描述
+    assert(host.querySelectorAll('.roadNode').length === 19, '荣耀大道应渲染 19 个里程碑节点');
+    assert(host.querySelectorAll('.roadNode.isHeroNode').length === 7, '荣耀大道应包含 7 个骑士里程碑木匾');
     assert(host.querySelector('.roadRailBar') !== null, '荣耀大道应包含底部连续鎏金进度轨');
     assert(
       !(host.textContent ?? '').includes('科技') && !(host.textContent ?? '').includes('训练'),
@@ -446,12 +491,12 @@ export function verifyMetaRank(): void {
       '荣耀大道已解锁节点点击应弹出强化描述悬浮窗',
     );
 
-    const lockedNode = host.querySelector<HTMLElement>('[data-road-node="m_960_mirror_reflect"]');
-    assert(!!lockedNode?.classList.contains('isLocked'), '960杯棱镜反照当前应处于未解锁态');
+    const lockedNode = host.querySelector<HTMLElement>('[data-road-node="m_1020_mirror_reflect"]');
+    assert(!!lockedNode?.classList.contains('isLocked'), '1020杯棱镜反照当前应处于未解锁态');
     lockedNode?.click();
     const lockedPop = host.querySelector<HTMLElement>('.roadMilestonePopover');
     assert(
-      lockedPop?.dataset.roadPopover === 'm_960_mirror_reflect' &&
+      lockedPop?.dataset.roadPopover === 'm_1020_mirror_reflect' &&
         lockedPop.dataset.unlocked === '0' &&
         (lockedPop.textContent ?? '').includes('棱镜反照') &&
         (lockedPop.textContent ?? '').includes('未解锁'),

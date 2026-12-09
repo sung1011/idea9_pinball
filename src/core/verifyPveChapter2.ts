@@ -305,7 +305,7 @@ export function verifyPveChapter2(): void {
       `一发【斥波】命中周天星核应一键反震全部星核并令司南星兽破防 (cores=${remainingCores}, broken=${boss.pveBossBroken})`,
     );
 
-    // 5. 击破司南星兽通关结算：评定 S 级并永久解锁【磁环】，不改动 PvP 荣耀杯
+    // 5. 击破司南星兽通关结算：评定 S 级并推进皇冠宝箱，不通过 PvE 解锁【磁环】、不改动 PvP 荣耀杯
     const cupsBefore = meta.getState().trophies;
     applyHpLoss(boss, boss.hp + 100);
     session.tick(0.05, []);
@@ -329,11 +329,11 @@ export function verifyPveChapter2(): void {
     assert(
       rec.clears === 1 &&
         rec.bestGrade === 'S' &&
-        rec.newlyUnlockedHero === 'ring' &&
-        meta.isHeroUnlocked('ring') &&
+        !meta.isHeroUnlocked('ring') &&
         !meta.isHeroUnlocked('nail') &&
+        meta.getState().crownProgress === 1 &&
         meta.getState().trophies === cupsBefore,
-      '通关第二章应永久解锁【磁环】、记录最佳评级 S 且不改动 PvP 荣耀杯',
+      '通关第二章应记录最佳评级 S 与皇冠进度，且不通过 PvE 解锁【磁环】（磁环由荣耀大道解锁）',
     );
   } finally {
     resetMatchFieldFx();

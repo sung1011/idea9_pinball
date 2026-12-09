@@ -21,9 +21,11 @@ export type SettingsActions = {
   onReload: () => void;
   /** 返回皇家比武主大厅（可选）。 */
   onReturnLobby?: () => void;
+  /** 是否允许当前显示返回皇家比武主大厅按钮（例如初始号必修引导完成前隐藏）。 */
+  canReturnLobby?: () => boolean;
   /** 仅 GM 页段位杯数增减（可选）。 */
   onGrantTrophies?: (delta: number) => boolean;
-  /** 仅 GM 页解锁所有英雄（通关PVE，可选）。 */
+  /** 仅 GM 页解锁所有英雄（可选）。 */
   onUnlockAllHeroes?: () => boolean;
   /** 仅 GM 页满段位与全骑士解锁（可选）。 */
   onUnlockAllRanks?: () => boolean;
@@ -76,7 +78,7 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
   fab.setAttribute('aria-label', '设置');
   fab.setAttribute('aria-haspopup', 'dialog');
   fab.innerHTML =
-    '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.07 7.07 0 0 0-1.63-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.8a.5.5 0 0 0-.49.42l-.36 2.54c-.59.22-1.14.53-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64L4.86 11.06c-.04.31-.06.63-.06.94s.02.63.06.94L2.83 14.52a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.4.31.64.22l2.39-.96c.49.4 1.04.72 1.63.94l.36 2.54c.05.24.26.42.49.42h3.8c.24 0 .44-.18.49-.42l.36-2.54c.59-.22 1.14-.53 1.63-.94l2.39.96c.24.1.51 0 .64-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/></svg>';
+    '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.07 7.07 0 0 0-1.63-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.8a.5.5 0 0 0-.49.42l-.36 2.54c-.59.22-1.14.53-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64L4.86 11.06c-.04.31.06-.63.06.94s.02.63.06.94L2.83 14.52a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.4.31.64.22l2.39-.96c.49.4 1.04.72 1.63.94l.36 2.54c.05.24.26.42.49.42h3.8c.24 0 .44-.18.49-.42l.36-2.54c.59-.22 1.14-.53 1.63-.94l2.39.96c.24.1.51 0 .64-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/></svg>';
 
   const overlay = el('div', 'settingsOverlay');
   overlay.setAttribute('data-touch-control', '');
@@ -135,8 +137,9 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
 
   const renderGeneral = (): void => {
     currentHero = actions.getHero?.() ?? currentHero;
+    const allowLobby = actions.canReturnLobby ? actions.canReturnLobby() : true;
 
-    if (actions.onReturnLobby) {
+    if (actions.onReturnLobby && allowLobby) {
       const lobbyBtn = el('button', 'settingsWide', '返回皇家比武大厅');
       lobbyBtn.type = 'button';
       lobbyBtn.dataset.settingsAction = 'return-lobby';
@@ -146,6 +149,8 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
         actions.onReturnLobby?.();
       });
       body.appendChild(lobbyBtn);
+    } else if (actions.onReturnLobby && !allowLobby) {
+      addHint(body, '当前为初始号必修新手授枪引导，完成全部 6 课实战教学后自动开启皇家比武主大厅。');
     }
 
     const reload = el('button', 'settingsWide', '刷新游戏');
@@ -168,7 +173,7 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
     addHint(body, '点地 / 鼠标只纠偏方向，不加油门。瞄准中触屏点空白即瞄向并释放，滑动只改朝向。右键 / Esc 取消瞄准。');
     addHint(
       body,
-      '出战英雄与对局玩法统一在皇家比武主大厅切换；七位骑士通过通关英雄战役前七章解锁，技能强化随排位荣耀杯在荣耀大道解锁。进度保存在本机，设置 GM 页可调段位与初始化。',
+      '出战英雄与对局玩法统一在皇家比武主大厅切换；钩刺与 PvP 初始直接解锁，其余骑士与技能强化随排位荣耀杯在荣耀大道解锁。进度保存在本机，设置 GM 页可调段位与初始化。',
     );
   };
 
@@ -279,11 +284,11 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
 
     if (actions.onUnlockAllHeroes) {
       const heroesRow = el('div', 'settingsGmGrant');
-      const heroesBtn = el('button', 'settingsGmBtn', '解锁所有英雄 (通关PVE)');
+      const heroesBtn = el('button', 'settingsGmBtn', '解锁所有英雄');
       heroesBtn.type = 'button';
       heroesBtn.setAttribute('data-touch-control', '');
       heroesBtn.setAttribute('data-gm-grant', 'unlock-all-heroes');
-      heroesBtn.setAttribute('aria-label', '解锁所有英雄 (通关PVE)');
+      heroesBtn.setAttribute('aria-label', '解锁所有英雄');
       heroesBtn.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -330,7 +335,7 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
       return;
     }
 
-    addHint(body, '将清空本机进度（段位、英雄战役与荣耀大道），恢复见习草场新档（仅钩刺解锁）。确定？取消不改任何存档。');
+    addHint(body, '将清空本机进度（段位、荣耀大道与英雄战役），恢复初始新档（钩刺与 PvP 初始解锁，并重新进入新手授枪引导）。确定？取消不改任何存档。');
     const confirm = el('button', 'settingsWide', '确认初始化');
     confirm.type = 'button';
     confirm.setAttribute('data-touch-control', '');

@@ -86,7 +86,7 @@ import { verifyPveChapter1 } from './core/verifyPveChapter1';
 import { verifyPveChapter2 } from './core/verifyPveChapter2';
 import { verifyPveTutorial } from './core/verifyPveTutorial';
 import { creditUltCombat } from './core/ultEnergy';
-import { heroZh, pickRandomHero, type HeroId } from './heroes/heroIds';
+import { pickRandomHero, type HeroId } from './heroes/heroIds';
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
 import { takeHookShieldGrants } from './core/hookShield';
 import { EMPTY_COMBAT_TECHS, type CombatTechSnapshot } from './core/techIds';
@@ -247,6 +247,9 @@ async function boot(): Promise<void> {
   let settledMatchId = '';
   let lastTechReward: ResultTechInfo | null = null;
   const firstUnlockedHero = (): HeroId => metaStore.unlockedHeroes()[0] ?? 'hook';
+  if (!metaStore.getState().tutorialCompleted) {
+    clearLastHeroId();
+  }
   const wantedHero = loadLastHeroId();
   const startHero = metaStore.isHeroUnlocked(wantedHero) ? wantedHero : firstUnlockedHero();
   let savedPvpHero: HeroId = startHero;
@@ -688,6 +691,7 @@ async function boot(): Promise<void> {
     },
     onReload: hardReload,
     onReturnLobby: () => returnToLobby(),
+    canReturnLobby: () => !isTutorialMode(matchMode) || metaStore.getState().tutorialCompleted,
     getHero: () => player.hero,
     getMode: () => matchMode,
     getUnlockedHeroes: () => metaStore.unlockedHeroes(),
@@ -1113,24 +1117,21 @@ async function boot(): Promise<void> {
         };
         settledMatchId = next.matchId;
       } else if (isPveMode(next.mode) && next.pve) {
-        const pveRec = metaStore.recordPveRun({
+        const pveCleared = next.winner === 'red' || next.pve.cleared;
+        metaStore.recordPveRun({
           matchId: next.matchId,
           chapterId: next.pve.chapterId,
-          cleared: next.winner === 'red' || next.pve.cleared,
+          cleared: pveCleared,
           grade: next.pve.grade,
           elapsedSec: next.elapsedSec,
           urgentCompleted: Boolean(next.pve.urgent?.completed),
         });
-        if (pveRec.newlyUnlockedHero && metaStore.unlockedHeroes().length === 1) {
-          savedPvpHero = pveRec.newlyUnlockedHero;
-          saveLastHeroId(savedPvpHero);
-        }
         lastTechReward = {
           practice: false,
           rank: null,
-          note: pveRec.newlyUnlockedHero
-            ? `★ 首通解锁新骑士：【${heroZh(pveRec.newlyUnlockedHero)}】！已开启 PvP 匹配玩法 · 王冠宝箱进度 +1`
-            : '破关战绩已记入英雄战役卷宗（王冠宝箱进度 +1）',
+          note: pveCleared
+            ? '破关战绩已记入英雄战役卷宗（皇冠宝箱进度 +1）'
+            : '闯关未竟，重整旗鼓再战敌营（不扣排位荣耀杯）',
         };
         settledMatchId = next.matchId;
       } else {
@@ -1173,6 +1174,7 @@ async function boot(): Promise<void> {
       visible: true,
       aimingSlot,
       isBraking: control.isBraking(),
+      canExit: metaStore.getState().tutorialCompleted,
     });
     resultPanel.sync(next, lastTechReward);
     arena.syncHold(next.midpoint, next.midpointAfterglow);

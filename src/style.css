@@ -3577,6 +3577,17 @@ canvas {
   text-align: center;
 }
 
+.roadNode.isHeroNode {
+  background: linear-gradient(180deg, #E2C686 0%, #C4A25E 100%);
+  border-color: #3A1D08;
+  box-shadow: inset 0 1.5px 0 rgba(255, 250, 228, 0.72), 0 3px 7px rgba(48, 24, 6, 0.28);
+}
+
+.roadNode.isHeroNode .roadIconSquare {
+  border-color: #6B3F0E;
+  box-shadow: 0 0 0 1.5px rgba(255, 224, 130, 0.65), inset 0 0 0 1.5px rgba(255, 236, 190, 0.3);
+}
+
 .roadNode.isClaimable {
   background: linear-gradient(180deg, #FFF5C8 0%, #F7DC88 100%);
   border-color: #24150B;
@@ -3589,6 +3600,10 @@ canvas {
 
 .roadNode.isLocked {
   background: linear-gradient(180deg, #A39071 0%, #8C795B 100%);
+}
+
+.roadNode.isHeroNode.isLocked {
+  background: linear-gradient(180deg, #B39B73 0%, #967D56 100%);
 }
 
 /* 底部指向金轨的倒三角尖 */

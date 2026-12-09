@@ -10,6 +10,7 @@ export type TutorialHudSyncInput = {
   visible: boolean;
   aimingSlot: SkillSlot | 0;
   isBraking: boolean;
+  canExit?: boolean;
 };
 
 export type TutorialHud = {
@@ -30,7 +31,7 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-/** 新骑授枪实战引导顶栏：实时响应玩家快捷键 1–5 瞄准态与鼠标释放双步进度，支持随时跳过。 */
+/** 新骑授枪实战引导顶栏：实时响应玩家快捷键 1–5 瞄准态与鼠标释放双步进度；初始号首次必修，通关后重温可随时退出。 */
 export function createTutorialHud(host: HTMLElement, opts: TutorialHudOpts): TutorialHud {
   const root = el('div', 'tutorialHudRoot');
   root.setAttribute('aria-live', 'polite');
@@ -50,11 +51,11 @@ export function createTutorialHud(host: HTMLElement, opts: TutorialHudOpts): Tut
   const titleEl = el('strong', 'tutorialTitle');
   headLeft.append(badge, dotsRow, titleEl);
 
-  const skipBtn = el('button', 'tutorialSkipBtn', '跳过引导 →');
+  const skipBtn = el('button', 'tutorialSkipBtn', '退出引导 →');
   skipBtn.type = 'button';
   skipBtn.dataset.touchControl = 'tutorial-skip';
   skipBtn.dataset.tutorialAction = 'skip';
-  skipBtn.setAttribute('aria-label', '跳过新手引导进入主大厅');
+  skipBtn.setAttribute('aria-label', '退出新手引导返回主大厅');
   skipBtn.addEventListener('click', (ev) => {
     ev.preventDefault();
     ev.stopPropagation();
@@ -85,13 +86,14 @@ export function createTutorialHud(host: HTMLElement, opts: TutorialHudOpts): Tut
   host.appendChild(root);
 
   return {
-    sync({ snap, visible, aimingSlot, isBraking }) {
+    sync({ snap, visible, aimingSlot, isBraking, canExit = false }) {
       const tut = snap.pve?.tutorial;
       if (!visible || snap.mode !== 'pveTutorial' || !tut || snap.phase === 'result') {
         root.classList.remove('isOn');
         return;
       }
       root.classList.add('isOn');
+      skipBtn.hidden = !canExit;
 
       badge.textContent = tut.badge;
       titleEl.textContent = tut.title;

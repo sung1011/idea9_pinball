@@ -250,10 +250,10 @@ export function verifyPveChapter1(): void {
   assert(
     rec.clears === 1 &&
       rec.bestGrade === 'S' &&
-      rec.newlyUnlockedHero === undefined &&
       meta.isHeroUnlocked('hook') &&
+      meta.getState().crownProgress === 1 &&
       meta.getState().trophies === cupsBefore,
-    '钩刺初始已解锁，通关第一章应记录最佳评级 S 且不改动 PvP 荣耀杯',
+    '钩刺初始已解锁，通关第一章应记录最佳评级 S、推进皇冠宝箱且不改动 PvP 荣耀杯',
   );
   const rec2 = meta.recordPveRun({
     matchId: 'pve-ch2-verify',
@@ -264,7 +264,11 @@ export function verifyPveChapter1(): void {
     urgentCompleted: true,
   });
   assert(
-    rec2.newlyUnlockedHero === 'ring' && meta.isHeroUnlocked('ring') && meta.getState().trophies === cupsBefore,
-    '通关其余章节（如第二章）应永久解锁对应骑士且不改动 PvP 荣耀杯',
+    rec2.clears === 1 &&
+      rec2.bestGrade === 'A' &&
+      !meta.isHeroUnlocked('ring') &&
+      meta.getState().crownProgress === 2 &&
+      meta.getState().trophies === cupsBefore,
+    '通关其余 PvE 章节仅记入战役战绩与皇冠进度，不再解锁英雄（其他英雄由荣耀大道解锁）',
   );
 }

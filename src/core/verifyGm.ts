@@ -7,7 +7,7 @@ import { createMatchHud } from '../ui/matchHud';
 import { createSettingsPanel } from '../ui/settingsPanel';
 import { clearLastHeroId, LAST_HERO_STORAGE_KEY } from '../heroes/lastHeroId';
 import { LAST_MODE_STORAGE_KEY } from './lastModeId';
-import { createMetaStore, META_SAVE_KEY, memoryMetaStorage } from './metaSave';
+import { createMetaStore, META_SAVE_KEY, META_SAVE_VERSION, memoryMetaStorage } from './metaSave';
 import {
   createTechStore,
   emptyTechSave,
@@ -300,7 +300,7 @@ export function verifyGm(): void {
   const failResetMeta = createMetaStore({
     getItem: () =>
       JSON.stringify({
-        version: 3,
+        version: META_SAVE_VERSION,
         trophies: 120,
         bestTrophies: 120,
         winStreak: 0,
@@ -310,7 +310,7 @@ export function verifyGm(): void {
         crownProgress: 1,
         doubleVoucherCount: 0,
         unlockedHeroes: ['hook'],
-        claimedIds: ['m_0_title'],
+        claimedIds: ['m_0_hook'],
         disabledTechs: [],
         titles: ['见习骑士'],
         equippedTitle: '见习骑士',
@@ -318,6 +318,7 @@ export function verifyGm(): void {
         lastSettledMatchId: '',
         history: [],
         pveRecords: {},
+        tutorialCompleted: true,
       }),
     setItem: () => {
       failWrites += 1;

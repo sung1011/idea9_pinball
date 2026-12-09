@@ -128,7 +128,7 @@ export const ARENA_TIERS: readonly ArenaTier[] = [
   },
 ];
 
-export type MilestoneRewardKind = 'tech' | 'title';
+export type MilestoneRewardKind = 'hero' | 'tech' | 'title';
 
 export type TrophyMilestone = {
   id: string;
@@ -147,13 +147,13 @@ export type TrophyMilestone = {
 
 export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
   {
-    id: 'm_0_title',
+    id: 'm_0_hook',
     trophies: 0,
-    kind: 'title',
-    knightTitle: '见习骑士',
-    title: '见习骑士',
-    subtitle: '初入王庭荣誉徽记',
-    desc: '踏入见习草场授予的初始骑士头衔，可佩戴于皇家比武大厅与对战战书之上。',
+    kind: 'hero',
+    hero: 'hook',
+    title: '钩刺',
+    subtitle: '初始出战骑士 · 皇家骏马',
+    desc: '初始直接解锁的王庭先锋枪骑，兼备【钩矛】远距飞索抓人与【连刺 / 盾冲 / 蓄势 / 三步崩枪】全能冲阵战技。',
     arenaIndex: 0,
     arenaBanner: '见习草场',
   },
@@ -170,6 +170,16 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     arenaIndex: 0,
   },
   {
+    id: 'm_120_ring',
+    trophies: 120,
+    kind: 'hero',
+    hero: 'ring',
+    title: '磁环',
+    subtitle: '新骑士解锁 · 星角灵鹿',
+    desc: '驾驭星角灵鹿的磁力控场骑士，拥有【辉环】电磁光环、【斥波】推射、【壁行】沿墙加速、【囚环】困阵与【沉磁井】旋涡聚敌。',
+    arenaIndex: 0,
+  },
+  {
     id: 'm_150_stab',
     trophies: 150,
     kind: 'tech',
@@ -183,8 +193,8 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     arenaBanner: '橡木校场',
   },
   {
-    id: 'm_240_ring_glow',
-    trophies: 240,
+    id: 'm_210_ring_glow',
+    trophies: 210,
     kind: 'tech',
     hero: 'ring',
     slot: 1,
@@ -192,6 +202,16 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     title: '超导辉环',
     subtitle: '磁环 · 一技【辉环】强化',
     desc: '展开辉环瞬间的电磁脉冲爆发伤害提升 +8 点，且随身辉环磁场持续时间延长 +1.2 秒。',
+    arenaIndex: 1,
+  },
+  {
+    id: 'm_260_nail',
+    trophies: 260,
+    kind: 'hero',
+    hero: 'nail',
+    title: '钉壳',
+    subtitle: '新骑士解锁 · 重甲战猪',
+    desc: '跨乘重甲战猪的破阵铁卫，擅长【甲垒】高额减伤、【刺盾】刚体反伤、【钉锚】锁敌牵制与【碎甲崩山】重装碾压。',
     arenaIndex: 1,
   },
   {
@@ -220,6 +240,16 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     arenaBanner: '白银比武场',
   },
   {
+    id: 'm_400_chain',
+    trophies: 400,
+    kind: 'hero',
+    hero: 'chain',
+    title: '链生',
+    subtitle: '新骑士解锁 · 白金狮鹫',
+    desc: '乘白金狮鹫巡弋战场的圣链统帅，可立【圣标】庇护友军、【盾脉】虹吸护航、【援勾】救友拉敌并施展【均血结界】逆转战局。',
+    arenaIndex: 2,
+  },
+  {
     id: 'm_450_brake',
     trophies: 450,
     kind: 'tech',
@@ -232,8 +262,8 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     arenaIndex: 2,
   },
   {
-    id: 'm_540_chain_shield',
-    trophies: 540,
+    id: 'm_500_chain_shield',
+    trophies: 500,
     kind: 'tech',
     hero: 'chain',
     slot: 2,
@@ -241,6 +271,16 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     title: '圣律盾脉',
     subtitle: '链生 · 二技【盾脉】强化',
     desc: '盾脉粘附敌骑汲取与空域圣盾急行持续时间均延长 +0.8 秒，粘附期间每秒生命回复额外提升 +4 点。',
+    arenaIndex: 2,
+  },
+  {
+    id: 'm_550_arc',
+    trophies: 550,
+    kind: 'hero',
+    hero: 'arc',
+    title: '闪弧',
+    subtitle: '新骑士解锁 · 暗夜猎豹',
+    desc: '驱暗夜猎豹疾袭的雷刃刺客，精通【侧闪】瞬移绕背、【回印】雷印引爆、【虚影】无敌潜行、【掠刃】重置枪尖与【千雷穿影】连斩。',
     arenaIndex: 2,
   },
   {
@@ -255,8 +295,8 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     arenaBanner: '赤金校阅场',
   },
   {
-    id: 'm_720_arc_step',
-    trophies: 720,
+    id: 'm_680_arc_step',
+    trophies: 680,
     kind: 'tech',
     hero: 'arc',
     slot: 1,
@@ -264,6 +304,16 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     title: '惊雷侧闪',
     subtitle: '闪弧 · 一技【侧闪】强化',
     desc: '侧闪锁定敌骑瞬移绕背时额外追加 +10 点惊雷背刺伤害，并将落地主动撞重击窗口延长 +0.25 秒。',
+    arenaIndex: 3,
+  },
+  {
+    id: 'm_760_well',
+    trophies: 760,
+    kind: 'hero',
+    hero: 'well',
+    title: '井绳',
+    subtitle: '新骑士解锁 · 高地盘羊',
+    desc: '驭高地盘羊设伏封路的索桩猎手，可砸下【索桩】架设【回索】绊马线、【换桩】奇袭易位、【索爆】双心共振并以【天罗绞杀】封锁全场。',
     arenaIndex: 3,
   },
   {
@@ -279,8 +329,19 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     arenaIndex: 3,
   },
   {
-    id: 'm_960_mirror_reflect',
-    trophies: 960,
+    id: 'm_900_mirror',
+    trophies: 900,
+    kind: 'hero',
+    hero: 'mirror',
+    title: '镜卫',
+    subtitle: '新骑士解锁 · 水晶独角兽',
+    desc: '跨水晶独角兽的圣堂棱镜骑士，以【折光】吸收伤害积攒账本、激发【反照】高额光束、架设【镜壁】折射敌骑并轰出【圣镜棱光】。',
+    arenaIndex: 4,
+    arenaBanner: '皇家锦标赛',
+  },
+  {
+    id: 'm_1020_mirror_reflect',
+    trophies: 1020,
     kind: 'tech',
     hero: 'mirror',
     slot: 2,
@@ -289,7 +350,6 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
     subtitle: '镜卫 · 二技【反照】强化',
     desc: '反照圣镜光束的基础保底伤害提升 +10 点（0 账本亦可轰出 34 点），且满账本单发伤害上限提升 +12 点至 90 点。',
     arenaIndex: 4,
-    arenaBanner: '皇家锦标赛',
   },
   {
     id: 'm_1250_legend',
@@ -340,9 +400,8 @@ export function milestoneById(id: string): TrophyMilestone | undefined {
   return TROPHY_MILESTONES.find((item) => item.id === id);
 }
 
-/** 英雄解锁已迁移至英雄战役前七章；此函数仅保留兼容返回 undefined。 */
-export function milestoneForHero(_hero: HeroId): TrophyMilestone | undefined {
-  return undefined;
+export function milestoneForHero(hero: HeroId): TrophyMilestone | undefined {
+  return TROPHY_MILESTONES.find((item) => item.kind === 'hero' && item.hero === hero);
 }
 
 export function milestoneForTech(techId: HookTechId): TrophyMilestone | undefined {
@@ -607,6 +666,9 @@ export function generateMatchCardRoster(opts: {
 }
 
 export function describeMilestone(m: TrophyMilestone): string {
+  if (m.kind === 'hero' && m.hero) {
+    return `解锁骑士「${heroZh(m.hero)}」`;
+  }
   if (m.kind === 'tech') {
     const owner = m.hero ? `${heroZh(m.hero)}·` : '';
     return `解锁${owner}强化「${m.title}」`;
@@ -614,19 +676,14 @@ export function describeMilestone(m: TrophyMilestone): string {
   return `获得称号「${m.knightTitle ?? m.title}」`;
 }
 
-/** 按英雄战役第 1–7 章解锁顺序列出全部七位骑士。 */
-const CAMPAIGN_HERO_ORDER: readonly HeroId[] = [
-  'hook',
-  'ring',
-  'nail',
-  'chain',
-  'arc',
-  'well',
-  'mirror',
-];
-
+/** 按荣耀大道解锁顺序列出全部七位骑士（钩刺初始解锁 -> 磁环 -> 钉壳 -> 链生 -> 闪弧 -> 井绳 -> 镜卫）。 */
 export function allHeroesRankOrder(): readonly HeroId[] {
-  const ordered: HeroId[] = [...CAMPAIGN_HERO_ORDER];
+  const ordered: HeroId[] = [];
+  for (const m of TROPHY_MILESTONES) {
+    if (m.kind === 'hero' && m.hero && !ordered.includes(m.hero)) {
+      ordered.push(m.hero);
+    }
+  }
   for (const h of HERO_IDS) {
     if (!ordered.includes(h)) {
       ordered.push(h);
