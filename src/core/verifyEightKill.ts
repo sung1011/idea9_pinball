@@ -118,9 +118,9 @@ export function verifyEightKill(): void {
   assert(DEFAULT_MATCH_MODE === 'eightKill', '八杀：缺省模式应为八杀');
   assert(
     MATCH_MODE_LABEL.eightKill === '八杀' &&
-      MATCH_MODE_LABEL.controlPoint === '占点' &&
+      MATCH_MODE_LABEL.controlPoint === '圣坛' &&
       MATCH_MODE_LABEL.royalPolo === '皇家马球',
-    '八杀：下拉文案应为八杀/占点/皇家马球',
+    '八杀：玩法文案应为八杀/圣坛/皇家马球',
   );
   assert(
     isMatchModeId('eightKill') &&

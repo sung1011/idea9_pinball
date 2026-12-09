@@ -231,6 +231,16 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
   let visible = false;
   let toastMsg = '';
   let toastTimer = 0;
+  let activeHeroSwitch: { hero: HeroId; dir: -1 | 1 } | null = null;
+  let switchAnimTimer = 0;
+
+  const clearHeroSwitchAnim = (): void => {
+    activeHeroSwitch = null;
+    if (switchAnimTimer) {
+      window.clearTimeout(switchAnimTimer);
+      switchAnimTimer = 0;
+    }
+  };
 
   const root = el('div', 'lobbyRoot');
   root.setAttribute('data-touch-control', '');
@@ -256,6 +266,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         target instanceof Element &&
         (target.closest('.lobbySkillPopover') || target.closest('.lobbyHexBadge'));
       if (!keepSkill) {
+        clearHeroSwitchAnim();
         openSkillSlot = null;
         render();
         return;
@@ -426,11 +437,28 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
    * - 已解锁：立即切换为当前出战英雄；
    * - 未解锁：保持当前出战英雄不变，并提示前往英雄战役逐章解锁对应骑士。
    */
-  const tryPickBattleHero = (id: HeroId): void => {
+  const tryPickBattleHero = (id: HeroId, hintDir?: -1 | 1): void => {
     const unlocked = opts.meta.isHeroUnlocked(id);
     if (unlocked) {
-      if (opts.getHero() !== id) {
+      const prevHero = opts.getHero();
+      if (prevHero !== id) {
         openSkillSlot = null;
+        const ordered = allHeroesRankOrder();
+        const prevIdx = ordered.indexOf(prevHero);
+        const nextIdx = ordered.indexOf(id);
+        let resolvedDir: -1 | 1 = hintDir ?? 1;
+        if (hintDir === undefined && prevIdx >= 0 && nextIdx >= 0 && ordered.length > 0) {
+          const diff = (nextIdx - prevIdx + ordered.length) % ordered.length;
+          resolvedDir = diff <= ordered.length / 2 ? 1 : -1;
+        }
+        activeHeroSwitch = { hero: id, dir: resolvedDir };
+        if (switchAnimTimer) {
+          window.clearTimeout(switchAnimTimer);
+        }
+        switchAnimTimer = window.setTimeout(() => {
+          activeHeroSwitch = null;
+          switchAnimTimer = 0;
+        }, 480);
       }
       inspectHero = id;
       opts.onPickHero(id);
@@ -468,6 +496,12 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
 
     // ========== 左列：展开羊皮卷轴展台 + 英雄头像轮盘与技能六角徽章 ==========
     const leftCol = el('section', 'lobbyLeftShowcase');
+    const switchingNow = activeHeroSwitch !== null && activeHeroSwitch.hero === showHero;
+    if (switchingNow && activeHeroSwitch) {
+      leftCol.classList.add('isHeroSwitching');
+      leftCol.dataset.switchDir = activeHeroSwitch.dir > 0 ? 'next' : 'prev';
+      leftCol.style.setProperty('--switch-dx', String(activeHeroSwitch.dir));
+    }
 
     const scroll = el('div', 'lobbyScroll');
     const rollLeft = el('div', 'lobbyScrollRoller isLeft');
@@ -488,8 +522,10 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     );
 
     const standeeWrap = el('div', pvpUnlocked ? 'lobbyStandeeWrap' : 'lobbyStandeeWrap isPreviewLocked');
+    const standeeAura = el('span', 'lobbyStandeeAura');
+    standeeAura.setAttribute('aria-hidden', 'true');
     const standeeImg = makeImg(heroStandeeUrl(showHero), 'lobbyStandeeImg', `${heroZh(showHero)}与坐骑`);
-    standeeWrap.appendChild(standeeImg);
+    standeeWrap.append(standeeAura, standeeImg);
 
     sheet.append(scrollHeader, standeeWrap);
     scroll.append(rollLeft, sheet, rollRight);
@@ -502,12 +538,12 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       for (let step = 1; step < ordered.length; step += 1) {
         const cand = ordered[(centerIdx + dir * step + ordered.length * 2) % ordered.length];
         if (opts.meta.isHeroUnlocked(cand)) {
-          tryPickBattleHero(cand);
+          tryPickBattleHero(cand, dir);
           return;
         }
       }
       const adj = ordered[(centerIdx + dir + ordered.length) % ordered.length];
-      tryPickBattleHero(adj);
+      tryPickBattleHero(adj, dir);
     };
 
     const prevBtn = el('button', 'lobbyTriArrow isPrev');
@@ -566,12 +602,10 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
 
       btn.addEventListener('click', (ev) => {
         ev.preventDefault();
-        tryPickBattleHero(id);
+        tryPickBattleHero(id, off < 0 ? -1 : off > 0 ? 1 : undefined);
       });
       avatarStrip.appendChild(btn);
     }
-
-    const divider = el('span', 'lobbyBarDivider');
 
     const hexWrap = el('div', 'lobbyHexWrap');
     const hexRow = el('div', 'lobbyHexRow');
@@ -595,6 +629,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       hexBtn.classList.toggle('isLit', Boolean(isEnhanced));
       hexBtn.classList.toggle('isUlt', slotNum === 5);
       hexBtn.classList.toggle('isActive', openSkillSlot === slotNum);
+      hexBtn.style.setProperty('--skill-stagger', String(slotNum - 1));
       hexBtn.title = isEnhanced ? `${overview.name}（荣耀大道已强化 · 点击查看说明）` : `${overview.name}（点击查看技能说明）`;
 
       const inner = el('span', 'lobbyHexInner');
@@ -610,6 +645,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       hexBtn.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
+        clearHeroSwitchAnim();
         openSkillSlot = openSkillSlot === slotNum ? null : slotNum;
         render();
       });
@@ -634,7 +670,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       pop.setAttribute('aria-label', `${activeOverview.name}技能说明`);
       pop.dataset.skillSlot = String(openSkillSlot);
       pop.dataset.enhanced = activeEnhanced ? '1' : '0';
-      pop.style.setProperty('--pop-arrow-index', String(5 - openSkillSlot));
+      pop.style.setProperty('--pop-slot-offset', String(openSkillSlot - 3));
 
       const popHead = el('div', 'lobbySkillPopHead');
       const iconFrame = el('span', 'lobbySkillPopIconFrame');
@@ -658,6 +694,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       closePopBtn.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
+        clearHeroSwitchAnim();
         openSkillSlot = null;
         render();
       });
@@ -679,7 +716,13 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       hexWrap.appendChild(pop);
     }
 
-    heroBar.append(prevBtn, avatarStrip, divider, hexWrap, nextBtn);
+    const heroPickerRow = el('div', 'lobbyHeroPickerRow');
+    heroPickerRow.append(prevBtn, avatarStrip, nextBtn);
+
+    const skillBarRow = el('div', 'lobbySkillBarRow');
+    skillBarRow.appendChild(hexWrap);
+
+    heroBar.append(heroPickerRow, skillBarRow);
     leftCol.append(scroll, heroBar);
 
     // ========== 右列：垂挂纹章战旗 + 草地胶囊模式条 + 橡木金匾【开始匹配】 + PvE 快捷入口 ==========
@@ -783,6 +826,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
           showToast(`「${item.label}」未解锁 · 完成 1 局「${pvpChoiceLabel(prereq)}」（不论胜负）即可解锁！`);
           return;
         }
+        clearHeroSwitchAnim();
         opts.meta.setPreferredMode(item.id);
         render();
       });
@@ -1767,6 +1811,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       if (activeTab === 'campaign') {
         selectedChapterId = pickFrontierCampaignChapter();
       }
+      clearHeroSwitchAnim();
       openSkillSlot = null;
       openRoadMilestoneId = null;
       focusedRoadMilestoneId = null;
@@ -1776,6 +1821,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       render();
     },
     hide() {
+      clearHeroSwitchAnim();
       openSkillSlot = null;
       openRoadMilestoneId = null;
       focusedRoadMilestoneId = null;
@@ -1784,6 +1830,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     },
     isVisible: () => visible,
     setTab(tab) {
+      clearHeroSwitchAnim();
       openSkillSlot = null;
       if (tab !== 'road') {
         openRoadMilestoneId = null;
@@ -1805,6 +1852,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     },
     dispose() {
       unsub();
+      clearHeroSwitchAnim();
       if (toastTimer) {
         window.clearTimeout(toastTimer);
       }

@@ -15,7 +15,7 @@ export const DEFAULT_MATCH_MODE: MatchModeId = 'eightKill';
 
 export const MATCH_MODE_LABEL: Record<MatchModeId, string> = {
   eightKill: '八杀',
-  controlPoint: '占点',
+  controlPoint: '圣坛',
   royalPolo: '皇家马球',
   fourTeams: '四军争霸',
   bounty8: '八骑赏金',

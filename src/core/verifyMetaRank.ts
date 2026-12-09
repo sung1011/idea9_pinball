@@ -519,6 +519,20 @@ export function verifyMetaRank(): void {
     const bountyPill = host.querySelector<HTMLButtonElement>('.lobbyModePill[data-lobby-mode="bounty8"]');
     const eightPill = host.querySelector<HTMLButtonElement>('.lobbyModePill[data-lobby-mode="eightKill"]');
     assert(
+      (cpPill?.textContent ?? '').includes('圣坛') && !(cpPill?.textContent ?? '').includes('占点'),
+      '主大厅模式胶囊应显示更名后的「圣坛」而非旧名「占点」',
+    );
+    const heroPickerRow = host.querySelector<HTMLElement>('.lobbyHeroPickerRow');
+    const skillBarRow = host.querySelector<HTMLElement>('.lobbySkillBarRow');
+    assert(
+      !!heroPickerRow &&
+        !!skillBarRow &&
+        heroPickerRow.querySelectorAll('.lobbyAvatarOrb').length === 5 &&
+        skillBarRow.querySelectorAll('.lobbyHexBadge').length === 5 &&
+        heroPickerRow.getBoundingClientRect().bottom <= skillBarRow.getBoundingClientRect().top + 2,
+      '主界面英雄与技能应采用上下布局：上层为英雄轮盘，下层为五技能徽章',
+    );
+    assert(
       !!fourPill?.classList.contains('isMulti') &&
         !!fourPill.querySelector('.lobbyModeIcon svg') &&
         !!bountyPill?.classList.contains('isMulti') &&
@@ -594,11 +608,19 @@ export function verifyMetaRank(): void {
     const standeeSrc = host.querySelector<HTMLImageElement>('.lobbyStandeeImg')?.src ?? '';
     assert(standeeSrc.includes('heroStandees/standee-hook.webp'), '大厅羊皮卷轴应渲染英雄与坐骑立绘');
 
-    // 主界面选已通过战役第二章解锁的磁环 -> 立即切换；点未解锁的链生 -> 提示前往英雄战役第四章解锁
-    host.querySelector<HTMLButtonElement>('[data-lobby-hero="ring"]')?.click();
+    // 主界面选已通过战役第二章解锁的磁环 -> 立即切换并触发方向性切换动效；点未解锁的链生 -> 提示前往英雄战役第四章解锁
     assert(
-      pickedHero === 'ring' && (host.querySelector('.lobbyScrollHeroName')?.textContent ?? '') === '磁环',
-      '主界面点击已通过 PvE 解锁的骑士应立即切换为实际出战英雄',
+      !host.querySelector('.lobbyLeftShowcase')?.classList.contains('isHeroSwitching'),
+      '首次打开主界面未切换英雄时不应误触发切换动效',
+    );
+    host.querySelector<HTMLButtonElement>('[data-lobby-hero="ring"]')?.click();
+    const switchedShowcase = host.querySelector<HTMLElement>('.lobbyLeftShowcase');
+    assert(
+      pickedHero === 'ring' &&
+        (host.querySelector('.lobbyScrollHeroName')?.textContent ?? '') === '磁环' &&
+        !!switchedShowcase?.classList.contains('isHeroSwitching') &&
+        switchedShowcase.dataset.switchDir === 'next',
+      '主界面点击右侧已解锁骑士应立即切换为实际出战英雄并触发正向入场切换动效',
     );
     host.querySelector<HTMLButtonElement>('[data-lobby-hero="chain"]')?.click();
     const lockedToast = host.querySelector('.lobbyToast.isOn')?.textContent ?? '';
@@ -611,7 +633,19 @@ export function verifyMetaRank(): void {
       '主界面点击未解锁骑士应提示在英雄战役逐章通关至对应章节解锁',
     );
     host.querySelector<HTMLButtonElement>('[data-lobby-hero="hook"]')?.click();
-    assert(pickedHero === 'hook', '主界面点击钩刺应切回钩刺出战');
+    const switchedBackShowcase = host.querySelector<HTMLElement>('.lobbyLeftShowcase');
+    assert(
+      pickedHero === 'hook' &&
+        !!switchedBackShowcase?.classList.contains('isHeroSwitching') &&
+        switchedBackShowcase.dataset.switchDir === 'prev',
+      '主界面点击左侧钩刺应切回钩刺出战并触发反向入场切换动效',
+    );
+    host.querySelector<HTMLButtonElement>('[data-lobby-skill-slot="1"]')?.click();
+    assert(
+      !host.querySelector('.lobbyLeftShowcase')?.classList.contains('isHeroSwitching'),
+      '展开技能说明悬浮窗时不应重复播放英雄切换动效',
+    );
+    host.querySelector<HTMLButtonElement>('.lobbySkillPopClose')?.click();
 
     host.querySelector<HTMLButtonElement>('[data-lobby-action="start-match"]')?.click();
     assert(startedChoice !== '', '解锁首个英雄后点击开始匹配应触发 onStartMatch');

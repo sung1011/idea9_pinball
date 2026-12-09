@@ -30,7 +30,7 @@ export const HELP_SHARED_LINES = [
 
 export const HELP_EIGHT_KILL_LINE = '八杀：先到 8 杀获胜，时间到比杀数。';
 export const HELP_CONTROL_POINT_LINE =
-  '占点拔河：占领移动圣坛或高速撞钟将其推向敌门，推抵终点立即获胜，时间到比推进距离。';
+  '圣坛：占领移动圣坛或高速撞钟将其推向敌门，推抵终点立即获胜，时间到比推进距离。';
 export const HELP_ROYAL_POLO_LINE = '皇家马球：撞击或枪尖抽射战球攻入敌门，先入 3 球获胜。';
 export const HELP_FOUR_TEAMS_LINE =
   '四军争霸：大地图 4 队混战（视角不缩放），战鼓烈焰缩圈，击破与圣物先夺 12 分获胜。';
