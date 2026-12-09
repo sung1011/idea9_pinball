@@ -13,7 +13,7 @@ import {
   isTutorialMode,
   type MatchModeId,
 } from './core/matchMode';
-import { campaignChapterById, type CampaignChapterId } from './core/pveTypes';
+import { CAMPAIGN_CHAPTERS, campaignChapterById, type CampaignChapterId } from './core/pveTypes';
 import { loadLastModeId, saveLastModeId } from './core/lastModeId';
 import { createMatchSession, createRosterForMode, pickMatchRosterKits } from './core/matchSession';
 import {
@@ -765,7 +765,7 @@ async function boot(): Promise<void> {
 
   const startCampaign = (chapterId: CampaignChapterId): void => {
     const chapter = campaignChapterById(chapterId);
-    if (!chapter.available) {
+    if (!chapter.available || !metaStore.isChapterUnlocked(chapter.id)) {
       return;
     }
     if (!isPveMode(matchMode)) {
@@ -1118,6 +1118,9 @@ async function boot(): Promise<void> {
         settledMatchId = next.matchId;
       } else if (isPveMode(next.mode) && next.pve) {
         const pveCleared = next.winner === 'red' || next.pve.cleared;
+        const chIdx = CAMPAIGN_CHAPTERS.findIndex((c) => c.id === next.pve!.chapterId);
+        const nextCh = chIdx >= 0 ? CAMPAIGN_CHAPTERS[chIdx + 1] : undefined;
+        const nextWasUnlocked = nextCh ? metaStore.isChapterUnlocked(nextCh.id) : false;
         metaStore.recordPveRun({
           matchId: next.matchId,
           chapterId: next.pve.chapterId,
@@ -1126,11 +1129,15 @@ async function boot(): Promise<void> {
           elapsedSec: next.elapsedSec,
           urgentCompleted: Boolean(next.pve.urgent?.completed),
         });
+        const nextJustUnlocked =
+          pveCleared && Boolean(nextCh) && !nextWasUnlocked && metaStore.isChapterUnlocked(nextCh!.id);
         lastTechReward = {
           practice: false,
           rank: null,
           note: pveCleared
-            ? '破关战绩已记入英雄战役卷宗（皇冠宝箱进度 +1）'
+            ? nextJustUnlocked && nextCh
+              ? `破关战绩已记入英雄战役卷宗（皇冠宝箱 +1 · 已开启${nextCh.chapterNum}「${nextCh.title}」挑战）`
+              : '破关战绩已记入英雄战役卷宗（皇冠宝箱进度 +1）'
             : '闯关未竟，重整旗鼓再战敌营（不扣排位荣耀杯）',
         };
         settledMatchId = next.matchId;

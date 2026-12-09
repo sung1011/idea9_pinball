@@ -4719,6 +4719,12 @@ canvas {
   color: #6c5136;
 }
 
+.campaignStatusChip.isPrereq {
+  background: rgba(122, 68, 22, 0.18);
+  color: #7a4113;
+  border: 1px solid rgba(122, 68, 22, 0.36);
+}
+
 .campaignDetailCol {
   display: flex;
   flex-direction: column;

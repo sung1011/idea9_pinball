@@ -755,7 +755,10 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     });
 
     const nextQuickChapter =
-      CAMPAIGN_CHAPTERS.find((c) => c.available && (state.pveRecords[c.id]?.clears ?? 0) === 0) ??
+      CAMPAIGN_CHAPTERS.find(
+        (c) => opts.meta.isChapterUnlocked(c.id) && !opts.meta.isChapterCleared(c.id),
+      ) ??
+      [...CAMPAIGN_CHAPTERS].reverse().find((c) => opts.meta.isChapterUnlocked(c.id)) ??
       CAMPAIGN_CHAPTERS[0];
     const pveQuickBtn = el('button', 'lobbyPveQuickBtn');
     pveQuickBtn.type = 'button';
@@ -1436,45 +1439,74 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
+  const pickFrontierCampaignChapter = (): CampaignChapterId => {
+    const frontier = CAMPAIGN_CHAPTERS.find(
+      (c) => opts.meta.isChapterUnlocked(c.id) && !opts.meta.isChapterCleared(c.id),
+    );
+    if (frontier) {
+      return frontier.id;
+    }
+    const unlocked = CAMPAIGN_CHAPTERS.filter((c) => opts.meta.isChapterUnlocked(c.id));
+    return unlocked[unlocked.length - 1]?.id ?? CAMPAIGN_CHAPTERS[0].id;
+  };
+
   const renderCampaignTab = (): void => {
     const state = opts.meta.getState();
     const chapter = campaignChapterById(selectedChapterId);
     const rec = state.pveRecords[chapter.id];
+    const prereq = opts.meta.chapterPrerequisite(chapter.id);
+    const canLaunch = opts.meta.isChapterUnlocked(chapter.id);
 
     const board = el('div', 'lobbyOakBoard');
     const sheet = el('div', 'lobbyParchmentInner isCampaign');
 
-    // 左列：英雄列传前 7 章目录（关卡指定对应骑士免解锁满配试炼）
+    // 左列：英雄列传前 7 章目录（须按章节顺序逐章破关推进）
     const listCol = el('aside', 'campaignListCol');
     listCol.appendChild(el('div', 'armoryColTitle', '英雄战役 · 七骑列传试炼'));
 
     const chList = el('div', 'campaignChapterList');
     for (const item of CAMPAIGN_CHAPTERS) {
       const itemRec = state.pveRecords[item.id];
+      const itemPrereq = opts.meta.chapterPrerequisite(item.id);
+      const itemUnlocked = opts.meta.isChapterUnlocked(item.id);
+      const itemCleared = (itemRec?.clears ?? 0) > 0;
       const row = el('button', 'campaignChapterItem');
       row.type = 'button';
       row.dataset.campaignChapter = item.id;
+      row.dataset.campaignUnlocked = itemUnlocked ? '1' : '0';
       row.classList.toggle('isSelected', item.id === chapter.id);
-      row.classList.toggle('isLocked', !item.available);
+      row.classList.toggle('isLocked', !itemUnlocked);
 
       const avWrap = el('span', 'armoryAvatarWrap');
       avWrap.appendChild(makeImg(heroAvatarUrl(item.hero), 'armoryAvatarImg', heroZh(item.hero)));
 
+      const subLabel = !item.available
+        ? `主角：${heroZh(item.hero)} · 免解锁试炼筹备中`
+        : itemPrereq
+          ? `主角：${heroZh(item.hero)} · 需先完成${itemPrereq.chapterNum}`
+          : `主角：${heroZh(item.hero)} · 免解锁试炼`;
+
       const meta = el('span', 'campaignItemMeta');
       meta.append(
         el('strong', 'campaignItemTitle', `${item.chapterNum} · ${item.title}`),
-        el('span', 'campaignItemSub', `主角：${heroZh(item.hero)} · 免解锁试炼`),
+        el('span', 'campaignItemSub', subLabel),
       );
 
-      const statusChip = el(
-        'span',
-        item.available
-          ? itemRec?.bestGrade
+      const chipClass = !item.available
+        ? 'campaignStatusChip isSoon'
+        : itemPrereq
+          ? 'campaignStatusChip isPrereq'
+          : itemCleared && itemRec?.bestGrade
             ? 'campaignStatusChip isCleared'
-            : 'campaignStatusChip isOpen'
-          : 'campaignStatusChip isSoon',
-        item.available ? (itemRec?.bestGrade ? `${itemRec.bestGrade}级` : '可出征') : '筹备中',
-      );
+            : 'campaignStatusChip isOpen';
+      const chipText = !item.available
+        ? '筹备中'
+        : itemPrereq
+          ? '先破前章'
+          : itemCleared && itemRec?.bestGrade
+            ? `${itemRec.bestGrade}级`
+            : '可出征';
+      const statusChip = el('span', chipClass, chipText);
 
       row.append(avWrap, meta, statusChip);
       row.addEventListener('click', (ev) => {
@@ -1519,7 +1551,11 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       'campaignRecordRow',
       rec && rec.clears > 0
         ? `最佳评级：${rec.bestGrade} 级 · 最快用时 ${formatClearSec(rec.bestTimeSec)} · 累计破关 ${rec.clears} 次`
-        : '最佳战绩：尚未破关（通关不扣荣耀杯，胜利推进皇冠宝箱 +1）',
+        : !chapter.available
+          ? '章节状态：试炼关卡筹备中（敬请期待）'
+          : prereq
+            ? `挑战条件：需先完成${prereq.chapterNum}「${prereq.title}」挑战后开启`
+            : '最佳战绩：尚未破关（通关不扣荣耀杯，胜利推进皇冠宝箱 +1）',
     );
 
     headInfo.append(topLine, subtitleEl, traitBanner, recLine);
@@ -1570,18 +1606,24 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const footerBar = el('div', 'campaignActionRow');
     const launchBtn = el(
       'button',
-      chapter.available ? 'campaignLaunchBtn' : 'campaignLaunchBtn isDisabled',
+      canLaunch ? 'campaignLaunchBtn' : 'campaignLaunchBtn isDisabled',
     );
     launchBtn.type = 'button';
     launchBtn.dataset.lobbyAction = 'start-campaign';
     launchBtn.dataset.campaignId = chapter.id;
-    launchBtn.textContent = chapter.available
+    launchBtn.textContent = canLaunch
       ? `单骑出征 · ${chapter.chapterNum}（${heroZh(chapter.hero)}）`
-      : `${chapter.chapterNum}（${heroZh(chapter.hero)}篇）筹备中 · 请先挑战第一章`;
+      : !chapter.available
+        ? `${chapter.chapterNum}（${heroZh(chapter.hero)}篇）筹备中`
+        : `需先完成${prereq!.chapterNum}「${prereq!.title}」挑战`;
     launchBtn.addEventListener('click', (ev) => {
       ev.preventDefault();
       if (!chapter.available) {
-        showToast(`${chapter.chapterNum}「${chapter.title}」正在筹备，请先体验第一章·钩刺篇！`);
+        showToast(`${chapter.chapterNum}「${chapter.title}」正在筹备中，请按章节顺序推进！`);
+        return;
+      }
+      if (prereq) {
+        showToast(`请先完成${prereq.chapterNum}「${prereq.title}」挑战，再挑战${chapter.chapterNum}！`);
         return;
       }
       opts.onStartCampaign?.(chapter.id);
@@ -1619,9 +1661,12 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
           openRoadMilestoneId = null;
           focusedRoadMilestoneId = null;
         }
+        const prevTab = activeTab;
         activeTab = item.id;
         if (item.id === 'knights') {
           inspectHero = opts.getHero();
+        } else if (item.id === 'campaign' && prevTab !== 'campaign') {
+          selectedChapterId = pickFrontierCampaignChapter();
         }
         render();
       });
@@ -1664,6 +1709,9 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       if (tab) {
         activeTab = tab;
       }
+      if (activeTab === 'campaign') {
+        selectedChapterId = pickFrontierCampaignChapter();
+      }
       openSkillSlot = null;
       openRoadMilestoneId = null;
       focusedRoadMilestoneId = null;
@@ -1685,6 +1733,9 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       if (tab !== 'road') {
         openRoadMilestoneId = null;
         focusedRoadMilestoneId = null;
+      }
+      if (tab === 'campaign' && activeTab !== 'campaign') {
+        selectedChapterId = pickFrontierCampaignChapter();
       }
       activeTab = tab;
       if (visible) {

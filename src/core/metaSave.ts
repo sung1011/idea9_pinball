@@ -1,7 +1,10 @@
 import { HERO_IDS, heroZh, isHeroId, type HeroId } from '../heroes/heroIds';
 import { isMatchModeId, isPveMode, type MatchModeId } from './matchMode';
 import {
+  canChallengeCampaignChapter,
+  prerequisiteChapterFor,
   type CampaignChapterId,
+  type CampaignChapterMeta,
   type PveGrade,
 } from './pveTypes';
 import {
@@ -125,6 +128,9 @@ export type MetaStore = {
   currentArena: () => ArenaTier;
   isHeroUnlocked: (hero: HeroId) => boolean;
   unlockedHeroes: () => HeroId[];
+  isChapterCleared: (chapterId: CampaignChapterId) => boolean;
+  chapterPrerequisite: (chapterId: CampaignChapterId) => CampaignChapterMeta | null;
+  isChapterUnlocked: (chapterId: CampaignChapterId) => boolean;
   isTechUnlocked: (techId: HookTechId) => boolean;
   isTechEnabled: (techId: HookTechId) => boolean;
   isMilestoneReached: (id: string) => boolean;
@@ -471,6 +477,11 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     currentArena: () => arenaForTrophies(state.trophies),
     isHeroUnlocked,
     unlockedHeroes,
+    isChapterCleared: (chapterId) => (state.pveRecords[chapterId]?.clears ?? 0) > 0,
+    chapterPrerequisite: (chapterId) =>
+      prerequisiteChapterFor(chapterId, (id) => (state.pveRecords[id]?.clears ?? 0) > 0),
+    isChapterUnlocked: (chapterId) =>
+      canChallengeCampaignChapter(chapterId, (id) => (state.pveRecords[id]?.clears ?? 0) > 0),
     isTechUnlocked,
     isTechEnabled,
     isMilestoneReached,

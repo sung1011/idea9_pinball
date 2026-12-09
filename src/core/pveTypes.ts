@@ -309,6 +309,33 @@ export function campaignChapterForHero(hero: HeroId): CampaignChapterMeta {
   return CAMPAIGN_CHAPTERS.find((c) => c.hero === hero) ?? CAMPAIGN_CHAPTERS[0];
 }
 
+/** 返回挑战指定章节前尚未完成的首个前置章节；第一章或前置章节均已通关时返回 null。 */
+export function prerequisiteChapterFor(
+  chapterId: CampaignChapterId,
+  hasCleared: (id: CampaignChapterId) => boolean,
+): CampaignChapterMeta | null {
+  const idx = CAMPAIGN_CHAPTERS.findIndex((c) => c.id === chapterId);
+  if (idx <= 0) {
+    return null;
+  }
+  for (let i = 0; i < idx; i += 1) {
+    const prev = CAMPAIGN_CHAPTERS[i];
+    if (prev && !hasCleared(prev.id)) {
+      return prev;
+    }
+  }
+  return null;
+}
+
+/** 判断指定战役章节当前是否已开放且已完成全部前置章节挑战。 */
+export function canChallengeCampaignChapter(
+  chapterId: CampaignChapterId,
+  hasCleared: (id: CampaignChapterId) => boolean,
+): boolean {
+  const ch = campaignChapterById(chapterId);
+  return ch.available && prerequisiteChapterFor(ch.id, hasCleared) === null;
+}
+
 export type PveObjectiveMarker = {
   id: string;
   kind: 'flag' | 'cart' | 'gate' | 'scout' | 'boss' | 'chain' | 'pylon' | 'orb' | 'shuttle' | 'starCore';

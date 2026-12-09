@@ -35,6 +35,21 @@ export function verifyPveChapter2(): void {
   try {
     const meta = createMetaStore(memoryMetaStorage());
     assert(!meta.isHeroUnlocked('ring'), '新档磁环默认应未解锁');
+    assert(
+      meta.isChapterUnlocked('ch1_hook') &&
+        !meta.isChapterUnlocked('ch2_ring') &&
+        meta.chapterPrerequisite('ch2_ring')?.id === 'ch1_hook',
+      '新档未通关第一章前，第二章不得直接挑战',
+    );
+    meta.recordPveRun({
+      matchId: 'pve-ch1-prereq',
+      chapterId: 'ch1_hook',
+      cleared: true,
+      grade: 'A',
+      elapsedSec: 105,
+      urgentCompleted: false,
+    });
+    assert(meta.isChapterUnlocked('ch2_ring'), '完成第一章挑战后第二章应解锁可出征');
 
     // 2. 第一幕：磁轨巡天（点亮 4 座司南导流柱 + 辉环磁浮碾压 + 斩谐振师过载充能）
     const balls = createRosterForMode('pveCh2');
@@ -307,6 +322,7 @@ export function verifyPveChapter2(): void {
 
     // 5. 击破司南星兽通关结算：评定 S 级并推进皇冠宝箱，不通过 PvE 解锁【磁环】、不改动 PvP 荣耀杯
     const cupsBefore = meta.getState().trophies;
+    const crownsBefore = meta.getState().crownProgress;
     applyHpLoss(boss, boss.hp + 100);
     session.tick(0.05, []);
     const finalSnap = session.snapshot();
@@ -331,7 +347,7 @@ export function verifyPveChapter2(): void {
         rec.bestGrade === 'S' &&
         !meta.isHeroUnlocked('ring') &&
         !meta.isHeroUnlocked('nail') &&
-        meta.getState().crownProgress === 1 &&
+        meta.getState().crownProgress === crownsBefore + 1 &&
         meta.getState().trophies === cupsBefore,
       '通关第二章应记录最佳评级 S 与皇冠进度，且不通过 PvE 解锁【磁环】（磁环由荣耀大道解锁）',
     );

@@ -121,17 +121,27 @@ export function verifyMetaRank(): void {
   assert(!meta.claimMilestone('m_60_pull').ok, '未达 60 杯不能领取远距钩矛');
   assert(!meta.claimMilestone('m_120_ring').ok, '未达 120 杯不能领取磁环');
 
-  // 新档即可以钩刺直接开始 PvP，且英雄战役页仍分色标出三幕主目标
+  // 新档即可以钩刺直接开始 PvP，英雄战役须按章节顺序推进（未过第一章不可挑战第二章）
+  assert(
+    meta.isChapterUnlocked('ch1_hook') &&
+      !meta.isChapterUnlocked('ch2_ring') &&
+      meta.chapterPrerequisite('ch2_ring')?.id === 'ch1_hook',
+    '初始未完成第一章时，仅第一章可出征，第二章应处于需先通关第一章的前置锁定态',
+  );
   const gateHost = document.createElement('div');
   document.body.appendChild(gateHost);
   try {
     let gateStarted = '';
+    let launchedCampaign = '';
     const gateLobby = createLobbyView(gateHost, {
       meta,
       getHero: () => 'hook',
       onPickHero: () => {},
       onStartMatch: (choice) => {
         gateStarted = choice;
+      },
+      onStartCampaign: (chapterId) => {
+        launchedCampaign = chapterId;
       },
       onOpenHelp: () => {},
       onOpenSettings: () => {},
@@ -152,6 +162,30 @@ export function verifyMetaRank(): void {
         gateHost.querySelector('.campaignActGoal.is-boss') !== null,
       '英雄战役页应分色清晰标出三幕主目标',
     );
+    const ch1RowInit = gateHost.querySelector<HTMLButtonElement>('[data-campaign-chapter="ch1_hook"]');
+    const ch2RowInit = gateHost.querySelector<HTMLButtonElement>('[data-campaign-chapter="ch2_ring"]');
+    assert(
+      ch1RowInit?.dataset.campaignUnlocked === '1' &&
+        !ch1RowInit.classList.contains('isLocked') &&
+        ch2RowInit?.dataset.campaignUnlocked === '0' &&
+        ch2RowInit.classList.contains('isLocked'),
+      '初始状态下第一章应可出征，第二章列表项应显示为未开启锁定态',
+    );
+    ch2RowInit?.click();
+    const ch2LaunchLocked = gateHost.querySelector<HTMLButtonElement>('[data-lobby-action="start-campaign"]');
+    assert(
+      Boolean(ch2LaunchLocked?.classList.contains('isDisabled')) &&
+        (ch2LaunchLocked?.textContent ?? '').includes('第一章'),
+      '未完成第一章时查看第二章，出征按钮应置灰并提示需先完成第一章挑战',
+    );
+    ch2LaunchLocked?.click();
+    assert(
+      launchedCampaign === '' && (gateHost.querySelector('.lobbyToast.isOn')?.textContent ?? '').includes('第一章'),
+      '未完成第一章时点击第二章出征按钮不得进入关卡，且应弹出先完成第一章提示',
+    );
+    ch1RowInit?.click();
+    gateHost.querySelector<HTMLButtonElement>('[data-lobby-action="start-campaign"]')?.click();
+    assert(launchedCampaign === 'ch1_hook', '初始状态下点击第一章出征按钮应正常启动第一章');
     gateLobby.dispose();
   } finally {
     gateHost.remove();
@@ -174,7 +208,7 @@ export function verifyMetaRank(): void {
   const heroGmReload = createMetaStore(heroGmStorage);
   assert(heroGmReload.unlockedHeroes().length === HERO_IDS.length, 'GM 解锁所有英雄应持久化生效');
 
-  // 通关 PvE 第一章与第二章：仅记录战役评级与皇冠宝箱进度，不再通过 PvE 解锁英雄
+  // 通关 PvE 第一章后方可开启第二章挑战；通关仅记录战役评级与皇冠宝箱进度，不再通过 PvE 解锁英雄
   meta.recordPveRun({
     matchId: 'pve-ch1-init',
     chapterId: 'ch1_hook',
@@ -183,6 +217,13 @@ export function verifyMetaRank(): void {
     elapsedSec: 96,
     urgentCompleted: true,
   });
+  assert(
+    meta.isChapterCleared('ch1_hook') &&
+      meta.isChapterUnlocked('ch2_ring') &&
+      meta.chapterPrerequisite('ch2_ring') === null &&
+      !meta.isChapterUnlocked('ch3_nail'),
+    '完成第一章挑战后应立即开启第二章挑战资格（未开放的第三章仍保持筹备锁定）',
+  );
   const ch2Clear = meta.recordPveRun({
     matchId: 'pve-ch2-clear',
     chapterId: 'ch2_ring',
@@ -424,9 +465,18 @@ export function verifyMetaRank(): void {
     host.querySelector<HTMLButtonElement>('[data-lobby-action="start-match"]')?.click();
     assert(startedChoice !== '', '点击开始匹配应触发 onStartMatch');
 
-    // 英雄战役：前 7 章免解锁满配试炼，不应再宣称通关解锁骑士
+    // 英雄战役：前 7 章免解锁满配试炼，不应再宣称通关解锁骑士；且第一章通关后第二章应处于已开启可出征态
     lobby.setTab('campaign');
     assert(host.querySelectorAll('.campaignChapterItem').length === 7, '英雄战役应展示前 7 章对应 7 位骑士列传');
+    const ch2RowAfter = host.querySelector<HTMLButtonElement>('[data-campaign-chapter="ch2_ring"]');
+    const ch3RowAfter = host.querySelector<HTMLButtonElement>('[data-campaign-chapter="ch3_nail"]');
+    assert(
+      ch2RowAfter?.dataset.campaignUnlocked === '1' &&
+        !ch2RowAfter.classList.contains('isLocked') &&
+        ch3RowAfter?.dataset.campaignUnlocked === '0' &&
+        ch3RowAfter.classList.contains('isLocked'),
+      '完成第一章后，第二章应解锁可挑战，未开放的第三章仍处于锁定态',
+    );
     assert(
       !(host.textContent ?? '').includes('训练') &&
         !(host.textContent ?? '').includes('科技') &&
