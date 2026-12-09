@@ -50,6 +50,7 @@ export function liveSpear(ball: BallBody): { x: number; y: number } {
 export function beginUltBack(ball: BallBody, step: number): UltBackEffect {
   const spear = liveSpear(ball);
   const back = unitVec(-spear.x, -spear.y) ?? { x: -1, y: 0 };
+  const stompLife = Math.max(1.2, HOOK_ULT.stepTime * 2.3);
   spawnHookBurst({
     kind: 'ultStomp',
     ownerId: ball.id,
@@ -58,8 +59,8 @@ export function beginUltBack(ball: BallBody, step: number): UltBackEffect {
     dirX: spear.x,
     dirY: spear.y,
     step: (step === 1 || step === 2 ? step : 3) as 1 | 2 | 3,
-    remain: 0.92,
-    life: 0.92,
+    remain: stompLife,
+    life: stompLife,
   });
   return {
     kind: 'ultBack',

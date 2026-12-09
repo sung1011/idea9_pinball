@@ -1,5 +1,6 @@
 import { consumeAimBreak, createBallBody, type BallBody } from './ballBody';
 import { MAP_HEIGHT, MAP_WIDTH } from './constants';
+import { HOOK_SHOVE } from '../heroes/hookKit';
 import { applyHpLoss } from './hpLoss';
 import type { PveChapter1Controller, PveChapter1TickOut } from './pveChapter1';
 import type {
@@ -15,6 +16,10 @@ import { ULT_ENERGY_MAX } from './ultEnergy';
 export const PVE_TUTORIAL_POOL_SIZE = 12;
 export const PVE_TUTORIAL_PLAYER_MAX_HP = 360;
 export const PVE_TUTORIAL_TIME_LIMIT_SEC = 999;
+
+export const TUT_SHOVE_PLAYER_X = 6.0;
+export const TUT_SHOVE_SHIELD_X = 12.2;
+export const TUT_SHOVE_BARREL_X = 22.8;
 
 type TutUnitMeta = {
   role: PveUnitRole;
@@ -98,6 +103,7 @@ export function createPveTutorialController(): PveChapter1Controller {
   let maxCombo = 0;
   let cleared = false;
   let stepTargetTotal = 1;
+  let stepElapsed = 0;
   let hintThrottleCd = 0;
   let brakeChargeRemain = 0;
   let step6UltCooldown = 0;
@@ -273,6 +279,7 @@ export function createPveTutorialController(): PveChapter1Controller {
     out?: PveChapter1TickOut,
   ): void => {
     stepIdx = nextStep;
+    stepElapsed = 0;
     clearAllDummies(roster);
     const player = roster[0];
     if (!player) {
@@ -340,14 +347,15 @@ export function createPveTutorialController(): PveChapter1Controller {
       });
     } else if (nextStep === 3) {
       stepTargetTotal = 1;
-      placePlayer(player, 7.0, 10.0, 0, 0, 45);
-      // 正面架盾高血量玄铁塔盾靶 + 身后爆炎火药桶：唯有 3 键【盾冲】强退可将其推撞引爆火药桶！
-      spawnDummy(roster, 'shield', 10.8, 10.0, {
+      placePlayer(player, TUT_SHOVE_PLAYER_X, 10.0, 0, 0, 45);
+      // 正面架盾高血量玄铁塔盾靶 + 远端爆炎火药桶：拉开反应与滑行距离，且唯有 3 键【盾冲】强退可将其推撞引爆火药桶！
+      spawnDummy(roster, 'shield', TUT_SHOVE_SHIELD_X, 10.0, {
         label: '玄铁塔盾靶',
         hp: 240,
+        pinned: true,
         shieldFront: true,
       });
-      spawnDummy(roster, 'barrel', 16.0, 10.0, {
+      spawnDummy(roster, 'barrel', TUT_SHOVE_BARREL_X, 10.0, {
         label: '爆炎火药桶',
         pinned: true,
       });
@@ -451,11 +459,12 @@ export function createPveTutorialController(): PveChapter1Controller {
       player.inPlay = true;
       player.hp = player.maxHp;
       consumeAimBreak(player);
+      stepElapsed += dt;
       hintThrottleCd = Math.max(0, hintThrottleCd - dt);
 
       if (stepIdx === 5) {
         if (player.ultEnergy < 5 && step6UltCooldown <= 0) {
-          step6UltCooldown = 2.6;
+          step6UltCooldown = 5.2;
         }
         if (step6UltCooldown > 0) {
           step6UltCooldown = Math.max(0, step6UltCooldown - dt);
@@ -646,26 +655,50 @@ export function createPveTutorialController(): PveChapter1Controller {
           return out;
         }
       } else if (stepIdx === 3) {
-        // 第 4 课：3 键【盾冲】将玄铁塔盾靶推撞上爆炎火药桶引爆（未用技能前重盾稳扎原地，普通马撞推不动）
+        // 第 4 课：3 键【盾冲】将玄铁塔盾靶推撞上远端爆炎火药桶引爆（严格校验 3·盾冲命中，未放技能或普通马撞绝不误通关）
         const shield = roster.find((b) => b.inPlay && b.pveRole === 'shield');
         const barrel = roster.find((b) => b.inPlay && b.pveRole === 'barrel');
         if (barrel) {
           barrel.hp = 9999;
-          barrel.x = 16.0;
+          barrel.x = TUT_SHOVE_BARREL_X;
           barrel.y = 10.0;
           barrel.vx = 0;
           barrel.vy = 0;
         }
         if (shield && barrel) {
           const sm = metas.get(shield.id);
-          if (sm && skillHitVictims.has(shield.id)) {
+          const shovePushSpd = Math.hypot(shield.vx, shield.vy);
+          const hitByShove =
+            stepElapsed >= 0.25 &&
+            shovePushSpd >= HOOK_SHOVE.hitPush - 1.5 &&
+            frameHits.some(
+              (h) =>
+                h.sourceId === player.id &&
+                h.victimId === shield.id &&
+                h.hitKind === 'skill' &&
+                Math.abs(h.damage - HOOK_SHOVE.damage) < 1e-4,
+            );
+          if (sm && !sm.latchedByHook && hitByShove) {
             sm.latchedByHook = true;
+            shield.pinLocked = false;
+            shield.pinRemain = 0;
+            const pushDir = unitOf(shield.vx, shield.vy);
+            const toBarrel = unitOf(barrel.x - shield.x, barrel.y - shield.y);
+            const dot = pushDir.x * toBarrel.x + pushDir.y * toBarrel.y;
+            const dir =
+              dot >= 0.84
+                ? unitOf(pushDir.x * 0.32 + toBarrel.x * 0.68, pushDir.y * 0.32 + toBarrel.y * 0.68)
+                : pushDir;
+            const launchSpd = dot >= 0.84 ? 17.2 : 15.0;
+            shield.vx = dir.x * launchSpd;
+            shield.vy = dir.y * launchSpd;
+            shield.allowOverCap = true;
           }
           shield.hp = Math.max(120, shield.hp);
           shield.facingX = -1;
           shield.facingY = 0;
           const distBarrel = Math.hypot(shield.x - barrel.x, shield.y - barrel.y);
-          if (distBarrel <= shield.radius + barrel.radius + 0.72) {
+          if (sm?.latchedByHook && distBarrel <= shield.radius + barrel.radius + 0.68) {
             const bx = barrel.x;
             const by = barrel.y;
             clearSlot(shield);
@@ -701,16 +734,55 @@ export function createPveTutorialController(): PveChapter1Controller {
             return out;
           }
           if (!sm?.latchedByHook) {
-            shield.x = 10.8;
+            shield.x = TUT_SHOVE_SHIELD_X;
             shield.y = 10.0;
             shield.vx = 0;
             shield.vy = 0;
-          } else if (Math.hypot(shield.vx, shield.vy) < 1.4) {
+            shield.pinLocked = true;
+            shield.pinRemain = 99999;
+            shield.pinX = TUT_SHOVE_SHIELD_X;
+            shield.pinY = 10.0;
+            const bumpGap = Math.hypot(player.x - shield.x, player.y - shield.y);
+            const bumped =
+              (nonSkillDmgByVictim.get(shield.id) ?? 0) > 0 ||
+              bumpGap <= player.radius + shield.radius + 0.26;
+            if (bumped) {
+              const away = unitOf(player.x - shield.x, player.y - shield.y);
+              const rx = away.dist > 1e-4 ? away.x : -1;
+              const ry = away.dist > 1e-4 ? away.y : 0;
+              player.vx = rx * 3.8;
+              player.vy = ry * 3.8;
+              if (hintThrottleCd <= 0) {
+                hintThrottleCd = 1.5;
+                out.floats.push({
+                  x: shield.x,
+                  y: shield.y - 1.15,
+                  text: '塔盾稳如磐石 · 请用 [3] 技能【盾冲】猛推!',
+                  color: 0xffe066,
+                  scaleMul: 1.16,
+                });
+              }
+            }
+          } else if (Math.hypot(shield.vx, shield.vy) < 2.7) {
             sm.latchedByHook = false;
-            shield.x = 10.8;
+            shield.x = TUT_SHOVE_SHIELD_X;
             shield.y = 10.0;
             shield.vx = 0;
             shield.vy = 0;
+            shield.pinLocked = true;
+            shield.pinRemain = 99999;
+            shield.pinX = TUT_SHOVE_SHIELD_X;
+            shield.pinY = 10.0;
+            if (hintThrottleCd <= 0) {
+              hintThrottleCd = 1.2;
+              out.floats.push({
+                x: shield.x,
+                y: shield.y - 1.15,
+                text: '对准【塔盾靶 → 火药桶】直线再施放 [3] 盾冲!',
+                color: 0xffb84d,
+                scaleMul: 1.14,
+              });
+            }
           }
         }
       } else if (stepIdx === 4) {

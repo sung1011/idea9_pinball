@@ -25,6 +25,10 @@ export type SettingsActions = {
   canReturnLobby?: () => boolean;
   /** 仅 GM 页段位杯数增减（可选）。 */
   onGrantTrophies?: (delta: number) => boolean;
+  /** 仅 GM 页金币增减（可选）。 */
+  onGrantGold?: (delta: number) => boolean;
+  /** 仅 GM 页一键完成当前槽位宝箱解锁倒计时（可选）。 */
+  onInstantChests?: () => boolean;
   /** 仅 GM 页解锁所有英雄（可选）。 */
   onUnlockAllHeroes?: () => boolean;
   /** 仅 GM 页解锁全部 PvP 模式（可选）。 */
@@ -177,7 +181,7 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
     addHint(body, '点地 / 鼠标只纠偏方向，不加油门。瞄准中触屏点空白即瞄向并释放，滑动只改朝向。右键 / Esc 取消瞄准。');
     addHint(
       body,
-      '出战英雄与对局玩法统一在皇家比武主大厅切换；钩刺与 PvP 初始直接解锁，其余骑士与技能强化随排位荣耀杯在荣耀大道解锁。进度保存在本机，设置 GM 页可调段位与初始化。',
+      '出战英雄与对局玩法统一在皇家比武主大厅切换；钩刺与八杀初始直接解锁，PvP 获胜掉落计时宝箱开启得金币用于解锁荣耀大道节点。进度保存在本机，设置 GM 页可调段位与初始化。',
     );
   };
 
@@ -284,6 +288,50 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
       });
       minusRow.appendChild(minusBtn);
       body.appendChild(minusRow);
+    }
+
+    if (actions.onGrantGold) {
+      const goldRow = el('div', 'settingsGmGrant');
+      const goldBtn = el('button', 'settingsGmBtn', '金币 +500');
+      goldBtn.type = 'button';
+      goldBtn.setAttribute('data-touch-control', '');
+      goldBtn.setAttribute('data-gm-grant', 'gold-plus');
+      goldBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (granting) {
+          return;
+        }
+        granting = true;
+        let ok = false;
+        try {
+          ok = !!actions.onGrantGold?.(500);
+        } finally {
+          granting = false;
+        }
+        if (ok) {
+          spawnGmFloat(goldRow, '金币 +500');
+        }
+      });
+      goldRow.appendChild(goldBtn);
+      body.appendChild(goldRow);
+    }
+
+    if (actions.onInstantChests) {
+      const chestRow = el('div', 'settingsGmGrant');
+      const chestBtn = el('button', 'settingsGmBtn', '秒开宝箱');
+      chestBtn.type = 'button';
+      chestBtn.setAttribute('data-touch-control', '');
+      chestBtn.setAttribute('data-gm-grant', 'instant-chests');
+      chestBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (actions.onInstantChests?.()) {
+          spawnGmFloat(chestRow, '宝箱已就绪');
+        }
+      });
+      chestRow.appendChild(chestBtn);
+      body.appendChild(chestRow);
     }
 
     if (actions.onUnlockAllHeroes) {

@@ -371,7 +371,19 @@ export function createResultPanel(
     }
 
     const subNotes: string[] = [];
-    if (rank.newlyUnlockedPvpChoice) {
+    if (rank.grantedChest) {
+      const mins = Math.max(1, Math.round(rank.grantedChest.durationSec / 60));
+      subNotes.push(
+        `★ 胜场宝箱：获得「${rank.grantedChest.chestName}」（解锁需 ${mins} 分钟 · 开启可得 ${rank.grantedChest.goldReward} 金币）`,
+      );
+    } else if (rank.chestSlotsFull) {
+      subNotes.push('胜场宝箱位已满 (4/4)，请回大厅解锁开启');
+    }
+    if (rank.newlyUnlockedPve && rank.newlyUnlockedPvpChoice) {
+      subNotes.push(`★ 已开启「英雄战役」与新对战模式：${pvpChoiceLabel(rank.newlyUnlockedPvpChoice)}`);
+    } else if (rank.newlyUnlockedPve) {
+      subNotes.push('★ 已开启「英雄战役」');
+    } else if (rank.newlyUnlockedPvpChoice) {
       subNotes.push(`★ 已解锁新对战模式：${pvpChoiceLabel(rank.newlyUnlockedPvpChoice)}`);
     }
     if (rank.trophy.streakBonus > 0) {
@@ -386,12 +398,12 @@ export function createResultPanel(
     if (!rank.practice) {
       subNotes.push(
         rank.chestReady
-          ? `皇冠宝箱已满 (${rank.crownProgress}/${CROWN_CHEST_TARGET}) · 可回大厅开启`
+          ? `皇冠宝箱已满 (${rank.crownProgress}/${CROWN_CHEST_TARGET}) · 返回大厅自动开箱直领大量金币！`
           : `皇冠宝箱 ${rank.crownProgress}/${CROWN_CHEST_TARGET}${rank.crownEarned > 0 ? ' (+1)' : ''}`,
       );
     }
     if (rank.newlyClaimable > 0) {
-      subNotes.push(`荣耀大道新增 ${rank.newlyClaimable} 项奖励可领取`);
+      subNotes.push(`荣耀大道新增 ${rank.newlyClaimable} 项节点可用金币解锁`);
     }
     if (subNotes.length > 0) {
       const sub = document.createElement('p');

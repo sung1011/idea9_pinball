@@ -352,6 +352,7 @@ export function createRingCaster(
     }
     const slot = aimingSlot;
     if (convoyBlocksSkillRelease(ball, slot)) {
+      aimingSlot = 0;
       return;
     }
     if (slot === 5) {

@@ -77,6 +77,7 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
   let holdSlot: SkillSlot | 0 = 0;
   let cancelBtn: HTMLButtonElement | null = null;
   let todoTimer = 0;
+  let lastPointerDownAt = -1e9;
   const tip = createSkillTip(root, () => (cancelBtn && !cancelBtn.hidden ? cancelBtn : null));
 
   const ultWrap = document.createElement('div');
@@ -160,15 +161,34 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
   skills.appendChild(ultWrap);
 
   ultBtn.addEventListener('pointerdown', (ev: PointerEvent) => {
+    if (ev.pointerType === 'mouse' && ev.button === 2) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      hideTip();
+      bus.pushCancel();
+      return;
+    }
+    if (ev.pointerType === 'mouse' && ev.button !== 0) {
+      return;
+    }
     ev.preventDefault();
     ev.stopPropagation();
-    bus.pushSkill(5);
+    lastPointerDownAt = performance.now();
+    bus.pushSkill(5, { viaUiButton: true, pointerType: ev.pointerType });
     try {
       ultBtn.setPointerCapture(ev.pointerId);
     } catch {
       // 启动自测可能未接入文档。
     }
     beginHold(5, ultBtn);
+  });
+  ultBtn.addEventListener('click', (ev: MouseEvent) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (performance.now() - lastPointerDownAt < 400) {
+      return;
+    }
+    bus.pushSkill(5, { viaUiButton: true, pointerType: 'mouse' });
   });
   ultBtn.addEventListener('pointerup', (ev: PointerEvent) => {
     ev.preventDefault();
@@ -203,15 +223,34 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
     keyBadge.textContent = String(slot);
     btn.appendChild(keyBadge);
     btn.addEventListener('pointerdown', (ev: PointerEvent) => {
+      if (ev.pointerType === 'mouse' && ev.button === 2) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        hideTip();
+        bus.pushCancel();
+        return;
+      }
+      if (ev.pointerType === 'mouse' && ev.button !== 0) {
+        return;
+      }
       ev.preventDefault();
       ev.stopPropagation();
-      bus.pushSkill(slot as SkillSlot);
+      lastPointerDownAt = performance.now();
+      bus.pushSkill(slot as SkillSlot, { viaUiButton: true, pointerType: ev.pointerType });
       try {
         btn.setPointerCapture(ev.pointerId);
       } catch {
         // 未接入文档时（启动自测）没有捕获，松开靠 pointerup。
       }
       beginHold(slot as SkillSlot, btn);
+    });
+    btn.addEventListener('click', (ev: MouseEvent) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (performance.now() - lastPointerDownAt < 400) {
+        return;
+      }
+      bus.pushSkill(slot as SkillSlot, { viaUiButton: true, pointerType: 'mouse' });
     });
     btn.addEventListener('pointerup', (ev: PointerEvent) => {
       ev.preventDefault();
@@ -258,6 +297,16 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
     if (ev.target === cancel || (ev.target instanceof Element && ev.target.closest('button'))) {
       return;
     }
+    if (ev.pointerType === 'mouse' && ev.button === 2) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      hideTip();
+      bus.pushCancel();
+      return;
+    }
+    if (ev.pointerType === 'mouse' && ev.button !== 0) {
+      return;
+    }
     const candidates: Array<{ slot: SkillSlot; btn: HTMLButtonElement }> = [
       { slot: 5, btn: ultBtn },
       ...buttons.map((btn, idx) => ({ slot: (idx + 1) as SkillSlot, btn })),
@@ -281,10 +330,11 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
     }
     ev.preventDefault();
     ev.stopPropagation();
+    lastPointerDownAt = performance.now();
     clearSlopPress();
     slopPressedBtn = best.btn;
     slopPressedBtn.classList.add('isTapFlash');
-    bus.pushSkill(best.slot);
+    bus.pushSkill(best.slot, { viaUiButton: true, pointerType: ev.pointerType });
     try {
       skills.setPointerCapture(ev.pointerId);
     } catch {

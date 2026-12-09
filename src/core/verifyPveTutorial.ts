@@ -8,6 +8,11 @@ import { META_SAVE_KEY, createMetaStore, memoryMetaStorage } from './metaSave';
 import { stepPhysics } from './physicsStep';
 import type { CombatTechSnapshot } from './techIds';
 import {
+  TUT_SHOVE_BARREL_X,
+  TUT_SHOVE_PLAYER_X,
+  TUT_SHOVE_SHIELD_X,
+} from './pveTutorial';
+import {
   setArenaPillarsEnabled,
   setEightKillPostsEnabled,
   setRoyalPoloPostsEnabled,
@@ -43,45 +48,64 @@ export function verifyPveTutorial(): void {
   const freshMeta = createMetaStore(freshMem);
   assert(
     freshMeta.getState().tutorialCompleted === false &&
-      freshMeta.unlockedHeroes().length === 0 &&
-      !freshMeta.isHeroUnlocked('hook') &&
-      !freshMeta.isPvpUnlocked(),
-    '全新初始号默认应标记 tutorialCompleted=false 且锁定全部英雄与全部 PvP',
+      freshMeta.isTutorialNew() &&
+      freshMeta.unlockedHeroes().join('/') === 'hook' &&
+      freshMeta.isHeroUnlocked('hook') &&
+      !freshMeta.isHeroUnlocked('ring') &&
+      freshMeta.isPvpUnlocked() &&
+      freshMeta.unlockedPvpChoices().join('/') === 'eightKill' &&
+      !freshMeta.isPveUnlocked(),
+    '全新初始号默认应标记 tutorialCompleted=false 且 isTutorialNew=true，初始解锁【钩刺】与「八杀」',
   );
+  freshMeta.markTutorialSeen();
+  assert(!freshMeta.isTutorialNew(), '点击新手引导入口后 isTutorialNew 应变为 false');
   freshMeta.completeTutorial();
   assert(
-    freshMeta.getState().tutorialCompleted === true && !freshMeta.isPvpUnlocked(),
-    '完成引导后应持久化 tutorialCompleted=true，且需打通 PvE 第一章才解锁英雄与 PvP',
+    freshMeta.getState().tutorialCompleted === true &&
+      !freshMeta.isTutorialNew() &&
+      freshMeta.unlockedPvpChoices().join('/') === 'eightKill' &&
+      !freshMeta.isPveUnlocked(),
+    '完成引导后应持久化 tutorialCompleted=true，且须完成 1 局「八杀」才开启 PvE 与四军争霸',
   );
-  const reloadedV6 = createMetaStore(freshMem);
-  assert(reloadedV6.getState().tutorialCompleted === true, '同纪元存档刷新后应保留 tutorialCompleted=true');
+  const reloadedV8 = createMetaStore(freshMem);
+  assert(reloadedV8.getState().tutorialCompleted === true, '同纪元存档刷新后应保留 tutorialCompleted=true');
 
   freshMeta.resetToNewSave();
   assert(
-    freshMeta.getState().tutorialCompleted === false && !freshMeta.isPvpUnlocked(),
-    'GM 初始化回到初始号后应重置 tutorialCompleted=false 并重新锁定英雄与 PvP',
+    freshMeta.getState().tutorialCompleted === false &&
+      freshMeta.isTutorialNew() &&
+      freshMeta.unlockedHeroes().join('/') === 'hook' &&
+      freshMeta.unlockedPvpChoices().join('/') === 'eightKill' &&
+      !freshMeta.isPveUnlocked(),
+    'GM 初始化回到初始号后应重置 tutorialCompleted=false、恢复新手引导 New 提示并仅解锁钩刺与八杀',
   );
 
-  // 全服账号初始化校验：低于 v6 的历史存档（即便曾有奖杯、解锁英雄或 tutorialCompleted=true）一律重置为新号并需先过新手引导
+  // 全服账号初始化校验：低于 v8 的历史存档一律清空并重置为初始号
   const legacyMem = memoryMetaStorage({
     [META_SAVE_KEY]: JSON.stringify({
-      version: 5,
+      version: 7,
       trophies: 680,
       bestTrophies: 680,
       wins: 12,
       unlockedHeroes: ['hook', 'ring', 'nail'],
+      playedPvpModes: ['eightKill', 'fourTeams'],
+      pveRecords: {
+        ch1_hook: { clears: 1, bestGrade: 'S', bestTimeSec: 88, urgentClears: 1 },
+      },
       tutorialCompleted: true,
     }),
   });
   const resetOldMeta = createMetaStore(legacyMem);
   assert(
     resetOldMeta.getState().trophies === 0 &&
-      resetOldMeta.unlockedHeroes().length === 0 &&
-      !resetOldMeta.isHeroUnlocked('hook') &&
+      resetOldMeta.getState().gold === 0 &&
+      resetOldMeta.unlockedHeroes().join('/') === 'hook' &&
       !resetOldMeta.isHeroUnlocked('ring') &&
-      !resetOldMeta.isPvpUnlocked() &&
-      resetOldMeta.getState().tutorialCompleted === false,
-    '低于 v6 的旧账号加载时应自动初始化为 0 杯、全部英雄与 PvP 锁定且需先通过新手引导',
+      resetOldMeta.unlockedPvpChoices().join('/') === 'eightKill' &&
+      !resetOldMeta.isPveUnlocked() &&
+      resetOldMeta.getState().tutorialCompleted === false &&
+      resetOldMeta.isTutorialNew(),
+    '低于 v8 的旧账号加载时应自动清空旧进度并初始化为 0 杯 0 金币、仅解锁钩刺与八杀并恢复新手引导 New 标记',
   );
 
   // 2. 六幕钩刺实战场景 + 键盘 1/2/3/4/5 与鼠标配合全流程模拟
@@ -206,6 +230,37 @@ export function verifyPveTutorial(): void {
     const shield4 = balls.find((b) => b.inPlay && b.pveRole === 'shield');
     const barrel4 = balls.find((b) => b.inPlay && b.pveRole === 'barrel');
     assert(Boolean(shield4) && Boolean(barrel4), '第 4 课应布置玄铁塔盾靶与后方爆炎火药桶');
+    assert(
+      Math.abs(player.x - TUT_SHOVE_PLAYER_X) < 0.2 &&
+        shield4!.x - player.x >= 6.0 &&
+        barrel4!.x - shield4!.x >= 10.0 &&
+        Math.abs(barrel4!.x - TUT_SHOVE_BARREL_X) < 0.1 &&
+        Math.abs(shield4!.x - TUT_SHOVE_SHIELD_X) < 0.1,
+      `第 4 课玩家、玄铁塔盾靶与爆炎火药桶之间应拉开充足反应与滑行距离 (player=${player.x}, shield=${shield4!.x}, barrel=${barrel4!.x})`,
+    );
+
+    // 验证：不放 3 技能直接骑马冲撞塔盾靶 1.2s + 误放 2 技能【连刺】，塔盾稳扎原地且绝不误通关
+    bus.setPointerLogical(barrel4!.x, barrel4!.y);
+    for (let i = 0; i < 72; i += 1) {
+      stepFrame();
+    }
+    assert(
+      session.snapshot().pve?.act === 'tut_skill3' && Math.abs(shield4!.x - TUT_SHOVE_SHIELD_X) < 1e-4,
+      '第 4 课未点击 3 技能仅靠骑马冲撞时，玄铁塔盾靶应纹丝不动且绝不自动完成',
+    );
+    runUntil(() => control.getSkillCds()[1] <= 0 && !control.getCaster().isHardBusy(), 1.2, '等待 2 技能对照测试');
+    bus.setPointerLogical(shield4!.x, shield4!.y);
+    bus.pushSkill(2);
+    stepFrame();
+    bus.pushRelease();
+    for (let i = 0; i < 28; i += 1) {
+      stepFrame();
+    }
+    assert(
+      session.snapshot().pve?.act === 'tut_skill3' && Math.abs(shield4!.x - TUT_SHOVE_SHIELD_X) < 1e-4,
+      '第 4 课误用非 3 技能（如 2 技能连刺）命中塔盾靶时，同样不应推动塔盾或误通关',
+    );
+
     runUntil(() => control.getSkillCds()[2] <= 0 && !control.getCaster().isHardBusy(), 1.2, '等待盾冲就绪');
     bus.setPointerLogical(barrel4!.x, barrel4!.y);
     bus.pushSkill(3);
@@ -226,8 +281,8 @@ export function verifyPveTutorial(): void {
     bus.pushRelease();
     stepFrame();
     assert(control.isBraking(), '[4]+左键确认后应进入驻马急刹蓄势态');
-    // 蓄力 0.55 秒后用鼠标左键直接弹射破甲出枪
-    for (let i = 0; i < 34; i += 1) {
+    // 蓄力约 0.36 秒后用鼠标左键直接弹射破甲出枪
+    for (let i = 0; i < 22; i += 1) {
       bus.setPointerLogical(heavy5!.x, heavy5!.y);
       stepFrame();
     }
@@ -251,7 +306,7 @@ export function verifyPveTutorial(): void {
     bus.pushRelease();
     runUntil(
       () => session.snapshot().phase === 'result' && session.snapshot().winner === 'red',
-      4.5,
+      6.5,
       '第 6 课 [5]+左键 三步崩枪一枪贯穿纵列靶阵通关',
     );
     assert(

@@ -47,19 +47,19 @@ export const HOOK_BRAKE = {
   slot: 4,
   cd: 12,
   windup: 0,
-  brakeTime: 2.6,
-  minHoldTime: 0.45,
+  brakeTime: 0.66,
+  minHoldTime: 0.2,
   frictionMul: 10,
   minPopSpeed: 11.5,
   popSpeed: 16.5,
 } as const;
 
-/** 钩刺第五键必杀：紧凑三步后退后沿活枪尖加速穿刺，与盾冲/蓄势不是同一套。 */
+/** 钩刺第五键必杀：沉稳三步后退蓄威（共约 2.6s）后沿活枪尖加速穿刺，与盾冲/蓄势不是同一套。 */
 export const HOOK_ULT = {
   slot: 5,
   energyCost: 100,
   steps: 3,
-  stepTime: 0.22,
+  stepTime: 0.87,
   stepDist: 0.65,
   chargeSpeed0: 9.5,
   chargeAccel: 12,

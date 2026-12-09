@@ -31,7 +31,7 @@ import { applySkillDamage } from './skillHits';
 import { distToSegment, pickEnemiesAround, pickFanEnemiesWithRadius, unitVec } from './skillQuery';
 import { setFacingFrom } from './skillStub';
 import { raycastTerrainGrapple } from './tacticalMarkers';
-import { isInEnemyTrap } from './trapZones';
+import { flashEnemyTrapBlock, isInEnemyTrap } from './trapZones';
 import { canSpendUlt, spendUltEnergy } from './ultEnergy';
 
 const TIME_EPS = 1e-7;
@@ -89,12 +89,15 @@ export function createQuakeCaster(
     }
   };
 
-  const punishDisplace = (slot: SkillSlot): void => {
+  const punishDisplace = (slot: SkillSlot, ball?: BallBody): void => {
     if (slot <= 4) {
       cds[slot - 1] = RING_TRAP.punishCd;
     }
     aimingSlot = 0;
     effect = null;
+    if (ball) {
+      flashEnemyTrapBlock(ball);
+    }
   };
 
   const blockedByTrap = (ball: BallBody, slot: SkillSlot): boolean =>
@@ -440,13 +443,9 @@ export function createQuakeCaster(
   ): void => {
     setFacingFrom(ball, aimX, aimY);
     if (slot === 5) {
-      if (!spendUltEnergy(ball)) {
-        return;
-      }
       beginMeteorUlt(ball, aimX, aimY);
       return;
     }
-    startCd(slot);
     if (slot === 1) {
       pendingHits.push(...resolveSwing(ball, aimX, aimY, roster));
     } else if (slot === 2) {
@@ -460,10 +459,19 @@ export function createQuakeCaster(
 
   const fireSlot = (ball: BallBody, slot: SkillSlot, sample: ActionSample, roster: readonly BallBody[]): void => {
     if (blockedByTrap(ball, slot)) {
-      punishDisplace(slot);
+      punishDisplace(slot, ball);
       return;
     }
     const dir = aimOf(ball, sample);
+    setFacingFrom(ball, dir.x, dir.y);
+    if (slot === 5) {
+      if (!spendUltEnergy(ball)) {
+        aimingSlot = 0;
+        return;
+      }
+    } else {
+      startCd(slot);
+    }
     aimingSlot = 0;
     const windup = quakeWindup(slot);
     if (windup <= 0) {
@@ -480,7 +488,10 @@ export function createQuakeCaster(
         effect = null;
         return;
       }
-      if (consumeAimBreak(ball) || skillsBlocked(ball)) {
+      if (consumeAimBreak(ball)) {
+        aimingSlot = 0;
+      }
+      if (skillsBlocked(ball)) {
         aimingSlot = 0;
         if (effect?.kind === 'windup') {
           effect = null;
@@ -499,9 +510,11 @@ export function createQuakeCaster(
       if (press !== 0) {
         const ready = press === 5 ? canSpendUlt(ball) : cds[press - 1] <= TIME_EPS;
         if (aimingSlot === press) {
-          if (ready && !convoyBlocksSkillRelease(ball, press)) {
+          if (convoyBlocksSkillRelease(ball, press)) {
+            aimingSlot = 0;
+          } else if (ready) {
             fireSlot(ball, press, sample, roster);
-          } else if (!ready) {
+          } else {
             aimingSlot = 0;
           }
           return;

@@ -130,18 +130,25 @@ export function createPlayerControl(initial: HeroId = 'hook', opts: PlayerContro
         }
         const rawPress = input.skillPress;
         if (rawPress > 0) {
-          const busyOrBlocked = skillsBlocked(player) || caster.isHardBusy();
-          if (busyOrBlocked) {
+          const aimBefore = caster.getAimingSlot();
+          const busyBefore = caster.isHardBusy();
+          const blockedBefore = skillsBlocked(player);
+          caster.handleInput(player, input, roster);
+          const consumed =
+            caster.getAimingSlot() !== aimBefore || busyBefore !== caster.isHardBusy();
+          if (!consumed && (blockedBefore || busyBefore)) {
             bufferedSlot = rawPress;
             bufferRemain = SKILL_INPUT_BUFFER_SEC;
           } else {
             clearBuffer();
           }
-        } else if (bufferedSlot !== 0 && canBufferAccept(player, caster, bufferedSlot)) {
-          input = { ...input, skillPress: bufferedSlot };
-          clearBuffer();
+        } else {
+          if (bufferedSlot !== 0 && canBufferAccept(player, caster, bufferedSlot)) {
+            input = { ...input, skillPress: bufferedSlot };
+            clearBuffer();
+          }
+          caster.handleInput(player, input, roster);
         }
-        caster.handleInput(player, input, roster);
       }
       if (player.inPlay) {
         if (steerOn && sample.hasAim) {

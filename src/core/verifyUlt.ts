@@ -101,7 +101,13 @@ function firePointer(el: Element, type: string): void {
 
 /** 钩刺无畏冲锋 + 全英雄第五键能量 UI。四技能 CD 元组仍为 4。 */
 export function verifyUlt(): void {
-  assert(HOOK_ULT.steps === 3 && HOOK_ULT.stepTime === 0.22 && HOOK_ULT.stepDist === 0.65, '必杀：三步各 0.22s / 0.65 格');
+  assert(
+    HOOK_ULT.steps === 3 &&
+      HOOK_ULT.stepTime === 0.87 &&
+      Math.abs(HOOK_ULT.steps * HOOK_ULT.stepTime - 2.61) < 1e-6 &&
+      HOOK_ULT.stepDist === 0.65,
+    '必杀：三步各 0.87s（共约 2.6s）/ 0.65 格',
+  );
   assert(HOOK_ULT.energyCost === 100, '必杀：能量消耗仍为 100');
   assert(HOOK_ULT.chargeSpeed0 === 9.5 && HOOK_ULT.chargeAccel === 12 && HOOK_ULT.chargeSpeedCap === 16, '必杀：冲锋 9.5 加速 12 封顶 16');
   assert(HOOK_ULT.damage === 56 && HOOK_ULT.turnDegPerSec === 125, '必杀：56 伤、转向 125°/s');
@@ -179,11 +185,16 @@ export function verifyUlt(): void {
   red.hasAim = true;
   red.aimX = 1;
   red.aimY = 0;
-  advance(caster, red, [red, blue, extra], 0.11, { x: 1, y: 0 });
+  const halfStep = HOOK_ULT.stepTime * 0.5;
+  const expectBackSpd = HOOK_ULT.stepDist / HOOK_ULT.stepTime;
+  advance(caster, red, [red, blue, extra], halfStep, { x: 1, y: 0 });
   const backSpeed = Math.hypot(red.vx, red.vy);
-  assert(backSpeed > 2.4 && backSpeed < 3.5, `必杀：后撤 0.11s 时应为 0.65/0.22 格每秒，实际 ${backSpeed}`);
-  assert(red.x < x0 - 0.22 && red.x > x0 - 0.52, '必杀：0.11s 应走完约半步，尚未冲出');
-  advance(caster, red, [red, blue, extra], HOOK_ULT.stepTime - 0.02 - 0.11, { x: 1, y: 0 });
+  assert(
+    Math.abs(backSpeed - expectBackSpd) < 0.25,
+    `必杀：后撤半步时应为 ${HOOK_ULT.stepDist}/${HOOK_ULT.stepTime} 格每秒，实际 ${backSpeed}`,
+  );
+  assert(red.x < x0 - 0.22 && red.x > x0 - 0.52, '必杀：半步时应走完约半步，尚未冲出');
+  advance(caster, red, [red, blue, extra], HOOK_ULT.stepTime - 0.02 - halfStep, { x: 1, y: 0 });
   assert(red.x < x0 - 0.42, '必杀：第一步应沿枪尖反向后退');
   assert(red.facingX > 0.7, '必杀：后退时朝向仍跟枪尖，不翻成后退');
 
@@ -242,7 +253,7 @@ export function verifyUlt(): void {
   wallBall.hasAim = true;
   wallBall.aimX = -1;
   wallBall.aimY = 0;
-  advance(wallC, wallBall, [wallBall], 2.2, { x: -1, y: 0 });
+  advance(wallC, wallBall, [wallBall], HOOK_ULT.steps * HOOK_ULT.stepTime + 1.6, { x: -1, y: 0 });
   assert(!wallC.isDisplacing(), '必杀：撞实墙应结束冲力');
   assert(Math.hypot(wallBall.vx, wallBall.vy) <= 8.2, '必杀：结束后应撤掉必杀冲力');
 

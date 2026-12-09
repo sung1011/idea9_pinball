@@ -189,12 +189,15 @@ export function verifyGm(): void {
   const unlockPvpBtn = host.querySelector<HTMLButtonElement>('[data-gm-grant="unlock-all-pvp"]');
   assert(!!unlockPvpBtn && unlockPvpBtn.textContent === '解锁全部PvP', 'GM：应有解锁全部PvP按钮');
   assert(
-    !uiMeta.isPvpUnlocked() && uiMeta.unlockedPvpChoices().length === 0,
-    'GM：新档未点解锁全部PvP前所有 PvP 模式应处于锁定',
+    uiMeta.isPvpUnlocked() &&
+      uiMeta.unlockedPvpChoices().join('/') === 'eightKill' &&
+      !uiMeta.isPveUnlocked(),
+    'GM：新档未点解锁全部PvP前仅初始解锁八杀且 PvE 锁定',
   );
   unlockPvpBtn?.click();
   assert(
     uiMeta.isPvpUnlocked() &&
+      uiMeta.isPveUnlocked() &&
       PVP_CHOICE_UNLOCK_ORDER.every((c) => uiMeta.isPvpChoiceUnlocked(c)) &&
       uiMeta.unlockedPvpChoices().join('/') ===
         'eightKill/fourTeams/controlPoint/bounty8/royalPolo/random' &&
@@ -202,7 +205,7 @@ export function verifyGm(): void {
       !uiMeta.isChapterCleared('ch1_hook') &&
       uiMeta.getState().tutorialCompleted === true &&
       uiMeta.getState().trophies === 300,
-    'GM：解锁全部PvP应开启全部 PvP 玩法与随机匹配（新档仅补齐初始钩刺），不窜改荣耀杯与战役通关进度',
+    'GM：解锁全部PvP应开启全部 PvP 玩法、随机匹配与英雄战役（新档保持初始钩刺），不窜改荣耀杯与战役通关记录',
   );
   assert(
     [...host.querySelectorAll('.settingsGmFloat')].some((el) => el.textContent === '全部PvP已解锁'),
@@ -268,7 +271,10 @@ export function verifyGm(): void {
   openGmTrophyBtn(failHost).click();
   assert(failMeta.getState().trophies === 0, 'GM：写入失败奖杯不变');
   failHost.querySelector<HTMLButtonElement>('[data-gm-grant="unlock-all-pvp"]')?.click();
-  assert(!failMeta.isPvpUnlocked() && failMeta.unlockedPvpChoices().length === 0, 'GM：写入失败 PvP 解锁态不变');
+  assert(
+    failMeta.unlockedPvpChoices().join('/') === 'eightKill' && !failMeta.isPveUnlocked(),
+    'GM：写入失败 PvP 与 PvE 解锁态不变',
+  );
   failHost.querySelector<HTMLButtonElement>('[data-gm-grant="clear-all-campaigns"]')?.click();
   assert(!failMeta.isChapterCleared('ch1_hook'), 'GM：写入失败战役进度不变');
   assert(!failHost.querySelector('.settingsGmFloat'), 'GM：失败不得漂成功文案');
@@ -338,14 +344,15 @@ export function verifyGm(): void {
   assert(resetCalls === 1, 'GM：确认初始化应只执行一次');
   assert(
     resetMeta.getState().trophies === 0 &&
-      resetMeta.unlockedHeroes().length === 0 &&
-      !resetMeta.isHeroUnlocked('hook') &&
+      resetMeta.unlockedHeroes().join('/') === 'hook' &&
       !resetMeta.isHeroUnlocked('ring') &&
-      !resetMeta.isPvpUnlocked() &&
+      resetMeta.unlockedPvpChoices().join('/') === 'eightKill' &&
+      !resetMeta.isPveUnlocked() &&
+      !resetMeta.isChapterUnlocked('ch1_hook') &&
       !resetMeta.isTechUnlocked('hookBrake') &&
       !resetMeta.isChapterCleared('ch1_hook') &&
       !resetMeta.isChapterUnlocked('ch2_ring'),
-    'GM：确认后应恢复 0 杯 / 全部英雄与 PvP 锁定 / 未解锁强化 / 战役未通关',
+    'GM：确认后应恢复 0 杯 / 仅初始解锁钩刺与八杀 / 锁定 PvE / 未解锁强化 / 战役未通关',
   );
   assert(
     [...resetHost.querySelectorAll('.settingsGmFloat')].some((el) => el.textContent === '已初始化'),

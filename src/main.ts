@@ -269,11 +269,13 @@ async function boot(): Promise<void> {
   const firstUnlockedHero = (): HeroId => metaStore.unlockedHeroes()[0] ?? 'hook';
   if (!metaStore.getState().tutorialCompleted) {
     clearLastHeroId();
+    saveLastModeId('eightKill');
   }
   const wantedHero = loadLastHeroId();
   const startHero = metaStore.isHeroUnlocked(wantedHero) ? wantedHero : firstUnlockedHero();
   let savedPvpHero: HeroId = startHero;
-  let matchMode: MatchModeId = loadLastModeId();
+  const rawMode = loadLastModeId();
+  let matchMode: MatchModeId = metaStore.isPvpChoiceUnlocked(rawMode) ? rawMode : 'eightKill';
   let savedPvpMode: MatchModeId = matchMode;
   let rosterMode: MatchModeId = matchMode;
   const freezeCombatTechs = (): void => {
@@ -717,7 +719,7 @@ async function boot(): Promise<void> {
     },
     onReload: hardReload,
     onReturnLobby: () => returnToLobby(),
-    canReturnLobby: () => !isTutorialMode(matchMode) || metaStore.getState().tutorialCompleted,
+    canReturnLobby: () => true,
     getHero: () => player.hero,
     getMode: () => matchMode,
     getUnlockedHeroes: () => metaStore.unlockedHeroes(),
@@ -740,6 +742,16 @@ async function boot(): Promise<void> {
     onGrantTrophies: (delta) => {
       const res = metaStore.gmAdjustTrophies(delta);
       syncBotsRankTier();
+      lobbySync();
+      return res.ok;
+    },
+    onGrantGold: (delta) => {
+      const res = metaStore.gmAdjustGold(delta);
+      lobbySync();
+      return res.ok;
+    },
+    onInstantChests: () => {
+      const res = metaStore.gmInstantReadyChests();
       lobbySync();
       return res.ok;
     },
@@ -775,8 +787,12 @@ async function boot(): Promise<void> {
       practice = false;
       activeCampaignId = null;
       clearLastHeroId();
+      saveLastModeId('eightKill');
+      savedPvpHero = 'hook';
+      savedPvpMode = 'eightKill';
       control.setHero(player, 'hook');
-      startTutorial();
+      returnToLobby();
+      lobby.show('play');
       return true;
     },
   });
@@ -922,13 +938,9 @@ async function boot(): Promise<void> {
     );
   };
 
-  // 全新初始号自动开启【钩刺】五技与 1-5 键鼠配合实战新手引导；已完成引导则进入皇家比武主大厅
-  if (!metaStore.getState().tutorialCompleted) {
-    startTutorial();
-  } else {
-    setAppScene('lobby');
-    lobby.show('play');
-  }
+  // 初始不强制进入新手引导，直接进入皇家比武主大厅（顶栏新手引导带明显指向提示与 New 标记，玩家可自选引导或直接 PvP）
+  setAppScene('lobby');
+  lobby.show('play');
 
   const trySkipOpening = (): void => {
     if (appScene !== 'battle') {
@@ -1166,13 +1178,15 @@ async function boot(): Promise<void> {
     }
     if (next.phase === 'result' && next.matchId && next.matchId !== settledMatchId) {
       if (isTutorialMode(next.mode)) {
+        const firstTimeTutorial = !metaStore.getState().tutorialCompleted;
         metaStore.completeTutorial();
         lastTechReward = {
           practice: false,
           rank: null,
-          note: metaStore.isPvpUnlocked()
-            ? '★ 新骑授枪礼成！已重温快捷键 1-5 与鼠标瞄准释放，可返回主大厅出战'
-            : '★ 新骑授枪礼成！下一步前往「英雄战役 · 第一章」破关即可解锁【钩刺】并开启 PvP「八杀」玩法',
+          note:
+            firstTimeTutorial && !metaStore.isPveUnlocked()
+              ? '★ 新骑授枪礼成！初始已解锁【钩刺】与 PvP「八杀」，完成 1 局「八杀」（不论胜负）即可开启「英雄战役」与「四军争霸」'
+              : '★ 新骑授枪礼成！已重温快捷键 1-5 与鼠标瞄准释放，可返回主大厅出战',
         };
         settledMatchId = next.matchId;
       } else if (isPveMode(next.mode) && next.pve) {
@@ -1254,7 +1268,7 @@ async function boot(): Promise<void> {
       visible: true,
       aimingSlot,
       isBraking: control.isBraking(),
-      canExit: metaStore.getState().tutorialCompleted,
+      canExit: true,
     });
     resultPanel.sync(next, lastTechReward);
     arena.syncHold(next.midpoint, next.midpointAfterglow, next.altar);

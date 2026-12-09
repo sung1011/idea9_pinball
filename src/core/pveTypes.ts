@@ -98,7 +98,7 @@ export type CampaignChapterMeta = {
   acts: readonly CampaignActMeta[];
 };
 
-/** 英雄战役九骑列传：逐章通关解锁对应骑士（首章通关开启 PvP「八杀」，后续对战逐一解锁其余 PvP 模式；关卡内指定对应英雄满强化出战）。 */
+/** 英雄战役九骑列传：完成首局「八杀」后开启，逐章通关解锁对应骑士（关卡内指定对应英雄满强化出战）。 */
 export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
   {
     id: 'ch1_hook',
@@ -108,7 +108,7 @@ export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
     subtitle: '越阵拔旗 · 爆炎轰门 · 智破重锤督军',
     hero: 'hook',
     available: true,
-    traitNote: '指定出战：钩刺（关卡内全技能强化激活 · 首通永久解锁【钩刺】并开启 PvP「八杀」玩法，皇冠宝箱 +1）',
+    traitNote: '指定出战：钩刺（关卡内全技能强化激活 · 通关开启第二章【磁环】试炼，皇冠宝箱 +1）',
     acts: [
       {
         badge: '第一幕',

@@ -30,14 +30,31 @@ export function verifyPveChapter1(): void {
     '战役九章应对应九位骑士，且第一章三幕主目标与分色标签简洁醒目',
   );
 
-  // 新档默认锁定全部英雄与全部 PvP，须逐章通过 PvE 战役解锁对应英雄并开启全部 PvP
+  // 新档初始仅解锁钩刺与八杀、锁定 PvE；打过 1 局八杀（不论胜负）后开启 PvE 第一章与四军争霸
   const meta = createMetaStore(memoryMetaStorage());
   assert(
-    meta.unlockedHeroes().length === 0 &&
-      !meta.isHeroUnlocked('hook') &&
+    meta.unlockedHeroes().join('/') === 'hook' &&
       !meta.isHeroUnlocked('ring') &&
-      !meta.isPvpUnlocked(),
-    '新档默认应锁定全部英雄与全部 PvP，通过 PvE 战役逐章解锁',
+      meta.unlockedPvpChoices().join('/') === 'eightKill' &&
+      !meta.isPveUnlocked() &&
+      !meta.isChapterUnlocked('ch1_hook'),
+    '新档默认应仅解锁【钩刺】与「八杀」，PvE 英雄战役初始锁定',
+  );
+  meta.recordMatch({
+    matchId: 'pve-ch1-unlock-gate',
+    mode: 'eightKill',
+    hero: 'hook',
+    winner: 'blue',
+    playerTeam: 'red',
+    practice: false,
+    scoreText: '3:8',
+  });
+  assert(
+    meta.isPveUnlocked() &&
+      meta.isChapterUnlocked('ch1_hook') &&
+      !meta.isChapterUnlocked('ch2_ring') &&
+      meta.isPvpChoiceUnlocked('fourTeams'),
+    '完成 1 局八杀（即使战败）后应开启 PvE 第一章与四军争霸',
   );
 
   // 2. 第一幕初始化与铁骑践踏 + 钩矛越阵锁定高价值目标校验

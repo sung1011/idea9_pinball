@@ -1,4 +1,6 @@
 import { HERO_IDS, heroZh, isHeroId, type HeroId } from '../heroes/heroIds';
+import { LAST_HERO_STORAGE_KEY } from '../heroes/lastHeroId';
+import { LAST_MODE_STORAGE_KEY } from './lastModeId';
 import {
   isMatchModeId,
   isPveMode,
@@ -19,11 +21,14 @@ import {
 import {
   ARENA_TIERS,
   CHEST_BONUS_TITLES,
+  CHEST_SLOT_COUNT,
   CROWN_CHEST_TARGET,
   PVP_CHOICE_UNLOCK_ORDER,
   TROPHY_MILESTONES,
   arenaForTrophies,
+  chestSpecForArena,
   computeMatchTrophyDelta,
+  crownChestGoldForArena,
   isPvpUnlockChoice,
   milestoneById,
   milestoneForTech,
@@ -38,14 +43,41 @@ import {
   EMPTY_COMBAT_TECHS,
   HOOK_TECH_IDS,
   isHookTechId,
+  TECH_SAVE_KEY,
   type CombatTechSnapshot,
   type HookTechId,
 } from './techIds';
 import type { TechStorage } from './techSave';
 
 export const META_SAVE_KEY = 'ks.metaSave';
-/** v6 全服流程纪元：初始先过新手引导，全部英雄与全部 PvP 初始锁定；通关 PvE 逐章解锁对应英雄，首通第一章仅先开启「八杀」，后续按序各打 1 局解锁其余 PvP 模式。 */
-export const META_SAVE_VERSION = 6;
+/** v8 全服流程纪元：初始直接进入主大厅（仅解锁钩刺与八杀、新手引导自选+New指向提示），PvP 胜场掉落按段位计时解锁宝箱（初始见习木箱 5 分钟）产出金币用于解锁荣耀大道节点。 */
+export const META_SAVE_VERSION = 8;
+
+export type BattleChest = {
+  id: string;
+  arenaIndex: number;
+  chestName: string;
+  durationSec: number;
+  goldReward: number;
+  obtainedAt: number;
+  unlockStartedAt: number | null;
+};
+
+export type BattleChestSlotStatus = {
+  slotIndex: number;
+  state: 'empty' | 'sealed' | 'unlocking' | 'ready';
+  chest: BattleChest | null;
+  remainSec: number;
+  progress: number;
+};
+
+export type OpenBattleChestResult = {
+  ok: boolean;
+  message: string;
+  goldGranted: number;
+  goldAfter: number;
+  chestName?: string;
+};
 
 export type PveChapterRecord = {
   clears: number;
@@ -76,6 +108,8 @@ export type MetaState = {
   version: number;
   trophies: number;
   bestTrophies: number;
+  gold: number;
+  chestSlots: readonly (BattleChest | null)[];
   winStreak: number;
   bestStreak: number;
   wins: number;
@@ -99,6 +133,7 @@ export type MetaState = {
   lastSettledMatchId: string;
   pveRecords: Readonly<Record<string, PveChapterRecord>>;
   tutorialCompleted: boolean;
+  tutorialSeen: boolean;
 };
 
 export type MetaActionResult = {
@@ -115,6 +150,7 @@ export type RecordMatchInput = {
   placement?: number;
   practice: boolean;
   scoreText: string;
+  nowMs?: number;
 };
 
 export type RecordPveInput = {
@@ -137,12 +173,18 @@ export type MetaMatchSettlement = {
   chestReady: boolean;
   newlyClaimable: number;
   newlyUnlockedPvpChoice?: PvpUnlockChoice;
+  newlyUnlockedPve?: boolean;
+  grantedChest?: BattleChest | null;
+  chestSlotIndex?: number;
+  chestSlotsFull?: boolean;
   note: string;
 };
 
 export type OpenChestResult = {
   ok: boolean;
   message: string;
+  goldGranted: number;
+  goldAfter: number;
   voucherGranted: number;
   bonusTitle?: string;
 };
@@ -153,6 +195,7 @@ export type MetaStore = {
   subscribe: (listener: () => void) => () => void;
   currentArena: () => ArenaTier;
   isPvpUnlocked: () => boolean;
+  isPveUnlocked: () => boolean;
   isPvpChoiceUnlocked: (choice: LobbyModeChoice) => boolean;
   isPvpChoiceNew: (choice: LobbyModeChoice) => boolean;
   markPvpChoiceSeen: (choice: LobbyModeChoice) => void;
@@ -169,9 +212,17 @@ export type MetaStore = {
   markChapterSeen: (chapterId: CampaignChapterId) => void;
   isLobbyTabNew: (tab: NewableLobbyTabId) => boolean;
   markLobbyTabSeen: (tab: NewableLobbyTabId) => void;
+  isTutorialNew: () => boolean;
+  markTutorialSeen: () => void;
+  chestSlotStatus: (slotIndex: number, nowMs?: number) => BattleChestSlotStatus;
+  hasUnlockingBattleChest: (nowMs?: number) => boolean;
+  hasReadyBattleChest: (nowMs?: number) => boolean;
+  startChestUnlock: (slotIndex: number, nowMs?: number) => MetaActionResult;
+  openBattleChest: (slotIndex: number, nowMs?: number) => OpenBattleChestResult;
   isTechUnlocked: (techId: HookTechId) => boolean;
   isTechEnabled: (techId: HookTechId) => boolean;
   isMilestoneReached: (id: string) => boolean;
+  isMilestoneAffordable: (id: string) => boolean;
   isMilestoneClaimed: (id: string) => boolean;
   claimableMilestones: () => TrophyMilestone[];
   claimMilestone: (id: string) => MetaActionResult;
@@ -185,6 +236,8 @@ export type MetaStore = {
   recordPveRun: (input: RecordPveInput) => PveRunSettlement;
   completeTutorial: () => MetaActionResult;
   gmAdjustTrophies: (delta: number) => MetaActionResult;
+  gmAdjustGold: (delta: number) => MetaActionResult;
+  gmInstantReadyChests: (nowMs?: number) => MetaActionResult;
   gmUnlockAllHeroes: () => MetaActionResult;
   gmUnlockAllPvp: () => MetaActionResult;
   gmClearAllCampaigns: () => MetaActionResult;
@@ -196,6 +249,8 @@ type RawMetaSave = {
   version?: unknown;
   trophies?: unknown;
   bestTrophies?: unknown;
+  gold?: unknown;
+  chestSlots?: unknown;
   winStreak?: unknown;
   bestStreak?: unknown;
   wins?: unknown;
@@ -219,19 +274,26 @@ type RawMetaSave = {
   lastSettledMatchId?: unknown;
   pveRecords?: unknown;
   tutorialCompleted?: unknown;
+  tutorialSeen?: unknown;
 };
+
+function emptyChestSlots(): (BattleChest | null)[] {
+  return Array.from({ length: CHEST_SLOT_COUNT }, () => null);
+}
 
 function defaultMetaState(): MetaState {
   return {
     version: META_SAVE_VERSION,
     trophies: 0,
     bestTrophies: 0,
+    gold: 0,
+    chestSlots: emptyChestSlots(),
     winStreak: 0,
     bestStreak: 0,
     wins: 0,
     losses: 0,
     draws: 0,
-    unlockedHeroes: [],
+    unlockedHeroes: ['hook'],
     claimedIds: ['m_0_title'],
     disabledTechs: [],
     crownProgress: 0,
@@ -241,14 +303,15 @@ function defaultMetaState(): MetaState {
     equippedTitle: '见习骑士',
     preferredMode: 'eightKill',
     playedPvpModes: [],
-    seenHeroes: [],
-    seenPvpChoices: [],
+    seenHeroes: ['hook'],
+    seenPvpChoices: ['eightKill'],
     seenChapters: [],
     seenLobbyTabs: [],
     history: [],
     lastSettledMatchId: '',
     pveRecords: {},
     tutorialCompleted: false,
+    tutorialSeen: false,
   };
 }
 
@@ -359,7 +422,7 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
   const draws = nonNegInt(raw.draws, 0);
   const pveRecords = parsePveRecords(raw.pveRecords);
 
-  const unlockedHeroSet = new Set<HeroId>();
+  const unlockedHeroSet = new Set<HeroId>(['hook']);
   if (Array.isArray(raw.unlockedHeroes)) {
     for (const h of raw.unlockedHeroes) {
       if (typeof h === 'string' && isHeroId(h)) {
@@ -443,6 +506,7 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
       }
     }
   } else {
+    seenHeroSet.add('hook');
     for (const item of history) {
       if (unlockedHeroSet.has(item.hero)) {
         seenHeroSet.add(item.hero);
@@ -462,6 +526,7 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
       }
     }
   } else {
+    seenChoiceSet.add('eightKill');
     for (const m of playedPvpModes) {
       if (choiceUnlockedWith(unlockedHeroes, playedPvpModes, m)) {
         seenChoiceSet.add(m);
@@ -495,10 +560,47 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
     }
   }
 
+  const chestSlots = emptyChestSlots();
+  if (Array.isArray(raw.chestSlots)) {
+    let foundActiveUnlock = false;
+    for (let i = 0; i < CHEST_SLOT_COUNT; i += 1) {
+      const slotRaw = raw.chestSlots[i];
+      if (!slotRaw || typeof slotRaw !== 'object') {
+        continue;
+      }
+      const r = slotRaw as Record<string, unknown>;
+      const spec = chestSpecForArena(nonNegInt(r.arenaIndex, 0));
+      const durationSec = Math.max(1, nonNegInt(r.durationSec, spec.unlockDurationSec));
+      const goldReward = Math.max(1, nonNegInt(r.goldReward, spec.goldReward));
+      let unlockStartedAt =
+        typeof r.unlockStartedAt === 'number' && Number.isFinite(r.unlockStartedAt) && r.unlockStartedAt >= 0
+          ? Math.floor(r.unlockStartedAt)
+          : null;
+      if (unlockStartedAt !== null) {
+        if (foundActiveUnlock && Date.now() < unlockStartedAt + durationSec * 1000) {
+          unlockStartedAt = null;
+        } else if (Date.now() < unlockStartedAt + durationSec * 1000) {
+          foundActiveUnlock = true;
+        }
+      }
+      chestSlots[i] = {
+        id: typeof r.id === 'string' && r.id ? r.id : `chest_${i}`,
+        arenaIndex: spec.arenaIndex,
+        chestName: typeof r.chestName === 'string' && r.chestName ? r.chestName : spec.chestName,
+        durationSec,
+        goldReward,
+        obtainedAt: nonNegInt(r.obtainedAt, 0),
+        unlockStartedAt,
+      };
+    }
+  }
+
   return {
     version: META_SAVE_VERSION,
     trophies,
     bestTrophies,
+    gold: nonNegInt(raw.gold, 0),
+    chestSlots,
     winStreak: nonNegInt(raw.winStreak, 0),
     bestStreak: Math.max(nonNegInt(raw.winStreak, 0), nonNegInt(raw.bestStreak, 0)),
     wins,
@@ -522,6 +624,7 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
     lastSettledMatchId: typeof raw.lastSettledMatchId === 'string' ? raw.lastSettledMatchId : '',
     pveRecords,
     tutorialCompleted,
+    tutorialSeen: tutorialCompleted || raw.tutorialSeen === true,
   };
 }
 
@@ -558,6 +661,23 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     }
   };
 
+  const wipeLegacyAuxKeys = (): void => {
+    if (!storage || !('removeItem' in storage)) {
+      return;
+    }
+    const bag = storage as TechStorage & { removeItem?: (key: string) => void };
+    if (typeof bag.removeItem !== 'function') {
+      return;
+    }
+    for (const k of [LAST_HERO_STORAGE_KEY, LAST_MODE_STORAGE_KEY, TECH_SAVE_KEY]) {
+      try {
+        bag.removeItem(k);
+      } catch {
+        // ignore quota / readonly storage
+      }
+    }
+  };
+
   if (storage) {
     let raw: string | null = null;
     try {
@@ -572,8 +692,9 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         if (parsed && typeof parsed === 'object' && parsed.version === META_SAVE_VERSION) {
           state = sanitizeMetaState(parsed);
         } else {
-          // 低于当前全服初始化纪元（version < 5）的历史存档一律重置为初始新号
+          // 低于当前全服初始化纪元（version < 7）的历史存档一律清空当前进度并初始化为新号
           state = defaultMetaState();
+          wipeLegacyAuxKeys();
           try {
             storage.setItem(META_SAVE_KEY, JSON.stringify(state));
           } catch {
@@ -583,6 +704,14 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       } catch {
         state = defaultMetaState();
       }
+    } else {
+      try {
+        if (storage.getItem(TECH_SAVE_KEY) !== null) {
+          wipeLegacyAuxKeys();
+        }
+      } catch {
+        // ignore storage read error
+      }
     }
   }
 
@@ -591,10 +720,65 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     return !!m && state.bestTrophies >= m.trophies;
   };
 
+  const isMilestoneAffordable = (id: string): boolean => {
+    const m = milestoneById(id);
+    return !!m && state.gold >= m.goldCost;
+  };
+
   const isMilestoneClaimed = (id: string): boolean => state.claimedIds.includes(id);
 
   const claimableMilestones = (): TrophyMilestone[] =>
-    TROPHY_MILESTONES.filter((m) => state.bestTrophies >= m.trophies && !state.claimedIds.includes(m.id));
+    TROPHY_MILESTONES.filter(
+      (m) =>
+        state.bestTrophies >= m.trophies &&
+        !state.claimedIds.includes(m.id) &&
+        state.gold >= m.goldCost,
+    );
+
+  const chestSlotStatus = (slotIndex: number, nowMs = Date.now()): BattleChestSlotStatus => {
+    if (slotIndex < 0 || slotIndex >= CHEST_SLOT_COUNT) {
+      return { slotIndex, state: 'empty', chest: null, remainSec: 0, progress: 0 };
+    }
+    const chest = state.chestSlots[slotIndex] ?? null;
+    if (!chest) {
+      return { slotIndex, state: 'empty', chest: null, remainSec: 0, progress: 0 };
+    }
+    if (chest.unlockStartedAt === null) {
+      return {
+        slotIndex,
+        state: 'sealed',
+        chest,
+        remainSec: chest.durationSec,
+        progress: 0,
+      };
+    }
+    const elapsedMs = Math.max(0, nowMs - chest.unlockStartedAt);
+    const totalMs = Math.max(1, chest.durationSec * 1000);
+    if (elapsedMs >= totalMs) {
+      return { slotIndex, state: 'ready', chest, remainSec: 0, progress: 1 };
+    }
+    const remainSec = Math.max(1, Math.ceil((totalMs - elapsedMs) / 1000));
+    const progress = Math.max(0, Math.min(1, elapsedMs / totalMs));
+    return { slotIndex, state: 'unlocking', chest, remainSec, progress };
+  };
+
+  const hasUnlockingBattleChest = (nowMs = Date.now()): boolean => {
+    for (let i = 0; i < CHEST_SLOT_COUNT; i += 1) {
+      if (chestSlotStatus(i, nowMs).state === 'unlocking') {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const hasReadyBattleChest = (nowMs = Date.now()): boolean => {
+    for (let i = 0; i < CHEST_SLOT_COUNT; i += 1) {
+      if (chestSlotStatus(i, nowMs).state === 'ready') {
+        return true;
+      }
+    }
+    return false;
+  };
 
   const isHeroUnlocked = (hero: HeroId): boolean => state.unlockedHeroes.includes(hero);
 
@@ -614,14 +798,21 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
   const isChapterClearedFn = (chapterId: CampaignChapterId): boolean =>
     (state.pveRecords[chapterId]?.clears ?? 0) > 0;
 
-  const isChapterUnlockedFn = (chapterId: CampaignChapterId): boolean =>
-    canChallengeCampaignChapter(chapterId, isChapterClearedFn);
+  const hasAnyChapterClearsWith = (
+    recs: Readonly<Record<string, PveChapterRecord>>,
+  ): boolean => CAMPAIGN_CHAPTERS.some((c) => (recs[c.id]?.clears ?? 0) > 0);
 
-  const hasAnyChapterClears = (): boolean =>
-    CAMPAIGN_CHAPTERS.some((c) => isChapterClearedFn(c.id));
+  const pveUnlockedWith = (
+    playedModes: readonly PvpMatchModeId[],
+    recs: Readonly<Record<string, PveChapterRecord>>,
+  ): boolean => playedModes.length > 0 || hasAnyChapterClearsWith(recs);
+
+  const isPveUnlocked = (): boolean => pveUnlockedWith(state.playedPvpModes, state.pveRecords);
+
+  const isChapterUnlockedFn = (chapterId: CampaignChapterId): boolean =>
+    isPveUnlocked() && canChallengeCampaignChapter(chapterId, isChapterClearedFn);
 
   const isChapterNew = (chapterId: CampaignChapterId): boolean =>
-    (state.tutorialCompleted || hasAnyChapterClears()) &&
     isChapterUnlockedFn(chapterId) &&
     !isChapterClearedFn(chapterId) &&
     !state.seenChapters.includes(chapterId);
@@ -703,6 +894,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     },
     currentArena: () => arenaForTrophies(state.trophies),
     isPvpUnlocked,
+    isPveUnlocked,
     isPvpChoiceUnlocked,
     isPvpChoiceNew,
     markPvpChoiceSeen(choice) {
@@ -749,9 +941,105 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       }
       persist({ ...state, seenLobbyTabs: [...state.seenLobbyTabs, tab] });
     },
+    isTutorialNew: () => !state.tutorialCompleted && !state.tutorialSeen,
+    markTutorialSeen() {
+      if (state.tutorialSeen) {
+        return;
+      }
+      persist({ ...state, tutorialSeen: true });
+    },
+    chestSlotStatus,
+    hasUnlockingBattleChest,
+    hasReadyBattleChest,
+    startChestUnlock(slotIndex, nowMs = Date.now()) {
+      if (slotIndex < 0 || slotIndex >= CHEST_SLOT_COUNT) {
+        return { ok: false, message: '无效宝箱位' };
+      }
+      const st = chestSlotStatus(slotIndex, nowMs);
+      if (!st.chest || st.state === 'empty') {
+        return { ok: false, message: '该宝箱位为空，PvP 获胜即可掉落段位宝箱' };
+      }
+      if (st.state === 'ready') {
+        return { ok: false, message: `「${st.chest.chestName}」已解锁完成，点击即可开启` };
+      }
+      if (st.state === 'unlocking') {
+        return { ok: false, message: `「${st.chest.chestName}」正在解锁倒计时中` };
+      }
+      if (hasUnlockingBattleChest(nowMs)) {
+        return { ok: false, message: '已有其他宝箱正在解锁中，每次仅可同时解锁 1 个宝箱' };
+      }
+      const nextSlots = [...state.chestSlots];
+      nextSlots[slotIndex] = {
+        ...st.chest,
+        unlockStartedAt: nowMs,
+      };
+      const ok = persist({
+        ...state,
+        chestSlots: nextSlots,
+      });
+      if (!ok) {
+        return { ok: false, message: statusMessage || '保存失败' };
+      }
+      const mins = Math.max(1, Math.round(st.chest.durationSec / 60));
+      return {
+        ok: true,
+        message: `开始解锁「${st.chest.chestName}」（耗时 ${mins} 分钟，开启可得 ${st.chest.goldReward} 金币）`,
+      };
+    },
+    openBattleChest(slotIndex, nowMs = Date.now()) {
+      if (slotIndex < 0 || slotIndex >= CHEST_SLOT_COUNT) {
+        return { ok: false, message: '无效宝箱位', goldGranted: 0, goldAfter: state.gold };
+      }
+      const st = chestSlotStatus(slotIndex, nowMs);
+      if (!st.chest || st.state === 'empty') {
+        return { ok: false, message: '该宝箱位为空', goldGranted: 0, goldAfter: state.gold };
+      }
+      if (st.state === 'sealed') {
+        const mins = Math.max(1, Math.round(st.chest.durationSec / 60));
+        return {
+          ok: false,
+          message: `请先点击开始解锁「${st.chest.chestName}」（需 ${mins} 分钟）`,
+          goldGranted: 0,
+          goldAfter: state.gold,
+        };
+      }
+      if (st.state === 'unlocking') {
+        return {
+          ok: false,
+          message: `「${st.chest.chestName}」正在解锁中，还剩 ${st.remainSec} 秒`,
+          goldGranted: 0,
+          goldAfter: state.gold,
+        };
+      }
+      const nextSlots = [...state.chestSlots];
+      nextSlots[slotIndex] = null;
+      const nextGold = state.gold + st.chest.goldReward;
+      const ok = persist({
+        ...state,
+        gold: nextGold,
+        chestSlots: nextSlots,
+        chestsOpened: state.chestsOpened + 1,
+      });
+      if (!ok) {
+        return {
+          ok: false,
+          message: statusMessage || '保存失败',
+          goldGranted: 0,
+          goldAfter: state.gold,
+        };
+      }
+      return {
+        ok: true,
+        message: `开启「${st.chest.chestName}」！获得 ${st.chest.goldReward} 金币（当前 ${nextGold} 金币）`,
+        goldGranted: st.chest.goldReward,
+        goldAfter: nextGold,
+        chestName: st.chest.chestName,
+      };
+    },
     isTechUnlocked,
     isTechEnabled,
     isMilestoneReached,
+    isMilestoneAffordable,
     isMilestoneClaimed,
     claimableMilestones,
     claimMilestone(id) {
@@ -760,10 +1048,16 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         return { ok: false, message: '未知荣耀节点' };
       }
       if (state.claimedIds.includes(id)) {
-        return { ok: false, message: '该节点已领取' };
+        return { ok: false, message: '该节点已解锁' };
       }
       if (state.bestTrophies < m.trophies) {
         return { ok: false, message: `需达到 ${m.trophies} 荣耀杯解锁` };
+      }
+      if (state.gold < m.goldCost) {
+        return {
+          ok: false,
+          message: `金币不足（需 ${m.goldCost} 金币，当前 ${state.gold} 金币 · PvP 获胜开宝箱可得金币）`,
+        };
       }
       const nextHeroSet = new Set<HeroId>(state.unlockedHeroes);
       if (m.kind === 'hero' && m.hero) {
@@ -775,8 +1069,10 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
           : state.titles;
       const nextEquipped =
         m.kind === 'title' && m.knightTitle ? m.knightTitle : state.equippedTitle;
+      const nextGold = state.gold - m.goldCost;
       const ok = persist({
         ...state,
+        gold: nextGold,
         unlockedHeroes: HERO_IDS.filter((h) => nextHeroSet.has(h)),
         claimedIds: [...state.claimedIds, id],
         titles: nextTitles,
@@ -788,35 +1084,45 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       return {
         ok: true,
         message:
-          m.kind === 'hero' && m.hero ? `已解锁新骑士「${heroZh(m.hero)}」！` : `已领取「${m.title}」`,
+          m.kind === 'hero' && m.hero
+            ? `已解锁新骑士「${heroZh(m.hero)}」！`
+            : m.goldCost > 0
+              ? `消耗 ${m.goldCost} 金币，已解锁「${m.title}」！`
+              : `已解锁「${m.title}」`,
       };
     },
     claimAllMilestones() {
-      const ready = claimableMilestones();
-      if (ready.length === 0) {
-        return { ok: false, count: 0, items: [] };
-      }
+      let runningGold = state.gold;
       const claimed = new Set(state.claimedIds);
       const nextHeroSet = new Set<HeroId>(state.unlockedHeroes);
       const titles = new Set(state.titles);
       let equipped = state.equippedTitle;
-      for (const m of ready) {
-        claimed.add(m.id);
-        if (m.kind === 'hero' && m.hero) {
-          nextHeroSet.add(m.hero);
-        } else if (m.kind === 'title' && m.knightTitle) {
-          titles.add(m.knightTitle);
-          equipped = m.knightTitle;
+      const unlockedItems: TrophyMilestone[] = [];
+      for (const m of TROPHY_MILESTONES) {
+        if (state.bestTrophies >= m.trophies && !claimed.has(m.id) && runningGold >= m.goldCost) {
+          runningGold -= m.goldCost;
+          claimed.add(m.id);
+          unlockedItems.push(m);
+          if (m.kind === 'hero' && m.hero) {
+            nextHeroSet.add(m.hero);
+          } else if (m.kind === 'title' && m.knightTitle) {
+            titles.add(m.knightTitle);
+            equipped = m.knightTitle;
+          }
         }
+      }
+      if (unlockedItems.length === 0) {
+        return { ok: false, count: 0, items: [] };
       }
       const ok = persist({
         ...state,
+        gold: runningGold,
         unlockedHeroes: HERO_IDS.filter((h) => nextHeroSet.has(h)),
         claimedIds: [...claimed],
         titles: [...titles],
         equippedTitle: equipped,
       });
-      return { ok, count: ok ? ready.length : 0, items: ok ? ready : [] };
+      return { ok, count: ok ? unlockedItems.length : 0, items: ok ? unlockedItems : [] };
     },
     toggleTech(techId) {
       if (!HOOK_TECH_IDS.includes(techId)) {
@@ -856,27 +1162,41 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       if (state.crownProgress < CROWN_CHEST_TARGET) {
         return {
           ok: false,
-          message: `还需 ${CROWN_CHEST_TARGET - state.crownProgress} 枚皇冠才可开启`,
+          message: `还需 ${CROWN_CHEST_TARGET - state.crownProgress} 枚皇冠自动开启`,
+          goldGranted: 0,
+          goldAfter: state.gold,
           voucherGranted: 0,
         };
       }
+      const arenaIdx = arenaForTrophies(state.trophies).index;
+      const goldGranted = crownChestGoldForArena(arenaIdx);
+      const nextGold = state.gold + goldGranted;
       const lockedTitle = CHEST_BONUS_TITLES.find((t) => !state.titles.includes(t));
       const nextTitles = lockedTitle ? [...state.titles, lockedTitle] : state.titles;
       const ok = persist({
         ...state,
+        gold: nextGold,
         crownProgress: state.crownProgress - CROWN_CHEST_TARGET,
         chestsOpened: state.chestsOpened + 1,
         doubleVoucherCount: state.doubleVoucherCount + 1,
         titles: nextTitles,
       });
       if (!ok) {
-        return { ok: false, message: statusMessage || '保存失败', voucherGranted: 0 };
+        return {
+          ok: false,
+          message: statusMessage || '保存失败',
+          goldGranted: 0,
+          goldAfter: state.gold,
+          voucherGranted: 0,
+        };
       }
       return {
         ok: true,
         message: lockedTitle
-          ? `开启皇冠宝箱！获得「双倍奖杯券 ×1」与称号「${lockedTitle}」`
-          : '开启皇冠宝箱！获得「双倍奖杯券 ×1」（下场胜局额外 +15 杯）',
+          ? `皇冠宝箱满 ${CROWN_CHEST_TARGET}/${CROWN_CHEST_TARGET} 自动开启！获得 ${goldGranted} 金币 · 双倍奖杯券 ×1 · 称号「${lockedTitle}」`
+          : `皇冠宝箱满 ${CROWN_CHEST_TARGET}/${CROWN_CHEST_TARGET} 自动开启！获得 ${goldGranted} 金币 · 双倍奖杯券 ×1`,
+        goldGranted,
+        goldAfter: nextGold,
         voucherGranted: 1,
         bonusTitle: lockedTitle,
       };
@@ -942,11 +1262,13 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       const crownEarned = outcome === 'win' ? 1 : 0;
       const nextCrown = state.crownProgress + crownEarned;
       const nextVouchers = Math.max(0, state.doubleVoucherCount - (trophy.consumedVoucher ? 1 : 0));
+      const wasPveUnlocked = isPveUnlocked();
       const playedSet = new Set<PvpMatchModeId>(state.playedPvpModes);
       if (isMatchModeId(input.mode)) {
         playedSet.add(input.mode);
       }
       const nextPlayed = MATCH_MODE_IDS.filter((m) => playedSet.has(m));
+      const newlyUnlockedPve = !wasPveUnlocked && pveUnlockedWith(nextPlayed, state.pveRecords);
       let newlyUnlockedPvpChoice: PvpUnlockChoice | undefined;
       for (const c of PVP_CHOICE_UNLOCK_ORDER) {
         if (
@@ -966,9 +1288,43 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       const nextSeenHeroes = state.unlockedHeroes.includes(input.hero)
         ? HERO_IDS.filter((h) => h === input.hero || state.seenHeroes.includes(h))
         : state.seenHeroes;
-      const nextSeenTabs = newlyUnlockedPvpChoice
-        ? state.seenLobbyTabs.filter((t) => t !== 'play')
-        : state.seenLobbyTabs;
+      const wakeTabs = new Set<NewableLobbyTabId>();
+      if (newlyUnlockedPvpChoice) {
+        wakeTabs.add('play');
+      }
+      if (newlyUnlockedPve) {
+        wakeTabs.add('campaign');
+      }
+      const nextSeenTabs =
+        wakeTabs.size > 0
+          ? state.seenLobbyTabs.filter((t) => !wakeTabs.has(t))
+          : state.seenLobbyTabs;
+
+      const nowMs =
+        typeof input.nowMs === 'number' && Number.isFinite(input.nowMs) ? Math.floor(input.nowMs) : Date.now();
+      const nextChestSlots = [...state.chestSlots];
+      let grantedChest: BattleChest | null = null;
+      let chestSlotIndex: number | undefined;
+      let chestSlotsFull = false;
+      if (outcome === 'win') {
+        const emptyIdx = nextChestSlots.findIndex((s) => s === null);
+        if (emptyIdx >= 0) {
+          const spec = chestSpecForArena(trophy.arenaBefore.index);
+          grantedChest = {
+            id: `chest_${input.matchId || nowMs}_${emptyIdx}`,
+            arenaIndex: spec.arenaIndex,
+            chestName: spec.chestName,
+            durationSec: spec.unlockDurationSec,
+            goldReward: spec.goldReward,
+            obtainedAt: nowMs,
+            unlockStartedAt: null,
+          };
+          nextChestSlots[emptyIdx] = grantedChest;
+          chestSlotIndex = emptyIdx;
+        } else {
+          chestSlotsFull = true;
+        }
+      }
 
       const historyItem: MatchHistoryItem = {
         matchId: input.matchId,
@@ -978,12 +1334,13 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         delta: trophy.delta,
         trophiesAfter: trophy.after,
         scoreText: input.scoreText,
-        at: Date.now(),
+        at: nowMs,
       };
       const nextState: MetaState = {
         ...state,
         trophies: trophy.after,
         bestTrophies: nextBest,
+        chestSlots: nextChestSlots,
         winStreak: trophy.nextWinStreak,
         bestStreak: Math.max(state.bestStreak, trophy.nextWinStreak),
         wins: state.wins + (outcome === 'win' ? 1 : 0),
@@ -1014,7 +1371,18 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       if (trophy.floorProtected) {
         parts.push(`${arenaForTrophies(trophy.floor).shortName}底线保护`);
       }
-      if (newlyUnlockedPvpChoice) {
+      if (grantedChest) {
+        parts.push(
+          `获得「${grantedChest.chestName}」（解锁需 ${Math.max(1, Math.round(grantedChest.durationSec / 60))} 分钟 · +${grantedChest.goldReward} 金币）`,
+        );
+      } else if (chestSlotsFull) {
+        parts.push('宝箱位已满 (4/4)');
+      }
+      if (newlyUnlockedPve && newlyUnlockedPvpChoice) {
+        parts.push(`已开启「英雄战役」与新模式「${pvpChoiceLabel(newlyUnlockedPvpChoice)}」`);
+      } else if (newlyUnlockedPve) {
+        parts.push('已开启「英雄战役」');
+      } else if (newlyUnlockedPvpChoice) {
         parts.push(`已解锁新模式「${pvpChoiceLabel(newlyUnlockedPvpChoice)}」`);
       }
 
@@ -1029,6 +1397,10 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         chestReady: nextCrown >= CROWN_CHEST_TARGET,
         newlyClaimable,
         newlyUnlockedPvpChoice,
+        newlyUnlockedPve: newlyUnlockedPve || undefined,
+        grantedChest,
+        chestSlotIndex,
+        chestSlotsFull: chestSlotsFull || undefined,
         note: parts.join(' · '),
       };
     },
@@ -1101,13 +1473,13 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       };
     },
     completeTutorial() {
-      if (state.tutorialCompleted) {
+      if (state.tutorialCompleted && state.tutorialSeen) {
         return { ok: true, message: '新手引导已完成' };
       }
       const ok = persist({
         ...state,
         tutorialCompleted: true,
-        seenLobbyTabs: state.seenLobbyTabs.filter((t) => t !== 'campaign'),
+        tutorialSeen: true,
       });
       return ok
         ? { ok: true, message: '已完成新手实战引导' }
@@ -1125,6 +1497,36 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         ? { ok: true, message: `荣耀杯调整为 ${nextTrophies}` }
         : { ok: false, message: statusMessage || '保存失败' };
     },
+    gmAdjustGold(delta) {
+      const nextGold = Math.max(0, Math.floor(state.gold + delta));
+      const ok = persist({
+        ...state,
+        gold: nextGold,
+      });
+      return ok
+        ? { ok: true, message: `金币调整为 ${nextGold}` }
+        : { ok: false, message: statusMessage || '保存失败' };
+    },
+    gmInstantReadyChests(nowMs = Date.now()) {
+      let touched = 0;
+      const nextSlots = state.chestSlots.map((chest) => {
+        if (!chest) {
+          return null;
+        }
+        touched += 1;
+        return {
+          ...chest,
+          unlockStartedAt: Math.max(0, nowMs - chest.durationSec * 1000 - 1000),
+        };
+      });
+      const ok = persist({
+        ...state,
+        chestSlots: nextSlots,
+      });
+      return ok
+        ? { ok: true, message: touched > 0 ? `已秒开完成 ${touched} 个宝箱倒计时` : '当前无待解锁宝箱' }
+        : { ok: false, message: statusMessage || '保存失败' };
+    },
     gmUnlockAllHeroes() {
       const addedAny = HERO_IDS.some((h) => !state.unlockedHeroes.includes(h));
       const ok = persist({
@@ -1139,6 +1541,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         : { ok: false, message: statusMessage || '保存失败' };
     },
     gmUnlockAllPvp() {
+      const wasPve = isPveUnlocked();
       const hadHook = state.unlockedHeroes.length > 0;
       const nextHeroes: HeroId[] = hadHook ? [...state.unlockedHeroes] : ['hook'];
       const ok = persist({
@@ -1146,12 +1549,12 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         unlockedHeroes: nextHeroes,
         playedPvpModes: [...MATCH_MODE_IDS],
         seenLobbyTabs: state.seenLobbyTabs.filter(
-          (t) => t !== 'play' && (hadHook || t !== 'knights'),
+          (t) => t !== 'play' && (wasPve || t !== 'campaign') && (hadHook || t !== 'knights'),
         ),
         tutorialCompleted: true,
       });
       return ok
-        ? { ok: true, message: '已解锁全部 PvP 对战模式（含随机匹配）' }
+        ? { ok: true, message: '已解锁全部 PvP 对战模式（含随机匹配与英雄战役）' }
         : { ok: false, message: statusMessage || '保存失败' };
     },
     gmClearAllCampaigns() {
@@ -1186,6 +1589,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         : { ok: false, message: statusMessage || '保存失败' };
     },
     gmUnlockAll() {
+      const wasPve = isPveUnlocked();
       const maxCups = Math.max(state.trophies, ARENA_TIERS[ARENA_TIERS.length - 1].minTrophies + 50);
       const allIds = TROPHY_MILESTONES.map((m) => m.id);
       const titles = new Set(state.titles);
@@ -1198,14 +1602,18 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         ...state,
         trophies: maxCups,
         bestTrophies: Math.max(state.bestTrophies, maxCups),
+        gold: Math.max(state.gold, 5000),
         unlockedHeroes: [...HERO_IDS],
         claimedIds: allIds,
         disabledTechs: [],
         titles: [...titles],
         equippedTitle: '传奇王座',
         playedPvpModes: [...MATCH_MODE_IDS],
-        seenLobbyTabs: state.seenLobbyTabs.filter((t) => t !== 'play' && t !== 'knights'),
+        seenLobbyTabs: state.seenLobbyTabs.filter(
+          (t) => t !== 'play' && t !== 'knights' && (wasPve || t !== 'campaign'),
+        ),
         tutorialCompleted: true,
+        tutorialSeen: true,
       });
       return ok
         ? { ok: true, message: `已满段位（${maxCups} 荣耀杯，全骑士、全部 PvP 模式与荣耀大道强化已解锁）` }

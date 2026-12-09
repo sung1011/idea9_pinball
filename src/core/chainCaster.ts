@@ -424,6 +424,18 @@ export function createChainCaster(
         });
         return { ok: true, hits: [] };
       }
+      spawnChainBurst({
+        kind: 'towSlamEnemy',
+        ownerId: ball.id,
+        x0: ball.x,
+        y0: ball.y,
+        x1: ball.x + dir.x * (CHAIN_TOW.range * 0.62),
+        y1: ball.y + dir.y * (CHAIN_TOW.range * 0.62),
+        dirX: dir.x,
+        dirY: dir.y,
+        remain: 0.24,
+        life: 0.24,
+      });
       return { ok: false, hits: [] };
     }
     if (!sameTeam(ball, picked.target)) {
@@ -524,6 +536,7 @@ export function createChainCaster(
     }
     const slot = aimingSlot;
     if (convoyBlocksSkillRelease(ball, slot)) {
+      aimingSlot = 0;
       return;
     }
     if (slot === 5) {

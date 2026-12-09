@@ -21,8 +21,57 @@ type TouchAimStroke = {
   dragged: boolean;
 };
 
+type MouseTrailPoint = {
+  clientX: number;
+  clientY: number;
+  worldX: number;
+  worldY: number;
+  distToHud: number;
+  t: number;
+};
+
+const SKILL_HUD_GUARD_LEFT_PX = 34;
+const SKILL_HUD_GUARD_TOP_PX = 58;
+const SKILL_HUD_GUARD_OUTER_PX = 28;
+const SKILL_HUD_ARENA_MIN_DIST_PX = 90;
+
 function isTouchPointer(ev: PointerEvent): boolean {
   return ev.pointerType === 'touch';
+}
+
+function getSkillHudRect(canvas: HTMLCanvasElement): DOMRect | null {
+  const host = canvas.parentElement;
+  if (!host) {
+    return null;
+  }
+  const hostRect = host.getBoundingClientRect();
+  if (hostRect.width < 420 || hostRect.height < 240) {
+    return null;
+  }
+  const skills = host.querySelector<HTMLElement>('.touchSkills');
+  if (!skills) {
+    return null;
+  }
+  const rect = skills.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0 || rect.width >= hostRect.width * 0.85) {
+    return null;
+  }
+  return rect;
+}
+
+function isInsideSkillHudGuard(rect: DOMRect, clientX: number, clientY: number): boolean {
+  return (
+    clientX >= rect.left - SKILL_HUD_GUARD_LEFT_PX &&
+    clientX <= rect.right + SKILL_HUD_GUARD_OUTER_PX &&
+    clientY >= rect.top - SKILL_HUD_GUARD_TOP_PX &&
+    clientY <= rect.bottom + SKILL_HUD_GUARD_OUTER_PX
+  );
+}
+
+function distToRect(rect: DOMRect, clientX: number, clientY: number): number {
+  const dx = clientX < rect.left ? rect.left - clientX : clientX > rect.right ? clientX - rect.right : 0;
+  const dy = clientY < rect.top ? rect.top - clientY : clientY > rect.bottom ? clientY - rect.bottom : 0;
+  return Math.hypot(dx, dy);
 }
 
 function trackPointer(
@@ -30,14 +79,15 @@ function trackPointer(
   canvas: HTMLCanvasElement,
   getTransform: () => WorldTransform,
   bus: ActionBus,
-): void {
+): { x: number; y: number } | null {
   if (isAimUiTarget(ev.target)) {
-    return;
+    return null;
   }
   const frame = canvas.parentElement ?? canvas;
   const local = clientToHostLocal(frame, ev.clientX, ev.clientY);
   const world = screenToLogical(local.x, local.y, getTransform());
   bus.setPointerLogical(world.x, world.y);
+  return world;
 }
 
 function markStrokeMoved(stroke: TouchAimStroke, ev: PointerEvent): void {
@@ -61,6 +111,73 @@ export function bindPcInput(opts: {
 }): () => void {
   let stroke: TouchAimStroke | null = null;
   let lastMouseClient: { x: number; y: number } | null = null;
+  let mouseTrail: MouseTrailPoint[] = [];
+  let settledAnchor: MouseTrailPoint | null = null;
+
+  const recordMouseArenaPoint = (clientX: number, clientY: number, world: { x: number; y: number }): void => {
+    const hudRect = getSkillHudRect(opts.canvas);
+    if (!hudRect) {
+      return;
+    }
+    const now = performance.now();
+    const distToHud = distToRect(hudRect, clientX, clientY);
+    const prev = mouseTrail[mouseTrail.length - 1];
+    if (prev && now - prev.t > 110 && prev.distToHud > SKILL_HUD_ARENA_MIN_DIST_PX) {
+      settledAnchor = prev;
+    }
+    mouseTrail.push({
+      clientX,
+      clientY,
+      worldX: world.x,
+      worldY: world.y,
+      distToHud,
+      t: now,
+    });
+    mouseTrail = mouseTrail.filter((pt) => now - pt.t <= 700);
+    if (mouseTrail.length > 32) {
+      mouseTrail.splice(0, mouseTrail.length - 32);
+    }
+  };
+
+  opts.bus.onUiMouseSkillPress(() => {
+    const hudRect = getSkillHudRect(opts.canvas);
+    if (!hudRect) {
+      return;
+    }
+    const now = performance.now();
+    let bestOrigin: MouseTrailPoint | null =
+      mouseTrail.length > 0 ? mouseTrail[mouseTrail.length - 1] : null;
+    for (let i = mouseTrail.length - 2; i >= 0; i -= 1) {
+      const cand = mouseTrail[i];
+      if (now - cand.t > 700) {
+        break;
+      }
+      if (bestOrigin && cand.distToHud >= bestOrigin.distToHud - 8) {
+        bestOrigin = cand;
+      } else {
+        break;
+      }
+    }
+    if (
+      settledAnchor &&
+      now - settledAnchor.t <= 2200 &&
+      settledAnchor.distToHud > (bestOrigin?.distToHud ?? 0) + 28
+    ) {
+      bestOrigin = settledAnchor;
+    }
+    if (bestOrigin && bestOrigin.distToHud > SKILL_HUD_ARENA_MIN_DIST_PX) {
+      lastMouseClient = { x: bestOrigin.clientX, y: bestOrigin.clientY };
+      opts.bus.setPointerLogical(bestOrigin.worldX, bestOrigin.worldY);
+      const locked: MouseTrailPoint = { ...bestOrigin, t: now };
+      settledAnchor = locked;
+      mouseTrail = [locked];
+      return;
+    }
+    lastMouseClient = null;
+    settledAnchor = null;
+    mouseTrail = [];
+    opts.bus.clearPointer();
+  });
 
   opts.onBindRefresh?.(() => {
     if (!lastMouseClient) {
@@ -80,10 +197,22 @@ export function bindPcInput(opts: {
     if (ev.pointerType !== 'mouse' && ev.buttons === 0 && !liveTouch) {
       return;
     }
+    if (ev.pointerType === 'mouse' && ev.buttons === 0) {
+      if (isAimUiTarget(ev.target)) {
+        return;
+      }
+      const hudRect = getSkillHudRect(opts.canvas);
+      if (hudRect && isInsideSkillHudGuard(hudRect, ev.clientX, ev.clientY)) {
+        return;
+      }
+    }
     if (ev.pointerType === 'mouse' && !isAimUiTarget(ev.target)) {
       lastMouseClient = { x: ev.clientX, y: ev.clientY };
     }
-    trackPointer(ev, opts.canvas, opts.getTransform, opts.bus);
+    const world = trackPointer(ev, opts.canvas, opts.getTransform, opts.bus);
+    if (ev.pointerType === 'mouse' && world) {
+      recordMouseArenaPoint(ev.clientX, ev.clientY, world);
+    }
   };
 
   const onDown = (ev: PointerEvent): void => {
@@ -93,7 +222,10 @@ export function bindPcInput(opts: {
     if (ev.pointerType === 'mouse') {
       lastMouseClient = { x: ev.clientX, y: ev.clientY };
     }
-    trackPointer(ev, opts.canvas, opts.getTransform, opts.bus);
+    const world = trackPointer(ev, opts.canvas, opts.getTransform, opts.bus);
+    if (ev.pointerType === 'mouse' && world) {
+      recordMouseArenaPoint(ev.clientX, ev.clientY, world);
+    }
     if (ev.pointerType === 'mouse' && ev.button === 0) {
       opts.bus.pushRelease();
     }
@@ -163,6 +295,7 @@ export function bindPcInput(opts: {
   window.addEventListener('contextmenu', onContext);
 
   return () => {
+    opts.bus.onUiMouseSkillPress(null);
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerdown', onDown);
     window.removeEventListener('pointerup', onUp);

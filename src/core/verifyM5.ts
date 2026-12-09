@@ -374,8 +374,8 @@ export function verifyM5(): void {
   assert(popped, 'M5：急停结束应弹出');
   assert(HOOK_BRAKE.popSpeed === 16.5, 'M5：蓄势弹出速应为 16.5（约 1.5 倍旧 11）');
   assert(
-    HOOK_BRAKE.brakeTime === 2.6 && HOOK_BRAKE.frictionMul === 10 && HOOK_BRAKE.cd === 12,
-    'M5：蓄势时长/摩擦/CD 不应改',
+    HOOK_BRAKE.brakeTime === 0.66 && HOOK_BRAKE.frictionMul === 10 && HOOK_BRAKE.cd === 12,
+    'M5：蓄势时长 0.66s / 摩擦 ×10 / CD 12',
   );
   const xPop = brakeBall.x;
   const coast = 0.5;
@@ -483,8 +483,8 @@ export function verifyM5(): void {
     facingY: 0,
   });
   fire(earlyBrake, earlyBall, 4, 1, 0);
-  advance(earlyBrake, earlyBall, [earlyBall], 0.6);
-  assert(Math.hypot(earlyBall.vx, earlyBall.vy) < 4, 'M5：0.6s 时蓄势应已明显减速');
+  advance(earlyBrake, earlyBall, [earlyBall], 0.38);
+  assert(Math.hypot(earlyBall.vx, earlyBall.vy) < 4, 'M5：0.38s 时蓄势应已明显减速');
   earlyBrake.handleInput(earlyBall, sample({ skillPress: 4, aimX: 0, aimY: 1 }), [earlyBall]);
   const earlySpd = Math.hypot(earlyBall.vx, earlyBall.vy);
   assert(
@@ -492,7 +492,7 @@ export function verifyM5(): void {
       earlySpd < HOOK_BRAKE.popSpeed &&
       earlyBall.vy > 11 &&
       earlyBall.activeRamRemain > 0.2,
-    'M5：蓄势满 0.45s 后再按 4 应按当前瞄准提前弹性弹出并开主动撞窗',
+    'M5：蓄势满 minHoldTime 后再按 4 应按当前瞄准提前弹性弹出并开主动撞窗',
   );
 
   const cds = createSkillCaster();

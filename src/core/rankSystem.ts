@@ -155,9 +155,34 @@ export const ARENA_TIERS: readonly ArenaTier[] = [
 
 export type MilestoneRewardKind = 'hero' | 'tech' | 'title';
 
+export const CHEST_SLOT_COUNT = 4;
+
+export type ArenaChestSpec = {
+  arenaIndex: number;
+  chestName: string;
+  unlockDurationSec: number;
+  goldReward: number;
+};
+
+/** 各段位 PvP 胜场掉落宝箱配置：段位越低解锁耗时越短，初始见习草场需 5 分钟（300 秒）。 */
+export const ARENA_CHEST_SPECS: readonly ArenaChestSpec[] = [
+  { arenaIndex: 0, chestName: '见习木箱', unlockDurationSec: 5 * 60, goldReward: 60 },
+  { arenaIndex: 1, chestName: '橡木铁箱', unlockDurationSec: 10 * 60, goldReward: 95 },
+  { arenaIndex: 2, chestName: '白银纹箱', unlockDurationSec: 15 * 60, goldReward: 135 },
+  { arenaIndex: 3, chestName: '赤金战箱', unlockDurationSec: 25 * 60, goldReward: 185 },
+  { arenaIndex: 4, chestName: '皇家秘箱', unlockDurationSec: 40 * 60, goldReward: 250 },
+  { arenaIndex: 5, chestName: '传奇圣箱', unlockDurationSec: 60 * 60, goldReward: 340 },
+];
+
+export function chestSpecForArena(arenaIndex: number): ArenaChestSpec {
+  const clamped = Math.max(0, Math.min(ARENA_CHEST_SPECS.length - 1, Math.floor(arenaIndex)));
+  return ARENA_CHEST_SPECS[clamped];
+}
+
 export type TrophyMilestone = {
   id: string;
   trophies: number;
+  goldCost: number;
   kind: MilestoneRewardKind;
   hero?: HeroId;
   slot?: 1 | 2 | 3 | 4;
@@ -174,6 +199,7 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
   {
     id: 'm_0_title',
     trophies: 0,
+    goldCost: 0,
     kind: 'title',
     knightTitle: '见习骑士',
     title: '见习骑士',
@@ -185,6 +211,7 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
   {
     id: 'm_60_pull',
     trophies: 60,
+    goldCost: 60,
     kind: 'tech',
     hero: 'hook',
     slot: 1,
@@ -197,6 +224,7 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
   {
     id: 'm_150_stab',
     trophies: 150,
+    goldCost: 90,
     kind: 'tech',
     hero: 'hook',
     slot: 2,
@@ -210,6 +238,7 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
   {
     id: 'm_210_ring_glow',
     trophies: 210,
+    goldCost: 110,
     kind: 'tech',
     hero: 'ring',
     slot: 1,
@@ -222,6 +251,7 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
   {
     id: 'm_300_shove',
     trophies: 300,
+    goldCost: 130,
     kind: 'tech',
     hero: 'hook',
     slot: 3,
@@ -234,6 +264,7 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
   {
     id: 'm_350_nail_armor',
     trophies: 350,
+    goldCost: 150,
     kind: 'tech',
     hero: 'nail',
     slot: 1,
@@ -247,6 +278,7 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
   {
     id: 'm_450_brake',
     trophies: 450,
+    goldCost: 170,
     kind: 'tech',
     hero: 'hook',
     slot: 4,
@@ -259,6 +291,7 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
   {
     id: 'm_500_chain_shield',
     trophies: 500,
+    goldCost: 190,
     kind: 'tech',
     hero: 'chain',
     slot: 2,
@@ -271,6 +304,7 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
   {
     id: 'm_600_title',
     trophies: 600,
+    goldCost: 200,
     kind: 'title',
     knightTitle: '赤金骑士',
     title: '赤金骑士',
@@ -282,6 +316,7 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
   {
     id: 'm_680_arc_step',
     trophies: 680,
+    goldCost: 220,
     kind: 'tech',
     hero: 'arc',
     slot: 1,
@@ -294,6 +329,7 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
   {
     id: 'm_840_well_blast',
     trophies: 840,
+    goldCost: 250,
     kind: 'tech',
     hero: 'well',
     slot: 1,
@@ -306,6 +342,7 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
   {
     id: 'm_1020_mirror_reflect',
     trophies: 1020,
+    goldCost: 280,
     kind: 'tech',
     hero: 'mirror',
     slot: 2,
@@ -319,6 +356,7 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
   {
     id: 'm_1080_quake_leap',
     trophies: 1080,
+    goldCost: 310,
     kind: 'tech',
     hero: 'quake',
     slot: 3,
@@ -331,6 +369,7 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
   {
     id: 'm_1200_gale_blade',
     trophies: 1200,
+    goldCost: 340,
     kind: 'tech',
     hero: 'gale',
     slot: 1,
@@ -343,6 +382,7 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
   {
     id: 'm_1250_legend',
     trophies: 1250,
+    goldCost: 380,
     kind: 'title',
     knightTitle: '传奇王座',
     title: '传奇王座',
@@ -355,6 +395,17 @@ export const TROPHY_MILESTONES: readonly TrophyMilestone[] = [
 
 export const DOUBLE_VOUCHER_BONUS = 15;
 export const CROWN_CHEST_TARGET = 3;
+
+/** 皇冠宝箱满 3 次自动开启发放的大量金币（按当前比武场段位递增，远高于普通单局胜场宝箱）。 */
+export const CROWN_CHEST_GOLD_BY_ARENA: readonly number[] = [200, 280, 360, 460, 580, 720];
+
+export function crownChestGoldForArena(arenaIndex: number): number {
+  const clamped = Math.max(
+    0,
+    Math.min(CROWN_CHEST_GOLD_BY_ARENA.length - 1, Math.floor(arenaIndex)),
+  );
+  return CROWN_CHEST_GOLD_BY_ARENA[clamped];
+}
 
 export const CHEST_BONUS_TITLES: readonly string[] = [
   '破阵先锋',

@@ -47,7 +47,7 @@ import {
   unitVec,
 } from './skillQuery';
 import { setFacingFrom } from './skillStub';
-import { isInEnemyTrap } from './trapZones';
+import { flashEnemyTrapBlock, isInEnemyTrap } from './trapZones';
 import { resolveArenaObstacles } from './wallBounce';
 import { applyHookBleed } from './hookBleed';
 import { beginHookBrakeConvoy, convoyBlocksSkillRelease, isValidTechEnemy } from './hookBrakeConvoy';
@@ -331,10 +331,13 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     cds[slot - 1] = hookSkillCd(slot);
   };
 
-  const punishDisplace = (slot: SkillSlot): void => {
+  const punishDisplace = (slot: SkillSlot, ball?: BallBody): void => {
     cds[slot - 1] = RING_TRAP.punishCd;
     aimingSlot = 0;
     effect = null;
+    if (ball) {
+      flashEnemyTrapBlock(ball);
+    }
   };
 
   const tryRelease = (ball: BallBody, sample: ActionSample, roster: readonly BallBody[]): void => {
@@ -343,12 +346,16 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     }
     const slot = aimingSlot;
     if (convoyBlocksSkillRelease(ball, slot)) {
+      aimingSlot = 0;
+      syncVisualFx(ball);
       return;
     }
     if (slot !== 5 && cds[slot - 1] > 0) {
+      aimingSlot = 0;
       return;
     }
     if (slot === 5 && !canSpendUlt(ball, HOOK_ULT.energyCost)) {
+      aimingSlot = 0;
       return;
     }
     const aim = aimDirOf(ball, sample);
@@ -357,7 +364,10 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     }
     if (hookIsDisplace(slot) && isInEnemyTrap(ball)) {
       if (slot !== 5) {
-        punishDisplace(slot);
+        punishDisplace(slot, ball);
+      } else {
+        aimingSlot = 0;
+        flashEnemyTrapBlock(ball);
       }
       syncVisualFx(ball);
       return;

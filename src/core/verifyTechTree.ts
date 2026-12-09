@@ -162,7 +162,7 @@ export function verifyTechTree(): void {
   assert(HOOK_PULL.cd === 8 && HOOK_PULL.damage === 16 && HOOK_PULL.range === 6, '科技：钩矛基础值');
   assert(HOOK_STAB.damages[0] === 14 && HOOK_STAB.damages[2] === 22, '科技：连刺基础伤');
   assert(HOOK_SHOVE.damage === 22 && HOOK_SHOVE.cd === 10, '科技：盾冲基础值');
-  assert(HOOK_BRAKE.popSpeed === 16.5 && HOOK_BRAKE.brakeTime === 2.6, '科技：蓄势基础值未改');
+  assert(HOOK_BRAKE.popSpeed === 16.5 && HOOK_BRAKE.brakeTime === 0.66, '科技：蓄势基础值 16.5 速 / 0.66s');
   assert(
     HERO_IDS.length === 9 && heroZh('mirror') === '镜卫' && heroZh('quake') === '震锤' && heroZh('gale') === '风镰',
     '科技：九英雄池完整，含镜卫、震锤与风镰',

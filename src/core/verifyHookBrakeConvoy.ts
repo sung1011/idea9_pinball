@@ -123,7 +123,7 @@ function popIntoConvoy(leader: BallBody, roster: readonly BallBody[]): void {
 /** 蓄势科技携带：沿用弹出 0.25s 主动撞窗，替换旧首次 +8。 */
 export function verifyHookBrakeConvoy(): void {
   assert(ACTIVE_RAM_WINDOW === 0.25, '蓄势携带：冲锋窗应是现有 0.25s 主动撞窗');
-  assert(HOOK_BRAKE.popSpeed === 16.5 && HOOK_BRAKE.brakeTime === 2.6, '蓄势携带：基础弹出未改');
+  assert(HOOK_BRAKE.popSpeed === 16.5 && HOOK_BRAKE.brakeTime === 0.66, '蓄势携带：基础弹出 16.5 速、蓄力 0.66s');
   assert(HOOK_BRAKE_TECH.cost === 50, '蓄势携带：科技仍 50 点');
   assert(!('extraDamage' in HOOK_BRAKE_TECH), '蓄势携带：旧 +8 应取消');
   assert(!('chargeRatio' in HOOK_BRAKE_TECH), '蓄势携带：旧 80% 蓄力门槛应取消');

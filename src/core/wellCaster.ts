@@ -624,6 +624,7 @@ export function createWellCaster(
     }
     const slot = aimingSlot;
     if (convoyBlocksSkillRelease(ball, slot)) {
+      aimingSlot = 0;
       return;
     }
     if (slot === 5) {
@@ -681,8 +682,20 @@ export function createWellCaster(
         );
         return;
       }
+      const aim = aimOf(ball, sample);
+      setFacingFrom(ball, aim.x, aim.y);
       cds[1] = WELL_SWAP.failCd;
       aimingSlot = 0;
+      spawnWellBurst({
+        kind: 'swapLasso',
+        ownerId: ball.id,
+        x0: ball.x,
+        y0: ball.y,
+        x1: ball.x + ball.facingX * (WELL_SWAP.range * 0.6),
+        y1: ball.y + ball.facingY * (WELL_SWAP.range * 0.6),
+        remain: 0.24,
+        life: 0.24,
+      });
       return;
     }
     if (slot === 3) {

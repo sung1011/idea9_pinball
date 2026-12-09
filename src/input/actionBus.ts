@@ -17,9 +17,25 @@ export function createActionBus() {
   let stickAim = false;
   let stickX = 0;
   let stickY = 0;
+  let uiMouseSkillHook: (() => void) | null = null;
 
-  const pushSkill = (slot: SkillSlot): void => {
+  const pushSkill = (slot: SkillSlot, opts?: { viaUiButton?: boolean; pointerType?: string }): void => {
+    if (opts?.viaUiButton && opts.pointerType === 'mouse') {
+      uiMouseSkillHook?.();
+    }
+    if (skillPress === slot) {
+      confirmRelease = true;
+      return;
+    }
     skillPress = slot;
+  };
+
+  const onUiMouseSkillPress = (fn: (() => void) | null): void => {
+    uiMouseSkillHook = fn;
+  };
+
+  const clearPointer = (): void => {
+    hasPointer = false;
   };
 
   const pushRelease = (): void => {
@@ -61,12 +77,20 @@ export function createActionBus() {
     let aimX = 0;
     let aimY = 0;
     let hasAim = false;
+    let outPointerX = pointerX;
+    let outPointerY = pointerY;
+    let outHasPointer = hasPointer;
 
     if (stickHeld && stickAim) {
       aimX = stickX;
       aimY = stickY;
       hasAim = true;
-    } else if (!stickHeld && hasPointer) {
+      outPointerX = playerX + stickX * 6;
+      outPointerY = playerY + stickY * 6;
+      outHasPointer = true;
+    } else if (stickHeld) {
+      outHasPointer = false;
+    } else if (hasPointer) {
       const dx = pointerX - playerX;
       const dy = pointerY - playerY;
       const len = Math.hypot(dx, dy);
@@ -85,9 +109,9 @@ export function createActionBus() {
       skillPress,
       confirmRelease,
       cancelAim,
-      pointerX,
-      pointerY,
-      hasPointer,
+      pointerX: outPointerX,
+      pointerY: outPointerY,
+      hasPointer: outHasPointer,
     };
     skillPress = 0;
     confirmRelease = false;
@@ -107,6 +131,8 @@ export function createActionBus() {
     pushRelease,
     pushCancel,
     setPointerLogical,
+    clearPointer,
+    onUiMouseSkillPress,
     holdStick,
     releaseStick,
     sample,
