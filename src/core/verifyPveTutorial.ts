@@ -80,12 +80,13 @@ export function verifyPveTutorial(): void {
     'GM 初始化回到初始号后应重置 tutorialCompleted=false、恢复新手引导 New 提示并仅解锁钩刺与圣坛',
   );
 
-  // 全服账号初始化校验：低于 v8 的历史存档一律清空并重置为初始号
+  // 全服账号初始化校验：低于 v9 的历史存档（含 v8）一律清空并重置为初始号
   const legacyMem = memoryMetaStorage({
     [META_SAVE_KEY]: JSON.stringify({
-      version: 7,
+      version: 8,
       trophies: 680,
       bestTrophies: 680,
+      gold: 200,
       wins: 12,
       unlockedHeroes: ['hook', 'ring', 'nail'],
       playedPvpModes: ['eightKill', 'fourTeams'],
@@ -105,7 +106,7 @@ export function verifyPveTutorial(): void {
       !resetOldMeta.isPveUnlocked() &&
       resetOldMeta.getState().tutorialCompleted === false &&
       resetOldMeta.isTutorialNew(),
-    '低于 v8 的旧账号加载时应自动清空旧进度并初始化为 0 杯 0 金币、仅解锁钩刺与圣坛并恢复新手引导 New 标记',
+    '低于 v9 的旧账号加载时应自动清空旧进度并初始化为 0 杯 0 金币、仅解锁钩刺与圣坛并恢复新手引导 New 标记',
   );
 
   // 2. 六幕钩刺实战场景 + 键盘 1/2/3/4/5 与鼠标配合全流程模拟

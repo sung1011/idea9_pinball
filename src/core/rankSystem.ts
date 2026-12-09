@@ -30,6 +30,67 @@ export function pvpChoiceLabel(choice: LobbyModeChoice): string {
   return choice === 'random' ? '随机' : MATCH_MODE_LABEL[choice];
 }
 
+export type PvpModeBrief = {
+  choice: PvpUnlockChoice;
+  title: string;
+  scaleTag: string;
+  goalTag: string;
+  summary: string;
+};
+
+/** 6 种大厅 PvP 玩法入口各自独立的简明规则说明 */
+export const PVP_MODE_BRIEFS: Readonly<Record<PvpUnlockChoice, PvpModeBrief>> = {
+  controlPoint: {
+    choice: 'controlPoint',
+    title: '圣坛',
+    scaleTag: '2v2 推坛',
+    goalTag: '推抵敌线即胜',
+    summary: '站圈占领或高速撞钟将圣坛推向敌门，推抵终线立即获胜，到时比推进距离。',
+  },
+  fourTeams: {
+    choice: 'fourTeams',
+    title: '四军争霸',
+    scaleTag: '8人 4队',
+    goalTag: '先夺 12 分胜',
+    summary: '大地图 4 支双人队混战并伴随烈焰缩圈，击破敌骑与夺取圣物先达 12 分获胜。',
+  },
+  eightKill: {
+    choice: 'eightKill',
+    title: '八杀',
+    scaleTag: '2v2 死斗',
+    goalTag: '先达 8 杀胜',
+    summary: '双人小队正面交锋，率先累计完成 8 次击破立即获胜，时间到比总击破数。',
+  },
+  bounty8: {
+    choice: 'bounty8',
+    title: '八骑赏金',
+    scaleTag: '8人 乱斗',
+    goalTag: '300赏金 / 前3胜',
+    summary: '8 骑各自为战（初始 100 赏金），击破高赏敌骑掠夺赏金，先达 300 夺魁（前 3 获胜）。',
+  },
+  royalPolo: {
+    choice: 'royalPolo',
+    title: '皇家马球',
+    scaleTag: '2v2 球赛',
+    goalTag: '先入 3 球胜',
+    summary: '骑乘冲撞或枪尖抽射战球攻入敌方球门，率先攻入 3 球获胜，到时比进球数。',
+  },
+  random: {
+    choice: 'random',
+    title: '随机',
+    scaleTag: '随机战场',
+    goalTag: '全玩法抽取',
+    summary: '从对战玩法池中随机抽取一种开战，按当局规则结算荣耀杯与胜场宝箱。',
+  },
+};
+
+export function pvpModeBrief(choice: LobbyModeChoice): PvpModeBrief {
+  if (isPvpUnlockChoice(choice)) {
+    return PVP_MODE_BRIEFS[choice];
+  }
+  return PVP_MODE_BRIEFS.controlPoint;
+}
+
 export type ArenaTier = {
   index: number;
   id: 'meadow' | 'oak' | 'silver' | 'crimsonGold' | 'royal' | 'legend';
@@ -59,12 +120,12 @@ export const ARENA_TIERS: readonly ArenaTier[] = [
     color: '#4E8742',
     accent: '#A9D67A',
     winDelta: 30,
-    drawDelta: 8,
-    loseDelta: 4,
+    drawDelta: 15,
+    loseDelta: 15,
     streakBonus: 5,
     botIntervalScale: 1.45,
     botJitterScale: 1.35,
-    desc: '新晋骑士试炼草场，败局亦可获得少量荣耀杯',
+    desc: '新晋骑士试炼草场，平局与战败亦可获得 15 荣耀杯',
   },
   {
     index: 1,
@@ -76,12 +137,12 @@ export const ARENA_TIERS: readonly ArenaTier[] = [
     color: '#8B5A2B',
     accent: '#E0AE46',
     winDelta: 30,
-    drawDelta: 5,
-    loseDelta: 2,
+    drawDelta: 10,
+    loseDelta: 10,
     streakBonus: 5,
     botIntervalScale: 1.2,
     botJitterScale: 1.15,
-    desc: '初入橡木校场，败局仍获微薄历练杯，胜场连胜加杯',
+    desc: '初入橡木校场，平局与战败仍获 10 历练杯，连胜额外加杯',
   },
   {
     index: 2,

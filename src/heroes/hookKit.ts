@@ -66,6 +66,7 @@ export const HOOK_ULT = {
   chargeSpeedCap: 16,
   turnDegPerSec: 125,
   damage: 56,
+  rehitCooldown: 0.55,
   stallAbortSec: 0.25,
 } as const;
 

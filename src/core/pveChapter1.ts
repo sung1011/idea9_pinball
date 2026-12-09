@@ -19,7 +19,7 @@ import { TEAM_META } from './teamMeta';
 import { ULT_ENERGY_MAX } from './ultEnergy';
 
 export const PVE_CH1_POOL_SIZE = 30;
-export const PVE_CH1_PLAYER_MAX_HP = 360;
+export const PVE_CH1_PLAYER_MAX_HP = 420;
 export const PVE_CH1_MAX_LIVES = 3;
 export const PVE_CH1_GATE_X = 63.5;
 export const PVE_CH1_TIME_LIMIT_SEC = 300;
@@ -299,29 +299,29 @@ export function createPveChapter1Controller(): PveChapter1Controller {
     b.facingX = -1;
     b.facingY = 0;
 
-    let hp = opts.hp ?? 30;
+    let hp = opts.hp ?? 20;
     if (role === 'minion') {
       b.radius = 0.54;
-      hp = opts.hp ?? 28;
+      hp = opts.hp ?? 20;
       b.label = opts.label ?? '刀盾步卒';
       b.color = 0xb83b2e;
       b.pveHookPriority = -1;
     } else if (role === 'shield') {
       b.radius = 0.82;
-      hp = opts.hp ?? 94;
+      hp = opts.hp ?? 68;
       b.label = opts.label ?? '玄铁重盾卫';
       b.color = 0x56697e;
       b.pveShieldIntact = true;
       b.pveHookPriority = 0;
     } else if (role === 'drummer') {
       b.radius = 0.76;
-      hp = opts.hp ?? 64;
+      hp = opts.hp ?? 48;
       b.label = opts.label ?? '战鼓护旗官';
       b.color = 0xe09f24;
       b.pveHookPriority = 3;
     } else if (role === 'flag') {
       b.radius = 1.06;
-      hp = opts.hp ?? 140;
+      hp = opts.hp ?? 100;
       b.label = opts.label ?? '敌营帅旗';
       b.color = 0xc92a2a;
       b.pinLocked = true;
@@ -337,7 +337,7 @@ export function createPveChapter1Controller(): PveChapter1Controller {
       b.pveHookPriority = 2;
     } else if (role === 'scout') {
       b.radius = 0.78;
-      hp = opts.hp ?? 96;
+      hp = opts.hp ?? 58;
       b.label = opts.label ?? '赤羽传令骑';
       b.color = 0xf59f00;
       b.pveHookPriority = 4;
@@ -349,7 +349,7 @@ export function createPveChapter1Controller(): PveChapter1Controller {
       b.pveHookPriority = 4;
     } else if (role === 'boss') {
       b.radius = 1.65;
-      hp = opts.hp ?? 816;
+      hp = opts.hp ?? 640;
       b.label = opts.label ?? '重锤督军·铁屠';
       b.color = 0x7a1c1c;
       b.pveHookPriority = 2;
@@ -398,7 +398,7 @@ export function createPveChapter1Controller(): PveChapter1Controller {
       const spot = FLAG_SPOTS[c];
       const flag = spawnUnit(roster, 'flag', spot.x, spot.y, {
         label: spot.label,
-        hp: 138,
+        hp: 100,
         campIndex: c,
         important: true,
       });
@@ -420,12 +420,11 @@ export function createPveChapter1Controller(): PveChapter1Controller {
         campIndex: c,
         important: true,
       });
-      // 轻甲步卒方阵（供铁骑冲阵践踏）
+      // 轻甲步卒小阵（供铁骑冲阵践踏）
       const offsets = [
-        [-5.2, -2.1],
+        [-5.2, -1.9],
         [-5.6, 0],
-        [-5.2, 2.1],
-        [-3.8, 0],
+        [-5.2, 1.9],
       ] as const;
       for (const [ox, oy] of offsets) {
         spawnUnit(roster, 'minion', spot.x + ox, spot.y + oy, { campIndex: c });
@@ -472,10 +471,8 @@ export function createPveChapter1Controller(): PveChapter1Controller {
     spawnUnit(roster, 'shield', 52.0, 16.5, { important: true });
     spawnUnit(roster, 'shield', 52.0, 29.5, { important: true });
     for (const [mx, my] of [
-      [46, 15],
-      [47, 18],
-      [46, 28],
-      [47, 31],
+      [46, 16],
+      [46, 30],
       [43, 23],
       [49, 23],
     ] as const) {
@@ -483,7 +480,7 @@ export function createPveChapter1Controller(): PveChapter1Controller {
     }
 
     const player = roster[0];
-    healAndChargePlayer(player, 55, 30);
+    healAndChargePlayer(player, 100, 35);
     out.events.push({
       kind: 'phase',
       text: '第二幕：用【盾冲/蓄势】猛推爆炎火油车轰破东门铁索！',
@@ -511,7 +508,7 @@ export function createPveChapter1Controller(): PveChapter1Controller {
       }
     }
 
-    const bossHp = urgentCompleted ? 768 : 912;
+    const bossHp = urgentCompleted ? 560 : 640;
     const boss = spawnUnit(roster, 'boss', 72.5, 23.0, {
       label: '重锤督军·铁屠',
       hp: bossHp,
@@ -519,27 +516,21 @@ export function createPveChapter1Controller(): PveChapter1Controller {
     });
     bossBallId = boss ? boss.id : -1;
     bossMode = 'stalk';
-    bossTimer = 1.6;
+    bossTimer = 1.8;
     bossPosture = bossMaxPosture;
     bossBrokenRemain = 0;
     bossActionCycle = 0;
 
-    // 亲卫步卒助威阵
+    // 亲卫步卒助威阵（紧急军令失败不再额外增刷重盾卫，仅保留温和血量差）
     for (const [mx, my] of [
-      [66, 15],
-      [66, 31],
-      [68, 19],
-      [68, 27],
+      [67, 17],
+      [67, 29],
     ] as const) {
       spawnUnit(roster, 'minion', mx, my);
     }
-    if (!urgentCompleted) {
-      spawnUnit(roster, 'shield', 65.5, 21.0, { important: true });
-      spawnUnit(roster, 'shield', 65.5, 25.0, { important: true });
-    }
 
     const player = roster[0];
-    healAndChargePlayer(player, 75, 35);
+    healAndChargePlayer(player, 130, 40);
     out.events.push({
       kind: 'phase',
       text: '玄铁营门轰破！主帅【重锤督军·铁屠】出阵！引诱撞柱或钩断铁链破其霸体！',
@@ -577,7 +568,7 @@ export function createPveChapter1Controller(): PveChapter1Controller {
     if (bossPosture <= 0) {
       bossPosture = 0;
       bossMode = 'broken';
-      bossBrokenRemain = 5.6;
+      bossBrokenRemain = 6.8;
       boss.pveBossBroken = true;
       boss.shieldRemain = 0.5;
       boss.shieldMul = 2.15;
@@ -591,7 +582,7 @@ export function createPveChapter1Controller(): PveChapter1Controller {
       }
       out.events.push({
         kind: 'score',
-        text: '铁屠玄铁重甲崩裂！落马破防 5.5 秒（承受伤害 ×2.15）！',
+        text: '铁屠玄铁重甲崩裂！落马破防 6.8 秒（承受伤害 ×2.15）！',
         team: 'red',
       });
       out.floats.push({
@@ -802,13 +793,17 @@ export function createPveChapter1Controller(): PveChapter1Controller {
 
       // 1) 统计本帧玩家对重盾卫/火油车/主帅 Boss 的技能命中反馈
       const hitMap = new Map<number, number>();
+      const skillHitIds = new Set<number>();
       let skillHitBoss = 0;
       const cartsStruck = new Set<number>();
       for (const h of frameHits) {
         if (h.sourceId === player.id) {
           hitMap.set(h.victimId, (hitMap.get(h.victimId) ?? 0) + h.damage);
-          if (h.victimId === bossBallId && h.hitKind === 'skill') {
-            skillHitBoss += h.damage;
+          if (h.hitKind === 'skill') {
+            skillHitIds.add(h.victimId);
+            if (h.victimId === bossBallId) {
+              skillHitBoss += h.damage;
+            }
           }
           const victim = roster.find((b) => b.id === h.victimId);
           if (victim && victim.pveRole === 'cart') {
@@ -1266,8 +1261,8 @@ export function createPveChapter1Controller(): PveChapter1Controller {
               b.vx = b.vx * 0.84 + toP.x * spd * 0.16;
               b.vy = b.vy * 0.84 + toP.y * spd * 0.16;
               if (toP.dist <= player.radius + b.radius + 0.35 && meta.attackCd <= 0 && player.invincibleRemain <= 0) {
-                meta.attackCd = 1.35;
-                const bite = applyHpLoss(player, 7);
+                meta.attackCd = 1.6;
+                const bite = applyHpLoss(player, 4);
                 if (bite > 0) {
                   out.extraHits.push({
                     victimId: player.id,
@@ -1285,8 +1280,11 @@ export function createPveChapter1Controller(): PveChapter1Controller {
             }
           }
         } else if (meta.role === 'shield') {
-          // 玄铁重盾卫：缓慢转向面朝玩家；正面±62°内玄铁塔盾减伤75%，被盾冲高速踹飞或背刺则破盾！
-          if (b.pveShieldIntact && b.allowOverCap && Math.hypot(b.vx, b.vy) >= 9.5) {
+          // 玄铁重盾卫：缓慢转向面朝玩家；正面±62°内减伤 45%，任意技能命中或中速击飞即可破盾！
+          if (
+            b.pveShieldIntact &&
+            (skillHitIds.has(b.id) || (b.allowOverCap && Math.hypot(b.vx, b.vy) >= 7.5))
+          ) {
             b.pveShieldIntact = false;
             b.shieldRemain = 0;
             b.shieldMul = 1;
@@ -1295,7 +1293,7 @@ export function createPveChapter1Controller(): PveChapter1Controller {
             out.floats.push({
               x: b.x,
               y: b.y - 1.0,
-              text: '盾冲破甲!',
+              text: '破盾重创!',
               color: 0xffd43b,
               scaleMul: 1.24,
             });
@@ -1318,7 +1316,7 @@ export function createPveChapter1Controller(): PveChapter1Controller {
               const dotFront = meta.shieldDirX * toP.x + meta.shieldDirY * toP.y;
               if (dotFront >= 0.46) {
                 b.shieldRemain = 0.25;
-                b.shieldMul = 0.25;
+                b.shieldMul = 0.55;
               } else {
                 // 玩家绕到侧后方，塔盾失效！
                 b.shieldRemain = 0;
@@ -1357,7 +1355,7 @@ export function createPveChapter1Controller(): PveChapter1Controller {
               continue;
             }
           }
-          const runSpd = 4.25;
+          const runSpd = 3.3;
           b.vx = b.vx * 0.82 + dir.x * runSpd * 0.18;
           b.vy = b.vy * 0.82 + dir.y * runSpd * 0.18;
           b.facingX = dir.x;
@@ -1386,11 +1384,11 @@ export function createPveChapter1Controller(): PveChapter1Controller {
             b.vy *= 0.9;
             if (bossBrokenRemain <= 0) {
               bossMode = 'stalk';
-              bossTimer = 1.4;
+              bossTimer = 1.5;
               bossPosture = bossMaxPosture;
               b.pveBossBroken = false;
               b.shieldRemain = 0.25;
-              b.shieldMul = 0.46;
+              b.shieldMul = 0.75;
               out.floats.push({
                 x: b.x,
                 y: b.y - 1.6,
@@ -1402,7 +1400,7 @@ export function createPveChapter1Controller(): PveChapter1Controller {
           } else {
             b.pveBossBroken = false;
             b.shieldRemain = 0.25;
-            b.shieldMul = 0.46;
+            b.shieldMul = 0.75;
             bossTimer -= dt;
 
             if (bossMode === 'stagger') {
@@ -1423,12 +1421,12 @@ export function createPveChapter1Controller(): PveChapter1Controller {
               if (bossTimer <= 0 && player.inPlay) {
                 bossActionCycle += 1;
                 if (bossActionCycle % 2 === 1) {
-                  // 招式 1：蛮牛裂地狂冲（锁定玩家方向拉出红毯预警，可诱其撞击石柱/外墙崩甲！）
+                  // 招式 1：蛮牛裂地狂冲（锁定玩家方向拉出红毯预警，诱其撞击石柱一次即破防！）
                   const aim = unitOf(player.x - b.x, player.y - b.y);
                   bossChargeDirX = aim.x;
                   bossChargeDirY = aim.y;
                   bossMode = 'bullWindup';
-                  bossTimer = 1.25;
+                  bossTimer = 1.75;
                   b.vx = 0;
                   b.vy = 0;
                   out.floats.push({
@@ -1466,13 +1464,13 @@ export function createPveChapter1Controller(): PveChapter1Controller {
               b.facingY = bossChargeDirY;
               if (bossTimer <= 0) {
                 bossMode = 'bullCharge';
-                bossTimer = 1.35;
-                b.vx = bossChargeDirX * 14.4;
-                b.vy = bossChargeDirY * 14.4;
+                bossTimer = 1.55;
+                b.vx = bossChargeDirX * 12.0;
+                b.vy = bossChargeDirY * 12.0;
                 b.allowOverCap = true;
               }
             } else if (bossMode === 'bullCharge') {
-              const chargeSpd = 14.4;
+              const chargeSpd = 12.0;
               // 先检测上一物理步是否因撞击石柱或外墙发生反弹掉速
               let hitPillar = false;
               for (const post of LARGE_MAP_POSTS) {
@@ -1503,7 +1501,7 @@ export function createPveChapter1Controller(): PveChapter1Controller {
                 player.invincibleRemain <= 0 &&
                 Math.hypot(player.x - b.x, player.y - b.y) <= b.radius + player.radius + 0.35
               ) {
-                const slam = applyHpLoss(player, 42);
+                const slam = applyHpLoss(player, 25);
                 const push = unitOf(player.x - b.x, player.y - b.y);
                 player.vx = push.x * 10.5;
                 player.vy = push.y * 10.5;
@@ -1545,8 +1543,8 @@ export function createPveChapter1Controller(): PveChapter1Controller {
                 }
                 damageBossPosture(
                   b,
-                  hitPillar ? 56 : 36,
-                  hitPillar ? '撞柱崩甲 -56架势!' : '撞墙震甲 -36架势!',
+                  hitPillar ? 100 : 60,
+                  hitPillar ? '★ 撞柱崩甲 · 一击破防!' : '撞墙震甲 -60架势!',
                   roster,
                   out,
                 );
@@ -1570,7 +1568,7 @@ export function createPveChapter1Controller(): PveChapter1Controller {
                   player.invincibleRemain <= 0 &&
                   Math.hypot(player.x - b.x, player.y - b.y) <= quakeRadius
                 ) {
-                  const qDmg = applyHpLoss(player, 36);
+                  const qDmg = applyHpLoss(player, 22);
                   const push = unitOf(player.x - b.x, player.y - b.y);
                   player.vx = push.x * 9.5;
                   player.vy = push.y * 9.5;
@@ -1602,10 +1600,11 @@ export function createPveChapter1Controller(): PveChapter1Controller {
         }
       }
 
-      // 5) 第二幕紧急军令触发与倒计时 & 各幕动态步卒增援波次
+      // 5) 第二幕紧急军令触发（轰断第 1 根锁柱后再刷传令骑，避免开场双线过载）& 各幕动态步卒增援波次
       if (act === 'act2_siege') {
         ensureAct2Carts(roster);
-        if (!urgentTriggered && actElapsed >= 3.5) {
+        const brokenLocksNow = gateLocks.filter((l) => l.broken).length;
+        if (!urgentTriggered && (brokenLocksNow >= 1 || actElapsed >= 18.0)) {
           urgentTriggered = true;
           urgentActive = true;
           urgentRemain = urgentTotal;
@@ -1616,7 +1615,7 @@ export function createPveChapter1Controller(): PveChapter1Controller {
           scoutBallId = scout ? scout.id : -1;
           out.events.push({
             kind: 'phase',
-            text: '【紧急军令】赤羽传令骑在西南道出现！32秒内用【蓄势+钩矛】追截断敌援军！',
+            text: '【紧急军令】赤羽传令骑在西南道出现！32秒内追截可削弱主帅铁屠生命！',
             team: 'red',
           });
         }
@@ -1639,8 +1638,8 @@ export function createPveChapter1Controller(): PveChapter1Controller {
       if (waveTimer <= 0) {
         const liveMinions = roster.filter((b) => b.inPlay && b.pveRole === 'minion').length;
         if (act === 'act1_flags') {
-          waveTimer = 4.6;
-          if (liveMinions < 12) {
+          waveTimer = 6.8;
+          if (liveMinions < 8) {
             for (let c = 0; c < FLAG_SPOTS.length; c += 1) {
               const flagAlive = roster.some(
                 (b) => b.inPlay && b.pveRole === 'flag' && metas.get(b.id)?.campIndex === c,
@@ -1653,14 +1652,14 @@ export function createPveChapter1Controller(): PveChapter1Controller {
             }
           }
         } else if (act === 'act2_siege') {
-          waveTimer = 5.0;
-          if (liveMinions < 9) {
+          waveTimer = 7.2;
+          if (liveMinions < 6) {
             spawnUnit(roster, 'minion', 56.0, 18.0);
             spawnUnit(roster, 'minion', 56.0, 28.0);
           }
         } else if (act === 'act3_boss') {
-          waveTimer = 5.5;
-          if (liveMinions < 7) {
+          waveTimer = 8.0;
+          if (liveMinions < 4) {
             spawnUnit(roster, 'minion', 76.0, 16.0);
             spawnUnit(roster, 'minion', 76.0, 30.0);
           }
@@ -1764,7 +1763,7 @@ export function createPveChapter1Controller(): PveChapter1Controller {
             stateTag = `★ 落马破防 ${bossBrokenRemain.toFixed(1)}s · 伤害 ×2.15！`;
           } else if (bossMode === 'bullWindup') {
             stateTag = '蛮牛蓄力 · 速躲石柱后诱其撞柱！';
-            const progress = clamp(1 - bossTimer / 1.25, 0, 1);
+            const progress = clamp(1 - bossTimer / 1.75, 0, 1);
             telegraphs.push({
               kind: 'corridor',
               x0: boss.x,

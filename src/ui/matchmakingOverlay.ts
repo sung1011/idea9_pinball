@@ -12,6 +12,8 @@ import { pickMatchRosterKits } from '../core/matchSession';
 import {
   arenaForTrophies,
   generateMatchCardRoster,
+  isPvpUnlockChoice,
+  pvpModeBrief,
   type LobbyModeChoice,
   type MatchCardParticipant,
 } from '../core/rankSystem';
@@ -156,6 +158,7 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
     arenaName: string,
     cups: number,
     modeLabel: string,
+    modeChoice: LobbyModeChoice,
     count: number,
     totalSlots: number,
   ): void => {
@@ -167,6 +170,8 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
     const seal = el('div', 'mmSeal', '⚔');
     const title = el('h2', 'mmTitle', '正在匹配旗鼓相当的骑士...');
     const sub = el('p', 'mmSub', `${arenaName} · ${cups} 荣耀杯 · ${modeLabel}`);
+    const brief = pvpModeBrief(modeChoice);
+    const briefLine = el('p', 'mmModeBrief', `${brief.title}：${brief.summary}`);
 
     const slots = el('div', totalSlots > 4 ? 'mmSlotRow isEight' : 'mmSlotRow');
     for (let i = 1; i <= totalSlots; i += 1) {
@@ -187,7 +192,7 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
       cancel();
     });
 
-    card.append(seal, title, sub, slots, counter, cancelBtn);
+    card.append(seal, title, sub, briefLine, slots, counter, cancelBtn);
   };
 
   const makeTeamRow = (p: MatchCardParticipant, extraTag?: string): HTMLElement => {
@@ -213,6 +218,9 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
       el('span', 'mmVersusArena', arenaName),
       el('strong', 'mmVersusMode', `${MATCH_MODE_LABEL[plan.mode]} · ${MODE_GOAL_TAG[plan.mode]}`),
     );
+    if (isPvpUnlockChoice(plan.mode)) {
+      header.appendChild(el('p', 'mmVersusBrief', pvpModeBrief(plan.mode).summary));
+    }
 
     if (isFourTeamsMode(plan.mode)) {
       const grid = el('div', 'mmVersusGrid isFourTeams');
@@ -304,7 +312,7 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
       const versusMs = opts.versusMs ?? 1550;
 
       overlay.classList.add('isOn');
-      renderQueue(arena.name, opts.playerTrophies, modeLabel, 1, totalSlots);
+      renderQueue(arena.name, opts.playerTrophies, modeLabel, opts.modeChoice, 1, totalSlots);
 
       if (queueMs <= 0 && versusMs <= 0) {
         finishToBattle();
@@ -318,14 +326,14 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
       timers.push(
         window.setTimeout(() => {
           if (active && stage === 'queue') {
-            renderQueue(arena.name, opts.playerTrophies, modeLabel, mid1, totalSlots);
+            renderQueue(arena.name, opts.playerTrophies, modeLabel, opts.modeChoice, mid1, totalSlots);
           }
         }, step1),
       );
       timers.push(
         window.setTimeout(() => {
           if (active && stage === 'queue') {
-            renderQueue(arena.name, opts.playerTrophies, modeLabel, mid2, totalSlots);
+            renderQueue(arena.name, opts.playerTrophies, modeLabel, opts.modeChoice, mid2, totalSlots);
           }
         }, step2),
       );

@@ -61,7 +61,7 @@ export function verifyPveChapter1(): void {
   const balls = createRosterForMode('pveCh1');
   const session = createMatchSession(balls, { mode: 'pveCh1', countdownSec: 0 });
   const player = balls[0];
-  assert(player.hero === 'hook' && player.maxHp === 360, '第一章玩家应强制指定为钩刺（无视未解锁限制，360 生命）');
+  assert(player.hero === 'hook' && player.maxHp === 420, '第一章玩家应强制指定为钩刺（无视未解锁限制，420 生命）');
 
   const snap1 = session.snapshot();
   assert(
@@ -118,17 +118,10 @@ export function verifyPveChapter1(): void {
     `拔除 3 旗后应进入第二幕爆炎轰门，实际 ${snap2.pve?.act}`,
   );
 
-  // 推进 3.6s 触发紧急军令（赤羽传令快马）并截杀
-  session.debugAdvance(3.7);
-  const scout = balls.find((b) => b.inPlay && b.pveRole === 'scout');
-  assert(Boolean(scout && session.snapshot().pve?.urgent?.active), '第二幕 3.5s 后应刷出紧急军令赤羽传令快马');
-  if (scout) {
-    applyHpLoss(scout, scout.hp + 20);
-    session.tick(0.05, []);
-  }
-  assert(session.snapshot().pve?.urgent?.completed === true, '击破传令快马应完成紧急军令');
+  // 第二幕开场先不急刷双线紧急军令；轰断第 1 根锁柱后触发赤羽传令快马并截杀，再轰断第 2 根进入第三幕
+  session.debugAdvance(4.0);
+  assert(!session.snapshot().pve?.urgent?.active, '第二幕开场 4s 内不应过早双线刷出紧急军令');
 
-  // 推动两辆爆炎火油车轰碎东侧两处玄铁锁柱 -> 进入第三幕主帅决战
   for (let lockIdx = 0; lockIdx < 2; lockIdx += 1) {
     const cart = balls.find((b) => b.inPlay && b.pveRole === 'cart');
     assert(Boolean(cart), `第二幕应存在可用爆炎火油车 (lock=${lockIdx})`);
@@ -144,7 +137,20 @@ export function verifyPveChapter1(): void {
       for (let s = 0; s < 10 && session.snapshot().pve?.act === 'act2_siege'; s += 1) {
         const st = stepPhysics(balls, 0.05, { pveGateX: session.pveGateBarrierX() });
         session.tick(0.05, st.hits);
+        if (lockIdx === 0 && session.snapshot().pve?.gateLocks.filter((l) => l.broken).length === 1) {
+          break;
+        }
       }
+    }
+    if (lockIdx === 0) {
+      session.tick(0.05, []);
+      const scout = balls.find((b) => b.inPlay && b.pveRole === 'scout');
+      assert(Boolean(scout && session.snapshot().pve?.urgent?.active), '轰断第 1 根锁柱后应触发紧急军令赤羽传令快马');
+      if (scout) {
+        applyHpLoss(scout, scout.hp + 20);
+        session.tick(0.05, []);
+      }
+      assert(session.snapshot().pve?.urgent?.completed === true, '击破传令快马应完成紧急军令');
     }
   }
 
@@ -159,37 +165,40 @@ export function verifyPveChapter1(): void {
     '两座锁柱轰破后玄铁营门应开启并进入第三幕重锤督军铁屠决战',
   );
 
-  // 4. 第三幕主帅血量下调 20%（960 -> 768）与一发【钩矛】直接扯断铁链破防校验
+  // 4. 第三幕主帅血量新手友好下调（560 / 640）、撞柱一次满破防与一发【钩矛】扯断铁链破防校验
   const boss = balls.find((b) => b.inPlay && b.pveRole === 'boss')!;
   assert(
-    Boolean(boss) && boss.maxHp === 768,
-    `完成紧急军令后主帅铁屠血量应下调 20% 为 768，实际 ${boss?.maxHp}`,
+    Boolean(boss) && boss.maxHp === 560,
+    `完成紧急军令后主帅铁屠血量应为 560，实际 ${boss?.maxHp}`,
   );
 
-  // 推进至第一轮蛮牛狂冲并让其撞上关隘石柱 (58, 15)
+  // 推进至第一轮蛮牛狂冲并让其撞上关隘石柱 (58, 15)，一次撞柱直接满破防
   const post = LARGE_MAP_POSTS[1];
   boss.x = post.x + 7.5;
   boss.y = post.y;
   player.x = post.x - 4.0;
   player.y = post.y;
-  for (let step = 0; step < 55; step += 1) {
+  for (let step = 0; step < 65; step += 1) {
     player.x = post.x - 4.0;
     player.y = post.y;
     player.vx = 0;
     player.vy = 0;
     const st = stepPhysics(balls, 0.08, { pveGateX: null });
     session.tick(0.08, st.hits);
-    if ((session.snapshot().pve?.boss?.posture ?? 100) < 100) {
+    if ((session.snapshot().pve?.boss?.posture ?? 100) === 0) {
       break;
     }
   }
-  const postureAfterPillar = session.snapshot().pve?.boss?.posture ?? 100;
-  assert(postureAfterPillar <= 50, `督军蛮牛冲撞击石柱应大幅崩减架势，实际剩余 ${postureAfterPillar}`);
+  const pillarBoss = session.snapshot().pve?.boss;
+  assert(
+    Boolean(pillarBoss && pillarBoss.posture === 0 && pillarBoss.brokenRemain > 0),
+    `督军蛮牛冲撞击石柱应一次直接满破防，实际 posture=${pillarBoss?.posture}, broken=${pillarBoss?.brokenRemain}`,
+  );
 
   // 推进至第二轮锁魂铁链阵：仅施放一发【钩矛】（扫过紫色锁魂铁链或锁定护法）即可一键扯断铁链并直接破防！
   const hookCaster = createSkillCaster('hook');
   let sawChainRitual = false;
-  for (let step = 0; step < 45; step += 1) {
+  for (let step = 0; step < 120; step += 1) {
     session.tick(0.1, []);
     const guards = balls.filter((b) => b.inPlay && b.pveRole === 'chainGuard');
     if (guards.length > 0) {

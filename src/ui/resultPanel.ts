@@ -386,7 +386,7 @@ export function createResultPanel(
     } else if (rank.newlyUnlockedPvpChoice) {
       subNotes.push(`★ 已解锁新对战模式：${pvpChoiceLabel(rank.newlyUnlockedPvpChoice)}`);
     }
-    if (rank.outcome === 'loss' && rank.trophy.delta > 0 && !rank.practice) {
+    if ((rank.outcome === 'loss' || rank.outcome === 'draw') && rank.trophy.delta > 0 && !rank.practice) {
       subNotes.push(`低段位历练奖励 +${rank.trophy.delta} 杯`);
     }
     if (rank.trophy.streakBonus > 0) {

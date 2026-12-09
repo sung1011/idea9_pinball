@@ -861,7 +861,13 @@ async function boot(): Promise<void> {
     onStartMatch: (choice) => startMatchmaking(choice),
     onStartCampaign: (chapterId) => startCampaign(chapterId),
     onStartTutorial: () => startTutorial(),
-    onOpenHelp: () => help.open(),
+    onOpenHelp: (choice) => {
+      const target = choice ?? metaStore.getState().preferredMode;
+      if (target !== 'random') {
+        help.setMode(target);
+      }
+      help.open();
+    },
     onOpenSettings: () => settings.open(),
     onChanged: () => settings.setHero(player.hero),
   });

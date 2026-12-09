@@ -2438,7 +2438,7 @@ canvas {
 .lobbyPlayStage {
   width: min(920px, 100%);
   height: 100%;
-  max-height: 360px;
+  max-height: 368px;
   display: grid;
   grid-template-columns: 1.15fr 0.85fr;
   align-items: center;
@@ -3063,15 +3063,15 @@ canvas {
   color: #382006;
 }
 
-/* ========== 右列：垂挂纹章战旗 + 草地玩法胶囊 + 橡木镶金【开始匹配】 ========== */
+/* ========== 右列：垂挂纹章战旗 + 草地玩法胶囊 + 独立玩法简明说明 + 橡木镶金【开始匹配】 ========== */
 .lobbyRightMatch {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  gap: 5px;
+  gap: 4px;
   height: 100%;
-  max-height: 356px;
+  max-height: 364px;
 }
 
 .lobbyBannerBox {
@@ -3088,8 +3088,8 @@ canvas {
 }
 
 .lobbyWarBannerSvg {
-  width: 154px;
-  height: 92px;
+  width: 128px;
+  height: 74px;
 }
 
 .lobbyBannerRibbon {
@@ -3128,7 +3128,7 @@ canvas {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   column-gap: 5px;
-  row-gap: 8px;
+  row-gap: 6px;
   width: min(316px, 100%);
 }
 
@@ -3138,7 +3138,7 @@ canvas {
   align-items: center;
   justify-content: center;
   gap: 3.5px;
-  min-height: 29px;
+  min-height: 27px;
   padding: 0 7px;
   border-radius: 999px;
   border: 2px solid #221409;
@@ -3231,10 +3231,96 @@ canvas {
   color: #FFEBB3;
 }
 
+.lobbyModePill.isInspecting {
+  border-color: #E6B23C;
+  box-shadow:
+    0 0 0 1.5px rgba(255, 222, 118, 0.82),
+    0 3px 6px rgba(12, 18, 6, 0.48);
+}
+
+/* PvP 玩法独立简明说明卡 */
+.lobbyModeBriefCard {
+  width: min(316px, 100%);
+  padding: 4px 9px 5px;
+  border-radius: 9px;
+  border: 1.5px solid #221409;
+  background: linear-gradient(180deg, rgba(46, 32, 18, 0.92) 0%, rgba(31, 21, 12, 0.94) 100%);
+  color: #F4E4C1;
+  box-sizing: border-box;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 188, 0.16),
+    0 2px 5px rgba(10, 14, 4, 0.42);
+}
+
+.lobbyModeBriefCard.isLockedPreview {
+  border-style: dashed;
+  border-color: rgba(230, 178, 60, 0.72);
+  background: linear-gradient(180deg, rgba(44, 30, 18, 0.86) 0%, rgba(28, 19, 11, 0.9) 100%);
+}
+
+.lobbyModeBriefHead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.lobbyModeBriefTitle {
+  font-size: 11.8px;
+  font-weight: 900;
+  color: #FFE48F;
+  line-height: 1.15;
+}
+
+.lobbyModeBriefScale {
+  padding: 1px 5.5px;
+  border-radius: 999px;
+  background: rgba(255, 232, 176, 0.14);
+  border: 1px solid rgba(255, 220, 140, 0.34);
+  color: #EAD6AE;
+  font-size: 9.8px;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.lobbyModeBriefGoal {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(242, 182, 50, 0.22);
+  border: 1px solid rgba(245, 196, 78, 0.52);
+  color: #FFE699;
+  font-size: 9.8px;
+  font-weight: 900;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.lobbyModeBriefLock {
+  margin-left: auto;
+  padding: 1px 5.5px;
+  border-radius: 999px;
+  background: rgba(180, 68, 44, 0.34);
+  border: 1px solid rgba(236, 132, 102, 0.55);
+  color: #FFD0BF;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.lobbyModeBriefDesc {
+  margin: 2.5px 0 0;
+  font-size: 10.8px;
+  font-weight: 700;
+  line-height: 1.32;
+  color: #EFE0BE;
+}
+
 /* 厚橡木外框 + 鎏金金属内匾【开始匹配】按钮 */
 .lobbyOakMatchBtn {
   width: min(316px, 100%);
-  padding: 7px;
+  padding: 5px;
   border-radius: 14px;
   border: 3px solid #211308;
   background: linear-gradient(180deg, #835227 0%, #5F3817 55%, #46280E 100%);
@@ -3259,8 +3345,8 @@ canvas {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-height: 50px;
-  padding: 5px 14px;
+  min-height: 42px;
+  padding: 4px 12px;
   border-radius: 9px;
   border: 2.5px solid #2A1808;
   background: linear-gradient(180deg, #FFE474 0%, #F4B92E 52%, #DC9412 100%);
@@ -3270,7 +3356,7 @@ canvas {
 }
 
 .lobbyMatchBtnTitle {
-  font-size: 23px;
+  font-size: 21px;
   font-weight: 900;
   color: #2B1A0B;
   letter-spacing: 0.06em;
@@ -4279,6 +4365,20 @@ canvas {
   font-weight: 800;
 }
 
+.mmModeBrief {
+  margin: 0;
+  padding: 5px 11px;
+  max-width: 420px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(124, 86, 46, 0.45);
+  background: rgba(255, 248, 226, 0.68);
+  color: #3D2712;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.35;
+  text-align: center;
+}
+
 .mmSlotRow {
   display: flex;
   gap: 10px;
@@ -4319,8 +4419,19 @@ canvas {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 8px;
+  row-gap: 4px;
   margin-bottom: 10px;
+}
+
+.mmVersusBrief {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #5E4226;
+  text-align: center;
 }
 
 .mmVersusArena {
@@ -4653,6 +4764,50 @@ canvas {
   .lobbyOakBoard {
     width: min(1080px, 80vw);
     max-height: 520px;
+  }
+
+  .lobbyRightMatch {
+    max-height: 438px;
+    gap: 6px;
+  }
+
+  .lobbyWarBannerSvg {
+    width: 150px;
+    height: 88px;
+  }
+
+  .lobbyBattleChestSlot {
+    height: 52px;
+  }
+
+  .lobbyModePill {
+    min-height: 29px;
+  }
+
+  .lobbyModeBriefCard {
+    padding: 6px 10px 7px;
+  }
+
+  .lobbyModeBriefTitle {
+    font-size: 12.5px;
+  }
+
+  .lobbyModeBriefDesc {
+    font-size: 11.5px;
+    line-height: 1.36;
+  }
+
+  .lobbyOakMatchBtn {
+    padding: 7px;
+  }
+
+  .lobbyGoldMatchPlate {
+    min-height: 48px;
+    padding: 5px 14px;
+  }
+
+  .lobbyMatchBtnTitle {
+    font-size: 23px;
   }
 }
 
@@ -5023,8 +5178,9 @@ canvas {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  width: 100%;
-  padding: 6px 10px;
+  width: min(316px, 100%);
+  padding: 5px 9px;
+  box-sizing: border-box;
   border-radius: 9px;
   border: 2px solid #2b170b;
   background: linear-gradient(180deg, #5a221b 0%, #3d1410 100%);
@@ -7109,8 +7265,8 @@ canvas {
   align-items: center;
   justify-content: center;
   gap: 1.5px;
-  height: 54px;
-  padding: 4px 3px 3px;
+  height: 46px;
+  padding: 3px 3px 2px;
   border-radius: 9px;
   border: 2px solid #231409;
   background: linear-gradient(180deg, #4B331E 0%, #342213 100%);

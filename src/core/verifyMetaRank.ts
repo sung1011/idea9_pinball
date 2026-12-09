@@ -8,6 +8,7 @@ import {
   CROWN_CHEST_TARGET,
   DOUBLE_VOUCHER_BONUS,
   PVP_CHOICE_UNLOCK_ORDER,
+  PVP_MODE_BRIEFS,
   TROPHY_MILESTONES,
   arenaFloorFor,
   arenaForTrophies,
@@ -15,6 +16,8 @@ import {
   computeMatchTrophyDelta,
   crownChestGoldForArena,
   milestoneForHero,
+  pvpChoiceLabel,
+  pvpModeBrief,
 } from './rankSystem';
 import { TECH_SAVE_KEY } from './techSave';
 import { createLobbyView } from '../ui/lobbyView';
@@ -83,12 +86,18 @@ export function verifyMetaRank(): void {
   assert(arenaForTrophies(1250).id === 'legend', '1250杯应为传奇王座');
   assert(arenaFloorFor(360) === 350, '白银段位底线应为 350 杯');
 
-  // 低段位（见习草场 / 橡木校场）败局仍可获得少量荣耀杯；中高段位（白银起）败局扣杯并受段位底线保护
+  // 低段位（见习草场 / 橡木校场）平局与战败仍可获得历练荣耀杯；中高段位（白银起）败局扣杯并受段位底线保护
   const meadowLoss = computeMatchTrophyDelta({
     trophies: 20,
     bestTrophies: 20,
     winStreak: 2,
     outcome: 'loss',
+  });
+  const meadowDraw = computeMatchTrophyDelta({
+    trophies: 20,
+    bestTrophies: 20,
+    winStreak: 2,
+    outcome: 'draw',
   });
   const oakLoss = computeMatchTrophyDelta({
     trophies: 180,
@@ -96,15 +105,27 @@ export function verifyMetaRank(): void {
     winStreak: 1,
     outcome: 'loss',
   });
+  const oakDraw = computeMatchTrophyDelta({
+    trophies: 180,
+    bestTrophies: 180,
+    winStreak: 1,
+    outcome: 'draw',
+  });
   assert(
-    meadowLoss.delta === 4 &&
-      meadowLoss.after === 24 &&
+    meadowLoss.delta === 15 &&
+      meadowLoss.after === 35 &&
       meadowLoss.nextWinStreak === 0 &&
       !meadowLoss.floorProtected &&
-      oakLoss.delta === 2 &&
-      oakLoss.after === 182 &&
-      oakLoss.nextWinStreak === 0,
-    '低段位（见习草场+4、橡木校场+2）PvP 战败也应获得少量荣耀杯并重置连胜',
+      meadowDraw.delta === 15 &&
+      meadowDraw.after === 35 &&
+      meadowDraw.nextWinStreak === 0 &&
+      oakLoss.delta === 10 &&
+      oakLoss.after === 190 &&
+      oakLoss.nextWinStreak === 0 &&
+      oakDraw.delta === 10 &&
+      oakDraw.after === 190 &&
+      oakDraw.nextWinStreak === 0,
+    '前期低段位（见习草场平局或战败+15、橡木校场平局或战败+10）均应发放对应荣耀杯并重置连胜',
   );
 
   // 底线保护：白银 355 败局(-15)应停在 350 并标记保护
@@ -469,9 +490,9 @@ export function verifyMetaRank(): void {
       !meta.isHeroUnlocked('nail') &&
       meta.isChapterUnlocked('ch3_nail') &&
       !meta.isChapterUnlocked('ch4_chain') &&
-      meta.getState().trophies === 4 &&
+      meta.getState().trophies === 15 &&
       meta.getState().crownProgress === 2,
-    '通关英雄战役第二章应永久解锁对应英雄【磁环】并开启第三章挑战（排位荣耀杯保持首局战败所得 4 杯不变）',
+    '通关英雄战役第二章应永久解锁对应英雄【磁环】并开启第三章挑战（排位荣耀杯保持首局战败所得 15 杯不变）',
   );
 
   // 练习赛不加杯
@@ -484,9 +505,9 @@ export function verifyMetaRank(): void {
     practice: true,
     scoreText: '3:0',
   });
-  assert(prac.practice && prac.trophy.delta === 0 && meta.getState().trophies === 4, '练习模式不得结算奖杯');
+  assert(prac.practice && prac.trophy.delta === 0 && meta.getState().trophies === 15, '练习模式不得结算奖杯');
 
-  // 连赢 3 局：4 -> 34 -> 64 -> 99(3连胜+5)，每次 PvP 获胜掉落当前段位计时宝箱（见习草场初始 5 分钟），开箱得金币解锁荣耀大道节点
+  // 连赢 3 局：15 -> 45 -> 75 -> 110(3连胜+5)，每次 PvP 获胜掉落当前段位计时宝箱（见习草场初始 5 分钟），开箱得金币解锁荣耀大道节点
   const baseChestNow = 1_700_000_000_000;
   const w1 = meta.recordMatch({
     matchId: 'm1',
@@ -500,13 +521,13 @@ export function verifyMetaRank(): void {
   });
   assert(
     w1.settled &&
-      w1.trophy.after === 34 &&
+      w1.trophy.after === 45 &&
       w1.crownProgress === 3 &&
       w1.grantedChest?.durationSec === 5 * 60 &&
       w1.grantedChest.goldReward === chestSpecForArena(0).goldReward &&
       w1.chestSlotIndex === 0 &&
       meta.chestSlotStatus(0, baseChestNow).state === 'sealed',
-    '见习草场首胜应升至 34 杯并在 0 号宝箱槽掉落 5 分钟（300 秒）见习木箱',
+    '见习草场首胜应升至 45 杯并在 0 号宝箱槽掉落 5 分钟（300 秒）见习木箱',
   );
   const dup = meta.recordMatch({
     matchId: 'm1',
@@ -518,7 +539,7 @@ export function verifyMetaRank(): void {
     scoreText: '100%:40%',
     nowMs: baseChestNow + 1000,
   });
-  assert(dup.duplicate && meta.getState().trophies === 34, '重复 matchId 不得重复加杯');
+  assert(dup.duplicate && meta.getState().trophies === 45, '重复 matchId 不得重复加杯');
 
   const w2 = meta.recordMatch({
     matchId: 'm2',
@@ -531,11 +552,11 @@ export function verifyMetaRank(): void {
     nowMs: baseChestNow + 2000,
   });
   assert(
-    w2.trophy.after === 64 &&
+    w2.trophy.after === 75 &&
       w2.newlyClaimable === 0 &&
       w2.chestSlotIndex === 1 &&
       !meta.claimMilestone('m_60_pull').ok,
-    '达到 64 杯但尚未开启宝箱获得金币（当前 0 金币）时，不得无金币直接解锁远距钩矛节点',
+    '达到 75 杯但尚未开启宝箱获得金币（当前 0 金币）时，不得无金币直接解锁远距钩矛节点',
   );
   assert(
     !meta.openBattleChest(0, baseChestNow + 3000).ok,
@@ -578,7 +599,7 @@ export function verifyMetaRank(): void {
     scoreText: '3:1',
     nowMs: baseChestNow + 400_000,
   });
-  assert(w3.trophy.after === 99 && w3.chestReady && meta.getState().crownProgress >= CROWN_CHEST_TARGET, '三胜应积满皇冠宝箱');
+  assert(w3.trophy.after === 110 && w3.chestReady && meta.getState().crownProgress >= CROWN_CHEST_TARGET, '三胜应积满皇冠宝箱');
   const chest = meta.openCrownChest();
   assert(
     chest.ok &&
@@ -590,7 +611,7 @@ export function verifyMetaRank(): void {
     '开启皇冠宝箱应发放大量金币（≥200金）与双倍奖杯券',
   );
 
-  // 第四胜消耗双倍券：99 + 30 + 5 + 15 = 149
+  // 第四胜消耗双倍券：110 + 30 + 5 + 15 = 160（晋级橡木校场）
   const w4 = meta.recordMatch({
     matchId: 'm4',
     mode: 'royalPolo',
@@ -602,20 +623,23 @@ export function verifyMetaRank(): void {
     nowMs: baseChestNow + 500_000,
   });
   assert(
-    w4.trophy.after === 149 &&
+    w4.trophy.after === 160 &&
+      w4.trophy.promoted &&
       w4.trophy.consumedVoucher &&
       meta.getState().doubleVoucherCount === 0 &&
       meta.getState().chestSlots.filter((s) => s !== null).length === 3,
-    '四胜（0号箱已开）后当前应持有 3 个待解锁胜场宝箱并升至 149 杯',
+    '四胜（0号箱已开）后当前应持有 3 个待解锁胜场宝箱并升至 160 杯（晋级橡木校场）',
   );
 
-  // 全服账号初始化校验：低于 v7 的旧版存档（含 v6 玩家进度）与 ks.techSave 均应清空并初始化为 v7 新号
+  // 全服账号初始化校验：低于 v9 的旧版存档（含 v8 玩家进度）及辅助本地键均应在启动时清空并初始化为 v9 新号
   const legacyStorage = memoryMetaStorage({
     [META_SAVE_KEY]: JSON.stringify({
-      version: 6,
+      version: 8,
       trophies: 520,
       bestTrophies: 520,
+      gold: 360,
       unlockedHeroes: ['hook', 'ring', 'chain'],
+      preferredMode: 'eightKill',
       playedPvpModes: ['eightKill', 'fourTeams', 'controlPoint'],
       pveRecords: {
         ch1_hook: { clears: 2, bestGrade: 'S', bestTimeSec: 80, urgentClears: 2 },
@@ -629,19 +653,26 @@ export function verifyMetaRank(): void {
       unlockedHeroes: ['hook', 'ring', 'chain'],
       litTechs: ['hookPull', 'hookStab'],
     }),
+    'ks.lastHeroId': 'ring',
+    'ks.lastModeId': 'eightKill',
   });
   const resetLegacy = createMetaStore(legacyStorage);
   assert(
     resetLegacy.getState().version === META_SAVE_VERSION &&
       resetLegacy.getState().trophies === 0 &&
+      resetLegacy.getState().gold === 0 &&
       resetLegacy.unlockedHeroes().join('/') === 'hook' &&
       resetLegacy.unlockedPvpChoices().join('/') === 'controlPoint' &&
+      resetLegacy.getState().preferredMode === 'controlPoint' &&
       !resetLegacy.isPveUnlocked() &&
       !resetLegacy.isChapterUnlocked('ch1_hook') &&
       Object.keys(resetLegacy.getState().pveRecords).length === 0 &&
       !resetLegacy.isTechUnlocked('hookPull') &&
-      resetLegacy.getState().tutorialCompleted === false,
-    '低于 v8 的全部玩家旧存档均应清空并初始化为初始号（仅解锁钩刺与圣坛、锁定 PvE）',
+      resetLegacy.getState().tutorialCompleted === false &&
+      legacyStorage.getItem('ks.lastHeroId') === null &&
+      legacyStorage.getItem('ks.lastModeId') === null &&
+      legacyStorage.getItem(TECH_SAVE_KEY) === null,
+    '低于 v9 的全部玩家旧存档均应在启动时清空并初始化为初始号（仅解锁钩刺与圣坛、锁定 PvE、清理旧英雄/玩法缓存键）',
   );
 
   for (const h of HERO_IDS) {
@@ -678,12 +709,13 @@ export function verifyMetaRank(): void {
     const autoBurst = host.querySelector<HTMLElement>('.lobbyCrownAutoBurst');
     assert(
       Boolean(autoBurst?.classList.contains('isPlaying')) &&
-        autoBurst?.dataset.goldGranted === '200' &&
+        autoBurst?.dataset.goldGranted === '280' &&
         meta.getState().crownProgress === 0 &&
-        meta.getState().gold === 400 &&
-        host.querySelector('.lobbyGoldNum')?.textContent?.trim() === '400' &&
-        host.querySelector('.lobbyChestCount')?.textContent?.trim() === `0/${CROWN_CHEST_TARGET}`,
-      '出战斗返回大厅时若皇冠宝箱满 3 次，应无需点击直接发放大量金币并自动播放开箱爆金币动画',
+        meta.getState().gold === 480 &&
+        host.querySelector('.lobbyGoldNum')?.textContent?.trim() === '480' &&
+        host.querySelector('.lobbyChestCount')?.textContent?.trim() === `0/${CROWN_CHEST_TARGET}` &&
+        (host.querySelector('.lobbyMatchBtnStake')?.textContent ?? '').includes('平/败 +10'),
+      '出战斗返回大厅时若皇冠宝箱满 3 次，应无需点击直接发放当前段位大量金币并自动播放开箱爆金币动画，橡木校场匹配按钮显示平/败 +10',
     );
     const allModePills = [...host.querySelectorAll<HTMLButtonElement>('.lobbyModePill')];
     assert(
@@ -760,18 +792,62 @@ export function verifyMetaRank(): void {
         host.querySelector('[data-lobby-nav="campaign"] .lobbyNewBadge')?.textContent?.trim() === 'New',
       '新解锁尚未点击的磁环、新开启的第三章快捷入口及对应底栏页签应显示红色 New 标记',
     );
+    const briefSummaries = new Set<string>();
+    const briefGoals = new Set<string>();
+    for (const choice of PVP_CHOICE_UNLOCK_ORDER) {
+      const b = pvpModeBrief(choice);
+      assert(
+        b === PVP_MODE_BRIEFS[choice] &&
+          b.choice === choice &&
+          b.title === pvpChoiceLabel(choice) &&
+          b.scaleTag.trim().length > 0 &&
+          b.goalTag.trim().length > 0 &&
+          b.summary.trim().length >= 16 &&
+          b.summary.trim().length <= 54 &&
+          !b.summary.includes('占点') &&
+          !b.summary.includes('科技') &&
+          !b.summary.includes('训练'),
+        `PvP 玩法 ${choice} 应有独立且简明扼要的说明（不含旧词）`,
+      );
+      briefSummaries.add(b.summary);
+      briefGoals.add(b.goalTag);
+    }
+    assert(
+      briefSummaries.size === PVP_CHOICE_UNLOCK_ORDER.length &&
+        briefGoals.size === PVP_CHOICE_UNLOCK_ORDER.length,
+      '全部 6 种 PvP 玩法说明与目标标签应各自独立、互不重复',
+    );
+    const initialBriefEl = host.querySelector<HTMLElement>('.lobbyModeBriefCard');
+    assert(
+      initialBriefEl !== null &&
+        initialBriefEl.dataset.modeBrief === 'controlPoint' &&
+        initialBriefEl.dataset.briefUnlocked === '1' &&
+        (initialBriefEl.textContent ?? '').includes(pvpModeBrief('controlPoint').summary),
+      '大厅匹配区初始应展示当前选中玩法「圣坛」的独立简明说明',
+    );
     eightPill?.click();
+    const lockedBriefEl = host.querySelector<HTMLElement>('.lobbyModeBriefCard');
     assert(
       meta.getState().preferredMode === 'controlPoint' &&
-        (host.querySelector('.lobbyToast.isOn')?.textContent ?? '').includes('四军争霸'),
-      '点击未解锁的八杀胶囊不得切换模式，且应提示先完成 1 局四军争霸解锁',
+        (host.querySelector('.lobbyToast.isOn')?.textContent ?? '').includes('四军争霸') &&
+        lockedBriefEl?.dataset.modeBrief === 'eightKill' &&
+        lockedBriefEl?.dataset.briefUnlocked === '0' &&
+        lockedBriefEl.classList.contains('isLockedPreview') &&
+        (lockedBriefEl.textContent ?? '').includes('未解锁预览') &&
+        (lockedBriefEl.textContent ?? '').includes(pvpModeBrief('eightKill').summary),
+      '点击未解锁的八杀胶囊不得切换模式，应提示前置解锁条件并预览八杀的独立简明说明',
     );
     fourPill?.click();
+    const fourBriefEl = host.querySelector<HTMLElement>('.lobbyModeBriefCard');
     assert(
       meta.getState().preferredMode === 'fourTeams' &&
         host.querySelector<HTMLElement>('.lobbyModePill[data-lobby-mode="fourTeams"]')?.dataset.isNew === '0' &&
-        host.querySelector('.lobbyModePill[data-lobby-mode="fourTeams"] .lobbyNewBadge') === null,
-      '点击已新开启的四军争霸胶囊应切换模式并立即消除其红色 N 标记',
+        host.querySelector('.lobbyModePill[data-lobby-mode="fourTeams"] .lobbyNewBadge') === null &&
+        fourBriefEl?.dataset.modeBrief === 'fourTeams' &&
+        fourBriefEl?.dataset.briefUnlocked === '1' &&
+        !fourBriefEl.classList.contains('isLockedPreview') &&
+        (fourBriefEl.textContent ?? '').includes(pvpModeBrief('fourTeams').summary),
+      '点击已新开启的四军争霸胶囊应切换模式、消除 New 标记并切换展示四军争霸的独立简明说明',
     );
     assert(
       !(host.textContent ?? '').includes('科技') && !(host.textContent ?? '').includes('训练'),
@@ -924,29 +1000,29 @@ export function verifyMetaRank(): void {
     const rosterImgSrc = host.querySelector<HTMLImageElement>('.armoryAvatarImg')?.src ?? '';
     assert(rosterImgSrc.includes('heroAvatars/avatar-'), '骑士名册应使用专属英雄头像而非技能图标');
 
+    // 当前 bestTrophies=160、金币=480：m_60_pull 已解锁、m_150_stab 可解锁、m_300_shove 未解锁
     const pullJumpBtn = host.querySelector<HTMLButtonElement>('[data-goto-road-milestone="m_60_pull"]');
-    const jumpBtn = host.querySelector<HTMLButtonElement>('[data-goto-road-milestone="m_150_stab"]');
+    const shoveJumpBtn = host.querySelector<HTMLButtonElement>('[data-goto-road-milestone="m_300_shove"]');
     assert(
       host.querySelector('.armoryRoadJumpDesc') === null &&
         pullJumpBtn?.dataset.upgradeState === 'unlocked' &&
         (pullJumpBtn.textContent ?? '').includes('60杯/60金 · 已解锁') &&
         !(pullJumpBtn.textContent ?? '').includes('70%') &&
-        jumpBtn !== null &&
-        jumpBtn.dataset.upgradeState === 'locked' &&
-        (jumpBtn.textContent ?? '').includes('连刺流血') &&
-        (jumpBtn.textContent ?? '').includes('150杯/90金 · 未解锁') &&
-        !(jumpBtn.textContent ?? '').includes('流血（每秒'),
+        shoveJumpBtn !== null &&
+        shoveJumpBtn.dataset.upgradeState === 'locked' &&
+        (shoveJumpBtn.textContent ?? '').includes('盾冲护盾') &&
+        (shoveJumpBtn.textContent ?? '').includes('300杯/130金 · 未解锁') &&
+        !(shoveJumpBtn.textContent ?? '').includes('20 点护盾'),
       '骑士名册技能强化项应仅保留单行摘要（不含详细描述），并区分已解锁与未解锁状态',
     );
     const unlockedStatusBg = getComputedStyle(
       pullJumpBtn!.querySelector<HTMLElement>('.armoryRoadJumpStatus')!,
     ).backgroundColor;
     const lockedStatusBg = getComputedStyle(
-      jumpBtn!.querySelector<HTMLElement>('.armoryRoadJumpStatus')!,
+      shoveJumpBtn!.querySelector<HTMLElement>('.armoryRoadJumpStatus')!,
     ).backgroundColor;
     // 验证达到 150 杯但金币不足时显示红色「不可解锁」，金币充足时显示金色「可解锁」，且四态背景色各不相同
-    meta.gmAdjustTrophies(10); // 145 -> 155 杯，达标 m_150_stab (90 金)
-    meta.gmAdjustGold(-400); // 金币清 0 -> 杯数够但金币不足 -> 不可解锁
+    meta.gmAdjustGold(-480); // 金币清 0 -> 杯数够但金币不足 -> 不可解锁
     const cannotJumpBtn = host.querySelector<HTMLButtonElement>('[data-goto-road-milestone="m_150_stab"]');
     const cannotStatusBg = getComputedStyle(
       cannotJumpBtn!.querySelector<HTMLElement>('.armoryRoadJumpStatus')!,
@@ -1059,8 +1135,9 @@ export function verifyMetaRank(): void {
         host.querySelector('[data-tutorial-guide="1"]') !== null &&
         host.querySelectorAll('.lobbyModePill .lobbyNewBadge').length === 0 &&
         host.querySelectorAll('.lobbyAvatarOrb .lobbyNewBadge').length === 0 &&
-        host.querySelectorAll('.lobbyBattleChestSlot').length === CHEST_SLOT_COUNT,
-      '新号初始直接进入主界面时，新手引导应显示明显指向提示气泡与红色 New 标记，且 4 个胜场宝箱位展示在主界面',
+        host.querySelectorAll('.lobbyBattleChestSlot').length === CHEST_SLOT_COUNT &&
+        (host.querySelector('.lobbyMatchBtnStake')?.textContent ?? '').includes('平/败 +15'),
+      '新号初始直接进入主界面时，新手引导应显示明显指向提示气泡与红色 New 标记，4 个胜场宝箱位展示在主界面，且见习草场匹配按钮显示平/败 +15',
     );
     // 玩家可直接点击开始匹配打 PvP，不被新手引导强制拦截
     host.querySelector<HTMLButtonElement>('[data-lobby-action="start-match"]')?.click();
@@ -1276,7 +1353,13 @@ export function verifyMetaRank(): void {
       queueMs: 5000,
       versusMs: 5000,
     });
-    assert(mm.isActive(), '匹配浮层启动后应处于激活态');
+    assert(
+      mm.isActive() &&
+        (host.querySelector('.mmModeBrief')?.textContent ?? '').includes(
+          pvpModeBrief('royalPolo').summary,
+        ),
+      '匹配浮层启动后应处于激活态并展示当前 PvP 玩法的独立简明说明',
+    );
     host.querySelector<HTMLButtonElement>('[data-mm-action="cancel"]')?.click();
     assert(cancelled && !mm.isActive(), '点击取消匹配应退回大厅');
     mm.dispose();

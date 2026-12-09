@@ -243,9 +243,28 @@ export function verifyUlt(): void {
   const hpA = pA.hp;
   const hpB = pB.hp;
   advance(pierceC, pRed, [pRed, pA, pB], 1.35, { x: 1, y: 0 });
-  assert(hpA - pA.hp === HOOK_ULT.damage, '必杀：穿刺应对第一人结算一次 36');
-  assert(hpB - pB.hp === HOOK_ULT.damage, '必杀：穿刺应对第二人结算一次 36');
+  assert(hpA - pA.hp === HOOK_ULT.damage, '必杀：单次穿刺应对第一人结算一次 56');
+  assert(hpB - pB.hp === HOOK_ULT.damage, '必杀：单次穿刺应对第二人结算一次 56');
   assert(Math.hypot(pRed.vx, pRed.vy) > 8, '必杀：碰敌不回头，速度应仍高于盾冲停步');
+
+  // 单次必杀冲锋期间，冷却结束后折返再次碰到同一目标应允许再次掉血
+  const rehitC = createSkillCaster('hook');
+  const rRed = createBallBody({ x: 8, y: 10, color: 1, team: 'red', teamSlot: 1, facingX: 1, facingY: 0 });
+  const rBlue = createBallBody({ x: 14, y: 10, color: 2, label: '蓝返', team: 'blue', teamSlot: 1, facingX: -1 });
+  rBlue.maxHp = 200;
+  rBlue.hp = 200;
+  fireUlt(rehitC, rRed, 1, 0);
+  advance(rehitC, rRed, [rRed, rBlue], HOOK_ULT.steps * HOOK_ULT.stepTime + 0.02, { x: 1, y: 0 });
+  advance(rehitC, rRed, [rRed, rBlue], 0.65, { x: 1, y: 0 });
+  assert(200 - rBlue.hp === HOOK_ULT.damage, '必杀：首次穿过同一目标应结算一次伤害');
+  // 经过大于 rehitCooldown 的冲锋时间后，将目标放到冲锋正前方模拟折返再次撞击
+  advance(rehitC, rRed, [rRed, rBlue], HOOK_ULT.rehitCooldown + 0.05, { x: 1, y: 0 });
+  rBlue.x = rRed.x + 1.8;
+  rBlue.y = rRed.y;
+  rBlue.vx = 0;
+  rBlue.vy = 0;
+  advance(rehitC, rRed, [rRed, rBlue], 0.25, { x: 1, y: 0 });
+  assert(200 - rBlue.hp === HOOK_ULT.damage * 2, '必杀：同一次冲锋内冷却结束后再次撞到同一目标应再次掉血');
 
   const wallC = createSkillCaster('hook');
   const wallBall = createBallBody({ x: 4.2, y: 4, color: 1, facingX: -1, facingY: 0 });

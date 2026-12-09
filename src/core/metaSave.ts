@@ -50,8 +50,8 @@ import {
 import type { TechStorage } from './techSave';
 
 export const META_SAVE_KEY = 'ks.metaSave';
-/** v8 全服流程纪元：初始直接进入主大厅（仅解锁钩刺与圣坛、新手引导自选+New指向提示），PvP 胜场掉落按段位计时解锁宝箱（初始见习木箱 5 分钟）产出金币用于解锁荣耀大道节点。 */
-export const META_SAVE_VERSION = 8;
+/** v9 全服流程纪元：启动时将旧存档一次性初始化为全新初始号（初始直接进入主大厅，仅解锁【钩刺】与 PvP「圣坛」，新手引导自选+New指向提示），后续游玩进度正常持久化保存。 */
+export const META_SAVE_VERSION = 9;
 
 export type BattleChest = {
   id: string;
@@ -323,12 +323,17 @@ function browserMetaStorage(): TechStorage | null {
   }
 }
 
-export function memoryMetaStorage(initial: Record<string, string> = {}): TechStorage {
+export function memoryMetaStorage(
+  initial: Record<string, string> = {},
+): TechStorage & { removeItem: (key: string) => void } {
   const map = new Map<string, string>(Object.entries(initial));
   return {
     getItem: (key) => map.get(key) ?? null,
     setItem: (key, value) => {
       map.set(key, value);
+    },
+    removeItem: (key) => {
+      map.delete(key);
     },
   };
 }
@@ -695,7 +700,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         if (parsed && typeof parsed === 'object' && parsed.version === META_SAVE_VERSION) {
           state = sanitizeMetaState(parsed);
         } else {
-          // 低于当前全服初始化纪元（version < 7）的历史存档一律清空当前进度并初始化为新号
+          // 低于当前全服初始化纪元（version < 9）的历史存档一律清空当前进度并初始化为新号
           state = defaultMetaState();
           wipeLegacyAuxKeys();
           try {
@@ -706,14 +711,20 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         }
       } catch {
         state = defaultMetaState();
+        wipeLegacyAuxKeys();
+        try {
+          storage.setItem(META_SAVE_KEY, JSON.stringify(state));
+        } catch {
+          // 只读存储或配额受限时保持内存态新档
+        }
       }
     } else {
+      state = defaultMetaState();
+      wipeLegacyAuxKeys();
       try {
-        if (storage.getItem(TECH_SAVE_KEY) !== null) {
-          wipeLegacyAuxKeys();
-        }
+        storage.setItem(META_SAVE_KEY, JSON.stringify(state));
       } catch {
-        // ignore storage read error
+        // 只读存储或配额受限时保持内存态新档
       }
     }
   }
@@ -1625,6 +1636,9 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     resetToNewSave() {
       const fresh = defaultMetaState();
       const ok = persist(fresh);
+      if (ok) {
+        wipeLegacyAuxKeys();
+      }
       return ok ? { ok: true, message: '已重置为见习草场新档' } : { ok: false, message: statusMessage || '保存失败' };
     },
   };

@@ -21,13 +21,16 @@ import {
   arenaFloorFor,
   arenaForTrophies,
   crownChestGoldForArena,
+  isPvpUnlockChoice,
   milestoneById,
   milestoneForHeroSkill,
   milestoneForTech,
   nextArenaFor,
   pvpChoiceLabel,
+  pvpModeBrief,
   type ArenaTier,
   type LobbyModeChoice,
+  type PvpUnlockChoice,
   type TrophyMilestone,
 } from '../core/rankSystem';
 import {
@@ -56,7 +59,7 @@ export type LobbyViewOpts = {
   onStartMatch: (choice: LobbyModeChoice) => void;
   onStartCampaign?: (chapterId: CampaignChapterId) => void;
   onStartTutorial?: () => void;
-  onOpenHelp: () => void;
+  onOpenHelp: (inspectMode?: LobbyModeChoice) => void;
   onOpenSettings: () => void;
   onChanged?: () => void;
 };
@@ -271,6 +274,7 @@ function hangingArenaBannerSvg(arena: ArenaTier): string {
 export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyView {
   let activeTab: LobbyTabId = 'play';
   let inspectHero: HeroId = opts.getHero();
+  let inspectModeChoice: PvpUnlockChoice | null = null;
   let selectedChapterId: CampaignChapterId = 'ch1_hook';
   let openSkillSlot: SkillSlot | null = null;
   let openRoadMilestoneId: string | null = null;
@@ -645,7 +649,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     helpBtn.setAttribute('aria-label', '怎么玩');
     helpBtn.addEventListener('click', (ev) => {
       ev.preventDefault();
-      opts.onOpenHelp();
+      opts.onOpenHelp(inspectModeChoice ?? opts.meta.getState().preferredMode);
     });
 
     const gearBtn = el('button', 'lobbySquareBtn');
@@ -992,8 +996,13 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const activeChoice: LobbyModeChoice = opts.meta.isPvpChoiceUnlocked(state.preferredMode)
       ? state.preferredMode
       : 'controlPoint';
+    const shownBriefChoice: PvpUnlockChoice =
+      inspectModeChoice ?? (isPvpUnlockChoice(activeChoice) ? activeChoice : 'controlPoint');
+    const activeBrief = pvpModeBrief(shownBriefChoice);
+    const briefUnlocked = pvpUnlocked && opts.meta.isPvpChoiceUnlocked(shownBriefChoice);
+
     const modeRow = el('div', 'lobbyTurfModeRow');
-    const choices: readonly { id: LobbyModeChoice; label: string; multiKind?: 'fourTeams' | 'bounty8' }[] =
+    const choices: readonly { id: PvpUnlockChoice; label: string; multiKind?: 'fourTeams' | 'bounty8' }[] =
       PVP_CHOICE_UNLOCK_ORDER.map((id) => ({
         id,
         label: pvpChoiceLabel(id),
@@ -1023,26 +1032,27 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       const choiceUnlocked = opts.meta.isPvpChoiceUnlocked(item.id);
       const modeIsNew = choiceUnlocked && opts.meta.isPvpChoiceNew(item.id);
       const directPrev = choiceIdx > 0 ? choices[choiceIdx - 1]!.id : null;
+      const itemBrief = pvpModeBrief(item.id);
+      const isSelectedActive = choiceUnlocked && activeChoice === item.id;
       const pill = el('button', 'lobbyModePill');
       pill.type = 'button';
       pill.dataset.lobbyMode = item.id;
       pill.dataset.pvpLocked = choiceUnlocked ? '0' : '1';
       pill.dataset.isNew = modeIsNew ? '1' : '0';
-      pill.classList.toggle('isOn', choiceUnlocked && activeChoice === item.id);
+      pill.classList.toggle('isOn', isSelectedActive);
+      pill.classList.toggle('isInspecting', shownBriefChoice === item.id && !isSelectedActive);
       pill.classList.toggle('isPvpLocked', !choiceUnlocked);
       const lockReason = !pvpUnlocked
         ? '已锁定 · 先通关战役第一章解锁【钩刺】开启圣坛'
         : directPrev
           ? `已锁定 · 完成 1 局「${pvpChoiceLabel(directPrev)}」（不论胜负）解锁`
           : '已解锁';
+      pill.title = !choiceUnlocked
+        ? `${item.label}（${lockReason}）· ${itemBrief.summary}`
+        : `${itemBrief.title}（${itemBrief.scaleTag} · ${itemBrief.goalTag}）· ${itemBrief.summary}`;
       if (item.multiKind) {
         pill.classList.add('isMulti', `is-${item.multiKind}`);
         pill.dataset.multiplayer = '8';
-        pill.title = !choiceUnlocked
-          ? `${item.label}（${lockReason}）`
-          : item.multiKind === 'fourTeams'
-            ? '四军争霸 · 8人四队大地图多人混战'
-            : '八骑赏金 · 8人各自为战大地图多人猎赏';
         const iconSpan = el('span', 'lobbyModeIcon');
         iconSpan.innerHTML = multiIconSvg(item.multiKind);
         const labelSpan = el('span', 'lobbyModeLabel', item.label);
@@ -1050,9 +1060,6 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         tagSpan.setAttribute('aria-hidden', 'true');
         pill.append(iconSpan, labelSpan, tagSpan);
       } else {
-        if (!choiceUnlocked) {
-          pill.title = `${item.label}（${lockReason}）`;
-        }
         pill.appendChild(el('span', 'lobbyModeLabel', item.label));
       }
       if (!choiceUnlocked) {
@@ -1066,21 +1073,44 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       pill.addEventListener('click', (ev) => {
         ev.preventDefault();
         if (!pvpUnlocked) {
+          inspectModeChoice = item.id;
           showToast('尚未解锁英雄 · 请先通关「英雄战役 · 第一章」解锁【钩刺】并开启 PvP「圣坛」！');
+          render();
           return;
         }
         if (!choiceUnlocked) {
+          inspectModeChoice = item.id;
           const prereq = directPrev ?? opts.meta.pvpChoicePrerequisite(item.id) ?? 'controlPoint';
           showToast(`「${item.label}」未解锁 · 完成 1 局「${pvpChoiceLabel(prereq)}」（不论胜负）即可解锁！`);
+          render();
           return;
         }
         clearHeroSwitchAnim();
+        inspectModeChoice = item.id;
         opts.meta.markPvpChoiceSeen(item.id);
         opts.meta.setPreferredMode(item.id);
         render();
       });
       modeRow.appendChild(pill);
     }
+
+    const modeBriefCard = el(
+      'div',
+      briefUnlocked ? 'lobbyModeBriefCard' : 'lobbyModeBriefCard isLockedPreview',
+    );
+    modeBriefCard.dataset.modeBrief = activeBrief.choice;
+    modeBriefCard.dataset.briefUnlocked = briefUnlocked ? '1' : '0';
+    const briefHead = el('div', 'lobbyModeBriefHead');
+    briefHead.append(
+      el('strong', 'lobbyModeBriefTitle', activeBrief.title),
+      el('span', 'lobbyModeBriefScale', activeBrief.scaleTag),
+      el('span', 'lobbyModeBriefGoal', activeBrief.goalTag),
+    );
+    if (!briefUnlocked) {
+      briefHead.appendChild(el('span', 'lobbyModeBriefLock', '未解锁预览'));
+    }
+    const briefDesc = el('p', 'lobbyModeBriefDesc', activeBrief.summary);
+    modeBriefCard.append(briefHead, briefDesc);
 
     const startFrame = el('button', pvpUnlocked ? 'lobbyOakMatchBtn' : 'lobbyOakMatchBtn isPvpLocked');
     startFrame.type = 'button';
@@ -1089,11 +1119,13 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const goldPlate = el('span', 'lobbyGoldMatchPlate');
     if (pvpUnlocked) {
       const stakeLose =
-        arena.loseDelta > 0
-          ? `败 +${arena.loseDelta}`
-          : arena.loseDelta === 0
-            ? '败局不掉杯'
-            : `负 ${arena.loseDelta}`;
+        arena.loseDelta > 0 && arena.drawDelta === arena.loseDelta
+          ? `平/败 +${arena.loseDelta}`
+          : arena.loseDelta > 0
+            ? `败 +${arena.loseDelta}`
+            : arena.loseDelta === 0
+              ? '败局不掉杯'
+              : `负 ${arena.loseDelta}`;
       const voucherNote = state.doubleVoucherCount > 0 ? ` · 双倍+${DOUBLE_VOUCHER_BONUS}` : '';
       goldPlate.append(
         el('span', 'lobbyMatchBtnTitle', '开始匹配'),
@@ -1269,7 +1301,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       chestRack.appendChild(slotBtn);
     }
 
-    rightCol.append(bannerBox, chestRack, modeRow, startFrame, pveQuickBtn);
+    rightCol.append(bannerBox, chestRack, modeRow, modeBriefCard, startFrame, pveQuickBtn);
     grid.append(leftCol, rightCol);
     stageBody.appendChild(grid);
   };
@@ -2316,6 +2348,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       }
       clearHeroSwitchAnim();
       openSkillSlot = null;
+      inspectModeChoice = null;
       openRoadMilestoneId = null;
       focusedRoadMilestoneId = null;
       inspectHero = opts.getHero();
@@ -2330,6 +2363,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       clearCrownBurstAnim();
       crownBurstEl.classList.remove('isPlaying');
       openSkillSlot = null;
+      inspectModeChoice = null;
       openRoadMilestoneId = null;
       focusedRoadMilestoneId = null;
       visible = false;
@@ -2339,6 +2373,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     setTab(tab) {
       clearHeroSwitchAnim();
       openSkillSlot = null;
+      inspectModeChoice = null;
       if (tab !== 'road') {
         openRoadMilestoneId = null;
         focusedRoadMilestoneId = null;

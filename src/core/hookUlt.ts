@@ -25,7 +25,8 @@ export type UltChargeEffect = {
   speed: number;
   dirX: number;
   dirY: number;
-  hitIds: number[];
+  /** 单目标再次命中冷却（秒）：避免同一次穿透连续多帧重复结算，冷却结束后折返再次撞到同一目标可再次掉血。 */
+  hitCooldowns: Record<number, number>;
   lastX: number;
   lastY: number;
   stall: number;
@@ -87,7 +88,7 @@ export function beginUltCharge(ball: BallBody): UltChargeEffect {
     speed: HOOK_ULT.chargeSpeed0,
     dirX: dir.x,
     dirY: dir.y,
-    hitIds: [],
+    hitCooldowns: {},
     lastX: ball.x,
     lastY: ball.y,
     stall: 0,
@@ -203,6 +204,16 @@ export function sweepUltHits(
   effect: UltChargeEffect,
   dt = 1 / 60,
 ): CollisionHit[] {
+  const stepDt = Math.max(0, dt);
+  for (const key of Object.keys(effect.hitCooldowns)) {
+    const id = Number(key);
+    const remain = (effect.hitCooldowns[id] ?? 0) - stepDt;
+    if (remain <= 0) {
+      delete effect.hitCooldowns[id];
+    } else {
+      effect.hitCooldowns[id] = remain;
+    }
+  }
   const dir = unitVec(effect.dirX, effect.dirY) ?? liveSpear(ball);
   const hits: CollisionHit[] = [];
   for (const other of roster) {
@@ -212,7 +223,7 @@ export function sweepUltHits(
     if (other.team && ball.team && other.team === ball.team) {
       continue;
     }
-    if (effect.hitIds.includes(other.id)) {
+    if ((effect.hitCooldowns[other.id] ?? 0) > 0) {
       continue;
     }
     const reach = ball.radius + other.radius + TOUCH_PAD;
@@ -222,7 +233,7 @@ export function sweepUltHits(
       continue;
     }
     const dmg = applySkillDamage(other, ball, HOOK_ULT.damage);
-    effect.hitIds.push(other.id);
+    effect.hitCooldowns[other.id] = HOOK_ULT.rehitCooldown;
     if (dmg) {
       hits.push(dmg);
     }
