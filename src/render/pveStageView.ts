@@ -1,5 +1,5 @@
 import { Container, Graphics, Text } from 'pixi.js';
-import { LARGE_MAP_HEIGHT } from '../core/arenaBounds';
+import { LARGE_MAP_HEIGHT, LARGE_MAP_WIDTH } from '../core/arenaBounds';
 import type { BallBody } from '../core/ballBody';
 import type { PveSnapshot } from '../core/pveTypes';
 
@@ -10,7 +10,7 @@ export type PveStageView = {
   clear: () => void;
 };
 
-const LABEL_POOL_CAP = 24;
+const LABEL_POOL_CAP = 28;
 
 function makeTagText(): Text {
   const t = new Text({
@@ -150,91 +150,139 @@ export function createPveStageView(): PveStageView {
       const isCh2 = pve.chapterId === 'ch2_ring';
       let labelIdx = 0;
 
-      // ================= 1. 地面机关、屏障门/星磁天幕、导引箭头与 Boss 预警圈 =================
+      // ================= 1. 地面机关、第一章营门、第二章虚空磁渊/护航星轨、导引箭头与 Boss 预警圈 =================
       if (pve.gateIntact) {
         const gx = pve.gateX;
-        if (isCh2) {
-          // 第二章：星磁天幕力场障 + 2 座星陨重弩台
-          underGfx.rect(gx - 0.38, 0.4, 0.76, LARGE_MAP_HEIGHT - 0.8);
-          underGfx.fill({ color: 0x0d222c, alpha: 0.88 });
-          underGfx.stroke({ color: 0x38d9a9, width: 0.09, alpha: 0.65 + pulse * 0.25 });
+        // 第一章：东侧玄铁锁链营门
+        underGfx.rect(gx - 0.36, 0.4, 0.72, LARGE_MAP_HEIGHT - 0.8);
+        underGfx.fill({ color: 0x26211e, alpha: 0.92 });
+        underGfx.stroke({ color: 0xd99b26, width: 0.08, alpha: 0.7 });
 
-          underGfx.moveTo(gx, 0.6);
-          underGfx.lineTo(gx, LARGE_MAP_HEIGHT - 0.6);
-          underGfx.stroke({ color: 0x63e6be, width: 0.16, alpha: 0.48 + pulse * 0.32 });
+        for (let y = 1.6; y < LARGE_MAP_HEIGHT - 1.2; y += 1.45) {
+          underGfx.roundRect(gx - 0.22, y, 0.44, 0.92, 0.14);
+          underGfx.fill({ color: 0x5c544d });
+          underGfx.stroke({ color: 0x1a1512, width: 0.05 });
+        }
 
-          for (let y = 1.8; y < LARGE_MAP_HEIGHT - 1.2; y += 1.65) {
-            underGfx.circle(gx, y, 0.22 + pulse * 0.05);
-            underGfx.fill({ color: 0x96f2d7, alpha: 0.75 });
-          }
-
-          for (const lock of pve.gateLocks) {
-            if (lock.broken) {
-              underGfx.circle(lock.x, lock.y, 1.45);
-              underGfx.fill({ color: 0x111f26, alpha: 0.78 });
-              underGfx.circle(lock.x, lock.y, 0.82);
-              underGfx.fill({ color: 0x20c997, alpha: 0.3 });
-            } else {
-              underGfx.circle(lock.x, lock.y, 1.85 + pulse * 0.25);
-              underGfx.stroke({ color: 0x38d9a9, width: 0.12, alpha: 0.52 + pulse * 0.35 });
-              underGfx.roundRect(lock.x - 1.28, lock.y - 1.28, 2.56, 2.56, 0.42);
-              underGfx.fill({ color: 0x1b2d3a });
-              underGfx.stroke({ color: 0x63e6be, width: 0.13 });
-              // 弩臂与磁核
-              underGfx.moveTo(lock.x - 0.55, lock.y - 1.05);
-              underGfx.lineTo(lock.x - 1.35, lock.y);
-              underGfx.lineTo(lock.x - 0.55, lock.y + 1.05);
-              underGfx.stroke({ color: 0xd9a441, width: 0.16, cap: 'round', join: 'round' });
-              underGfx.circle(lock.x, lock.y, 0.62);
-              underGfx.fill({ color: 0x7950f2, alpha: 0.94 });
-              underGfx.circle(lock.x, lock.y, 0.3);
-              underGfx.fill({ color: 0x96f2d7 });
-              if (pve.act === 'act2_orbs') {
-                labelIdx = placeLabel(labelIdx, lock.x - 1.75, lock.y - 1.88, '★主目标·星陨弩台', 0x63e6be, 0.0072);
-              }
-            }
-          }
-        } else {
-          // 第一章：东侧玄铁锁链营门
-          underGfx.rect(gx - 0.36, 0.4, 0.72, LARGE_MAP_HEIGHT - 0.8);
-          underGfx.fill({ color: 0x26211e, alpha: 0.92 });
-          underGfx.stroke({ color: 0xd99b26, width: 0.08, alpha: 0.7 });
-
-          for (let y = 1.6; y < LARGE_MAP_HEIGHT - 1.2; y += 1.45) {
-            underGfx.roundRect(gx - 0.22, y, 0.44, 0.92, 0.14);
-            underGfx.fill({ color: 0x5c544d });
-            underGfx.stroke({ color: 0x1a1512, width: 0.05 });
-          }
-
-          for (const lock of pve.gateLocks) {
-            if (lock.broken) {
-              underGfx.circle(lock.x, lock.y, 1.45);
-              underGfx.fill({ color: 0x201815, alpha: 0.75 });
-              underGfx.circle(lock.x, lock.y, 0.85);
-              underGfx.fill({ color: 0xff6b35, alpha: 0.35 });
-            } else {
-              underGfx.circle(lock.x, lock.y, 1.8 + pulse * 0.25);
-              underGfx.stroke({ color: 0xff922b, width: 0.12, alpha: 0.5 + pulse * 0.35 });
-              underGfx.circle(lock.x, lock.y, 1.32);
-              underGfx.fill({ color: 0x3b2f2a });
-              underGfx.stroke({ color: 0xffc048, width: 0.14 });
-              underGfx.circle(lock.x, lock.y, 0.58);
-              underGfx.fill({ color: 0xff922b, alpha: 0.92 });
-              if (pve.act === 'act2_siege') {
-                labelIdx = placeLabel(labelIdx, lock.x - 1.6, lock.y - 1.85, '★主目标·营门铁锁', 0xffb84d, 0.0072);
-              }
+        for (const lock of pve.gateLocks) {
+          if (lock.broken) {
+            underGfx.circle(lock.x, lock.y, 1.45);
+            underGfx.fill({ color: 0x201815, alpha: 0.75 });
+            underGfx.circle(lock.x, lock.y, 0.85);
+            underGfx.fill({ color: 0xff6b35, alpha: 0.35 });
+          } else {
+            underGfx.circle(lock.x, lock.y, 1.8 + pulse * 0.25);
+            underGfx.stroke({ color: 0xff922b, width: 0.12, alpha: 0.5 + pulse * 0.35 });
+            underGfx.circle(lock.x, lock.y, 1.32);
+            underGfx.fill({ color: 0x3b2f2a });
+            underGfx.stroke({ color: 0xffc048, width: 0.14 });
+            underGfx.circle(lock.x, lock.y, 0.58);
+            underGfx.fill({ color: 0xff922b, alpha: 0.92 });
+            if (pve.act === 'act2_siege') {
+              labelIdx = placeLabel(labelIdx, lock.x - 1.6, lock.y - 1.85, '★主目标·营门铁锁', 0xffb84d, 0.0072);
             }
           }
         }
       }
 
-      // 第二幕：爆炎火油车 / 星陨磁球 指向未破锁柱或重弩台的地面流光导向箭头
-      if (pve.act === 'act2_siege' || pve.act === 'act2_orbs') {
+      // 第二章：外环超导磁轨激活光带 + 四座「虚空磁渊」引力深渊 + 司南星盘车护航星轨
+      if (isCh2) {
+        if (pve.act === 'act1_wallrace') {
+          underGfx.roundRect(0.95, 0.95, LARGE_MAP_WIDTH - 1.9, LARGE_MAP_HEIGHT - 1.9, 1.65);
+          underGfx.stroke({ color: 0x63e6be, width: 0.18, alpha: 0.32 + pulse * 0.3 });
+          underGfx.roundRect(5.05, 5.05, LARGE_MAP_WIDTH - 10.1, LARGE_MAP_HEIGHT - 10.1, 1.35);
+          underGfx.stroke({ color: 0x38d9a9, width: 0.14, alpha: 0.26 + pulse * 0.24 });
+
+          const p0 = balls[0];
+          if (p0?.inPlay && (p0.slideWalls || Math.hypot(p0.vx, p0.vy) >= 10.5)) {
+            const spd = Math.hypot(p0.vx, p0.vy) || 1;
+            const tx = -p0.vx / spd;
+            const ty = -p0.vy / spd;
+            for (let k = 1; k <= 3; k += 1) {
+              underGfx.circle(p0.x + tx * (k * 0.72), p0.y + ty * (k * 0.72), p0.radius * (1.05 - k * 0.18));
+              underGfx.fill({ color: 0x63e6be, alpha: 0.34 - k * 0.08 });
+            }
+          }
+        }
+
+        if (pve.voidPits) {
+          for (const pit of pve.voidPits) {
+            underGfx.circle(pit.x, pit.y, pit.radius + 0.38 + pulse * 0.16);
+            underGfx.stroke({ color: 0x9775fa, width: 0.1, alpha: 0.34 + pulse * 0.24 });
+
+            underGfx.circle(pit.x, pit.y, pit.radius);
+            underGfx.fill({ color: 0x0b0618, alpha: 0.95 });
+            underGfx.stroke({ color: 0x7950f2, width: 0.15, alpha: 0.86 });
+
+            const spin = clock * 2.9 + pit.x * 0.2;
+            for (let arm = 0; arm < 3; arm += 1) {
+              const a0 = spin + (arm * Math.PI * 2) / 3;
+              const rOuter = pit.radius * 0.82;
+              underGfx.moveTo(pit.x + Math.cos(a0) * rOuter, pit.y + Math.sin(a0) * rOuter);
+              underGfx.arc(pit.x, pit.y, rOuter, a0, a0 + 1.15);
+              underGfx.stroke({ color: arm === 0 ? 0x38d9a9 : 0xb197fc, width: 0.13, cap: 'round', alpha: 0.76 });
+            }
+
+            underGfx.circle(pit.x, pit.y, pit.radius * 0.44);
+            underGfx.fill({ color: 0x1a0c36, alpha: 0.92 });
+            underGfx.stroke({ color: 0xe599f7, width: 0.09, alpha: 0.78 });
+            underGfx.circle(pit.x, pit.y, 0.48 + pulse * 0.12);
+            underGfx.fill({ color: 0x05020a });
+
+            if (pve.act === 'act2_escort') {
+              const labelY = pit.y < 23 ? pit.y - pit.radius - 0.58 : pit.y + pit.radius + 0.58;
+              labelIdx = placeLabel(labelIdx, pit.x, labelY, '⚡虚空磁渊·推敌秒杀', 0xd0bfff, 0.0064);
+            }
+          }
+        }
+
+        if (pve.act === 'act2_escort' && pve.escort) {
+          const esc = pve.escort;
+          const spanDone = Math.max(0.4, esc.x - esc.startX);
+          underGfx.roundRect(esc.startX, esc.y - 1.05, spanDone, 2.1, 0.8);
+          underGfx.fill({ color: esc.boosted ? 0x38d9a9 : 0x20c997, alpha: 0.22 + pulse * 0.12 });
+          underGfx.stroke({ color: esc.boosted ? 0xffe066 : 0x63e6be, width: 0.11, alpha: 0.7 });
+
+          // 前方指向东侧天枢星坛的动态导流箭头
+          const remainDist = esc.goalX - esc.x;
+          if (remainDist > 2.6) {
+            const steps = Math.min(7, Math.max(2, Math.floor(remainDist / 4.2)));
+            const shift = (clock * (esc.boosted ? 3.2 : 1.6)) % 1;
+            for (let s = 0; s < steps; s += 1) {
+              const t = (s + shift) / steps;
+              const cx2 = esc.x + 1.8 + (remainDist - 3.2) * t;
+              underGfx.moveTo(cx2 - 0.45, esc.y - 0.55);
+              underGfx.lineTo(cx2 + 0.45, esc.y);
+              underGfx.lineTo(cx2 - 0.45, esc.y + 0.55);
+              underGfx.stroke({
+                color: esc.boosted ? 0xffe066 : 0x63e6be,
+                width: 0.14,
+                cap: 'round',
+                join: 'round',
+                alpha: 0.42 + 0.36 * (1 - t),
+              });
+            }
+          }
+
+          // 东侧天枢星坛终点光环
+          underGfx.circle(esc.goalX, esc.y, 3.2 + pulse * 0.28);
+          underGfx.fill({ color: 0x20c997, alpha: 0.1 + pulse * 0.08 });
+          underGfx.stroke({ color: 0xffe066, width: 0.14, alpha: 0.78 });
+          labelIdx = placeLabel(labelIdx, esc.goalX, esc.y - 3.85, '★天枢星坛终点', 0xffe066, 0.0074);
+
+          // 司南星盘车周围 4.7 格【1·辉环】超导共鸣圈
+          const auraCol = esc.jammed ? 0xda77f2 : esc.boosted ? 0xffe066 : 0x63e6be;
+          underGfx.circle(esc.x, esc.y, 4.7);
+          underGfx.fill({ color: esc.boosted ? 0x38d9a9 : 0x20c997, alpha: esc.boosted ? 0.13 : 0.04 });
+          underGfx.stroke({ color: auraCol, width: esc.boosted ? 0.15 : 0.1, alpha: esc.boosted ? 0.88 : 0.48 });
+        }
+      }
+
+      // 第一章第二幕：爆炎火油车指向未破锁柱的地面流光导向箭头
+      if (pve.act === 'act2_siege') {
         const openLocks = pve.gateLocks.filter((l) => !l.broken);
-        const carrierRole = pve.act === 'act2_orbs' ? 'orb' : 'cart';
-        const arrowColor = pve.act === 'act2_orbs' ? 0x38d9a9 : 0xffb830;
         for (const b of balls) {
-          if (!b.inPlay || b.pveRole !== carrierRole || openLocks.length === 0) {
+          if (!b.inPlay || b.pveRole !== 'cart' || openLocks.length === 0) {
             continue;
           }
           const targetLock = openLocks.reduce((best, cur) =>
@@ -257,7 +305,7 @@ export function createPveStageView(): PveStageView {
               underGfx.moveTo(cx - ux * 0.45 + px * 0.48, cy - uy * 0.45 + py * 0.48);
               underGfx.lineTo(cx + ux * 0.42, cy + uy * 0.42);
               underGfx.lineTo(cx - ux * 0.45 - px * 0.48, cy - uy * 0.45 - py * 0.48);
-              underGfx.stroke({ color: arrowColor, width: 0.14, cap: 'round', join: 'round', alpha: 0.44 + 0.36 * (1 - t) });
+              underGfx.stroke({ color: 0xffb830, width: 0.14, cap: 'round', join: 'round', alpha: 0.44 + 0.36 * (1 - t) });
             }
           }
         }
@@ -332,14 +380,39 @@ export function createPveStageView(): PveStageView {
         }
       }
 
-      // 战鼓士气连线 / 星磁谐振连线 / Boss 铁链与周天星核连线
+      // 战鼓士气连线 / 逆磁干扰光束 / 阴阳双子磁极电弧 / Boss 护法铁链
       for (const link of pve.links) {
         if (link.kind === 'morale') {
           drawChainLine(underGfx, link.fromX, link.fromY, link.toX, link.toY, 0xffd43b, 0.08, 0.55 + pulse * 0.25);
-        } else if (link.kind === 'astralTether') {
-          drawChainLine(underGfx, link.fromX, link.fromY, link.toX, link.toY, 0x38d9a9, 0.09, 0.62 + pulse * 0.28);
-        } else if (link.kind === 'starCoreLink') {
-          drawChainLine(underGfx, link.fromX, link.fromY, link.toX, link.toY, 0xe599f7, 0.14, 0.9);
+        } else if (link.kind === 'jamBeam') {
+          drawChainLine(underGfx, link.fromX, link.fromY, link.toX, link.toY, 0xda77f2, 0.13, 0.68 + pulse * 0.26);
+        } else if (link.kind === 'polarityArc') {
+          // 阴阳磁极双股交织电弧（赤橙阳极电弧 + 苍青阴极电弧 + 亮白磁芯线）
+          const dx = link.toX - link.fromX;
+          const dy = link.toY - link.fromY;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 0.3) {
+            const nx = -dy / dist;
+            const ny = dx / dist;
+            const segs = Math.max(5, Math.min(14, Math.floor(dist / 1.4)));
+            for (const strand of [-1, 1] as const) {
+              underGfx.moveTo(link.fromX, link.fromY);
+              for (let s = 1; s < segs; s += 1) {
+                const t = s / segs;
+                const wave = Math.sin(clock * 14 + s * 1.7) * 0.38 * strand;
+                underGfx.lineTo(link.fromX + dx * t + nx * wave, link.fromY + dy * t + ny * wave);
+              }
+              underGfx.lineTo(link.toX, link.toY);
+              underGfx.stroke({
+                color: strand > 0 ? 0xff7b29 : 0x22b8cf,
+                width: 0.14,
+                alpha: 0.86,
+              });
+            }
+            underGfx.moveTo(link.fromX, link.fromY);
+            underGfx.lineTo(link.toX, link.toY);
+            underGfx.stroke({ color: 0xfff3bf, width: 0.07, alpha: 0.72 + pulse * 0.22 });
+          }
         } else {
           drawChainLine(underGfx, link.fromX, link.fromY, link.toX, link.toY, 0xda77f2, 0.16, 0.92);
         }
@@ -572,52 +645,176 @@ export function createPveStageView(): PveStageView {
 
           drawHpStrip(unitGfx, x, y - r - 0.4, 1.95, 0.23, b.hp / b.maxHp, 0xffca3a);
           labelIdx = placeLabel(labelIdx, x, y - r - 0.84, `★主目标·${b.label}`, 0xffe066, 0.0074);
-        } else if (role === 'pylon') {
-          // 第二章第一幕主目标：司南导流柱（4.1 格感应磁环 + 360°充能圆弧 + 旋转黄金司南勺）
-          const charge = Math.max(0, Math.min(1, b.pveChargeRatio ?? 0));
-          underGfx.circle(x, y, 4.1);
-          underGfx.fill({ color: 0x20c997, alpha: 0.05 + charge * 0.09 });
-          underGfx.stroke({ color: charge > 0.02 ? 0x63e6be : 0xffca3a, width: 0.11, alpha: 0.42 + pulse * 0.24 });
-
-          unitGfx.circle(x, y, r + 0.34);
-          unitGfx.stroke({ color: 0x12262e, width: 0.22, alpha: 0.72 });
-          if (charge > 0.01) {
-            const p0 = -Math.PI / 2;
-            const sweep = Math.PI * 2 * charge;
-            unitGfx.moveTo(x + Math.cos(p0) * (r + 0.34), y + Math.sin(p0) * (r + 0.34));
-            unitGfx.arc(x, y, r + 0.34, p0, p0 + sweep);
-            unitGfx.stroke({ color: 0x63e6be, width: 0.16, cap: 'round', alpha: 0.96 });
+        } else if (role === 'railCart') {
+          // 第二章第一幕主目标：环城磁暴车（流线超导装甲列车头 + 黄金破城磁铲 + 双尾等离子焰 + 短路电火花）
+          const stunned = b.stunRemain > 0;
+          if (!stunned) {
+            for (const side of [-0.42, 0.42] as const) {
+              const ex = x - ca * (r * 1.25) - sa * side * r;
+              const ey = y - sa * (r * 1.25) + ca * side * r;
+              unitGfx.circle(ex, ey, 0.28 + pulse * 0.08);
+              unitGfx.fill({ color: 0x38d9a9, alpha: 0.72 });
+            }
           }
 
-          unitGfx.roundRect(x - r, y - r, r * 2, r * 2, 0.32);
-          unitGfx.fill({ color: 0x1b2e38 });
-          unitGfx.stroke({ color: 0xd9a441, width: 0.11 });
+          unitGfx.circle(x, y, r + 0.3 + pulse * 0.14);
+          unitGfx.stroke({ color: stunned ? 0xffe066 : 0x38d9a9, width: 0.1, alpha: 0.86 });
 
-          unitGfx.circle(x, y, r * 0.74);
-          unitGfx.fill({ color: 0x12454c });
-          unitGfx.stroke({ color: 0x63e6be, width: 0.09 });
+          // 旋转定向装甲车体六边形
+          const hull = [
+            [1.24, 0],
+            [0.65, 0.84],
+            [-1.06, 0.84],
+            [-1.22, 0],
+            [-1.06, -0.84],
+            [0.65, -0.84],
+          ] as const;
+          unitGfx.moveTo(x + (ca * hull[0][0] - sa * hull[0][1]) * r, y + (sa * hull[0][0] + ca * hull[0][1]) * r);
+          for (let hIdx = 1; hIdx < hull.length; hIdx += 1) {
+            const hx = hull[hIdx][0];
+            const hy = hull[hIdx][1];
+            unitGfx.lineTo(x + (ca * hx - sa * hy) * r, y + (sa * hx + ca * hy) * r);
+          }
+          unitGfx.closePath();
+          unitGfx.fill({ color: stunned ? 0x3b2e58 : 0x163244 });
+          unitGfx.stroke({ color: stunned ? 0xffe066 : 0x63e6be, width: 0.12 });
 
-          // 旋转黄金司南磁勺
-          const spoonAng = clock * (1.8 + charge * 5.2) + x;
-          const sx = Math.cos(spoonAng);
-          const sy = Math.sin(spoonAng);
-          unitGfx.moveTo(x - sx * r * 0.58, y - sy * r * 0.58);
-          unitGfx.lineTo(x + sx * r * 0.66, y + sy * r * 0.66);
-          unitGfx.stroke({ color: 0xffd43b, width: 0.16, cap: 'round' });
-          unitGfx.circle(x - sx * r * 0.24, y - sy * r * 0.24, 0.3);
-          unitGfx.fill({ color: 0xffe066 });
-          unitGfx.circle(x, y, 0.16);
-          unitGfx.fill({ color: 0x96f2d7 });
+          // 车首黄金超导撞角
+          unitGfx.moveTo(x + ca * r * 1.32, y + sa * r * 1.32);
+          unitGfx.lineTo(x + ca * r * 0.62 - sa * r * 0.78, y + sa * r * 0.62 + ca * r * 0.78);
+          unitGfx.lineTo(x + ca * r * 0.62 + sa * r * 0.78, y + sa * r * 0.62 - ca * r * 0.78);
+          unitGfx.closePath();
+          unitGfx.fill({ color: 0xf4c430 });
 
-          const pct = Math.round(charge * 100);
+          // 车顶超导磁炉核心
+          unitGfx.circle(x - ca * r * 0.1, y - sa * r * 0.1, r * 0.44);
+          unitGfx.fill({ color: stunned ? 0xffe066 : 0x20c997 });
+          unitGfx.circle(x - ca * r * 0.1, y - sa * r * 0.1, r * 0.2);
+          unitGfx.fill({ color: 0xe6fcf5 });
+
+          drawHpStrip(unitGfx, x, y - r - 0.36, 1.75, 0.2, b.hp / b.maxHp, stunned ? 0xffe066 : 0x38d9a9);
           labelIdx = placeLabel(
             labelIdx,
             x,
-            y - r - 0.74,
-            `★主目标·${b.label} ${pct}%`,
-            charge > 0.05 ? 0x63e6be : 0xffe066,
+            y - r - 0.78,
+            stunned ? '⚡短路急停! 撞碎它!' : `★贴墙壁行撞爆·${b.label}`,
+            stunned ? 0xffe066 : 0x63e6be,
+            0.0072,
+          );
+        } else if (role === 'astrolabe') {
+          // 第二章第二幕友方护送核心：司南星盘车（黄金罗盘战车 + 旋转司南磁勺 + 超导共鸣状态）
+          const esc = pve.escort;
+          const boosted = Boolean(esc?.boosted);
+          const jammed = Boolean(esc?.jammed);
+          const repairing = Boolean(esc?.repairing);
+
+          unitGfx.circle(x, y, r + 0.34 + pulse * 0.16);
+          unitGfx.stroke({
+            color: jammed ? 0xda77f2 : boosted ? 0xffe066 : 0x63e6be,
+            width: 0.12,
+            alpha: 0.9,
+          });
+
+          // 四角青铜车轮底座
+          unitGfx.roundRect(x - r * 0.92, y - r * 1.06, r * 1.84, r * 0.28, 0.08);
+          unitGfx.roundRect(x - r * 0.92, y + r * 0.78, r * 1.84, r * 0.28, 0.08);
+          unitGfx.fill({ color: 0x5c441c });
+
+          // 八角黄金星盘舆座
+          unitGfx.roundRect(x - r * 0.96, y - r * 0.88, r * 1.92, r * 1.76, 0.42);
+          unitGfx.fill({ color: 0x183440 });
+          unitGfx.stroke({ color: 0xf4c430, width: 0.13 });
+
+          unitGfx.circle(x, y, r * 0.74);
+          unitGfx.fill({ color: jammed ? 0x3b1f54 : 0x114b48 });
+          unitGfx.stroke({ color: boosted ? 0xffe066 : 0x63e6be, width: 0.1 });
+
+          // 旋转黄金司南磁勺（辉环共鸣时高速飞旋）
+          const spoonAng = clock * (repairing ? 0.5 : jammed ? 0.8 : boosted ? 6.8 : 2.1);
+          const sx = Math.cos(spoonAng);
+          const sy = Math.sin(spoonAng);
+          unitGfx.moveTo(x - sx * r * 0.56, y - sy * r * 0.56);
+          unitGfx.lineTo(x + sx * r * 0.64, y + sy * r * 0.64);
+          unitGfx.stroke({ color: 0xffd43b, width: 0.18, cap: 'round' });
+          unitGfx.circle(x - sx * r * 0.22, y - sy * r * 0.22, 0.32);
+          unitGfx.fill({ color: 0xffe066 });
+          unitGfx.circle(x, y, 0.18);
+          unitGfx.fill({ color: 0xe6fcf5 });
+
+          drawHpStrip(
+            unitGfx,
+            x,
+            y - r - 0.38,
+            2.05,
+            0.22,
+            b.hp / Math.max(1, b.maxHp),
+            repairing ? 0xff922b : 0x51cf66,
+          );
+          const statusText = repairing
+            ? '⚙️星盘自修中...'
+            : jammed
+              ? '⚡受逆磁塔锁死!'
+              : boosted
+                ? '★辉环超导疾驰中!'
+                : '★开【1·辉环】罩车提速→';
+          labelIdx = placeLabel(
+            labelIdx,
+            x,
+            y - r - 0.96,
+            statusText,
+            jammed ? 0xf0abfc : boosted ? 0xffe066 : 0x63e6be,
             0.0074,
           );
+        } else if (role === 'raider') {
+          // 第二章第二幕：重甲劫掠骑（暗紫重铁骑 + 正面紫晶磁盾弧，提示推落虚空磁渊地形秒杀）
+          unitGfx.circle(x, y, r * 0.94);
+          unitGfx.fill({ color: 0x352356 });
+          unitGfx.stroke({ color: 0x160d29, width: 0.09 });
+
+          for (const side of [-1, 1] as const) {
+            const px = x - sa * side * r * 0.68;
+            const py = y + ca * side * r * 0.68;
+            unitGfx.circle(px, py, r * 0.36);
+            unitGfx.fill({ color: 0x5f3dc4 });
+            unitGfx.stroke({ color: 0xd0bfff, width: 0.05 });
+          }
+
+          unitGfx.circle(x, y, r * 0.46);
+          unitGfx.fill({ color: 0x9775fa });
+
+          if (b.pveShieldIntact) {
+            const span = 1.02;
+            const sr = r + 0.15;
+            unitGfx.moveTo(x + Math.cos(ang - span) * sr, y + Math.sin(ang - span) * sr);
+            unitGfx.arc(x, y, sr, ang - span, ang + span);
+            unitGfx.stroke({ color: 0xb197fc, width: 0.22, cap: 'round' });
+          }
+
+          drawHpStrip(unitGfx, x, y - r - 0.3, 1.32, 0.17, b.hp / b.maxHp, 0xb197fc);
+          labelIdx = placeLabel(labelIdx, x, y - r - 0.66, '推落磁渊秒杀!', 0xd0bfff, 0.0064);
+        } else if (role === 'jammer') {
+          // 第二章紧急军令目标：逆磁干扰塔（紫金方尖晶塔 + 旋转逆磁棱晶）
+          unitGfx.circle(x, y, r + 0.34 + pulse * 0.18);
+          unitGfx.stroke({ color: 0xff6b6b, width: 0.11, alpha: 0.88 });
+
+          unitGfx.roundRect(x - r * 0.95, y - r * 0.95, r * 1.9, r * 1.9, 0.3);
+          unitGfx.fill({ color: 0x26133d });
+          unitGfx.stroke({ color: 0xffca3a, width: 0.12 });
+
+          const cryAng = clock * 3.6 + b.id;
+          for (let k = 0; k < 4; k += 1) {
+            const ka = cryAng + (k * Math.PI) / 2;
+            unitGfx.moveTo(x, y);
+            unitGfx.lineTo(x + Math.cos(ka) * r * 0.96, y + Math.sin(ka) * r * 0.96);
+            unitGfx.stroke({ color: 0xe599f7, width: 0.12, cap: 'round' });
+          }
+          unitGfx.circle(x, y, r * 0.48);
+          unitGfx.fill({ color: 0xae3ec9 });
+          unitGfx.circle(x, y, r * 0.24);
+          unitGfx.fill({ color: 0xffe066 });
+
+          drawHpStrip(unitGfx, x, y - r - 0.36, 1.65, 0.2, b.hp / b.maxHp, 0xf06595);
+          labelIdx = placeLabel(labelIdx, x, y - r - 0.78, `⚡紧急·${b.label}`, 0xffe066, 0.0074);
         } else if (role === 'cart') {
           // 爆炎火油滚桶车：车轮 + 铜箍火药巨桶 + 烈焰尾迹
           const blazing = (b.pveBlazeRemain ?? 0) > 0;
@@ -660,45 +857,6 @@ export function createPveStageView(): PveStageView {
             0xffb84d,
             0.007,
           );
-        } else if (role === 'orb') {
-          // 第二章第二幕：星陨磁球（紫青悬浮电浆球 + 超导彗尾 + 斥波弹射提示）
-          const blazing = (b.pveBlazeRemain ?? 0) > 0;
-          if (blazing) {
-            const vLen = Math.hypot(b.vx, b.vy) || 1;
-            const tx = -b.vx / vLen;
-            const ty = -b.vy / vLen;
-            unitGfx.circle(x + tx * 0.95, y + ty * 0.95, r * 0.92);
-            unitGfx.fill({ color: 0x38d9a9, alpha: 0.62 });
-            unitGfx.circle(x + tx * 1.65, y + ty * 1.65, r * 0.62);
-            unitGfx.fill({ color: 0x9775fa, alpha: 0.48 });
-          }
-
-          unitGfx.circle(x, y, r + 0.26 + pulse * 0.16);
-          unitGfx.stroke({ color: 0x63e6be, width: 0.09, alpha: 0.82 });
-
-          unitGfx.circle(x, y, r);
-          unitGfx.fill({ color: blazing ? 0x5f3dc4 : 0x36235c });
-          unitGfx.stroke({ color: 0x38d9a9, width: 0.11 });
-
-          const ringAng = clock * 4.2 + b.id;
-          unitGfx.ellipse(x, y, r * 0.88, r * 0.42);
-          unitGfx.stroke({ color: 0x96f2d7, width: 0.07, alpha: 0.85 });
-          unitGfx.circle(x + Math.cos(ringAng) * r * 0.72, y + Math.sin(ringAng) * r * 0.72, 0.16);
-          unitGfx.fill({ color: 0xffe066 });
-
-          unitGfx.circle(x, y, 0.38 + pulse * 0.08);
-          unitGfx.fill({ color: 0x63e6be });
-          unitGfx.circle(x, y, 0.18);
-          unitGfx.fill({ color: 0xe6fcf5 });
-
-          labelIdx = placeLabel(
-            labelIdx,
-            x,
-            y - r - 0.54,
-            blazing ? '⚡超导轰弩!' : '★斥波弹射轰弩→',
-            0x63e6be,
-            0.007,
-          );
         } else if (role === 'scout') {
           // 赤羽传令快马
           unitGfx.circle(x, y, r + 0.3 + pulse * 0.18);
@@ -716,27 +874,6 @@ export function createPveStageView(): PveStageView {
 
           drawHpStrip(unitGfx, x, y - r - 0.32, 1.3, 0.17, b.hp / b.maxHp, 0xffbe0b);
           labelIdx = placeLabel(labelIdx, x, y - r - 0.72, '! 钩矛截杀传令骑', 0xffe066, 0.0068);
-        } else if (role === 'shuttle') {
-          // 第二章紧急军令：失控星梭（流线金青星梭 + 双尾等离子焰 + 囚环截停提示）
-          unitGfx.circle(x, y, r + 0.32 + pulse * 0.18);
-          unitGfx.stroke({ color: 0xffd43b, width: 0.09, alpha: 0.88 });
-
-          unitGfx.moveTo(x + ca * r * 1.28, y + sa * r * 1.28);
-          unitGfx.lineTo(x - ca * r * 0.85 - sa * r * 0.92, y - sa * r * 0.85 + ca * r * 0.92);
-          unitGfx.lineTo(x - ca * r * 0.45, y - sa * r * 0.45);
-          unitGfx.lineTo(x - ca * r * 0.85 + sa * r * 0.92, y - sa * r * 0.85 - ca * r * 0.92);
-          unitGfx.closePath();
-          unitGfx.fill({ color: 0x1a3a4a });
-          unitGfx.stroke({ color: 0xffca3a, width: 0.1 });
-
-          unitGfx.circle(x + ca * 0.18, y + sa * 0.18, r * 0.42);
-          unitGfx.fill({ color: 0x63e6be });
-          unitGfx.moveTo(x - ca * r * 0.55, y - sa * r * 0.55);
-          unitGfx.lineTo(x - ca * 1.55, y - sa * 1.55);
-          unitGfx.stroke({ color: 0x38d9a9, width: 0.16, cap: 'round' });
-
-          drawHpStrip(unitGfx, x, y - r - 0.34, 1.32, 0.17, b.hp / b.maxHp, 0xffbe0b);
-          labelIdx = placeLabel(labelIdx, x, y - r - 0.74, '! 囚环截停星梭', 0xffe066, 0.0068);
         } else if (role === 'chainGuard') {
           // 护法铁链卫（用【钩矛】即可一键扯断铁链破防）
           unitGfx.circle(x, y, r + 0.28 + pulse * 0.14);
@@ -750,32 +887,100 @@ export function createPveStageView(): PveStageView {
 
           drawHpStrip(unitGfx, x, y - r - 0.3, 1.2, 0.16, b.hp / b.maxHp, 0xe599f7);
           labelIdx = placeLabel(labelIdx, x, y - r - 0.68, '★用【钩矛】扯断!', 0xffdeeb, 0.0072);
-        } else if (role === 'starCore') {
-          // 第二章第三幕：周天星核浮游炮（用【斥波 / 沉磁井】一键反震破防）
-          unitGfx.circle(x, y, r + 0.28 + pulse * 0.16);
-          unitGfx.stroke({ color: 0xe599f7, width: 0.1, alpha: 0.92 });
+        } else if (role === 'polarityTwin' || (role === 'boss' && isCh2)) {
+          // 第二章第三幕双首领：阳极·赤磁统领 (+) & 阴极·苍磁统领 (−)
+          const isYang = role === 'boss';
+          const broken = Boolean(b.pveBossBroken);
+          const themeMain = isYang ? 0xff7b29 : 0x22b8cf;
+          const themeBody = isYang ? 0x5c1d0c : 0x0f3248;
+          const themeCore = isYang ? 0xe8590c : 0x1098ad;
 
-          unitGfx.circle(x, y, r * 0.92);
-          unitGfx.fill({ color: 0x6741d9 });
-          unitGfx.stroke({ color: 0x63e6be, width: 0.09 });
-
-          const starSpin = clock * 3.8 + b.id;
-          for (let k = 0; k < 4; k += 1) {
-            const ka = starSpin + (k * Math.PI) / 2;
-            unitGfx.moveTo(x, y);
-            unitGfx.lineTo(x + Math.cos(ka) * r * 1.12, y + Math.sin(ka) * r * 1.12);
-            unitGfx.stroke({ color: 0x96f2d7, width: 0.1, cap: 'round' });
+          // 磁极护罩圈（未破防时亮磁极力场环；相撞湮灭破防时亮金闪烁破甲环）
+          if (broken) {
+            unitGfx.circle(x, y, r + 0.42 + pulse * 0.18);
+            unitGfx.stroke({ color: 0xffd43b, width: 0.15, alpha: 0.92 });
+          } else {
+            unitGfx.circle(x, y, r + 0.36);
+            unitGfx.fill({ color: themeMain, alpha: 0.12 + pulse * 0.06 });
+            unitGfx.stroke({ color: themeMain, width: 0.15, alpha: 0.88 });
           }
-          unitGfx.circle(x, y, r * 0.42);
-          unitGfx.fill({ color: 0xf3d9fa });
 
-          drawHpStrip(unitGfx, x, y - r - 0.3, 1.2, 0.16, b.hp / b.maxHp, 0xe599f7);
-          labelIdx = placeLabel(labelIdx, x, y - r - 0.68, '★用【斥波】反震!', 0xffdeeb, 0.0072);
+          // 环绕四颗极性磁珠
+          const orbitAng = clock * (broken ? 0.6 : isYang ? 2.4 : -2.4);
+          for (let k = 0; k < 4; k += 1) {
+            const ka = orbitAng + (k * Math.PI) / 2;
+            unitGfx.circle(x + Math.cos(ka) * r * 1.14, y + Math.sin(ka) * r * 1.14, 0.19);
+            unitGfx.fill({ color: broken ? 0xffe066 : themeMain });
+          }
+
+          // 重装磁极统领甲躯
+          unitGfx.circle(x, y, r);
+          unitGfx.fill({ color: broken ? 0x3b4252 : themeBody });
+          unitGfx.stroke({ color: broken ? 0xffbe0b : themeMain, width: 0.14 });
+
+          // 双肩磁极装甲轮
+          for (const side of [-1, 1] as const) {
+            const px = x - sa * side * r * 0.8;
+            const py = y + ca * side * r * 0.8;
+            unitGfx.circle(px, py, r * 0.43);
+            unitGfx.fill({ color: isYang ? 0x7c2d12 : 0x164e63 });
+            unitGfx.stroke({ color: themeMain, width: 0.09 });
+          }
+
+          // 前探 U 型马蹄磁极巨角（尖端白银电极）
+          for (const side of [-1, 1] as const) {
+            const bx = x + ca * r * 0.36 - sa * side * 0.58;
+            const by = y + sa * r * 0.36 + ca * side * 0.58;
+            const tipX = bx + ca * 0.92 - sa * side * 0.22;
+            const tipY = by + sa * 0.92 + ca * side * 0.22;
+            unitGfx.moveTo(bx, by);
+            unitGfx.lineTo(tipX, tipY);
+            unitGfx.stroke({ color: themeMain, width: 0.18, cap: 'round' });
+            unitGfx.circle(tipX, tipY, 0.14);
+            unitGfx.fill({ color: 0xf8f9fa });
+          }
+
+          // 胸口极性核心炉 + 醒目「+ / −」极性徽记
+          unitGfx.circle(x, y, r * 0.56);
+          unitGfx.fill({ color: themeCore });
+          unitGfx.stroke({ color: 0xffe066, width: 0.09 });
+          unitGfx.moveTo(x - r * 0.32, y);
+          unitGfx.lineTo(x + r * 0.32, y);
+          unitGfx.stroke({ color: 0xfff9db, width: 0.15, cap: 'round' });
+          if (isYang) {
+            unitGfx.moveTo(x, y - r * 0.32);
+            unitGfx.lineTo(x, y + r * 0.32);
+            unitGfx.stroke({ color: 0xfff9db, width: 0.15, cap: 'round' });
+          }
+
+          if (broken) {
+            for (let s = 0; s < 3; s += 1) {
+              const sa2 = clock * 4.8 + (s * Math.PI * 2) / 3;
+              unitGfx.circle(x + Math.cos(sa2) * 1.15, y + Math.sin(sa2) * 1.15, 0.2);
+              unitGfx.fill({ color: 0xffe066 });
+            }
+          }
+
+          drawHpStrip(unitGfx, x, y - r - 0.38, 2.1, 0.22, b.hp / Math.max(1, b.maxHp), themeMain);
+          const mulStr = b.shieldMul >= 2.1 ? '×2.25' : '×1.85';
+          const twinTag = broken
+            ? `★${isYang ? '阳极(+)' : '阴极(−)'}破防 (${mulStr})!`
+            : isYang
+              ? '★阳极(+)·推撞阴极湮灭!'
+              : '★阴极(−)·推撞阳极湮灭!';
+          labelIdx = placeLabel(
+            labelIdx,
+            x,
+            y - r - 0.84,
+            twinTag,
+            broken ? 0xffe066 : isYang ? 0xff922b : 0x63e6be,
+            0.0078,
+          );
         } else if (role === 'boss') {
+          // 第一章主帅 Boss / 新手引导结业靶：重锤督军 · 铁屠
           const broken = !!b.pveBossBroken;
           const postureRatio = pve.boss ? pve.boss.posture / Math.max(1, pve.boss.maxPosture) : 1;
 
-          // 脚底白金架势护甲环（破防时碎裂变亮金闪烁圈）
           if (broken) {
             unitGfx.circle(x, y, r + 0.42 + pulse * 0.16);
             unitGfx.stroke({ color: 0xffd43b, width: 0.14, alpha: 0.9 });
@@ -790,119 +995,60 @@ export function createPveStageView(): PveStageView {
             unitGfx.stroke({ color: 0xf8f9fa, width: 0.14, cap: 'round', alpha: 0.94 });
           }
 
-          if (isCh2) {
-            // 第二章主帅 Boss：司南星兽 · 天枢（星磁青铜巨兽 + 旋转浑天星盘 + 双极磁角 + 星核胸炉）
-            const astroAng = clock * (broken ? 0.6 : 2.1);
-            unitGfx.circle(x, y, r * 1.12);
-            unitGfx.stroke({ color: broken ? 0xffca3a : 0xd9a441, width: 0.11, alpha: 0.8 });
-            for (let k = 0; k < 4; k += 1) {
-              const ka = astroAng + (k * Math.PI) / 2;
-              unitGfx.circle(x + Math.cos(ka) * r * 1.12, y + Math.sin(ka) * r * 1.12, 0.2);
-              unitGfx.fill({ color: 0x63e6be });
-            }
+          unitGfx.circle(x - ca * 0.28, y - sa * 0.28, r * 1.04);
+          unitGfx.fill({ color: 0x8a1c1c });
+          unitGfx.circle(x, y, r);
+          unitGfx.fill({ color: broken ? 0x6c3c28 : 0x2f343a });
+          unitGfx.stroke({ color: broken ? 0xffbe0b : 0xd99b26, width: 0.13 });
 
-            unitGfx.circle(x, y, r);
-            unitGfx.fill({ color: broken ? 0x3b4252 : 0x172a3a });
-            unitGfx.stroke({ color: broken ? 0xffbe0b : 0x38d9a9, width: 0.14 });
-
-            // 双侧磁极肩甲
-            for (const side of [-1, 1] as const) {
-              const px = x - sa * side * r * 0.8;
-              const py = y + ca * side * r * 0.8;
-              unitGfx.circle(px, py, r * 0.44);
-              unitGfx.fill({ color: 0x243b53 });
-              unitGfx.stroke({ color: side > 0 ? 0x38d9a9 : 0x9775fa, width: 0.09 });
-            }
-
-            // 前探双极雷磁巨角
-            for (const side of [-1, 1] as const) {
-              const bx = x + ca * r * 0.35 - sa * side * 0.58;
-              const by = y + sa * r * 0.35 + ca * side * 0.58;
-              unitGfx.moveTo(bx, by);
-              unitGfx.lineTo(bx + ca * 0.95 - sa * side * 0.34, by + sa * 0.95 + ca * side * 0.34);
-              unitGfx.stroke({ color: side > 0 ? 0x63e6be : 0xffe066, width: 0.16, cap: 'round' });
-            }
-
-            // 核心浑天磁炉
-            unitGfx.circle(x, y, r * 0.56);
-            unitGfx.fill({ color: 0x36235c });
-            unitGfx.stroke({ color: 0xd9a441, width: 0.09 });
-            unitGfx.circle(x, y, r * 0.3 + pulse * 0.06);
-            unitGfx.fill({ color: broken ? 0xffbe0b : 0x63e6be });
-
-            if (broken) {
-              for (let s = 0; s < 3; s += 1) {
-                const sa2 = clock * 4.8 + (s * Math.PI * 2) / 3;
-                unitGfx.circle(x + Math.cos(sa2) * 1.15, y + Math.sin(sa2) * 1.15, 0.2);
-                unitGfx.fill({ color: 0xffe066 });
-              }
-            }
-
-            labelIdx = placeLabel(
-              labelIdx,
-              x,
-              y - r - 0.6,
-              broken ? '★ 磁核过载破防 (伤害×2.25)!' : '★主目标·司南星兽',
-              broken ? 0xffe066 : 0xff6b6b,
-              0.0082,
-            );
-          } else {
-            // 第一章主帅 Boss：重锤督军 · 铁屠
-            unitGfx.circle(x - ca * 0.28, y - sa * 0.28, r * 1.04);
-            unitGfx.fill({ color: 0x8a1c1c });
-            unitGfx.circle(x, y, r);
-            unitGfx.fill({ color: broken ? 0x6c3c28 : 0x2f343a });
-            unitGfx.stroke({ color: broken ? 0xffbe0b : 0xd99b26, width: 0.13 });
-
-            for (const side of [-1, 1] as const) {
-              const px = x - sa * side * r * 0.78;
-              const py = y + ca * side * r * 0.78;
-              unitGfx.circle(px, py, r * 0.44);
-              unitGfx.fill({ color: 0x495057 });
-              unitGfx.stroke({ color: 0xd99b26, width: 0.08 });
-            }
-
-            const hx = x + ca * (r + 0.85) + sa * 0.35;
-            const hy = y + sa * (r + 0.85) - ca * 0.35;
-            unitGfx.moveTo(x - ca * 0.4, y - sa * 0.4);
-            unitGfx.lineTo(hx, hy);
-            unitGfx.stroke({ color: 0x5c3a1e, width: 0.18, cap: 'round' });
-            unitGfx.roundRect(hx - 0.55, hy - 0.55, 1.1, 1.1, 0.16);
-            unitGfx.fill({ color: 0x343a40 });
-            unitGfx.stroke({ color: 0xf08c00, width: 0.09 });
-
-            unitGfx.circle(x, y, r * 0.55);
-            unitGfx.fill({ color: 0x212529 });
-            unitGfx.stroke({ color: 0xffc048, width: 0.08 });
-            for (const side of [-1, 1] as const) {
-              const bx = x - sa * side * 0.52;
-              const by = y + ca * side * 0.52;
-              unitGfx.moveTo(bx, by);
-              unitGfx.lineTo(bx + ca * 0.75 - sa * side * 0.42, by + sa * 0.75 + ca * side * 0.42);
-              unitGfx.stroke({ color: 0xffe066, width: 0.14, cap: 'round' });
-            }
-
-            if (broken) {
-              for (let s = 0; s < 3; s += 1) {
-                const sa2 = clock * 4.8 + (s * Math.PI * 2) / 3;
-                unitGfx.circle(x + Math.cos(sa2) * 1.1, y + Math.sin(sa2) * 1.1, 0.2);
-                unitGfx.fill({ color: 0xffe066 });
-              }
-            }
-
-            labelIdx = placeLabel(
-              labelIdx,
-              x,
-              y - r - 0.58,
-              pve.tutorial
-                ? '★按[5]+左键必杀贯穿!'
-                : broken
-                  ? '★ 落马破防 (伤害×2.15)!'
-                  : '★主目标·重锤督军 铁屠',
-              pve.tutorial || broken ? 0xffe066 : 0xff6b6b,
-              pve.tutorial ? 0.0076 : 0.0082,
-            );
+          for (const side of [-1, 1] as const) {
+            const px = x - sa * side * r * 0.78;
+            const py = y + ca * side * r * 0.78;
+            unitGfx.circle(px, py, r * 0.44);
+            unitGfx.fill({ color: 0x495057 });
+            unitGfx.stroke({ color: 0xd99b26, width: 0.08 });
           }
+
+          const hx = x + ca * (r + 0.85) + sa * 0.35;
+          const hy = y + sa * (r + 0.85) - ca * 0.35;
+          unitGfx.moveTo(x - ca * 0.4, y - sa * 0.4);
+          unitGfx.lineTo(hx, hy);
+          unitGfx.stroke({ color: 0x5c3a1e, width: 0.18, cap: 'round' });
+          unitGfx.roundRect(hx - 0.55, hy - 0.55, 1.1, 1.1, 0.16);
+          unitGfx.fill({ color: 0x343a40 });
+          unitGfx.stroke({ color: 0xf08c00, width: 0.09 });
+
+          unitGfx.circle(x, y, r * 0.55);
+          unitGfx.fill({ color: 0x212529 });
+          unitGfx.stroke({ color: 0xffc048, width: 0.08 });
+          for (const side of [-1, 1] as const) {
+            const bx = x - sa * side * 0.52;
+            const by = y + ca * side * 0.52;
+            unitGfx.moveTo(bx, by);
+            unitGfx.lineTo(bx + ca * 0.75 - sa * side * 0.42, by + sa * 0.75 + ca * side * 0.42);
+            unitGfx.stroke({ color: 0xffe066, width: 0.14, cap: 'round' });
+          }
+
+          if (broken) {
+            for (let s = 0; s < 3; s += 1) {
+              const sa2 = clock * 4.8 + (s * Math.PI * 2) / 3;
+              unitGfx.circle(x + Math.cos(sa2) * 1.1, y + Math.sin(sa2) * 1.1, 0.2);
+              unitGfx.fill({ color: 0xffe066 });
+            }
+          }
+
+          labelIdx = placeLabel(
+            labelIdx,
+            x,
+            y - r - 0.58,
+            pve.tutorial
+              ? '★按[5]+左键必杀贯穿!'
+              : broken
+                ? '★ 落马破防 (伤害×2.15)!'
+                : '★主目标·重锤督军 铁屠',
+            pve.tutorial || broken ? 0xffe066 : 0xff6b6b,
+            pve.tutorial ? 0.0076 : 0.0082,
+          );
         } else if (role === 'strawDummy') {
           // 新手引导第 1 课：草人靶桩（木横担 + 金黄束草身 + 红白牛眼靶心）
           unitGfx.circle(x, y, r + 0.24 + pulse * 0.14);

@@ -139,9 +139,22 @@ export function surfaceKindAt(mode: MatchModeId, x: number, y: number): GroundSu
   }
 
   if (mode === 'pveCh2') {
-    // 第二章·星磁迷阵：东侧天枢星坛石殿（x >= 63.2），中轴青金星轨与司南罗盘，南北苍青星苔原
-    if (x >= 63.2 || Math.abs(y - cy) <= 6.8 || Math.hypot(x - 35.5, y - cy) <= 10.2) {
+    // 第二章·星磁双极：外圈超导磁轨 + 中轴天枢护航星轨 + 阴阳太极星盘 + 四座虚空磁渊石座，其余为星苔草坪
+    if (x <= 5.2 || x >= dims.w - 5.2 || y <= 5.2 || y >= dims.h - 5.2) {
       return 'stone';
+    }
+    if ((Math.abs(y - cy) <= 3.6 && x >= 10.8 && x <= 72.8) || Math.hypot(x - 42.0, y - cy) <= 9.8) {
+      return 'stone';
+    }
+    for (const [px, py] of [
+      [34.0, 14.2],
+      [34.0, 31.8],
+      [50.0, 14.2],
+      [50.0, 31.8],
+    ] as const) {
+      if (Math.hypot(x - px, y - py) <= 3.85) {
+        return 'stone';
+      }
     }
     return 'grass';
   }

@@ -87,7 +87,7 @@ const MODE_GOAL_TAG: Record<MatchModeId, string> = {
   fourTeams: '大地图四军夺 12 分 · 烈焰缩圈',
   bounty8: '大地图八骑 Elo 猎赏 · 先达 300 夺魁',
   pveCh1: '英雄战役 · 第一章：铁索断关',
-  pveCh2: '英雄战役 · 第二章：星磁迷阵',
+  pveCh2: '英雄战役 · 第二章：星磁双极',
   pveTutorial: '新骑校场 · 钩刺五技与键鼠实战引导',
 };
 

@@ -13,7 +13,12 @@ import {
   isTutorialMode,
   type MatchModeId,
 } from './core/matchMode';
-import { CAMPAIGN_CHAPTERS, campaignChapterById, type CampaignChapterId } from './core/pveTypes';
+import {
+  CAMPAIGN_CHAPTERS,
+  campaignChapterById,
+  type CampaignChapterId,
+  type PveActId,
+} from './core/pveTypes';
 import { loadLastModeId, saveLastModeId } from './core/lastModeId';
 import { createMatchSession, createRosterForMode, pickMatchRosterKits } from './core/matchSession';
 import {
@@ -286,6 +291,9 @@ async function boot(): Promise<void> {
       ai: createSimpleBot(ball, { rankTier: metaStore.currentArena().index }),
     }));
   const match = createMatchSession(balls, { mode: matchMode });
+  (window as unknown as { __ksForcePveAct?: (act: PveActId) => void }).__ksForcePveAct = (act) => {
+    match.debugForcePveAct(act);
+  };
   poloView.sync(match.snapshot().poloBall ?? null, match.snapshot().poloBurst ?? null);
   const hoofDust = createHoofDustView();
   world.addChild(hoofDust.root);

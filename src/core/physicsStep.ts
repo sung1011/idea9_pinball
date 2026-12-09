@@ -54,6 +54,9 @@ function isPveTramplePair(a: BallBody, b: BallBody): boolean {
   if (!rider || !pveUnit) {
     return false;
   }
+  if (pveUnit.pveRole === 'astrolabe') {
+    return true;
+  }
   if (
     rider.pveHookCast &&
     rider.pveHookCast.remain > 0 &&
@@ -62,6 +65,10 @@ function isPveTramplePair(a: BallBody, b: BallBody): boolean {
     rider.suppressCombat
   ) {
     return true;
+  }
+  if (pveUnit.pveRole === 'railCart') {
+    const spd = Math.hypot(rider.vx, rider.vy);
+    return rider.slideWalls || spd >= 9.0 || pveUnit.stunRemain > 0;
   }
   if (pveUnit.pveRole !== 'minion') {
     return false;

@@ -905,83 +905,112 @@ function drawPveCh1Terrain(): Graphics {
   return g;
 }
 
-/** 7) 英雄战役第二章大地图（84×46）：星磁迷阵（深青星苔原 + 司南罗盘青石星轨广场 + 东侧天枢观星圣坛）。 */
+/** 7) 英雄战役第二章大地图（84×46 全开放无门锁）：星磁双极（外环超导磁轨 + 中轴天枢护航星轨 + 阴阳双极星盘 + 四座虚空磁渊基座）。 */
 function drawPveCh2Terrain(): Graphics {
   const g = new Graphics();
   const w = LARGE_MAP_WIDTH;
   const h = LARGE_MAP_HEIGHT;
   const cy = h / 2;
-  const gateX = 63.5;
 
-  // 深青星苔高地草基底
+  // 全幅深青星苔高地基底（无东门分割，84×46 全图贯通）
   g.rect(0, 0, w, h);
-  g.fill({ color: 0x163134 });
+  g.fill({ color: 0x152f33 });
   const bandH = 4.2;
   for (let y = 0, idx = 0; y < h; y += bandH, idx += 1) {
     if (idx % 2 === 1) {
-      g.rect(0, y, gateX, Math.min(bandH, h - y));
-      g.fill({ color: 0x1c3d41, alpha: 0.56 });
+      g.rect(0, y, w, Math.min(bandH, h - y));
+      g.fill({ color: 0x1b3b40, alpha: 0.52 });
     }
   }
 
-  // 外缘贴壁磁浮导流轨（提示【壁行】贴墙高速滑行轨道）
-  g.roundRect(0.9, 0.9, gateX - 1.5, h - 1.8, 1.8);
-  g.stroke({ color: 0x38d9a9, width: 0.16, alpha: 0.34 });
+  // 1) 外圈环城超导磁轨（贴四壁 0.45..5.1 格环形石轨 + 顺时针流光导流标，提示【3·壁行】超导飙车猎车）
+  g.roundRect(0.42, 0.42, w - 0.84, h - 0.84, 1.9);
+  g.fill({ color: 0x1c2b3d, alpha: 0.96 });
+  g.roundRect(5.1, 5.1, w - 10.2, h - 10.2, 1.4);
+  g.fill({ color: 0x152f33 });
+  for (let y = 5.1, idx = 0; y < h - 5.1; y += bandH, idx += 1) {
+    if (idx % 2 === 1) {
+      g.rect(5.1, y, w - 10.2, Math.min(bandH, h - 5.1 - y));
+      g.fill({ color: 0x1b3b40, alpha: 0.52 });
+    }
+  }
 
-  // 中轴青金石星轨驰道 + 中央司南星盘大罗盘
-  g.roundRect(1.4, cy - 6.8, gateX - 0.8, 13.6, 2.2);
-  g.fill({ color: 0x222d3d, alpha: 0.94 });
-  g.stroke({ color: 0x38d9a9, width: 0.12, alpha: 0.52 });
+  g.roundRect(0.95, 0.95, w - 1.9, h - 1.9, 1.65);
+  g.stroke({ color: 0x38d9a9, width: 0.14, alpha: 0.62 });
+  g.roundRect(5.05, 5.05, w - 10.1, h - 10.1, 1.35);
+  g.stroke({ color: 0x38d9a9, width: 0.13, alpha: 0.52 });
+  g.roundRect(2.6, 2.6, w - 5.2, h - 5.2, 1.5);
+  g.stroke({ color: 0x63e6be, width: 0.08, alpha: 0.28 });
 
-  const dialX = 35.5;
-  g.circle(dialX, cy, 10.2);
-  g.fill({ color: 0x263347, alpha: 0.94 });
-  g.stroke({ color: 0xd9a441, width: 0.14, alpha: 0.72 });
-  g.circle(dialX, cy, 7.2);
-  g.stroke({ color: 0x38d9a9, width: 0.1, alpha: 0.55 });
+  // 外环顺时针方向导流箭头（北东向、东南向、南西向、西北向）
+  const drawChevron = (cx2: number, cy2: number, ux: number, uy: number): void => {
+    const px = -uy;
+    const py = ux;
+    g.moveTo(cx2 - ux * 0.55 + px * 0.62, cy2 - uy * 0.55 + py * 0.62);
+    g.lineTo(cx2 + ux * 0.55, cy2 + uy * 0.55);
+    g.lineTo(cx2 - ux * 0.55 - px * 0.62, cy2 - uy * 0.55 - py * 0.62);
+    g.stroke({ color: 0x63e6be, width: 0.14, cap: 'round', join: 'round', alpha: 0.42 });
+  };
+  for (let x = 10; x <= w - 10; x += 9.5) {
+    drawChevron(x, 2.6, 1, 0);
+    drawChevron(x, h - 2.6, -1, 0);
+  }
+  for (let y = 9.5; y <= h - 9.5; y += 8.5) {
+    drawChevron(w - 2.6, y, 0, 1);
+    drawChevron(2.6, y, 0, -1);
+  }
+
+  // 2) 阴阳双极太极星盘广场（cx = 42, cy = 23, r = 9.6：四座虚空磁渊四角拱卫，上半赤金阳极弧 + 下半苍青阴极弧）
+  const dialX = 42.0;
+  g.circle(dialX, cy, 9.6);
+  g.fill({ color: 0x1e2b3e, alpha: 0.94 });
+  g.stroke({ color: ROYAL_GOLD, width: 0.14, alpha: 0.7 });
+  g.moveTo(dialX - 8.2, cy);
+  g.arc(dialX, cy, 8.2, Math.PI, Math.PI * 2);
+  g.stroke({ color: 0xf76707, width: 0.18, alpha: 0.55 });
+  g.moveTo(dialX + 8.2, cy);
+  g.arc(dialX, cy, 8.2, 0, Math.PI);
+  g.stroke({ color: 0x15aabf, width: 0.18, alpha: 0.58 });
   for (let k = 0; k < 8; k += 1) {
     const a = (k * Math.PI) / 4;
-    g.moveTo(dialX + Math.cos(a) * 4.2, cy + Math.sin(a) * 4.2);
-    g.lineTo(dialX + Math.cos(a) * 9.8, cy + Math.sin(a) * 9.8);
-    g.stroke({ color: 0xd9a441, width: 0.08, alpha: 0.42 });
+    g.moveTo(dialX + Math.cos(a) * 3.8, cy + Math.sin(a) * 3.8);
+    g.lineTo(dialX + Math.cos(a) * 9.2, cy + Math.sin(a) * 9.2);
+    g.stroke({ color: 0xd9a441, width: 0.08, alpha: 0.36 });
   }
 
-  // 四座司南导流柱基座与星磁连轨
-  const pylonSpots = [
-    [24.5, 8.8],
-    [46.5, 11.2],
-    [24.5, 37.2],
-    [46.5, 34.8],
+  // 3) 中轴天枢护航星轨（x = 11.2..71.8, y = 23.0，连接西侧起点星台与东侧天枢星坛）
+  g.roundRect(11.2, cy - 3.2, 60.6, 6.4, 1.6);
+  g.fill({ color: 0x202e42, alpha: 0.95 });
+  g.stroke({ color: 0x38d9a9, width: 0.11, alpha: 0.58 });
+  g.moveTo(14.0, cy - 2.15);
+  g.lineTo(68.0, cy - 2.15);
+  g.moveTo(14.0, cy + 2.15);
+  g.lineTo(68.0, cy + 2.15);
+  g.stroke({ color: 0xd9a441, width: 0.09, alpha: 0.52 });
+
+  // 西侧护航起点星台 (14, 23) 与东侧天枢星坛终点 (68, 23)
+  g.circle(14.0, cy, 2.5);
+  g.fill({ color: 0x182638, alpha: 0.94 });
+  g.stroke({ color: 0x63e6be, width: 0.12, alpha: 0.75 });
+
+  g.circle(68.0, cy, 4.1);
+  g.fill({ color: 0x162236, alpha: 0.95 });
+  g.stroke({ color: 0x38d9a9, width: 0.16, alpha: 0.86 });
+  g.circle(68.0, cy, 2.75);
+  g.stroke({ color: ROYAL_GOLD, width: 0.12, alpha: 0.82 });
+
+  // 4) 南北对称四座「虚空磁渊」玄曜石井基座
+  const voidPitSpots = [
+    [34.0, 14.2],
+    [34.0, 31.8],
+    [50.0, 14.2],
+    [50.0, 31.8],
   ] as const;
-  for (const [px, py] of pylonSpots) {
-    g.moveTo(dialX, cy);
-    g.lineTo(px, py);
-    g.stroke({ color: 0x38d9a9, width: 0.11, alpha: 0.3 });
-    g.circle(px, py, 2.8);
-    g.fill({ color: 0x1e2c3d, alpha: 0.88 });
-    g.stroke({ color: 0x63e6be, width: 0.1, alpha: 0.62 });
+  for (const [vx, vy] of voidPitSpots) {
+    g.circle(vx, vy, 3.55);
+    g.fill({ color: 0x141226, alpha: 0.92 });
+    g.stroke({ color: 0x7950f2, width: 0.12, alpha: 0.58 });
   }
-
-  // 东侧天枢观星圣坛（x = 63.5 .. 84）
-  g.rect(gateX - 0.3, 0, w - gateX + 0.3, h);
-  g.fill({ color: 0x1b2434 });
-  const tileW = 3.2;
-  const tileH = 2.6;
-  for (let row = 0, y = 0.6; y < h - 0.6; y += tileH, row += 1) {
-    const xStart = gateX + 0.4 + (row % 2 === 1 ? tileW * 0.5 : 0);
-    for (let x = xStart; x < w - 1.2; x += tileW) {
-      g.roundRect(x, y, Math.min(tileW - 0.14, w - 0.8 - x), tileH - 0.14, 0.14);
-      g.fill({ color: (row + Math.floor(x)) % 2 === 0 ? 0x243044 : 0x1f2a3c, alpha: 0.92 });
-    }
-  }
-
-  // 司南星兽天枢星盘主阵圈
-  const bx = 72.5;
-  g.circle(bx, cy, 6.8);
-  g.fill({ color: 0x131b2b, alpha: 0.68 });
-  g.stroke({ color: 0x38d9a9, width: 0.16, alpha: 0.82 });
-  g.circle(bx, cy, 5.1);
-  g.stroke({ color: ROYAL_GOLD, width: 0.1, alpha: 0.76 });
 
   paintStaticGrassGrain(g, 'pveCh2', 0x0f2528, 0x389e95, 2.2);
 
@@ -989,7 +1018,7 @@ function drawPveCh2Terrain(): Graphics {
   g.roundRect(0.16, 0.16, w - 0.32, h - 0.32, Math.max(0.45, ARENA_CORNER_RADIUS - 0.14));
   g.stroke({ color: 0x1d2b3a, width: 0.26, alpha: 0.96 });
   g.roundRect(0.24, 0.24, w - 0.48, h - 0.48, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
-  g.stroke({ color: 0x38d9a9, width: 0.065, alpha: 0.8 });
+  g.stroke({ color: 0x38d9a9, width: 0.065, alpha: 0.82 });
 
   return g;
 }

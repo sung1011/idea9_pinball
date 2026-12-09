@@ -100,10 +100,10 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
 
     ctx.clearRect(0, 0, MINIMAP_W, MINIMAP_H);
 
-    // 底图：四军高地绿茵 vs 赏金金秋猎场 vs 战役第一章赤壁关隘 / 第二章星磁迷阵
+    // 底图：四军高地绿茵 vs 赏金金秋猎场 vs 战役第一章赤壁关隘 / 第二章星磁双极
     ctx.fillStyle =
       snap.mode === 'pveCh2'
-        ? '#1a3036'
+        ? '#182f34'
         : isPveMode(snap.mode)
           ? '#2d3f1d'
           : isBounty8Mode(snap.mode)
@@ -112,25 +112,44 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
     ctx.fillRect(0, 0, MINIMAP_W, MINIMAP_H);
 
     if (isPveMode(snap.mode)) {
-      const gx = (snap.pve?.gateX ?? 63.5) * sx;
       if (snap.mode === 'pveCh2') {
-        ctx.fillStyle = 'rgba(56, 217, 169, 0.22)';
-        ctx.fillRect(2, cy - 8.5 * sy, gx - 2, 17.0 * sy);
-        ctx.fillStyle = 'rgba(28, 42, 64, 0.78)';
-        ctx.fillRect(gx, 0, MINIMAP_W - gx, MINIMAP_H);
+        // 第二章全开放无东门：外圈超导磁轨 + 中轴天枢护航星轨 + 四座虚空磁渊
+        ctx.strokeStyle = 'rgba(56, 217, 169, 0.55)';
+        ctx.lineWidth = 2.4;
+        ctx.strokeRect(2.6 * sx, 2.6 * sy, MINIMAP_W - 5.2 * sx, MINIMAP_H - 5.2 * sy);
+
+        ctx.fillStyle = 'rgba(56, 217, 169, 0.24)';
+        ctx.fillRect(12 * sx, cy - 3.2 * sy, 58 * sx, 6.4 * sy);
+
+        const pits = snap.pve?.voidPits ?? [
+          { x: 34.0, y: 14.2, radius: 3.1 },
+          { x: 34.0, y: 31.8, radius: 3.1 },
+          { x: 50.0, y: 14.2, radius: 3.1 },
+          { x: 50.0, y: 31.8, radius: 3.1 },
+        ];
+        for (const pit of pits) {
+          ctx.beginPath();
+          ctx.arc(pit.x * sx, pit.y * sy, pit.radius * sx, 0, Math.PI * 2);
+          ctx.fillStyle = '#0d071c';
+          ctx.fill();
+          ctx.strokeStyle = '#9775fa';
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+        }
       } else {
+        const gx = (snap.pve?.gateX ?? 63.5) * sx;
         ctx.fillStyle = 'rgba(196, 166, 112, 0.45)';
         ctx.fillRect(2, cy - 7.0 * sy, gx - 2, 14.0 * sy);
         ctx.fillStyle = 'rgba(78, 74, 68, 0.72)';
         ctx.fillRect(gx, 0, MINIMAP_W - gx, MINIMAP_H);
-      }
-      if (snap.pve?.gateIntact) {
-        ctx.strokeStyle = snap.mode === 'pveCh2' ? '#38d9a9' : '#ffb830';
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.moveTo(gx, 2);
-        ctx.lineTo(gx, MINIMAP_H - 2);
-        ctx.stroke();
+        if (snap.pve?.gateIntact) {
+          ctx.strokeStyle = '#ffb830';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(gx, 2);
+          ctx.lineTo(gx, MINIMAP_H - 2);
+          ctx.stroke();
+        }
       }
     } else if (isBounty8Mode(snap.mode)) {
       ctx.strokeStyle = 'rgba(214, 176, 104, 0.42)';
@@ -214,21 +233,30 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
       const bx = b.x * sx;
       const by = b.y * sy;
       if (b.pveRole) {
-        const rDot = b.pveRole === 'boss' ? 3.8 : b.pveRole === 'minion' ? 1.5 : 2.4;
+        const rDot =
+          b.pveRole === 'boss' || b.pveRole === 'polarityTwin'
+            ? 3.8
+            : b.pveRole === 'minion'
+              ? 1.5
+              : 2.6;
         ctx.beginPath();
         ctx.arc(bx, by, rDot, 0, Math.PI * 2);
         ctx.fillStyle =
-          b.pveRole === 'cart'
-            ? '#ff922b'
-            : b.pveRole === 'orb'
-              ? '#9775fa'
-              : b.pveRole === 'pylon'
+          b.pveRole === 'astrolabe'
+            ? '#51cf66'
+            : b.pveRole === 'cart'
+              ? '#ff922b'
+              : b.pveRole === 'railCart'
                 ? '#38d9a9'
-                : b.pveRole === 'boss'
-                  ? '#ff4d4f'
-                  : b.pveRole === 'scout' || b.pveRole === 'shuttle'
-                    ? '#ffd43b'
-                    : '#e03131';
+                : b.pveRole === 'raider'
+                  ? '#b197fc'
+                  : b.pveRole === 'polarityTwin'
+                    ? '#22b8cf'
+                    : b.pveRole === 'boss'
+                      ? '#ff6b6b'
+                      : b.pveRole === 'scout' || b.pveRole === 'jammer'
+                        ? '#ffd43b'
+                        : '#e03131';
         ctx.fill();
         continue;
       }

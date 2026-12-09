@@ -19,11 +19,12 @@ export type PveUnitRole =
   | 'cart'
   | 'scout'
   | 'chainGuard'
-  | 'pylon'
   | 'resonator'
-  | 'orb'
-  | 'shuttle'
-  | 'starCore'
+  | 'railCart'
+  | 'astrolabe'
+  | 'raider'
+  | 'jammer'
+  | 'polarityTwin'
   | 'strawDummy'
   | 'barrel'
   | 'heavyDummy'
@@ -33,9 +34,9 @@ export type PveActId =
   | 'act1_flags'
   | 'act2_siege'
   | 'act3_boss'
-  | 'act1_pylons'
-  | 'act2_orbs'
-  | 'act3_beast'
+  | 'act1_wallrace'
+  | 'act2_escort'
+  | 'act3_twins'
   | 'tut_move'
   | 'tut_skill1'
   | 'tut_skill2'
@@ -105,32 +106,32 @@ export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
     id: 'ch2_ring',
     chapterIndex: 2,
     chapterNum: '第二章',
-    title: '星磁迷阵',
-    subtitle: '壁行引雷 · 斥波弹石 · 司南星兽试炼',
+    title: '星磁双极',
+    subtitle: '贴墙超导猎车 · 辉环护航坠渊 · 阴阳双子湮灭',
     hero: 'ring',
     available: true,
-    traitNote: '指定出战：磁环（未解锁亦可满强化免费试驾 · 骑士本体于荣耀大道 120 杯解锁）',
+    traitNote: '指定出战：磁环（全图开放无门锁 · 外墙超导磁轨 + 4 座虚空磁渊地形秒杀 + 阴阳双子互撞湮灭 · 骑士于荣耀大道 120 杯解锁）',
     acts: [
       {
         badge: '第一幕',
-        title: '磁轨巡天 · 司南引雷',
-        goal: '点亮 4 座司南导流柱',
+        title: '极光壁行 · 环城猎车',
+        goal: '贴墙【壁行】追猎 4 列环城磁暴车',
         goalTone: 'flag',
-        desc: '开启【辉环】或【壁行】掠过司南柱高速导流充能；击破谐振师可瞬间过载点亮！',
+        desc: '驶上外圈超导磁轨开【壁行】飙出极速一击撞爆磁暴车，或布【囚环】将其短路急停！',
       },
       {
         badge: '第二幕',
-        title: '斥波归巢 & 困锁星梭',
-        goal: '推击星陨磁球轰塌远端弩台',
+        title: '天枢护航 · 斥波坠渊',
+        goal: '【辉环】护送星盘车抵坛（推敌坠渊秒杀）',
         goalTone: 'siege',
-        desc: '用【斥波 / 壁行】弹射星陨磁球轰碎 2 座星陨重弩台；支线【囚环】截停失控星梭。',
+        desc: '开【辉环】罩住星盘车超导提速；用【斥波 / 沉磁井】将重甲劫掠骑推入南北 4 座虚空磁渊地形秒杀！',
       },
       {
         badge: '第三幕',
-        title: '主帅决战 · 司南巨兽【天枢】',
-        goal: '击败主帅【司南星兽】',
+        title: '阴阳湮灭 · 磁极双子统领',
+        goal: '推吸【阴阳双子】相撞湮灭并击败双子',
         goalTone: 'boss',
-        desc: '用【囚环】困断极光冲，或用【斥波 / 沉磁井】一击反震星核使其过载破防！',
+        desc: '用【斥波】猛推、【沉磁井】聚吸或【囚环】困锁，令阳极(+)与阴极(−)双首领相撞引发正负湮灭巨爆破防！',
       },
     ],
   },
@@ -338,7 +339,17 @@ export function canChallengeCampaignChapter(
 
 export type PveObjectiveMarker = {
   id: string;
-  kind: 'flag' | 'cart' | 'gate' | 'scout' | 'boss' | 'chain' | 'pylon' | 'orb' | 'shuttle' | 'starCore';
+  kind:
+    | 'flag'
+    | 'cart'
+    | 'gate'
+    | 'scout'
+    | 'boss'
+    | 'chain'
+    | 'railCart'
+    | 'astrolabe'
+    | 'jammer'
+    | 'polarityTwin';
   label: string;
   x: number;
   y: number;
@@ -393,7 +404,7 @@ export type PveChainLink = {
   fromY: number;
   toX: number;
   toY: number;
-  kind: 'morale' | 'bossChain' | 'astralTether' | 'starCoreLink';
+  kind: 'morale' | 'bossChain' | 'polarityArc' | 'jamBeam';
 };
 
 export type PveGateLock = {
@@ -401,6 +412,25 @@ export type PveGateLock = {
   x: number;
   y: number;
   broken: boolean;
+};
+
+export type PveVoidPit = {
+  x: number;
+  y: number;
+  radius: number;
+};
+
+export type PveEscortHudState = {
+  x: number;
+  y: number;
+  startX: number;
+  goalX: number;
+  progress: number;
+  hp: number;
+  maxHp: number;
+  boosted: boolean;
+  jammed: boolean;
+  repairing: boolean;
 };
 
 export type PveTutorialStepId = 0 | 1 | 2 | 3 | 4 | 5;
@@ -448,5 +478,7 @@ export type PveSnapshot = {
   links: readonly PveChainLink[];
   grade: PveGrade;
   cleared: boolean;
+  voidPits?: readonly PveVoidPit[];
+  escort?: PveEscortHudState | null;
   tutorial?: PveTutorialHudState | null;
 };
