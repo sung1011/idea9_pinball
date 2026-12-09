@@ -62,14 +62,14 @@ function gfxColors(g: Graphics): number[] {
 
 /** 七英雄俯视剪影差异化 & 中古材质场地特效自检：不改碰撞/枪尖，七英雄盾/冠/枪各异。 */
 export function verifyHeroSilhouette(): void {
-  assert(HERO_IDS.length === 7, '七英雄剪影：英雄池应为 7');
+  assert(HERO_IDS.length === 9, '九英雄剪影：英雄池应为 9');
   const weaponKinds = new Set<string>();
   for (const hero of HERO_IDS) {
     const spec = HERO_VISUAL_THEMES[hero];
-    assert(!!spec && spec.id === hero, `七英雄剪影：${hero} 应有视觉配置`);
+    assert(!!spec && spec.id === hero, `九英雄剪影：${hero} 应有视觉配置`);
     weaponKinds.add(spec.weaponKind);
   }
-  assert(weaponKinds.size === 7, '七英雄剪影：7 名英雄应拥有 7 种互不相同的武器形态');
+  assert(weaponKinds.size === 9, '九英雄剪影：9 名英雄应拥有 9 种互不相同的武器形态');
 
   const prevArt = getHookRiderArt();
   try {
@@ -126,7 +126,7 @@ export function verifyHeroSilhouette(): void {
     }
 
     const uniqueSigs = new Set(signatures.values());
-    assert(uniqueSigs.size === 7, '七英雄剪影：7 名英雄的俯视剪影与配色签名必须两两不同');
+    assert(uniqueSigs.size === 9, '九英雄剪影：9 名英雄的俯视剪影与配色签名必须两两不同');
   } finally {
     setHookRiderArt(prevArt);
   }

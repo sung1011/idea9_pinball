@@ -119,7 +119,10 @@ export function verifyMirror(): void {
   assert(MIRROR_SHATTER.cd === 10 && MIRROR_SHATTER.selfDamage === 16 && MIRROR_SHATTER.ledgerCredit === 28, '镜卫：裂镜应为 CD10 / 自伤16 / 入账28');
   assert(MIRROR_SHATTER.splash === 34 && MIRROR_SHATTER.radius === 3.3 && MIRROR_SHATTER.healPerHit === 10, '镜卫：裂镜溅射应为 34 / 半径3.3 / 命中回10');
   assert(MIRROR_WALL.cd === 12 && MIRROR_WALL.duration === 3.4 && MIRROR_WALL.length === 3.5 && MIRROR_WALL.offset === 1.95, '镜卫：镜壁应为 CD12 / 3.4s / 长3.5 / 前置1.95');
-  assert(nextHero('well') === 'mirror' && nextHero('mirror') === 'hook', '镜卫：英雄循环井绳→镜卫→钩刺');
+  assert(
+    nextHero('well') === 'mirror' && nextHero('mirror') === 'quake' && nextHero('quake') === 'gale' && nextHero('gale') === 'hook',
+    '镜卫：英雄循环井绳→镜卫→震锤→风镰→钩刺',
+  );
 
   resetTrapZones();
   resetMirrorWalls();

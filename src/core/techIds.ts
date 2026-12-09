@@ -14,6 +14,8 @@ export const HOOK_TECH_IDS = [
   'arcStep',
   'wellBlast',
   'mirrorReflect',
+  'quakeLeap',
+  'galeBlade',
 ] as const;
 
 export type HookTechId = (typeof HOOK_TECH_IDS)[number];
@@ -40,6 +42,8 @@ export type CombatTechSnapshot = {
   arcStep?: boolean;
   wellBlast?: boolean;
   mirrorReflect?: boolean;
+  quakeLeap?: boolean;
+  galeBlade?: boolean;
 };
 
 export const EMPTY_COMBAT_TECHS: CombatTechSnapshot = {
@@ -53,6 +57,8 @@ export const EMPTY_COMBAT_TECHS: CombatTechSnapshot = {
   arcStep: false,
   wellBlast: false,
   mirrorReflect: false,
+  quakeLeap: false,
+  galeBlade: false,
 };
 
 export function isHookTechId(value: string): value is HookTechId {
@@ -71,6 +77,8 @@ export function copyCombatTechs(src: CombatTechSnapshot = EMPTY_COMBAT_TECHS): C
     arcStep: !!src.arcStep,
     wellBlast: !!src.wellBlast,
     mirrorReflect: !!src.mirrorReflect,
+    quakeLeap: !!src.quakeLeap,
+    galeBlade: !!src.galeBlade,
   };
 }
 

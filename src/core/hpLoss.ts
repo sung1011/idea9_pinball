@@ -8,6 +8,8 @@ export type HpLossOpts = {
   skipRefract?: boolean;
   /** 裂镜自伤入账量；与折光减免分路，互不叠加 */
   shatterCredit?: number;
+  /** 贯甲重击：无视部分折光减伤比例（0..1） */
+  penetrateRefractRatio?: number;
 };
 
 const shieldAbsorbs: HealPulse[] = [];
@@ -34,7 +36,9 @@ export function applyHpLoss(victim: BallBody, incoming: number, opts: HpLossOpts
   const wouldLose = Math.min(before, incoming);
   let applied = incoming;
   if (!opts.skipRefract && victim.refractRemain > 0) {
-    applied = incoming * 0.5;
+    const pen = Math.max(0, Math.min(1, opts.penetrateRefractRatio ?? 0));
+    const reduction = 0.5 * (1 - pen);
+    applied = incoming * (1 - reduction);
   }
   if (opts.shatterCredit != null && opts.shatterCredit > 0) {
     victim.mirrorLedger += opts.shatterCredit;

@@ -10,6 +10,8 @@ export type SkillDamageOpts = HpLossOpts & {
   allowOfflineSource?: boolean;
   /** 必杀直伤：不给施法者回充能量 */
   noUltCredit?: boolean;
+  /** 贯甲重击：无视目标护盾/叠甲/折光减伤比例（0..1） */
+  penetrateMitigationRatio?: number;
 };
 
 /** 技能直伤：不走枪尖门闩 / 碰撞公式。无敌或同队不结算（自伤除外）；吃护盾减伤与钉壳叠甲技能减伤（不判破甲）。 */
@@ -38,15 +40,18 @@ export function applySkillDamage(
   if (!selfHit && victim.team && source.team && victim.team === source.team) {
     return null;
   }
-  const shieldMul = !selfHit && victim.shieldRemain > 0 ? victim.shieldMul : 1;
-  const armorSkillMul =
+  const pen = Math.max(0, Math.min(1, opts.penetrateMitigationRatio ?? 0));
+  const rawShieldMul = !selfHit && victim.shieldRemain > 0 ? victim.shieldMul : 1;
+  const shieldMul = 1 - (1 - rawShieldMul) * (1 - pen);
+  const rawArmorSkillMul =
     !selfHit && victim.armorRemain > 0
       ? 1 - (1 - victim.armorMul) * NAIL_ARMOR.skillReductionScale
       : 1;
+  const armorSkillMul = 1 - (1 - rawArmorSkillMul) * (1 - pen);
   const applied = applyHpLoss(
     victim,
     damage * shieldMul * armorSkillMul * outgoingDamageMul(source),
-    opts,
+    pen > 0 ? { ...opts, penetrateRefractRatio: pen } : opts,
   );
   if (applied <= 0) {
     return null;

@@ -79,6 +79,10 @@ type ActivePoloHandle = {
 
 let activePolo: ActivePoloHandle | null = null;
 
+export function activePoloBody(): BallBody | null {
+  return activePolo && activePolo.isActive() ? activePolo.body : null;
+}
+
 /** 钩刺 1 技能「钩矛」：若未钩中敌骑且战球在扇形射程内，将战球猛拉向自身（门线救险神技）。 */
 export function tryHookPoloBall(
   caster: BallBody,

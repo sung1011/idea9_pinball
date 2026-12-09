@@ -35,6 +35,22 @@ export function grantHookShoveShield(ball: BallBody): boolean {
   return true;
 }
 
+export function grantQuakeRoarShield(ball: BallBody, hp: number, sec: number): boolean {
+  if (!ball.inPlay || ball.hp <= 0 || hp <= 0 || sec <= 0) {
+    return false;
+  }
+  ball.quakeShieldHp = hp;
+  ball.quakeShieldRemain = sec;
+  grants.push({
+    unitId: ball.id,
+    amount: hp,
+    x: ball.x,
+    y: ball.y,
+    sourceId: ball.id,
+  });
+  return true;
+}
+
 export function tickHookShoveShield(ball: BallBody, dt: number): void {
   if (ball.hookShoveShieldRemain <= 0) {
     clearHookShoveShield(ball);
@@ -53,7 +69,7 @@ type AbsorbLayer = {
   clear: () => void;
 };
 
-/** 吸收层按先到期先消耗；药水盾与盾冲强化盾独立计时。 */
+/** 吸收层按先到期先消耗；药水盾、盾冲强化盾与震锤怒铠盾独立计时。 */
 export function absorbWithShieldLayers(victim: BallBody, incoming: number): { applied: number; absorbed: number } {
   let applied = incoming;
   let absorbed = 0;
@@ -83,6 +99,19 @@ export function absorbWithShieldLayers(victim: BallBody, incoming: number): { ap
       },
       clear: () => {
         clearHookShoveShield(victim);
+      },
+    });
+  }
+  if (victim.quakeShieldHp > 0 && victim.quakeShieldRemain > 0) {
+    layers.push({
+      remain: victim.quakeShieldRemain,
+      getHp: () => victim.quakeShieldHp,
+      setHp: (hp) => {
+        victim.quakeShieldHp = hp;
+      },
+      clear: () => {
+        victim.quakeShieldHp = 0;
+        victim.quakeShieldRemain = 0;
       },
     });
   }

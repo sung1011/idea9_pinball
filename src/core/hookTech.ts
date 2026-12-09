@@ -66,6 +66,19 @@ export const MIRROR_REFLECT_TECH = {
   bonusCap: 12,
 } as const;
 
+export const QUAKE_LEAP_TECH = {
+  id: 'quakeLeap' as const,
+  cdRefundRatio: 0.25,
+  bonusLandDamage: 8,
+  extraLandRadius: 0.4,
+} as const;
+
+export const GALE_BLADE_TECH = {
+  id: 'galeBlade' as const,
+  bonusReturnDamage: 8,
+  extraCatchBoostSec: 0.8,
+} as const;
+
 export type HookTechDef = {
   id: HookTechId;
   hero: HeroId;
@@ -180,6 +193,26 @@ export const ROAD_ENHANCEMENT_DEFS: readonly HookTechDef[] = [
     name: skillNames('mirror')[1],
     effect:
       '反照圣镜光束的基础保底伤害提升 +10 点（0 账本亦可轰出 34 点），且满账本单发伤害上限提升 +12 点至 90 点。',
+  },
+  {
+    id: QUAKE_LEAP_TECH.id,
+    hero: 'quake',
+    slot: 3,
+    cost: 50,
+    title: '裂岳踏破',
+    name: skillNames('quake')[2],
+    effect:
+      '踏岳腾空越过障碍物或落地命中敌骑时立即返还本次冷却的 25%，且落地重踏范围扩大 +0.4 格、伤害提升 +8 点。',
+  },
+  {
+    id: GALE_BLADE_TECH.id,
+    hero: 'gale',
+    slot: 1,
+    cost: 50,
+    title: '疾风接刃',
+    name: skillNames('gale')[0],
+    effect:
+      '旋镰回程割裂伤害提升 +8 点，且骑马接住飞回的风镰时额外立即重置枪尖普攻冷却并延长疾风步 +0.8 秒。',
   },
 ];
 

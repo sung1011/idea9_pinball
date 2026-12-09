@@ -13,12 +13,15 @@ import {
 import type { HeroId } from '../heroes/heroIds';
 import { ARC_MARK, ARC_SIDESTEP, ARC_ULT } from '../heroes/arcKit';
 import { CHAIN_HEAL, CHAIN_SCRAMBLE, CHAIN_SHIELD, CHAIN_TOW, CHAIN_ULT } from '../heroes/chainKit';
+import { GALE_BOOMERANG, GALE_ULT } from '../heroes/galeKit';
 import { HOOK_PULL } from '../heroes/hookKit';
 import { ULT_ENERGY_MAX } from './ultEnergy';
 import { MIRROR_REFLECT, MIRROR_SHATTER, MIRROR_ULT } from '../heroes/mirrorKit';
 import { NAIL_PIN, NAIL_RAM, NAIL_ULT } from '../heroes/nailKit';
+import { QUAKE_FISSURE, QUAKE_LEAP, QUAKE_SWING, QUAKE_ULT } from '../heroes/quakeKit';
 import { RING_FIELD, RING_TRAP, RING_ULT, RING_WAVE } from '../heroes/ringKit';
 import { WELL_BLAST, WELL_REEL, WELL_SWAP, WELL_ULT } from '../heroes/wellKit';
+import { getGaleBoomerang } from './galeFields';
 import { getMirrorWall } from './mirrorWalls';
 import { getStake } from './ropeStakes';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
@@ -184,6 +187,62 @@ function nearWall(bot: BallBody): boolean {
 
 function ultReady(bot: BallBody): boolean {
   return bot.ultEnergy + 1e-6 >= ULT_ENERGY_MAX;
+}
+
+function pickQuakeAction(
+  bot: BallBody,
+  enemy: BallBody | null,
+  enemyD: number,
+  cds: SkillCds,
+  jx: number,
+  jy: number,
+): ActionSample | null {
+  if (enemy && ultReady(bot) && enemyD <= QUAKE_ULT.maxDist + 0.5) {
+    return castSample(5, jx, jy);
+  }
+  if (enemy && cds[3] <= 0 && (enemyD <= 6.5 || bot.hp < bot.maxHp * 0.7)) {
+    return castSample(4, jx, jy);
+  }
+  if (enemy && enemyD <= QUAKE_SWING.range + 0.3 && cds[0] <= 0) {
+    return castSample(1, jx, jy);
+  }
+  if (enemy && enemyD >= 2.8 && enemyD <= QUAKE_LEAP.leapDist + 1.8 && cds[2] <= 0) {
+    return castSample(3, jx, jy);
+  }
+  if (enemy && enemyD <= QUAKE_FISSURE.length + 0.6 && cds[1] <= 0) {
+    return castSample(2, jx, jy);
+  }
+  return null;
+}
+
+function pickGaleAction(
+  bot: BallBody,
+  enemy: BallBody | null,
+  enemyD: number,
+  cds: SkillCds,
+  jx: number,
+  jy: number,
+): ActionSample | null {
+  if (enemy && ultReady(bot) && enemyD <= GALE_ULT.stormRadius + 1.5) {
+    return castSample(5, jx, jy);
+  }
+  const blade = getGaleBoomerang(bot.id);
+  if (blade && enemy && cds[2] <= 0 && Math.hypot(enemy.x - blade.x, enemy.y - blade.y) <= 2.6) {
+    return castSample(3, jx, jy);
+  }
+  if (enemy && enemyD <= GALE_BOOMERANG.range + 0.8 && cds[0] <= 0) {
+    return castSample(1, jx, jy);
+  }
+  if (enemy && enemyD <= 7.5 && cds[3] <= 0) {
+    return castSample(4, jx, jy);
+  }
+  if (cds[1] <= 0 && (enemyD > 3.2 || Math.hypot(bot.vx, bot.vy) < 6.5)) {
+    return castSample(2, jx, jy);
+  }
+  if (enemy && enemyD <= 5.5 && cds[2] <= 0) {
+    return castSample(3, jx, jy);
+  }
+  return null;
 }
 
 function pickHookAction(
@@ -603,17 +662,21 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
                     ? pickWellAction(bot, enemy, approach.enemyD, cds, jx, jy, leadPos.x, leadPos.y)
                     : bot.hero === 'mirror'
                       ? pickMirrorAction(bot, enemy, approach.enemyD, cds, jx, jy)
-                      : pickHookAction(
-                          cds,
-                          speed,
-                          !!enemy && approach.enemyD <= HOOK_PULL.range && approach.enemyD > 0.8,
-                          hookChance,
-                          random,
-                          jx,
-                          jy,
-                          bot.ultEnergy,
-                          !!enemy,
-                        );
+                      : bot.hero === 'quake'
+                        ? pickQuakeAction(bot, enemy, approach.enemyD, cds, jx, jy)
+                        : bot.hero === 'gale'
+                          ? pickGaleAction(bot, enemy, approach.enemyD, cds, jx, jy)
+                          : pickHookAction(
+                              cds,
+                              speed,
+                              !!enemy && approach.enemyD <= HOOK_PULL.range && approach.enemyD > 0.8,
+                              hookChance,
+                              random,
+                              jx,
+                              jy,
+                              bot.ultEnergy,
+                              !!enemy,
+                            );
         if (picked) {
           sample = picked;
         }

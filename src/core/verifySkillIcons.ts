@@ -6,8 +6,12 @@ import { skillNames, skillShorts } from '../heroes/kitLabels';
 import {
   CHAIN_ULT_ICON_BYTES,
   CHAIN_ULT_ICON_FILE,
+  GALE_ULT_ICON_BYTES,
+  GALE_ULT_ICON_FILE,
   HOOK_ULT_ICON_BYTES,
   HOOK_ULT_ICON_FILE,
+  QUAKE_ULT_ICON_BYTES,
+  QUAKE_ULT_ICON_FILE,
   RING_ULT_ICON_BYTES,
   RING_ULT_ICON_FILE,
   SKILL_ICON_BYTES,
@@ -36,12 +40,12 @@ function firePointer(el: Element, type: string): void {
   );
 }
 
-/** 28 张普通技能图 + 钩刺/磁环/链生必杀全幅插画：映射、切英雄换图、缺图短名、必杀非 CD。钉壳/闪弧/井绳/镜卫四键全幅，第五键仍空。 */
+/** 36 张普通技能图 + 钩刺/磁环/链生/震锤/风镰必杀全幅插画：映射、切英雄换图、缺图短名、必杀非 CD。 */
 export function verifySkillIcons(): void {
   const files = Object.values(SKILL_ICON_FILES).flat();
-  assert(files.length === SKILL_ICON_COUNT, '技能图标：应为 28 张');
+  assert(files.length === SKILL_ICON_COUNT, '技能图标：应为 36 张');
   assert(new Set(files).size === SKILL_ICON_COUNT, '技能图标：文件名应互不重复');
-  assert(SKILL_ICON_BYTES === 892728, '技能图标：7×4 成品总量应为 892728 字节');
+  assert(SKILL_ICON_BYTES === 1135118, '技能图标：9×4 成品总量应为 1135118 字节');
   assert(HOOK_ULT_ICON_FILE === 'skill-hook-5-ult.webp', '技能图标：钩刺必杀文件名应对上');
   assert(HOOK_ULT_ICON_BYTES === 30574, '技能图标：钩刺必杀应为 30574 字节');
   assert(skillIconFile('hook', 5) === HOOK_ULT_ICON_FILE, '技能图标：钩刺 5 应映射无畏冲锋图');
@@ -54,6 +58,10 @@ export function verifySkillIcons(): void {
   assert(CHAIN_ULT_ICON_BYTES === 39614, '技能图标：链生必杀应为 39614 字节');
   assert(skillIconFile('chain', 5) === CHAIN_ULT_ICON_FILE, '技能图标：链生 5 应映射均血图');
   assert(skillIconUrl('chain', 5).endsWith(CHAIN_ULT_ICON_FILE), '技能图标：链生 5 URL 应走 Pages 资源路径');
+  assert(QUAKE_ULT_ICON_FILE === 'skill-quake-5-ult.webp' && QUAKE_ULT_ICON_BYTES === 40316, '技能图标：震锤必杀图应就绪');
+  assert(skillIconFile('quake', 5) === QUAKE_ULT_ICON_FILE, '技能图标：震锤 5 应映射陨星贯阵图');
+  assert(GALE_ULT_ICON_FILE === 'skill-gale-5-ult.webp' && GALE_ULT_ICON_BYTES === 31314, '技能图标：风镰必杀图应就绪');
+  assert(skillIconFile('gale', 5) === GALE_ULT_ICON_FILE, '技能图标：风镰 5 应映射暴风骑阵图');
   assert(skillIconFile('nail', 5) === '', '技能图标：钉壳第五键仍不挂图');
   assert(skillIconFile('arc', 5) === '', '技能图标：闪弧第五键仍不挂图');
   assert(skillIconFile('well', 5) === '', '技能图标：井绳第五键仍不挂图');
@@ -80,6 +88,8 @@ export function verifySkillIcons(): void {
   assert(SKILL_ICON_LABELS.arc[1] === '掠刃', '技能图标：闪弧 2 应为掠刃');
   assert(SKILL_ICON_LABELS.well[0] === '索爆', '技能图标：井绳 1 应为索爆');
   assert(SKILL_ICON_LABELS.mirror[3] === '镜壁', '技能图标：镜卫 4 应为镜壁');
+  assert(SKILL_ICON_LABELS.quake[0] === '摆锤' && SKILL_ICON_LABELS.quake[2] === '踏岳', '技能图标：震锤 1/3 应为摆锤/踏岳');
+  assert(SKILL_ICON_LABELS.gale[0] === '旋镰' && SKILL_ICON_LABELS.gale[2] === '燕返', '技能图标：风镰 1/3 应为旋镰/燕返');
 
   const host = document.createElement('div');
   const bus = createActionBus();

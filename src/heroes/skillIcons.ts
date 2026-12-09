@@ -45,9 +45,21 @@ export const SKILL_ICON_FILES: Record<HeroId, readonly [string, string, string, 
     'skill-mirror-3-crack.webp',
     'skill-mirror-4-wall.webp',
   ],
+  quake: [
+    'skill-quake-1-swing.webp',
+    'skill-quake-2-fissure.webp',
+    'skill-quake-3-leap.webp',
+    'skill-quake-4-roar.webp',
+  ],
+  gale: [
+    'skill-gale-1-boomerang.webp',
+    'skill-gale-2-slipstream.webp',
+    'skill-gale-3-swallow.webp',
+    'skill-gale-4-cyclone.webp',
+  ],
 };
 
-/** 与文件一一对应：钩矛/连刺/盾冲/蓄势 … 镜壁 */
+/** 与文件一一对应：钩矛/连刺/盾冲/蓄势 … 震锤/风镰 */
 export const SKILL_ICON_LABELS: Record<HeroId, readonly [string, string, string, string]> = {
   hook: ['钩矛', '连刺', '盾冲', '蓄势'],
   ring: ['辉环', '斥波', '壁行', '囚环'],
@@ -56,10 +68,12 @@ export const SKILL_ICON_LABELS: Record<HeroId, readonly [string, string, string,
   arc: ['侧闪', '掠刃', '回印', '虚影'],
   well: ['索爆', '易位', '索桩', '回索'],
   mirror: ['折光', '反照', '裂镜', '镜壁'],
+  quake: ['摆锤', '裂地', '踏岳', '怒铠'],
+  gale: ['旋镰', '风轨', '燕返', '龙卷'],
 };
 
-export const SKILL_ICON_COUNT = 28;
-export const SKILL_ICON_BYTES = 892728;
+export const SKILL_ICON_COUNT = 36;
+export const SKILL_ICON_BYTES = 1135118;
 
 /** 钩刺第五键无畏冲锋：512 WebP 轻卡通徽章全幅插画，不改能量环。 */
 export const HOOK_ULT_ICON_FILE = 'skill-hook-5-ult.webp';
@@ -73,6 +87,14 @@ export const RING_ULT_ICON_BYTES = 39678;
 export const CHAIN_ULT_ICON_FILE = 'skill-chain-5-ult.webp';
 export const CHAIN_ULT_ICON_BYTES = 39614;
 
+/** 震锤第五键陨星贯阵：512 WebP 轻卡通徽章全幅插画。 */
+export const QUAKE_ULT_ICON_FILE = 'skill-quake-5-ult.webp';
+export const QUAKE_ULT_ICON_BYTES = 40316;
+
+/** 风镰第五键暴风骑阵：512 WebP 轻卡通徽章全幅插画。 */
+export const GALE_ULT_ICON_FILE = 'skill-gale-5-ult.webp';
+export const GALE_ULT_ICON_BYTES = 31314;
+
 export function skillIconFile(hero: HeroId, slot: SkillSlot): string {
   if (slot === 5) {
     if (hero === 'hook') {
@@ -83,6 +105,12 @@ export function skillIconFile(hero: HeroId, slot: SkillSlot): string {
     }
     if (hero === 'chain') {
       return CHAIN_ULT_ICON_FILE;
+    }
+    if (hero === 'quake') {
+      return QUAKE_ULT_ICON_FILE;
+    }
+    if (hero === 'gale') {
+      return GALE_ULT_ICON_FILE;
     }
     return '';
   }

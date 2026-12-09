@@ -9,9 +9,11 @@ export const HERO_AVATAR_FILES: Record<HeroId, string> = {
   arc: 'avatar-arc.webp',
   well: 'avatar-well.webp',
   mirror: 'avatar-mirror.webp',
+  quake: 'avatar-quake.webp',
+  gale: 'avatar-gale.webp',
 };
 
-/** 七英雄与专属坐骑 3/4 立绘展台插画（540×340 透明底 WebP），用于主大厅羊皮卷轴与骑士详情页。 */
+/** 九英雄与专属坐骑 3/4 立绘展台插画（540×340 透明底 WebP），用于主大厅羊皮卷轴与骑士详情页。 */
 export const HERO_STANDEE_FILES: Record<HeroId, string> = {
   hook: 'standee-hook.webp',
   ring: 'standee-ring.webp',
@@ -20,6 +22,8 @@ export const HERO_STANDEE_FILES: Record<HeroId, string> = {
   arc: 'standee-arc.webp',
   well: 'standee-well.webp',
   mirror: 'standee-mirror.webp',
+  quake: 'standee-quake.webp',
+  gale: 'standee-gale.webp',
 };
 
 function publicBasePrefix(): string {

@@ -130,6 +130,14 @@ export type BallBody = {
   /** 钩刺盾冲科技护盾：与药水盾独立，再触发重置不叠加 */
   hookShoveShieldRemain: number;
   hookShoveShieldHp: number;
+  /** 震锤踏岳腾空剩余秒数；>0 时跨越矮柱/镜壁/索桩/囚环边缘且免球体碰撞 */
+  airborneRemain: number;
+  /** 震锤怒铠战意护盾与【贯甲重击】武装剩余秒数 */
+  quakeShieldRemain: number;
+  quakeShieldHp: number;
+  quakeCrushRemain: number;
+  /** 风镰顺风轨高敏转向增益剩余秒数；>0 时战马转向角速度翻倍 */
+  galeStreamRemain: number;
   /** 蓄势科技冲锋携带窗剩余秒；仅领导者。沿用弹出主动撞窗 0.25s */
   hookBrakeConvoyRemain: number;
   /** 本次弹出已接入过的友军 id，释放后仍占用 */
@@ -299,6 +307,11 @@ export function createBallBody(init: {
     potionShieldHp: 0,
     hookShoveShieldRemain: 0,
     hookShoveShieldHp: 0,
+    airborneRemain: 0,
+    quakeShieldRemain: 0,
+    quakeShieldHp: 0,
+    quakeCrushRemain: 0,
+    galeStreamRemain: 0,
     hookBrakeConvoyRemain: 0,
     hookBrakeConvoyTouched: [],
     hookBrakeConvoyIds: [],
@@ -733,10 +746,36 @@ export function clearKitAuras(ball: BallBody): void {
   ball.waveSlamSourceId = -1;
   ball.hookShoveShieldRemain = 0;
   ball.hookShoveShieldHp = 0;
+  ball.airborneRemain = 0;
+  ball.quakeShieldRemain = 0;
+  ball.quakeShieldHp = 0;
+  ball.quakeCrushRemain = 0;
+  ball.galeStreamRemain = 0;
   ball.hookBrakeConvoyRemain = 0;
   ball.hookBrakeConvoyTouched = [];
   ball.hookBrakeConvoyIds = [];
   ball.hookBrakeConvoyLeaderId = 0;
   ball.hookBrakeConvoyFollowDist = 0;
   resetWarhorseGait(ball);
+}
+
+export function tickQuakeAndGaleBuffs(ball: BallBody, dt: number): void {
+  const step = Math.max(0, dt);
+  if (ball.airborneRemain > 0) {
+    ball.airborneRemain = Math.max(0, ball.airborneRemain - step);
+  }
+  if (ball.quakeShieldRemain > 0) {
+    ball.quakeShieldRemain = Math.max(0, ball.quakeShieldRemain - step);
+    if (ball.quakeShieldRemain <= 0) {
+      ball.quakeShieldHp = 0;
+    }
+  } else if (ball.quakeShieldHp > 0) {
+    ball.quakeShieldHp = 0;
+  }
+  if (ball.quakeCrushRemain > 0) {
+    ball.quakeCrushRemain = Math.max(0, ball.quakeCrushRemain - step);
+  }
+  if (ball.galeStreamRemain > 0) {
+    ball.galeStreamRemain = Math.max(0, ball.galeStreamRemain - step);
+  }
 }

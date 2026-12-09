@@ -230,6 +230,9 @@ export function stepWarhorseGait(ball: BallBody, input: WarhorseGaitInput): void
     maxTurnStep = Math.min(absDelta, turnRate * dt);
   }
 
+  if (ball.galeStreamRemain > 0 && validAim) {
+    maxTurnStep = Math.min(absDelta, maxTurnStep * 2.0);
+  }
   const nextVelAng = validAim ? wrapAngleRad(velAng + turnSign * maxTurnStep) : velAng;
   const cosV = Math.cos(nextVelAng);
   const sinV = Math.sin(nextVelAng);

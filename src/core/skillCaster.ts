@@ -31,7 +31,9 @@ import { RING_TRAP } from '../heroes/ringKit';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import { createArcCaster } from './arcCaster';
 import { createChainCaster } from './chainCaster';
+import { createGaleCaster } from './galeCaster';
 import { createNailCaster } from './nailCaster';
+import { createQuakeCaster } from './quakeCaster';
 import { createRingCaster } from './ringCaster';
 import { createMirrorCaster } from './mirrorCaster';
 import { createWellCaster } from './wellCaster';
@@ -208,6 +210,12 @@ export function createSkillCaster(hero: HeroId = 'hook', opts: SkillCasterOpts =
   }
   if (hero === 'mirror') {
     return createMirrorCaster(opts.techs);
+  }
+  if (hero === 'quake') {
+    return createQuakeCaster(opts.techs);
+  }
+  if (hero === 'gale') {
+    return createGaleCaster(opts.techs);
   }
   return createHookCaster(opts.techs);
 }

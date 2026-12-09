@@ -1,12 +1,31 @@
-export type HeroId = 'hook' | 'ring' | 'chain' | 'nail' | 'arc' | 'well' | 'mirror';
+export type HeroId =
+  | 'hook'
+  | 'ring'
+  | 'chain'
+  | 'nail'
+  | 'arc'
+  | 'well'
+  | 'mirror'
+  | 'quake'
+  | 'gale';
 
-export const HERO_IDS: readonly HeroId[] = ['hook', 'ring', 'chain', 'nail', 'arc', 'well', 'mirror'];
+export const HERO_IDS: readonly HeroId[] = [
+  'hook',
+  'ring',
+  'chain',
+  'nail',
+  'arc',
+  'well',
+  'mirror',
+  'quake',
+  'gale',
+];
 
 export function isHeroId(value: string): value is HeroId {
   return (HERO_IDS as readonly string[]).includes(value);
 }
 
-/** 含镜卫全池均匀随机；同局允许重复。 */
+/** 全池均匀随机；同局允许重复。 */
 export function pickRandomHero(random: () => number = Math.random): HeroId {
   const n = HERO_IDS.length;
   let idx = Math.floor(random() * n);
@@ -42,6 +61,12 @@ export function heroZh(hero: HeroId): string {
   }
   if (hero === 'mirror') {
     return '镜卫';
+  }
+  if (hero === 'quake') {
+    return '震锤';
+  }
+  if (hero === 'gale') {
+    return '风镰';
   }
   return '钩刺';
 }

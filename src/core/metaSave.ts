@@ -461,6 +461,8 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     arcStep: isTechEnabled('arcStep'),
     wellBlast: isTechEnabled('wellBlast'),
     mirrorReflect: isTechEnabled('mirrorReflect'),
+    quakeLeap: isTechEnabled('quakeLeap'),
+    galeBlade: isTechEnabled('galeBlade'),
   });
 
   const unlockedHeroes = (): HeroId[] => HERO_IDS.filter((hero) => isHeroUnlocked(hero));

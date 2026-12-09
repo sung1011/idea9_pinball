@@ -11,7 +11,9 @@ export type HeroMountKind =
   | 'armoredBoar'
   | 'nightPanther'
   | 'highlandRam'
-  | 'crystalUnicorn';
+  | 'crystalUnicorn'
+  | 'ironRhino'
+  | 'stormRaptor';
 
 export type HeroBuildClass =
   | 'balanced'
@@ -20,7 +22,9 @@ export type HeroBuildClass =
   | 'heavyTank'
   | 'sleekAgile'
   | 'ruggedFront'
-  | 'facetedNoble';
+  | 'facetedNoble'
+  | 'colossusHorn'
+  | 'plumedSwift';
 
 export type HeroRiderJoints = {
   tail: { x: number; y: number };
@@ -43,7 +47,9 @@ export type HeroRiderSpec = {
     | 'spikedTowerShield'
     | 'reverseDagger'
     | 'coiledRope'
-    | 'crystalMirrorShield';
+    | 'crystalMirrorShield'
+    | 'siegeBuckler'
+    | 'windChakram';
   bodyTexW: number;
   bodyTexH: number;
   bodyWorldW: number;
@@ -314,6 +320,72 @@ export const HERO_RIDER_SPECS: Record<HeroId, HeroRiderSpec> = {
       riderBobMul: 0.84,
       riderRotMul: 0.78,
       tailRotMul: 1.22,
+    },
+  },
+  quake: {
+    hero: 'quake',
+    filePrefix: 'quake',
+    mountKind: 'ironRhino',
+    riderGender: 'male',
+    buildClass: 'colossusHorn',
+    offhandKind: 'siegeBuckler',
+    bodyTexW: BESPOKE_TEX_W,
+    bodyTexH: BESPOKE_TEX_H,
+    bodyWorldW: BESPOKE_WORLD_W,
+    bodyWorldH: BESPOKE_WORLD_H,
+    bodyAnchorX: BESPOKE_ANCHOR_X,
+    bodyAnchorY: BESPOKE_ANCHOR_Y,
+    hasSeparateRedBody: true,
+    rightHandWorld: { x: 0.402, y: -0.238 },
+    joints: {
+      tail: { x: 80, y: 194 },
+      fl: { x: 62, y: 88 },
+      fr: { x: 98, y: 88 },
+      hl: { x: 61, y: 174 },
+      hr: { x: 99, y: 174 },
+    },
+    gait: {
+      freqMul: 0.96,
+      extendMul: 0.95,
+      outwardMul: 1.14,
+      legRotMul: 0.94,
+      bodyBobMul: 1.16,
+      riderBobMul: 1.08,
+      riderRotMul: 0.88,
+      tailRotMul: 0.92,
+    },
+  },
+  gale: {
+    hero: 'gale',
+    filePrefix: 'gale',
+    mountKind: 'stormRaptor',
+    riderGender: 'female',
+    buildClass: 'plumedSwift',
+    offhandKind: 'windChakram',
+    bodyTexW: BESPOKE_TEX_W,
+    bodyTexH: BESPOKE_TEX_H,
+    bodyWorldW: BESPOKE_WORLD_W,
+    bodyWorldH: BESPOKE_WORLD_H,
+    bodyAnchorX: BESPOKE_ANCHOR_X,
+    bodyAnchorY: BESPOKE_ANCHOR_Y,
+    hasSeparateRedBody: true,
+    rightHandWorld: { x: 0.373, y: -0.283 },
+    joints: {
+      tail: { x: 80, y: 182 },
+      fl: { x: 66, y: 86 },
+      fr: { x: 94, y: 86 },
+      hl: { x: 65, y: 170 },
+      hr: { x: 95, y: 170 },
+    },
+    gait: {
+      freqMul: 1.15,
+      extendMul: 1.24,
+      outwardMul: 0.92,
+      legRotMul: 1.16,
+      bodyBobMul: 0.82,
+      riderBobMul: 0.8,
+      riderRotMul: 1.12,
+      tailRotMul: 1.44,
     },
   },
 };

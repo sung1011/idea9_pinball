@@ -11,7 +11,16 @@ export type HeroVisualTheme = {
   /** 英雄专属高光/辅色 */
   accentColor: number;
   /** 武器形态标签 */
-  weaponKind: 'harpoonLance' | 'magnetScepter' | 'chainLance' | 'spikedGreatLance' | 'stormGlaive' | 'ropeHarpoon' | 'crystalLance';
+  weaponKind:
+    | 'harpoonLance'
+    | 'magnetScepter'
+    | 'chainLance'
+    | 'spikedGreatLance'
+    | 'stormGlaive'
+    | 'ropeHarpoon'
+    | 'crystalLance'
+    | 'meteorWarhammer'
+    | 'crescentWindScythe';
 };
 
 export const HERO_VISUAL_THEMES: Record<HeroId, HeroVisualTheme> = {
@@ -56,6 +65,18 @@ export const HERO_VISUAL_THEMES: Record<HeroId, HeroVisualTheme> = {
     primaryColor: 0x9cd6ff,
     accentColor: 0xf5fbff,
     weaponKind: 'crystalLance',
+  },
+  quake: {
+    id: 'quake',
+    primaryColor: 0xd96b27,
+    accentColor: 0xffd27d,
+    weaponKind: 'meteorWarhammer',
+  },
+  gale: {
+    id: 'gale',
+    primaryColor: 0x2dd4bf,
+    accentColor: 0xe0fdfa,
+    weaponKind: 'crescentWindScythe',
   },
 };
 
@@ -162,6 +183,28 @@ function drawBespokeRiderAccents(g: Graphics, ball: BallBody, fade: number): voi
       g.circle(hand.x, hand.y, 0.056);
       g.fill({ color: 0x9cd6ff, alpha: fade });
       g.stroke({ color: 0x2b4663, width: 0.024, alpha: 0.92 * fade });
+      break;
+    }
+
+    case 'quake': {
+      // 左手破城圆铁盾撞钉赤金火星 + 右手重锤铜铁握箍
+      g.circle(-0.52, -0.08, 0.042);
+      g.fill({ color: 0xffd27d, alpha: 0.92 * fade });
+
+      g.circle(hand.x, hand.y, 0.064);
+      g.fill({ color: 0xd96b27, alpha: fade });
+      g.stroke({ color: OUTLINE_DARK, width: 0.026, alpha: 0.94 * fade });
+      break;
+    }
+
+    case 'gale': {
+      // 左手旋风环刃流光弧 + 右手风镰青岚握扣
+      g.circle(-0.48, -0.2, 0.052);
+      g.stroke({ color: 0xe0fdfa, width: 0.022, alpha: 0.92 * fade });
+
+      g.circle(hand.x, hand.y, 0.054);
+      g.fill({ color: 0x2dd4bf, alpha: fade });
+      g.stroke({ color: OUTLINE_DARK, width: 0.024, alpha: 0.92 * fade });
       break;
     }
 
@@ -417,6 +460,54 @@ export function drawHeroRiderGear(g: Graphics, ball: BallBody, fade: number): vo
         g.fill({ color: 0xf5fbff, alpha: fade });
         g.stroke({ color: 0x3b5d82, width: 0.022, join: 'round', alpha: 0.95 * fade });
       }
+      break;
+    }
+
+    case 'quake': {
+      // 震锤：破城撞钉重铜圆腕盾 + 双角熔岩头盔
+      g.circle(sx, sy, 0.285);
+      g.fill({ color: 0xd96b27, alpha: fade });
+      g.stroke({ color: OUTLINE_DARK, width: 0.036, alpha: 0.95 * fade });
+      g.circle(sx, sy, 0.19);
+      g.fill({ color: team.main, alpha: fade });
+      g.circle(sx, sy, 0.075);
+      g.fill({ color: 0xffd27d, alpha: fade });
+
+      g.moveTo(hx - 0.16, hy - 0.08);
+      g.lineTo(hx - 0.3, hy - 0.26);
+      g.lineTo(hx - 0.1, hy - 0.18);
+      g.closePath();
+      g.fill({ color: 0xffd27d, alpha: fade });
+      g.stroke({ color: OUTLINE_DARK, width: 0.024, alpha: 0.95 * fade });
+
+      g.moveTo(hx + 0.16, hy - 0.08);
+      g.lineTo(hx + 0.3, hy - 0.26);
+      g.lineTo(hx + 0.1, hy - 0.18);
+      g.closePath();
+      g.fill({ color: 0xffd27d, alpha: fade });
+      g.stroke({ color: OUTLINE_DARK, width: 0.024, alpha: 0.95 * fade });
+      break;
+    }
+
+    case 'gale': {
+      // 风镰：青岚旋风副轮刃 + 飞羽银冠
+      g.circle(sx, sy, 0.25);
+      g.stroke({ color: OUTLINE_DARK, width: 0.09, alpha: 0.95 * fade });
+      g.circle(sx, sy, 0.25);
+      g.stroke({ color: 0x2dd4bf, width: 0.048, alpha: fade });
+      g.circle(sx, sy, 0.12);
+      g.stroke({ color: 0xe0fdfa, width: 0.026, alpha: fade });
+
+      g.moveTo(hx - 0.12, hy - 0.1);
+      g.lineTo(hx - 0.26, hy - 0.3);
+      g.lineTo(hx - 0.04, hy - 0.18);
+      g.closePath();
+      g.fill({ color: 0x2dd4bf, alpha: fade });
+      g.moveTo(hx + 0.12, hy - 0.1);
+      g.lineTo(hx + 0.26, hy - 0.3);
+      g.lineTo(hx + 0.04, hy - 0.18);
+      g.closePath();
+      g.fill({ color: 0xe0fdfa, alpha: fade });
       break;
     }
   }
@@ -692,6 +783,44 @@ export function drawHeroLanceShaft(g: Graphics, ball: BallBody, fade: number, re
       g.moveTo(hiltEndX, hiltEndY);
       g.lineTo(neckX, neckY);
       g.stroke({ color: 0x9cd6ff, width: 0.05, cap: 'round', alpha: 0.85 * fade });
+      return;
+    }
+
+    case 'quake': {
+      // 震锤：铜箍重铁破城长锤杆
+      g.moveTo(buttX, buttY);
+      g.lineTo(neckX, neckY);
+      g.stroke({ color: OUTLINE_DARK, width: 0.145, cap: 'round', alpha: 0.96 * fade });
+      g.moveTo(buttX, buttY);
+      g.lineTo(neckX, neckY);
+      g.stroke({ color: 0x8b5a2b, width: 0.088, cap: 'round', alpha: fade });
+      for (const t of [0.22, 0.52, 0.82]) {
+        const rx = buttX + (neckX - buttX) * t;
+        const ry = buttY + (neckY - buttY) * t;
+        g.circle(rx, ry, 0.062);
+        g.fill({ color: 0xd96b27, alpha: fade });
+        g.stroke({ color: OUTLINE_DARK, width: 0.022, alpha: 0.92 * fade });
+      }
+      g.circle(buttX, buttY + 0.04, 0.082);
+      g.fill({ color: 0xffd27d, alpha: fade });
+      g.stroke({ color: OUTLINE_DARK, width: 0.026, alpha: 0.95 * fade });
+      return;
+    }
+
+    case 'gale': {
+      // 风镰：青岚银羽修长弯镰杆 + 尾端飘带环
+      g.moveTo(buttX, buttY);
+      g.lineTo(neckX, neckY);
+      g.stroke({ color: OUTLINE_DARK, width: 0.118, cap: 'round', alpha: 0.95 * fade });
+      g.moveTo(buttX, buttY);
+      g.lineTo(neckX, neckY);
+      g.stroke({ color: 0xdbeafe, width: 0.064, cap: 'round', alpha: fade });
+      g.moveTo(guardFrontX, guardFrontY);
+      g.lineTo(neckX, neckY);
+      g.stroke({ color: 0x2dd4bf, width: 0.032, cap: 'round', alpha: 0.92 * fade });
+      g.moveTo(buttX, buttY);
+      g.quadraticCurveTo(buttX - 0.16, buttY + 0.16, buttX - 0.04, buttY + 0.28);
+      g.stroke({ color: 0x2dd4bf, width: 0.038, cap: 'round', alpha: 0.9 * fade });
       return;
     }
 
@@ -981,6 +1110,57 @@ export function drawHeroWeaponHead(g: Graphics, ball: BallBody, fade: number): v
       g.closePath();
       g.fill({ color: 0xe6d39a, alpha: fade });
       g.stroke({ color: 0x2b4663, width: 0.026, join: 'round', alpha: 0.95 * fade });
+      break;
+    }
+
+    case 'quake': {
+      // 震锤：宽幅双面破城流星重锤头 + 顶刺精准锚定 tipY = -2.24
+      const headCy = tipY + 0.34;
+      // 顶破甲尖锥（对准 -2.24 碰撞枪尖）
+      g.moveTo(0, tipY);
+      g.lineTo(-0.095, headCy - 0.12);
+      g.lineTo(0.095, headCy - 0.12);
+      g.closePath();
+      g.fill({ color: 0xffd27d, alpha: fade });
+      g.stroke({ color: OUTLINE_DARK, width: 0.028, join: 'round', alpha: 0.96 * fade });
+
+      // 横置巨型玄铁熔岩方锤头
+      g.roundRect(-0.27, headCy - 0.14, 0.54, 0.28, 0.045);
+      g.fill({ color: 0x4b525c, alpha: fade });
+      g.stroke({ color: OUTLINE_DARK, width: 0.032, alpha: 0.96 * fade });
+
+      // 左右赤铜包边与熔岩核心纹
+      g.roundRect(-0.28, headCy - 0.15, 0.11, 0.3, 0.03);
+      g.roundRect(0.17, headCy - 0.15, 0.11, 0.3, 0.03);
+      g.fill({ color: 0xd96b27, alpha: fade });
+      g.stroke({ color: OUTLINE_DARK, width: 0.024, alpha: 0.95 * fade });
+
+      g.circle(0, headCy, 0.068);
+      g.fill({ color: 0xffb347, alpha: fade });
+      break;
+    }
+
+    case 'gale': {
+      // 风镰：大弧度新月青岚风刃（刃尖精准延伸至 tipY = -2.24，侧翼弯钩横展）
+      g.moveTo(0, tipY);
+      g.quadraticCurveTo(-0.38, tipY + 0.24, -0.34, tipY + 0.68);
+      g.quadraticCurveTo(-0.14, tipY + 0.46, 0.04, tipY + 0.48);
+      g.quadraticCurveTo(0.14, tipY + 0.24, 0, tipY);
+      g.closePath();
+      g.fill({ color: 0xe0fdfa, alpha: fade });
+      g.stroke({ color: OUTLINE_DARK, width: 0.028, join: 'round', alpha: 0.96 * fade });
+
+      // 内弧青岚风纹核心刃带
+      g.moveTo(-0.02, tipY + 0.07);
+      g.quadraticCurveTo(-0.25, tipY + 0.26, -0.22, tipY + 0.54);
+      g.quadraticCurveTo(-0.08, tipY + 0.39, 0.02, tipY + 0.4);
+      g.closePath();
+      g.fill({ color: 0x2dd4bf, alpha: fade });
+
+      // 飞羽镰座金银箍
+      g.circle(0.02, tipY + 0.48, 0.07);
+      g.fill({ color: 0x2dd4bf, alpha: fade });
+      g.stroke({ color: OUTLINE_DARK, width: 0.024, alpha: 0.94 * fade });
       break;
     }
   }

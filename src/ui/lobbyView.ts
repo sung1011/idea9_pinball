@@ -1,4 +1,4 @@
-import { heroZh, type HeroId } from '../heroes/heroIds';
+import { HERO_IDS, heroZh, type HeroId } from '../heroes/heroIds';
 import {
   crownChestIconUrl,
   heroAvatarUrl,
@@ -65,6 +65,8 @@ const HERO_MOUNT_TAG: Record<HeroId, string> = {
   arc: '暗夜流线黑豹 · 雷影双刃刺客',
   well: '高地盘角战羊 · 荒原套索猎手',
   mirror: '水晶镜甲独角兽 · 棱镜圣堂女骑',
+  quake: '玄甲熔岩战犀 · 裂岳破城巨锤',
+  gale: '苍岚青羽风驹 · 驭风双镰游骑',
 };
 
 const HERO_BIO_INTRO: Record<HeroId, string> = {
@@ -75,6 +77,8 @@ const HERO_BIO_INTRO: Record<HeroId, string> = {
   arc: '暗夜雷影猎豹刺客，来去如电的斩首猎手。可布下雷影信标远距折跃、侧闪瞬移绕背突刺，以虚影无伤穿阵并化身千雷残影收割战场。',
   well: '高地荒原盘角羊猎手，精于立桩布阵的战术大师。砸下索桩封路反震、双心共振连环索爆，更能跨场与索桩移形换位、张开天罗巨网缚敌。',
   mirror: '棱镜圣堂水晶女圣骑，以圣镜化守为攻。开启折光减伤蓄满反照账本，架设圣镜壁反弹敌骑并折射广域棱镜光束，满账齐射毁天灭地。',
+  quake: '北境裂岳重装战锤统领，跨乘披挂黑曜玄甲的熔岩战犀。挥舞动量摆锤与裂地冲击一击轰碎敌方镜壁索桩，腾空踏岳跨越矮柱封锁，以陨星贯阵撞墙轰出毁灭余震。',
+  gale: '苍岚风峡的高阶驭风女游骑，驾驭踏风疾行的青羽风驹。投出回旋巨镰穿风增幅并骑马接刃刷步，铺设顺风滑轨破限疾驰、随刀燕返切阵，召唤游走龙卷与暴风骑阵席卷全场。',
 };
 
 const ARENA_BANNER_PALETTE: Record<
@@ -800,7 +804,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
 
     const rosterCol = el('aside', 'armoryRosterCol');
     rosterCol.appendChild(
-      el('div', 'armoryColTitle', `骑士名册 (${opts.meta.unlockedHeroes().length}/7)`),
+      el('div', 'armoryColTitle', `骑士名册 (${opts.meta.unlockedHeroes().length}/${HERO_IDS.length})`),
     );
     const list = el('div', 'armoryRosterList');
     for (const id of allHeroesRankOrder()) {
@@ -1460,9 +1464,9 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const board = el('div', 'lobbyOakBoard');
     const sheet = el('div', 'lobbyParchmentInner isCampaign');
 
-    // 左列：英雄列传前 7 章目录（须按章节顺序逐章破关推进）
+    // 左列：英雄列传 9 章目录（须按章节顺序逐章破关推进）
     const listCol = el('aside', 'campaignListCol');
-    listCol.appendChild(el('div', 'armoryColTitle', '英雄战役 · 七骑列传试炼'));
+    listCol.appendChild(el('div', 'armoryColTitle', '英雄战役 · 九骑列传试炼'));
 
     const chList = el('div', 'campaignChapterList');
     for (const item of CAMPAIGN_CHAPTERS) {

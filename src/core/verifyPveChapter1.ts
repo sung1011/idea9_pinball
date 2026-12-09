@@ -22,12 +22,12 @@ export function verifyPveChapter1(): void {
   );
   assert(isPveMode('pveCh1') && isLargeMapMode('pveCh1'), 'pveCh1 应识别为大地图 PvE 模式');
   assert(
-    CAMPAIGN_CHAPTERS.length === 7 &&
-      CAMPAIGN_CHAPTERS.map((c) => c.hero).join('/') === 'hook/ring/nail/chain/arc/well/mirror' &&
+    CAMPAIGN_CHAPTERS.length === 9 &&
+      CAMPAIGN_CHAPTERS.map((c) => c.hero).join('/') === 'hook/ring/nail/chain/arc/well/mirror/quake/gale' &&
       CAMPAIGN_CHAPTERS[0]?.available === true &&
       CAMPAIGN_CHAPTERS[0]?.acts.map((a) => `${a.goalTone}:${a.goal}`).join('|') ===
         'flag:拔除 3 座敌营帅旗|siege:猛推爆炎火油滚桶车轰碎玄铁营门|boss:击败主帅【重锤督军·铁屠】',
-    '战役前七章应对应七位骑士，且第一章三幕主目标与分色标签简洁醒目',
+    '战役九章应对应九位骑士，且第一章三幕主目标与分色标签简洁醒目',
   );
 
   // 新档默认仅钩刺直接解锁，其余 6 位英雄需通过 PvE 战役解锁

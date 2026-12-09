@@ -60,12 +60,12 @@ function dummyResultSnap(partial: Partial<MatchSnapshot> = {}): MatchSnapshot {
 /** 段位积分、全服 v5 账号初始化、钩刺与PvP初始解锁、荣耀大道其余骑士与强化解锁及悬浮窗、骑士名册跳转与大厅自检。 */
 export function verifyMetaRank(): void {
   assert(ARENA_TIERS.length === 6, '应有 6 个比武场段位');
-  assert(TROPHY_MILESTONES.length === 19, '应有 19 个荣耀大道里程碑（7骑士+10强化+2高段称号）');
+  assert(TROPHY_MILESTONES.length === 23, '应有 23 个荣耀大道里程碑（9骑士+12强化+2高段称号）');
   const heroMiles = TROPHY_MILESTONES.filter((m) => m.kind === 'hero');
   assert(
-    heroMiles.length === 7 &&
+    heroMiles.length === 9 &&
       HERO_IDS.every((h) => Boolean(milestoneForHero(h))),
-    '荣耀大道应覆盖全部 7 位骑士里程碑（钩刺 0 杯初始，其余 6 位按杯数解锁）',
+    '荣耀大道应覆盖全部 9 位骑士里程碑（钩刺 0 杯初始，其余 8 位按杯数解锁）',
   );
   for (const m of TROPHY_MILESTONES) {
     if (m.kind === 'tech' && m.hero) {
@@ -465,9 +465,9 @@ export function verifyMetaRank(): void {
     host.querySelector<HTMLButtonElement>('[data-lobby-action="start-match"]')?.click();
     assert(startedChoice !== '', '点击开始匹配应触发 onStartMatch');
 
-    // 英雄战役：前 7 章免解锁满配试炼，不应再宣称通关解锁骑士；且第一章通关后第二章应处于已开启可出征态
+    // 英雄战役：9 章免解锁满配试炼，不应再宣称通关解锁骑士；且第一章通关后第二章应处于已开启可出征态
     lobby.setTab('campaign');
-    assert(host.querySelectorAll('.campaignChapterItem').length === 7, '英雄战役应展示前 7 章对应 7 位骑士列传');
+    assert(host.querySelectorAll('.campaignChapterItem').length === 9, '英雄战役应展示全部 9 章对应 9 位骑士列传');
     const ch2RowAfter = host.querySelector<HTMLButtonElement>('[data-campaign-chapter="ch2_ring"]');
     const ch3RowAfter = host.querySelector<HTMLButtonElement>('[data-campaign-chapter="ch3_nail"]');
     assert(
@@ -486,7 +486,7 @@ export function verifyMetaRank(): void {
 
     // 骑士名册：显示骑士介绍、5 项技能说明与荣耀大道强化；未解锁骑士横幅按钮与技能强化均跳转到荣耀大道对应节点
     lobby.setTab('knights');
-    assert(host.querySelectorAll('.lobbyRosterItem').length === 7, '骑士名册应展示全部 7 位骑士');
+    assert(host.querySelectorAll('.lobbyRosterItem').length === 9, '骑士名册应展示全部 9 位骑士');
     assert(
       !(host.textContent ?? '').includes('科技') && !(host.textContent ?? '').includes('训练'),
       '骑士名册不应残留“科技”或“训练”文案',
@@ -521,9 +521,14 @@ export function verifyMetaRank(): void {
       '点击前往荣耀大道解锁骑士按钮应跳转并展开对应骑士悬浮说明窗',
     );
 
-    // 荣耀大道：19 个节点（7骑士+10强化+2称号），不论已解锁或未解锁点击均可悬浮窗查看描述
-    assert(host.querySelectorAll('.roadNode').length === 19, '荣耀大道应渲染 19 个里程碑节点');
-    assert(host.querySelectorAll('.roadNode.isHeroNode').length === 7, '荣耀大道应包含 7 个骑士里程碑木匾');
+    // 荣耀大道：23 个节点（9骑士+12强化+2称号），不论已解锁或未解锁点击均可悬浮窗查看描述
+    assert(host.querySelectorAll('.roadNode').length === 23, '荣耀大道应渲染 23 个里程碑节点');
+    assert(host.querySelectorAll('.roadNode.isHeroNode').length === 9, '荣耀大道应包含 9 个骑士里程碑木匾');
+    assert(
+      host.querySelector('[data-road-node="m_960_quake"]') !== null &&
+        host.querySelector('[data-road-node="m_1140_gale"]') !== null,
+      '荣耀大道应包含新骑士震锤(960杯)与风镰(1140杯)解锁节点',
+    );
     assert(host.querySelector('.roadRailBar') !== null, '荣耀大道应包含底部连续鎏金进度轨');
     assert(
       !(host.textContent ?? '').includes('科技') && !(host.textContent ?? '').includes('训练'),

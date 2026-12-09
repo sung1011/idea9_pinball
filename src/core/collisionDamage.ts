@@ -2,6 +2,7 @@ import { applyArcOnCollision, consumeBladeVenom } from './arcCombat';
 import { outgoingDamageMul, type BallBody } from './ballBody';
 import { applyHpLoss } from './hpLoss';
 import { applyNailReflect, applyPinRamBonus } from './nailCombat';
+import { QUAKE_ROAR } from '../heroes/quakeKit';
 import {
   ACTIVE_RAM_DAMAGE_CAP,
   ACTIVE_RAM_DAMAGE_MUL,
@@ -165,19 +166,31 @@ function hitVictim(
   if (spearReach && !canReachSpearStrike(source, victim)) {
     return null;
   }
-  const shieldMul = victim.shieldRemain > 0 ? victim.shieldMul : 1;
-  const armorMul = victim.armorRemain > 0 ? victim.armorMul : 1;
+  const crushOn = source.quakeCrushRemain > 0;
+  const pen = crushOn ? QUAKE_ROAR.crushPenetrateRatio : 0;
+  const rawShieldMul = victim.shieldRemain > 0 ? victim.shieldMul : 1;
+  const rawArmorMul = victim.armorRemain > 0 ? victim.armorMul : 1;
+  const shieldMul = 1 - (1 - rawShieldMul) * (1 - pen);
+  const armorMul = 1 - (1 - rawArmorMul) * (1 - pen);
   const activeRam = source.activeRamRemain > 0;
-  const base = collisionDamage(effectiveSpeed, activeRam) * joustDmgMul;
+  const base =
+    collisionDamage(effectiveSpeed, activeRam) * joustDmgMul +
+    (crushOn ? QUAKE_ROAR.crushBonusDamage : 0);
   const incoming = base * shieldMul * armorMul * outgoingDamageMul(source);
   if (incoming <= 0) {
     return null;
   }
-  const shieldBefore = victim.potionShieldHp + victim.hookShoveShieldHp;
-  const damage = applyHpLoss(victim, incoming);
-  const absorbed = Math.max(0, shieldBefore - (victim.potionShieldHp + victim.hookShoveShieldHp));
+  const shieldBefore = victim.potionShieldHp + victim.hookShoveShieldHp + victim.quakeShieldHp;
+  const damage = applyHpLoss(victim, incoming, pen > 0 ? { penetrateRefractRatio: pen } : undefined);
+  const absorbed = Math.max(
+    0,
+    shieldBefore - (victim.potionShieldHp + victim.hookShoveShieldHp + victim.quakeShieldHp),
+  );
   if (damage <= 0 && absorbed <= 0) {
     return null;
+  }
+  if (crushOn) {
+    source.quakeCrushRemain = 0;
   }
   source.spearCdRemain = SPEAR_TIP_CD;
   const venom = consumeBladeVenom(source, victim);

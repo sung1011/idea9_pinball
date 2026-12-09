@@ -1,9 +1,11 @@
 import type { SkillSlot } from '../input/actionTypes';
 import { ARC_KIT_DISPLAY_NAME, ARC_SKILL_NAMES, ARC_SKILL_SHORT } from './arcKit';
 import { CHAIN_KIT_DISPLAY_NAME, CHAIN_SKILL_NAMES, CHAIN_SKILL_SHORT } from './chainKit';
+import { GALE_KIT_DISPLAY_NAME, GALE_SKILL_NAMES, GALE_SKILL_SHORT } from './galeKit';
 import type { HeroId } from './heroIds';
 import { HOOK_SKILL_NAMES, HOOK_SKILL_SHORT, KIT_DISPLAY_NAME } from './hookKit';
 import { NAIL_KIT_DISPLAY_NAME, NAIL_SKILL_NAMES, NAIL_SKILL_SHORT } from './nailKit';
+import { QUAKE_KIT_DISPLAY_NAME, QUAKE_SKILL_NAMES, QUAKE_SKILL_SHORT } from './quakeKit';
 import { RING_KIT_DISPLAY_NAME, RING_SKILL_NAMES, RING_SKILL_SHORT } from './ringKit';
 import { MIRROR_KIT_DISPLAY_NAME, MIRROR_SKILL_NAMES, MIRROR_SKILL_SHORT } from './mirrorKit';
 import { WELL_KIT_DISPLAY_NAME, WELL_SKILL_NAMES, WELL_SKILL_SHORT } from './wellKit';
@@ -27,6 +29,12 @@ export function kitTitle(hero: HeroId): string {
   if (hero === 'mirror') {
     return MIRROR_KIT_DISPLAY_NAME;
   }
+  if (hero === 'quake') {
+    return QUAKE_KIT_DISPLAY_NAME;
+  }
+  if (hero === 'gale') {
+    return GALE_KIT_DISPLAY_NAME;
+  }
   return KIT_DISPLAY_NAME;
 }
 
@@ -49,6 +57,12 @@ export function skillShorts(hero: HeroId): readonly [string, string, string, str
   if (hero === 'mirror') {
     return MIRROR_SKILL_SHORT;
   }
+  if (hero === 'quake') {
+    return QUAKE_SKILL_SHORT;
+  }
+  if (hero === 'gale') {
+    return GALE_SKILL_SHORT;
+  }
   return HOOK_SKILL_SHORT;
 }
 
@@ -70,6 +84,12 @@ export function skillNames(hero: HeroId): readonly [string, string, string, stri
   }
   if (hero === 'mirror') {
     return MIRROR_SKILL_NAMES;
+  }
+  if (hero === 'quake') {
+    return QUAKE_SKILL_NAMES;
+  }
+  if (hero === 'gale') {
+    return GALE_SKILL_NAMES;
   }
   return HOOK_SKILL_NAMES;
 }
@@ -124,6 +144,20 @@ const MIRROR_SKILL_TIPS = [
   '身前立宽镜壁，敌撞受震伤入账，己方撞壁提速开窗',
 ] as const;
 
+const QUAKE_SKILL_TIPS = [
+  '宽扇横扫重锤（马速越快伤害越高）抽飞敌人，砸墙借力反冲开撞窗',
+  '轰出岩裂震波减速伤敌，命中矮柱或震碎敌方路障迸发大范围余震',
+  '策犀腾空越过矮柱与陷阱跳劈落地，重创震晕周围敌人并保留冲势',
+  '怒吼震退获 40 护盾并拉满极速，下次枪尖或摆锤升级为无视半数减伤的贯甲重击',
+] as const;
+
+const GALE_SKILL_TIPS = [
+  '投出回旋巨镰去回双段割裂拉拽，骑马接住返刀立减冷却并获疾风提速',
+  '铺开顺风滑轨，我方顺风破限飙至 9.6 速且转向翻倍，敌逆风受割裂推阻',
+  '场上有旋镰时瞬跃至刀位环斩开撞窗；无镰时灵巧滑步并射出风刃破敌',
+  '释放游走龙卷持续割裂并偏转敌马冲锋朝向，旋镰穿风可卷起巨刃增幅',
+] as const;
+
 export function skillTips(hero: HeroId): readonly [string, string, string, string] {
   if (hero === 'ring') {
     return RING_SKILL_TIPS;
@@ -142,6 +176,12 @@ export function skillTips(hero: HeroId): readonly [string, string, string, strin
   }
   if (hero === 'mirror') {
     return MIRROR_SKILL_TIPS;
+  }
+  if (hero === 'quake') {
+    return QUAKE_SKILL_TIPS;
+  }
+  if (hero === 'gale') {
+    return GALE_SKILL_TIPS;
   }
   return HOOK_SKILL_TIPS;
 }
@@ -179,6 +219,12 @@ export function ultShort(hero: HeroId): string {
   if (hero === 'mirror') {
     return '棱光';
   }
+  if (hero === 'quake') {
+    return '陨星';
+  }
+  if (hero === 'gale') {
+    return '暴风';
+  }
   return '必杀';
 }
 
@@ -204,6 +250,12 @@ export function ultName(hero: HeroId): string {
   if (hero === 'mirror') {
     return '圣镜棱光';
   }
+  if (hero === 'quake') {
+    return '陨星贯阵';
+  }
+  if (hero === 'gale') {
+    return '暴风骑阵';
+  }
   return '必杀';
 }
 
@@ -228,6 +280,12 @@ export function ultTip(hero: HeroId): string {
   }
   if (hero === 'mirror') {
     return '赋予友军折光并按账本增幅齐射圣镜棱光（不耗账本）';
+  }
+  if (hero === 'quake') {
+    return '化作重锤陨星狂飙顶推敌骑，落地轰出巨震，顶敌撞墙追加碎壁重伤与眩晕';
+  }
+  if (hero === 'gale') {
+    return '唤起随身飓风眼高速驰骋，三柄巨镰环身公转切割并终结齐射风爆';
   }
   return ULT_TODO_COPY;
 }
@@ -307,6 +365,20 @@ const LOBBY_SKILL_OVERVIEWS: Record<HeroId, readonly [
     { meta: '冷却 12s', desc: '在身前立起 3.5 格圣镜壁持续 3.4 秒：敌骑撞壁受 22 点震伤并为镜卫记入 14 点账本，我方触壁获 7.2 速折跃推进与主动撞窗。' },
     { meta: '满能必杀', desc: '为周围 4.4 格友军赋予 2.2 秒折光护佑，并按当前账本增幅（不消耗账本）向 6.2 格内全体敌军齐射圣镜棱光。' },
   ],
+  quake: [
+    { meta: '冷却 7s', desc: '坐骑不减速横扫前方 120° 宽扇（半径 3.6 格），造成 24 点基础伤 + 当前马速动量加成（满速约 42 伤）并大力抽飞敌人或战球；锤击墙壁/矮柱可借反作用力向后反冲至 7.5 速并开撞窗。' },
+    { meta: '冷却 10s', desc: '向前砸出 6.5 格岩裂冲击波（28 伤并留裂隙减速）：若命中场地矮柱/边墙或敌方路障（镜壁/索桩/信标/铁锚），直接一锤震碎敌障并额外迸发 3.4 格 24 点碎石余震！' },
+    { meta: '冷却 11s', desc: '策动战犀腾空跨越 4.5 格（滞空期间无视矮柱、镜壁、囚环边缘与路障），落地重踏 2.8 格圆域造成 30 点伤害与 0.6 秒震晕，落地保留 6.5 冲势。' },
+    { meta: '冷却 12s', desc: '怒吼震退周围 2.6 格敌骑（16 伤），获得 40 点战意护盾（3 秒）并瞬间拉满 8.0 极速；同时武装 4 秒【贯甲重击】，下次枪尖或摆锤额外 +18 伤且无视目标 50% 减伤效果。' },
+    { meta: '满能必杀', desc: '化作重锤陨星狂飙 7.5 格，将沿途撞到的敌骑顶在锤头一路推行，抵达终点或撞墙时轰出 4.0 格 54 点大地震（顶敌撞墙/撞柱额外追加 26 点碎壁重伤与 1.1 秒眩晕）并留碎石减速带。' },
+  ],
+  gale: [
+    { meta: '冷却 7.5s', desc: '投出巨型弯刀飞出 6.5 格悬停后朝风镰实时新位置飞回（去程 22 伤，回程 28 伤并拉拽敌人/战球 1.4 格）；骑马亲手接住飞回的风镰立即返还 25% 冷却并获 7.4 速疾风步！' },
+    { meta: '冷却 10s', desc: '在前方铺开 7 格青岚顺风轨（持续 4 秒）：我方顺风驶入直接提速至 9.6 破限风速且转向灵敏度翻倍、开启撞窗；敌骑逆风闯入受 18 点割裂伤与逆风推阻。' },
+    { meta: '冷却 9s', desc: '场上有飞行中的旋镰时，瞬间顺风折跃至弯刀位置挥出 2.6 格 26 点环斩并开撞窗；场上无弯刀时，向瞄准方向灵巧滑步 3.4 格并射出一道 5.5 格 22 点破风刃。' },
+    { meta: '冷却 12s', desc: '释放向前游走 2.8 秒的龙卷风眼（半径 2.2 格），每秒割裂敌骑 16 伤并持续偏转打歪其冲锋朝向；若旋镰飞穿己方龙卷，将卷起狂风扩大刀刃 +60% 并追加 14 点撕裂伤！' },
+    { meta: '满能必杀', desc: '唤起持续 3.2 秒、半径 4.2 格的随身飓风眼（移速提升至 8.8 破限巡航），三柄巨型风镰环绕马身高速公转切割（每击 18 伤，内圈弹开刺客、外圈卷吸敌人），终结时三刃齐射迸发 36 点风爆。' },
+  ],
 };
 
 const SLOT_LABELS: readonly [string, string, string, string, string] = [
@@ -354,6 +426,12 @@ export function kitHelpSkills(hero: HeroId): string {
   if (hero === 'mirror') {
     return '技能 1–4：1 折光（受伤减半入账） / 2 反照 / 3 裂镜 / 4 镜壁。第五键圣镜棱光（赋予周围友军 2.2 秒折光，并按账本增幅向 6.2 格全敌齐射激光）。';
   }
+  if (hero === 'quake') {
+    return '技能 1–4：1 摆锤（借马速横扫重锤） / 2 裂地（碎障激发余震） / 3 踏岳（腾空越障跳劈） / 4 怒铠（战吼护盾+贯甲重击）。第五键陨星贯阵（顶推敌骑轰出巨震，撞墙追加碎壁眩晕）。';
+  }
+  if (hero === 'gale') {
+    return '技能 1–4：1 旋镰（去回双斩，接刀刷冷却） / 2 风轨（顺风破限 9.6 速高敏滑轨） / 3 燕返（切刀环斩或滑步射刃） / 4 龙卷（偏转敌向并强化旋镰）。第五键暴风骑阵（三镰环身公转切割并齐射风爆）。';
+  }
   return '技能 1–4：1 钩矛 / 2 连刺×3 / 3 盾冲 / 4 蓄势（荣耀大道强化后弹出可携带接触友军）。第五键无畏冲锋（满能量后退三步，每步 0.22 秒 / 0.65 格，再沿枪尖穿刺）。';
 }
 
@@ -375,6 +453,12 @@ export function kitSettingsHint(hero: HeroId): string {
   }
   if (hero === 'mirror') {
     return '技能 1 折光 / 2 反照 / 3 裂镜 / 4 镜壁 / 5 圣镜棱光。按下进瞄，再按同键或左键释放。';
+  }
+  if (hero === 'quake') {
+    return '技能 1 摆锤 / 2 裂地 / 3 踏岳 / 4 怒铠 / 5 陨星贯阵。按下进瞄，再按同键或左键释放。';
+  }
+  if (hero === 'gale') {
+    return '技能 1 旋镰 / 2 风轨 / 3 燕返 / 4 龙卷 / 5 暴风骑阵。按下进瞄，再按同键或左键释放。';
   }
   return '技能 1 钩矛 / 2 连刺 / 3 盾冲 / 4 蓄势 / 5 无畏冲锋。按下进瞄，再按同键或左键释放。';
 }

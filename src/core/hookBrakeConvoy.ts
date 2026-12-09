@@ -3,9 +3,11 @@ import { ACTIVE_RAM_WINDOW, BALL_RADIUS } from './constants';
 import type { HeroId } from '../heroes/heroIds';
 import { arcIsDisplace } from '../heroes/arcKit';
 import { chainIsDisplace } from '../heroes/chainKit';
+import { galeIsDisplace } from '../heroes/galeKit';
 import { hookIsDisplace } from '../heroes/hookKit';
 import { mirrorIsDisplace } from '../heroes/mirrorKit';
 import { nailIsDisplace } from '../heroes/nailKit';
+import { quakeIsDisplace } from '../heroes/quakeKit';
 import { ringIsDisplace } from '../heroes/ringKit';
 import { wellIsDisplace } from '../heroes/wellKit';
 import type { SkillSlot } from '../input/actionTypes';
@@ -53,6 +55,12 @@ export function heroIsDisplace(hero: HeroId, slot: SkillSlot): boolean {
   }
   if (hero === 'mirror') {
     return mirrorIsDisplace(slot);
+  }
+  if (hero === 'quake') {
+    return quakeIsDisplace(slot);
+  }
+  if (hero === 'gale') {
+    return galeIsDisplace(slot);
   }
   return hookIsDisplace(slot);
 }

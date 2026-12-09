@@ -56,10 +56,10 @@ export function verifyHeroAppearances(): void {
     }
   }
 
-  assert(mounts.size === 7, '七英雄形象：应具备 7 种互不相同的专属坐骑');
-  assert(builds.size === 7, '七英雄形象：应具备 7 种互不相同的俯视体型剪影');
-  assert(offhands.size === 7, '七英雄形象：应具备 7 种互不相同的副手配置');
-  assert(maleCount === 3 && femaleCount === 4, '七英雄形象：应具备男女差异化角色分布（3男4女）');
+  assert(mounts.size === 9, '九英雄形象：应具备 9 种互不相同的专属坐骑');
+  assert(builds.size === 9, '九英雄形象：应具备 9 种互不相同的俯视体型剪影');
+  assert(offhands.size === 9, '九英雄形象：应具备 9 种互不相同的副手配置');
+  assert(maleCount === 4 && femaleCount === 5, '九英雄形象：应具备男女差异化角色分布（4男5女）');
 
   // 验证不同坐骑步态调校差异（战野猪步频高于狮鹫，黑猎豹步幅与尾摆大于重甲战猪）
   const boarState = createHookRiderRunState();
@@ -164,7 +164,7 @@ export function verifyHeroAppearances(): void {
     );
   }
 
-  assert(bodyTextures.size === 7, '七英雄形象：7 位英雄应加载 7 张互不相同的专属坐骑贴图');
-  assert(riderBlueTextures.size === 7, '七英雄形象：7 位英雄应加载 7 张互不相同的蓝方骑手贴图');
-  assert(riderRedTextures.size === 7, '七英雄形象：7 位英雄应加载 7 张互不相同的红方骑手贴图');
+  assert(bodyTextures.size === 9, '九英雄形象：9 位英雄应加载 9 张互不相同的专属坐骑贴图');
+  assert(riderBlueTextures.size === 9, '九英雄形象：9 位英雄应加载 9 张互不相同的蓝方骑手贴图');
+  assert(riderRedTextures.size === 9, '九英雄形象：9 位英雄应加载 9 张互不相同的红方骑手贴图');
 }

@@ -34,6 +34,8 @@ export const SKILL_HIT_PALETTES: Record<HeroId, SkillHitPalette> = {
   arc: { primary: 0x56b8f5, accent: 0xf0f8ff, deep: 0x1a365d },
   well: { primary: 0xd97724, accent: 0xfde08d, deep: 0x451a14 },
   mirror: { primary: 0x9ecbff, accent: 0xffffff, deep: 0x243b5e },
+  quake: { primary: 0xea7525, accent: 0xffe082, deep: 0x4a1d0a },
+  gale: { primary: 0x2dd4bf, accent: 0xe0fdfa, deep: 0x0f3d3e },
 };
 
 const ENV_SKILL_PALETTE: SkillHitPalette = {

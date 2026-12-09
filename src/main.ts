@@ -90,6 +90,8 @@ import { verifyLargeMapModes } from './core/verifyLargeMapModes';
 import { verifyPveChapter1 } from './core/verifyPveChapter1';
 import { verifyPveChapter2 } from './core/verifyPveChapter2';
 import { verifyPveTutorial } from './core/verifyPveTutorial';
+import { verifyQuake } from './core/verifyQuake';
+import { verifyGale } from './core/verifyGale';
 import { creditUltCombat } from './core/ultEnergy';
 import { pickRandomHero, type HeroId } from './heroes/heroIds';
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
@@ -123,6 +125,7 @@ import { createNailSkillFxView } from './render/nailSkillFxView';
 import { createArcSkillFxView } from './render/arcSkillFxView';
 import { createWellSkillFxView } from './render/wellSkillFxView';
 import { createMirrorSkillFxView } from './render/mirrorSkillFxView';
+import { createNewHeroesFxView } from './render/newHeroesFxView';
 import { createCombatFeel } from './render/combatFeel';
 import { createCombatFloatView } from './render/combatFloatView';
 import { createCombatHitFxView } from './render/combatHitFx';
@@ -199,6 +202,8 @@ async function boot(): Promise<void> {
   verifyPveChapter1();
   verifyPveChapter2();
   verifyPveTutorial();
+  verifyQuake();
+  verifyGale();
   document.documentElement.dataset.verifyBoot = 'ok';
 
   const host = document.querySelector<HTMLDivElement>('#app');
@@ -244,6 +249,8 @@ async function boot(): Promise<void> {
     arcStep: true,
     wellBlast: true,
     mirrorReflect: true,
+    quakeLeap: true,
+    galeBlade: true,
   };
   let combatTechs: CombatTechSnapshot = EMPTY_COMBAT_TECHS;
   let techsFrozen = false;
@@ -304,6 +311,7 @@ async function boot(): Promise<void> {
   const arcSkillFx = createArcSkillFxView();
   const wellSkillFx = createWellSkillFxView();
   const mirrorSkillFx = createMirrorSkillFxView();
+  const newHeroesFx = createNewHeroesFxView();
   world.addChild(hookSkillFx.under);
   world.addChild(ringSkillFx.under);
   world.addChild(chainSkillFx.under);
@@ -311,6 +319,7 @@ async function boot(): Promise<void> {
   world.addChild(arcSkillFx.under);
   world.addChild(wellSkillFx.under);
   world.addChild(mirrorSkillFx.under);
+  world.addChild(newHeroesFx.under);
   world.addChild(poloView.over);
   world.addChild(pveStageView.over);
   const ballsLayer = new Container();
@@ -333,6 +342,7 @@ async function boot(): Promise<void> {
   world.addChild(arcSkillFx.over);
   world.addChild(wellSkillFx.over);
   world.addChild(mirrorSkillFx.over);
+  world.addChild(newHeroesFx.over);
   const aimPreview = createAimPreview();
   world.addChild(aimPreview.root);
   const combatHitFx = createCombatHitFxView();
@@ -1230,6 +1240,7 @@ async function boot(): Promise<void> {
     arcSkillFx.sync(balls, dt);
     wellSkillFx.sync(balls, dt);
     mirrorSkillFx.sync(balls, dt);
+    newHeroesFx.sync(balls, dt);
     aimPreview.sync(player, aimingSlot, sample, windup, aimHint);
     for (let i = 0; i < viewHandles.length; i += 1) {
       const item = viewHandles[i];

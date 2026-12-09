@@ -1,12 +1,15 @@
 import { Graphics } from 'pixi.js';
 import type { BallBody } from '../core/ballBody';
 import { BALL_RADIUS } from '../core/constants';
+import { getGaleBoomerang } from '../core/galeFields';
 import { getStake } from '../core/ropeStakes';
 import { aimDirOf, type AimHint, type WindupInfo } from '../core/skillCaster';
 import { arcAimShape } from '../heroes/arcKit';
 import { chainAimShape } from '../heroes/chainKit';
+import { GALE_SWALLOW, galeAimShape } from '../heroes/galeKit';
 import { hookAimShape } from '../heroes/hookKit';
 import { nailAimShape } from '../heroes/nailKit';
+import { quakeAimShape } from '../heroes/quakeKit';
 import { ringAimShape } from '../heroes/ringKit';
 import { MIRROR_REFLECT, mirrorAimShape } from '../heroes/mirrorKit';
 import { WELL_BLAST, wellAimShape } from '../heroes/wellKit';
@@ -20,6 +23,8 @@ const NAIL_COLOR = 0xf4bf6a;
 const ARC_COLOR = 0x7dd3fc;
 const WELL_COLOR = 0xf59e0b;
 const MIRROR_COLOR = 0xa5d8ff;
+const QUAKE_COLOR = 0xf97316;
+const GALE_COLOR = 0x2dd4bf;
 
 function openArc(g: Graphics, cx: number, cy: number, r: number, a0: number, a1: number): void {
   g.moveTo(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r);
@@ -133,6 +138,8 @@ export function createAimPreview(): AimPreview {
     const arc = player.hero === 'arc';
     const well = player.hero === 'well';
     const mirror = player.hero === 'mirror';
+    const quake = player.hero === 'quake';
+    const gale = player.hero === 'gale';
     const color = ring
       ? RING_COLOR
       : chain
@@ -145,7 +152,11 @@ export function createAimPreview(): AimPreview {
               ? WELL_COLOR
               : mirror
                 ? MIRROR_COLOR
-                : HOOK_COLOR;
+                : quake
+                  ? QUAKE_COLOR
+                  : gale
+                    ? GALE_COLOR
+                    : HOOK_COLOR;
     const alpha = casting ? 0.16 : 0.28;
     if (ring) {
       const shape = ringAimShape(
@@ -682,6 +693,87 @@ export function createAimPreview(): AimPreview {
         root.stroke({ color, width: shape.halfWidth * 2, cap: 'round', alpha: alpha + 0.18 });
       }
       drawAimArrow(root, fx, fy, color, ARROW_LEN);
+      return;
+    }
+
+    if (quake) {
+      const dir = aimDirOf(player, sample);
+      const shape = quakeAimShape(slot, player, dir.x, dir.y);
+      const amber = 0xfbbf24;
+      if (shape.kind === 'cone') {
+        drawCone(root, dir.x, dir.y, shape.halfRad, shape.radius, color, alpha);
+        drawAimArrow(root, dir.x, dir.y, amber, 2.4);
+        return;
+      }
+      if (shape.kind === 'band') {
+        const px = -dir.y * shape.halfWidth;
+        const py = dir.x * shape.halfWidth;
+        const ex = dir.x * shape.length;
+        const ey = dir.y * shape.length;
+        root.moveTo(px, py);
+        root.lineTo(ex + px, ey + py);
+        root.lineTo(ex - px, ey - py);
+        root.lineTo(-px, -py);
+        root.closePath();
+        root.fill({ color, alpha: alpha * 0.72 });
+        root.stroke({ color: amber, width: 0.055, join: 'round', alpha: 0.86 });
+        drawAimArrow(root, dir.x, dir.y, amber, 2.8);
+        return;
+      }
+      if (shape.kind === 'leap') {
+        const ex = dir.x * shape.dist;
+        const ey = dir.y * shape.dist;
+        root.moveTo(0, 0);
+        root.lineTo(ex, ey);
+        root.stroke({ color: amber, width: 0.085, cap: 'round', alpha: 0.75 });
+        drawCircle(root, ex, ey, shape.landRadius, color, alpha);
+        drawAimArrow(root, dir.x, dir.y, amber, 2.5);
+        return;
+      }
+      drawCircle(root, 0, 0, shape.radius, color, alpha);
+      drawAimArrow(root, dir.x, dir.y, amber, 2.1);
+      return;
+    }
+
+    if (gale) {
+      const dir = aimDirOf(player, sample);
+      const shape = galeAimShape(slot);
+      const cyanHi = 0x99f6e4;
+      if (slot === 3) {
+        const blade = getGaleBoomerang(player.id);
+        if (blade) {
+          const bx = blade.x - player.x;
+          const by = blade.y - player.y;
+          root.moveTo(0, 0);
+          root.lineTo(bx, by);
+          root.stroke({ color: cyanHi, width: 0.075, cap: 'round', alpha: 0.85 });
+          drawCircle(root, bx, by, GALE_SWALLOW.blinkSlashRadius, color, alpha);
+          drawAimArrow(root, dir.x, dir.y, cyanHi, 2.2);
+          return;
+        }
+      }
+      if (shape.kind === 'band' || shape.kind === 'line') {
+        const len = shape.kind === 'band' ? shape.length : shape.range;
+        const hw = shape.halfWidth;
+        const px = -dir.y * hw;
+        const py = dir.x * hw;
+        const ex = dir.x * len;
+        const ey = dir.y * len;
+        root.moveTo(px, py);
+        root.lineTo(ex + px, ey + py);
+        root.lineTo(ex - px, ey - py);
+        root.lineTo(-px, -py);
+        root.closePath();
+        root.fill({ color, alpha: alpha * 0.68 });
+        root.stroke({ color: cyanHi, width: 0.052, join: 'round', alpha: 0.86 });
+        if (slot === 1) {
+          drawCircle(root, ex, ey, hw * 1.15, cyanHi, alpha * 0.65);
+        }
+        drawAimArrow(root, dir.x, dir.y, cyanHi, 2.6);
+        return;
+      }
+      drawCircle(root, 0, 0, shape.radius, color, alpha);
+      drawAimArrow(root, dir.x, dir.y, cyanHi, 2.2);
       return;
     }
     const dir = aimDirOf(player, sample);

@@ -126,6 +126,8 @@ function allTechs(): CombatTechSnapshot {
     arcStep: true,
     wellBlast: true,
     mirrorReflect: true,
+    quakeLeap: true,
+    galeBlade: true,
   };
 }
 
@@ -155,13 +157,16 @@ function settingsActs() {
   };
 }
 
-/** 荣耀大道 10 项骑士技能强化与战斗效果自检。 */
+/** 荣耀大道 12 项骑士技能强化与战斗效果自检。 */
 export function verifyTechTree(): void {
   assert(HOOK_PULL.cd === 8 && HOOK_PULL.damage === 16 && HOOK_PULL.range === 6, '科技：钩矛基础值');
   assert(HOOK_STAB.damages[0] === 14 && HOOK_STAB.damages[2] === 22, '科技：连刺基础伤');
   assert(HOOK_SHOVE.damage === 22 && HOOK_SHOVE.cd === 10, '科技：盾冲基础值');
   assert(HOOK_BRAKE.popSpeed === 16.5 && HOOK_BRAKE.brakeTime === 2.6, '科技：蓄势基础值未改');
-  assert(HERO_IDS.length === 7 && heroZh('mirror') === '镜卫', '科技：七英雄池完整，含镜卫');
+  assert(
+    HERO_IDS.length === 9 && heroZh('mirror') === '镜卫' && heroZh('quake') === '震锤' && heroZh('gale') === '风镰',
+    '科技：九英雄池完整，含镜卫、震锤与风镰',
+  );
 
   const freshMem = memoryTechStorage();
   const fresh = createTechStore(freshMem);
@@ -227,7 +232,7 @@ export function verifyTechTree(): void {
   assert(techBag.snapshot().pull && techBag.snapshot().brake, '科技：四槽快照同时生效');
   const again = techBag.buyTech('hookPull');
   assert(!again.ok && again.code === 'owned', '科技：已点亮不重复扣点');
-  assert(ROAD_ENHANCEMENT_DEFS.length === 10, '荣耀大道应覆盖全部 7 位骑士共 10 项技能强化');
+  assert(ROAD_ENHANCEMENT_DEFS.length === 12, '荣耀大道应覆盖全部 9 位骑士共 12 项技能强化');
   for (const hero of HERO_IDS) {
     const names = skillNames(hero);
     const files = SKILL_ICON_FILES[hero];
@@ -249,9 +254,9 @@ export function verifyTechTree(): void {
       }
     }
   }
-  assert(allHeroTechSlots().length === HERO_IDS.length * 4, '科技：七英雄各四槽共 28 槽');
-  assert(allHeroTechSlots().filter((item) => item.kind === 'live').length === 10, '荣耀大道：共 10 项已实装技能强化');
-  assert(allHeroTechSlots().filter((item) => item.kind === 'todo').length === 18, '其余 18 槽保持 todo');
+  assert(allHeroTechSlots().length === HERO_IDS.length * 4, '科技：九英雄各四槽共 36 槽');
+  assert(allHeroTechSlots().filter((item) => item.kind === 'live').length === 12, '荣耀大道：共 12 项已实装技能强化');
+  assert(allHeroTechSlots().filter((item) => item.kind === 'todo').length === 24, '其余 24 槽保持 todo');
 
   const persistMem = memoryTechStorage({
     [TECH_SAVE_KEY]: JSON.stringify({ ...emptyTechSave(), points: 80, unlockedHeroes: ['hook', 'ring'], litTechs: ['hookPull'] }),

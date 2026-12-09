@@ -16,6 +16,7 @@ import {
   tickSilence,
   tickStun,
   tickPotionBuffs,
+  tickQuakeAndGaleBuffs,
   speedCapOf,
   type BallBody,
 } from './ballBody';
@@ -24,6 +25,7 @@ import { NAIL_ARMOR, NAIL_PIN } from '../heroes/nailKit';
 import { RING_WAVE } from '../heroes/ringKit';
 import type { HealPulse } from './combatFloat';
 import { applyCollisionCombat, applySpearReachCombat, type CollisionHit } from './collisionDamage';
+import { tickGaleFields } from './galeFields';
 import { finishHookBrakeConvoy, prepareHookBrakeConvoy, tryHookBrakeConvoyAttach } from './hookBrakeConvoy';
 import { tickHookBleeds } from './hookBleed';
 import { tickHookShoveShield } from './hookShield';
@@ -32,6 +34,7 @@ import { takeChainEqualizeHeals, tickEqualizeFlashes } from './chainEqualize';
 import { applyMagnetWellPull, tickMagnetWellBlasts } from './magnetWells';
 import { spawnMirrorBurst } from './mirrorSkillFx';
 import { spawnNailBurst } from './nailSkillFx';
+import { tickQuakeFields } from './quakeFields';
 import { applySkillDamage } from './skillHits';
 import { pickEnemiesAround, unitVec } from './skillQuery';
 import { applyFloorSpeed } from './skillStub';
@@ -187,14 +190,16 @@ export function stepPhysics(
   for (let i = 0; i < COLLISION_ITERS; i += 1) {
     for (const ball of live) {
       let blocked = resolveArenaObstacles(ball);
-      if (resolveAllStakes(ball, balls, obstacleHits)) {
-        blocked = true;
-      }
-      if (resolveAllNailAnchors(ball, balls, obstacleHits)) {
-        blocked = true;
-      }
-      if (resolveAllMirrorWalls(ball, balls, obstacleHits)) {
-        blocked = true;
+      if (ball.airborneRemain <= 0) {
+        if (resolveAllStakes(ball, balls, obstacleHits)) {
+          blocked = true;
+        }
+        if (resolveAllNailAnchors(ball, balls, obstacleHits)) {
+          blocked = true;
+        }
+        if (resolveAllMirrorWalls(ball, balls, obstacleHits)) {
+          blocked = true;
+        }
       }
       const fence = extras.stalls && extras.stalls.length > 0 ? stallForBall(ball, extras.stalls) : null;
       if (fence && resolveStallInner(ball, fence)) {
@@ -215,7 +220,8 @@ export function stepPhysics(
         wallHits.add(ball.id);
       }
     }
-    resolveTrapCages(live, obstacleHits, trapRimHitIds);
+    const groundedLive = live.filter((b) => b.airborneRemain <= 0);
+    resolveTrapCages(groundedLive, obstacleHits, trapRimHitIds);
     for (let a = 0; a < live.length; a += 1) {
       for (let b = a + 1; b < live.length; b += 1) {
         if (isPveTramplePair(live[a], live[b])) {
@@ -246,7 +252,7 @@ export function stepPhysics(
         });
       }
     }
-    resolveTrapCages(live, obstacleHits, trapRimHitIds);
+    resolveTrapCages(groundedLive, obstacleHits, trapRimHitIds);
   }
 
   const hits: CollisionHit[] = [...obstacleHits];
@@ -270,6 +276,9 @@ export function stepPhysics(
   // 独立枪尖先手穿刺：对本帧尚未发生身体圆碰撞的敌对活球对检测枪刃胶囊穿刺（2.0..3.44 中距掠刺）
   for (let a = 0; a < live.length; a += 1) {
     for (let b = a + 1; b < live.length; b += 1) {
+      if (live[a].airborneRemain > 0 || live[b].airborneRemain > 0) {
+        continue;
+      }
       if (isPveTramplePair(live[a], live[b])) {
         continue;
       }
@@ -412,6 +421,7 @@ export function stepPhysics(
     });
     tickPotionBuffs(ball, stepDt);
     tickHookShoveShield(ball, stepDt);
+    tickQuakeAndGaleBuffs(ball, stepDt);
     if (collided.has(ball.id)) {
       openFineTune(ball);
       if (wallHits.has(ball.id)) {
@@ -420,6 +430,8 @@ export function stepPhysics(
     }
   }
 
+  tickQuakeFields(balls, stepDt);
+  hits.push(...tickGaleFields(balls, stepDt));
   hits.push(...tickTacticalMarkers(balls, stepDt));
   hits.push(...tickHookBleeds(stepDt, balls));
   hits.push(...tickMagnetWellBlasts(balls, stepDt));

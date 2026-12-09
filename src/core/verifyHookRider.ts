@@ -122,7 +122,7 @@ export function verifyHookRider(): void {
     assert(otherSprites.every((spr) => spr.visible), '骑装：链生存活应显示同一套人马');
     const otherSpear = otherView.root.children[otherView.root.children.length - 1];
     assert(otherSpear instanceof Graphics && !otherSpear.visible, '骑装：有图时各英雄都隐藏程序金矛');
-    assert(HERO_IDS.length === 7, '骑装：英雄池仍为 7');
+    assert(HERO_IDS.length === 9, '骑装：英雄池应为 9');
     const red1 = roster.find((ball) => ball.team === 'red' && ball.teamSlot === 1);
     const blue1 = roster.find((ball) => ball.team === 'blue' && ball.teamSlot === 1);
     if (!red1 || !blue1) {
