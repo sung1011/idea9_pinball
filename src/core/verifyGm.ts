@@ -8,6 +8,7 @@ import { createSettingsPanel } from '../ui/settingsPanel';
 import { clearLastHeroId, LAST_HERO_STORAGE_KEY } from '../heroes/lastHeroId';
 import { LAST_MODE_STORAGE_KEY } from './lastModeId';
 import { createMetaStore, META_SAVE_KEY, META_SAVE_VERSION, memoryMetaStorage } from './metaSave';
+import { CAMPAIGN_CHAPTERS } from './pveTypes';
 import {
   createTechStore,
   emptyTechSave,
@@ -152,6 +153,7 @@ export function verifyGm(): void {
       grants += 1;
       return uiMeta.gmAdjustTrophies(delta).ok;
     },
+    onClearAllCampaigns: () => uiMeta.gmClearAllCampaigns().ok,
     onUnlockAllRanks: () => uiMeta.gmUnlockAll().ok,
     versions: dummyVersions(),
   });
@@ -181,6 +183,26 @@ export function verifyGm(): void {
   grantBtn.click();
   grantBtn.click();
   assert(grants === 3 && uiMeta.getState().trophies === 300, 'GM：连点应各加 100 杯');
+
+  const clearPveBtn = host.querySelector<HTMLButtonElement>('[data-gm-grant="clear-all-campaigns"]');
+  assert(!!clearPveBtn && clearPveBtn.textContent === '战役全通', 'GM：应有战役全通按钮');
+  assert(!uiMeta.isChapterCleared('ch1_hook') && !uiMeta.isChapterUnlocked('ch2_ring'), 'GM：未点战役全通前第二章未开启');
+  clearPveBtn?.click();
+  assert(
+    CAMPAIGN_CHAPTERS.every((c) => uiMeta.isChapterCleared(c.id)) &&
+      uiMeta.isChapterUnlocked('ch1_hook') &&
+      uiMeta.isChapterUnlocked('ch2_ring') &&
+      uiMeta.getState().pveRecords.ch1_hook?.bestGrade === 'S' &&
+      uiMeta.getState().pveRecords.ch2_ring?.bestGrade === 'S' &&
+      uiMeta.getState().tutorialCompleted === true &&
+      uiMeta.getState().trophies === 300 &&
+      uiMeta.unlockedHeroes().join() === 'hook',
+    'GM：战役全通应通关全部战役章节（S级）并开启已开放章节出征，不改动荣耀杯与骑士解锁',
+  );
+  assert(
+    [...host.querySelectorAll('.settingsGmFloat')].some((el) => el.textContent === '战役已全通'),
+    'GM：战役全通成功后应漂战役已全通',
+  );
 
   let nested = 0;
   const nestedHost = document.createElement('div');
@@ -212,18 +234,26 @@ export function verifyGm(): void {
     onRestart: () => {},
     onReload: () => {},
     onGrantTrophies: (delta) => failMeta.gmAdjustTrophies(delta).ok,
+    onClearAllCampaigns: () => failMeta.gmClearAllCampaigns().ok,
     versions: dummyVersions(),
   });
   failSettings.open();
   openGmTrophyBtn(failHost).click();
   assert(failMeta.getState().trophies === 0, 'GM：写入失败奖杯不变');
+  failHost.querySelector<HTMLButtonElement>('[data-gm-grant="clear-all-campaigns"]')?.click();
+  assert(!failMeta.isChapterCleared('ch1_hook'), 'GM：写入失败战役进度不变');
   assert(!failHost.querySelector('.settingsGmFloat'), 'GM：失败不得漂成功文案');
   failHost.remove();
 
   settings.close();
 
   const persisted = createMetaStore(memoryMetaStorage({ [META_SAVE_KEY]: JSON.stringify(uiMeta.getState()) }));
-  assert(persisted.getState().trophies === 300, 'GM：同存储再开仍保留奖杯');
+  assert(
+    persisted.getState().trophies === 300 &&
+      persisted.isChapterCleared('ch1_hook') &&
+      persisted.isChapterUnlocked('ch2_ring'),
+    'GM：同存储再开仍保留奖杯与战役全通进度',
+  );
 
   const resetHost = document.createElement('div');
   resetHost.style.cssText = host.style.cssText;
@@ -231,7 +261,13 @@ export function verifyGm(): void {
   const resetMem = memoryMetaStorage();
   const resetMeta = createMetaStore(resetMem);
   resetMeta.gmUnlockAll();
-  assert(resetMeta.isHeroUnlocked('ring') && resetMeta.getState().trophies >= 1250, 'GM：满段位应解锁全骑士与奖杯');
+  resetMeta.gmClearAllCampaigns();
+  assert(
+    resetMeta.isHeroUnlocked('ring') &&
+      resetMeta.getState().trophies >= 1250 &&
+      resetMeta.isChapterUnlocked('ch2_ring'),
+    'GM：满段位与战役全通后应解锁全骑士、奖杯与第二章',
+  );
 
   let resetCalls = 0;
   const resetSettings = createSettingsPanel(resetHost, {
@@ -276,8 +312,10 @@ export function verifyGm(): void {
       resetMeta.unlockedHeroes().length === 1 &&
       resetMeta.isHeroUnlocked('hook') &&
       !resetMeta.isHeroUnlocked('ring') &&
-      !resetMeta.isTechUnlocked('hookBrake'),
-    'GM：确认后应恢复 0 杯 / 仅钩刺解锁 / 未解锁强化',
+      !resetMeta.isTechUnlocked('hookBrake') &&
+      !resetMeta.isChapterCleared('ch1_hook') &&
+      !resetMeta.isChapterUnlocked('ch2_ring'),
+    'GM：确认后应恢复 0 杯 / 仅钩刺解锁 / 未解锁强化 / 战役未通关',
   );
   assert(
     [...resetHost.querySelectorAll('.settingsGmFloat')].some((el) => el.textContent === '已初始化'),

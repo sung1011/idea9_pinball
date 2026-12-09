@@ -1,6 +1,7 @@
 import { HERO_IDS, heroZh, isHeroId, type HeroId } from '../heroes/heroIds';
 import { isMatchModeId, isPveMode, type MatchModeId } from './matchMode';
 import {
+  CAMPAIGN_CHAPTERS,
   canChallengeCampaignChapter,
   prerequisiteChapterFor,
   type CampaignChapterId,
@@ -148,6 +149,7 @@ export type MetaStore = {
   completeTutorial: () => MetaActionResult;
   gmAdjustTrophies: (delta: number) => MetaActionResult;
   gmUnlockAllHeroes: () => MetaActionResult;
+  gmClearAllCampaigns: () => MetaActionResult;
   gmUnlockAll: () => MetaActionResult;
   resetToNewSave: () => MetaActionResult;
 };
@@ -803,6 +805,26 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       });
       return ok
         ? { ok: true, message: '已解锁全部 7 位骑士英雄' }
+        : { ok: false, message: statusMessage || '保存失败' };
+    },
+    gmClearAllCampaigns() {
+      const nextPveRecords: Record<string, PveChapterRecord> = { ...state.pveRecords };
+      for (const ch of CAMPAIGN_CHAPTERS) {
+        const prev = nextPveRecords[ch.id];
+        nextPveRecords[ch.id] = {
+          clears: Math.max(1, prev?.clears ?? 0),
+          bestGrade: 'S',
+          bestTimeSec: prev?.bestTimeSec && prev.bestTimeSec > 0 ? prev.bestTimeSec : 90,
+          urgentClears: Math.max(1, prev?.urgentClears ?? 0),
+        };
+      }
+      const ok = persist({
+        ...state,
+        pveRecords: nextPveRecords,
+        tutorialCompleted: true,
+      });
+      return ok
+        ? { ok: true, message: '英雄战役全章节已通关' }
         : { ok: false, message: statusMessage || '保存失败' };
     },
     gmUnlockAll() {

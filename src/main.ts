@@ -741,6 +741,11 @@ async function boot(): Promise<void> {
       lobbySync();
       return res.ok;
     },
+    onClearAllCampaigns: () => {
+      const res = metaStore.gmClearAllCampaigns();
+      lobbySync();
+      return res.ok;
+    },
     onUnlockAllRanks: () => {
       const res = metaStore.gmUnlockAll();
       syncBotsRankTier();

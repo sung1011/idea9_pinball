@@ -27,6 +27,8 @@ export type SettingsActions = {
   onGrantTrophies?: (delta: number) => boolean;
   /** 仅 GM 页解锁所有英雄（可选）。 */
   onUnlockAllHeroes?: () => boolean;
+  /** 仅 GM 页英雄战役全通（可选）。 */
+  onClearAllCampaigns?: () => boolean;
   /** 仅 GM 页满段位与全骑士解锁（可选）。 */
   onUnlockAllRanks?: () => boolean;
   /** 仅 GM 页「初始化」。二次确认后才调用；成功才返回 true，失败不得假报。 */
@@ -298,6 +300,34 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
       });
       heroesRow.appendChild(heroesBtn);
       body.appendChild(heroesRow);
+    }
+
+    if (actions.onClearAllCampaigns) {
+      const pveRow = el('div', 'settingsGmGrant');
+      const pveBtn = el('button', 'settingsGmBtn', '战役全通');
+      pveBtn.type = 'button';
+      pveBtn.setAttribute('data-touch-control', '');
+      pveBtn.setAttribute('data-gm-grant', 'clear-all-campaigns');
+      pveBtn.setAttribute('aria-label', '战役全通');
+      pveBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (granting) {
+          return;
+        }
+        granting = true;
+        let ok = false;
+        try {
+          ok = !!actions.onClearAllCampaigns?.();
+        } finally {
+          granting = false;
+        }
+        if (ok) {
+          spawnGmFloat(pveRow, '战役已全通');
+        }
+      });
+      pveRow.appendChild(pveBtn);
+      body.appendChild(pveRow);
     }
 
     if (actions.onUnlockAllRanks) {

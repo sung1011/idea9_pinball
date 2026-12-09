@@ -1553,10 +1553,10 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const recLine = el(
       'div',
       'campaignRecordRow',
-      rec && rec.clears > 0
-        ? `最佳评级：${rec.bestGrade} 级 · 最快用时 ${formatClearSec(rec.bestTimeSec)} · 累计破关 ${rec.clears} 次`
-        : !chapter.available
-          ? '章节状态：试炼关卡筹备中（敬请期待）'
+      !chapter.available
+        ? '章节状态：试炼关卡筹备中（敬请期待）'
+        : rec && rec.clears > 0
+          ? `最佳评级：${rec.bestGrade} 级 · 最快用时 ${formatClearSec(rec.bestTimeSec)} · 累计破关 ${rec.clears} 次`
           : prereq
             ? `挑战条件：需先完成${prereq.chapterNum}「${prereq.title}」挑战后开启`
             : '最佳战绩：尚未破关（通关不扣荣耀杯，胜利推进皇冠宝箱 +1）',
