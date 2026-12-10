@@ -1,4 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
+import { ARENA_BRAWL_PITS } from '../core/arenaBrawl';
 import {
   LARGE_MAP_HEIGHT,
   LARGE_MAP_POST_RADIUS,
@@ -28,6 +29,7 @@ import {
   RIGHT_PILLAR,
 } from '../core/constants';
 import {
+  isArenaBrawlMode,
   isBounty8Mode,
   isControlPointMode,
   isEightKill,
@@ -739,6 +741,119 @@ function drawControlPointTerrain(): Container {
   }
   root.addChild(trim);
 
+  return root;
+}
+
+/** 0) 破阵擂台场地：赤金角斗沙场 + 中轴三座战意金球聚能阵 + 南北四处青铜烈焰熔坑（清晰警示推敌入坑即刻绝杀）。 */
+function drawArenaBrawlTerrain(): Container {
+  const root = new Container();
+  const g = new Graphics();
+  const cx = MAP_WIDTH / 2;
+  const cy = MAP_HEIGHT / 2;
+
+  // 暖赤金角斗夯砂底色
+  g.rect(0, 0, MAP_WIDTH, MAP_HEIGHT);
+  g.fill({ color: 0xc98e54 });
+
+  // 四角草甸与擂台交界边沿
+  for (const [kx, ky] of [
+    [0, 0],
+    [MAP_WIDTH, 0],
+    [0, MAP_HEIGHT],
+    [MAP_WIDTH, MAP_HEIGHT],
+  ] as const) {
+    g.circle(kx, ky, 4.7);
+    g.fill({ color: 0x5c8440, alpha: 0.92 });
+    g.circle(kx, ky, 4.78);
+    g.stroke({ color: 0x7b562e, width: 0.12, alpha: 0.55 });
+  }
+
+  // 中央角斗大圆环与红蓝出阵对决纹线
+  g.ellipse(cx, cy, 13.5, 6.8);
+  g.fill({ color: 0xd79f63, alpha: 0.52 });
+  g.ellipse(cx, cy, 13.5, 6.8);
+  g.stroke({ color: 0x8b572a, width: 0.12, alpha: 0.55 });
+
+  g.circle(cx, cy, 4.1);
+  g.fill({ color: 0x7c6f60, alpha: 0.85 });
+  g.circle(cx, cy, 4.1);
+  g.stroke({ color: 0x3f3429, width: 0.11, alpha: 0.88 });
+  g.circle(cx, cy, 3.72);
+  g.stroke({ color: 0xf0c94a, width: 0.075, alpha: 0.82 });
+
+  // 中轴三座「战意大金球」聚能星盘底座
+  for (const frac of [0.38, 0.5, 0.62]) {
+    const ox = MAP_WIDTH * frac;
+    const r = frac === 0.5 ? 1.25 : 0.95;
+    g.circle(ox, cy, r);
+    g.fill({ color: 0x4a3520, alpha: 0.45 });
+    g.circle(ox, cy, r);
+    g.stroke({ color: 0xf0c94a, width: 0.065, alpha: 0.85 });
+    g.circle(ox, cy, r * 0.55);
+    g.fill({ color: 0xffd43b, alpha: 0.25 });
+  }
+
+  // 南北四座「烈焰熔坑」：黑金警示外环 + 锻铜铆钉护圈 + 深渊熔岩火核
+  for (const pit of ARENA_BRAWL_PITS) {
+    const outerR = pit.radius + 0.42;
+    g.circle(pit.x, pit.y, outerR + 0.14);
+    g.fill({ color: 0x26150b, alpha: 0.52 });
+
+    // 警示分度弧纹
+    const segs = 12;
+    for (let i = 0; i < segs; i += 1) {
+      const a0 = (i / segs) * Math.PI * 2;
+      const a1 = ((i + 0.55) / segs) * Math.PI * 2;
+      g.moveTo(pit.x + Math.cos(a0) * outerR, pit.y + Math.sin(a0) * outerR);
+      g.arc(pit.x, pit.y, outerR, a0, a1);
+      g.stroke({
+        color: i % 2 === 0 ? 0xffb703 : 0x3b2313,
+        width: 0.16,
+        cap: 'butt',
+        alpha: 0.88,
+      });
+    }
+
+    // 锻铜炉壁与铆钉
+    g.circle(pit.x, pit.y, pit.radius + 0.16);
+    g.fill({ color: 0x4a2c18 });
+    g.stroke({ color: 0x1d0f07, width: 0.09 });
+    for (let rIdx = 0; rIdx < 8; rIdx += 1) {
+      const a = (rIdx / 8) * Math.PI * 2 + 0.2;
+      g.circle(
+        pit.x + Math.cos(a) * (pit.radius + 0.06),
+        pit.y + Math.sin(a) * (pit.radius + 0.06),
+        0.075,
+      );
+      g.fill({ color: 0xd4a056, alpha: 0.9 });
+    }
+
+    // 深渊熔岩核心层
+    g.circle(pit.x, pit.y, pit.radius - 0.06);
+    g.fill({ color: 0x240904 });
+    g.circle(pit.x, pit.y, pit.radius * 0.82);
+    g.fill({ color: 0xc92a2a, alpha: 0.92 });
+    g.circle(pit.x, pit.y, pit.radius * 0.56);
+    g.fill({ color: 0xf76707, alpha: 0.94 });
+    g.circle(pit.x, pit.y, pit.radius * 0.28);
+    g.fill({ color: 0xffe066, alpha: 0.95 });
+
+    // 朝向场内的推击引导箭头纹（直观提示“把敌骑推入熔坑”）
+    const inDir = pit.side === 'north' ? -1 : 1;
+    const ay = pit.y - inDir * (outerR + 0.52);
+    g.moveTo(pit.x - 0.45, ay);
+    g.lineTo(pit.x, ay + inDir * 0.34);
+    g.lineTo(pit.x + 0.45, ay);
+    g.stroke({ color: 0xff922b, width: 0.1, cap: 'round', join: 'round', alpha: 0.82 });
+  }
+
+  // 内框鎏金护边
+  g.roundRect(0.14, 0.14, MAP_WIDTH - 0.28, MAP_HEIGHT - 0.28, Math.max(0.45, ARENA_CORNER_RADIUS - 0.14));
+  g.stroke({ color: 0x5c3a1a, width: 0.22, alpha: 0.94 });
+  g.roundRect(0.22, 0.22, MAP_WIDTH - 0.44, MAP_HEIGHT - 0.44, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
+  g.stroke({ color: 0xe0ae46, width: 0.055, alpha: 0.8 });
+
+  root.addChild(g);
   return root;
 }
 
@@ -1747,6 +1862,7 @@ export function createArenaView(): ArenaView {
   root.addChild(apronClassic, apronLarge);
 
   const outerWalls: Record<MatchModeId, Graphics> = {
+    arenaBrawl: drawPerimeterWall('arenaBrawl'),
     eightKill: drawPerimeterWall('eightKill'),
     controlPoint: drawPerimeterWall('controlPoint'),
     royalPolo: drawPerimeterWall('royalPolo'),
@@ -1761,6 +1877,7 @@ export function createArenaView(): ArenaView {
     pveTutorial: drawPerimeterWall('pveTutorial'),
   };
   root.addChild(
+    outerWalls.arenaBrawl,
     outerWalls.eightKill,
     outerWalls.controlPoint,
     outerWalls.royalPolo,
@@ -1780,6 +1897,7 @@ export function createArenaView(): ArenaView {
   clip.fill({ color: 0xffffff });
 
   const terrains: Record<MatchModeId, Container> = {
+    arenaBrawl: drawArenaBrawlTerrain(),
     eightKill: drawEightKillTerrain(),
     controlPoint: drawControlPointTerrain(),
     royalPolo: drawRoyalPoloTerrain(),
@@ -1812,6 +1930,7 @@ export function createArenaView(): ArenaView {
   inner.addChild(clip);
   inner.mask = clip;
   inner.addChild(
+    terrains.arenaBrawl,
     terrains.eightKill,
     terrains.controlPoint,
     terrains.royalPolo,
@@ -1857,6 +1976,7 @@ export function createArenaView(): ArenaView {
   const applyMode = (mode: MatchModeId): void => {
     activeMode = mode;
     controlOn = isControlPointMode(mode);
+    const brawlOn = isArenaBrawlMode(mode);
     const eightOn = isEightKill(mode);
     const poloOn = isRoyalPoloMode(mode);
     const fourOn = isFourTeamsMode(mode);
@@ -1883,6 +2003,7 @@ export function createArenaView(): ArenaView {
     );
     clip.fill({ color: 0xffffff });
 
+    outerWalls.arenaBrawl.visible = brawlOn;
     outerWalls.eightKill.visible = eightOn;
     outerWalls.controlPoint.visible = controlOn;
     outerWalls.royalPolo.visible = poloOn;
@@ -1896,6 +2017,7 @@ export function createArenaView(): ArenaView {
     outerWalls.pveCh6.visible = ch6On;
     outerWalls.pveTutorial.visible = tutOn;
 
+    terrains.arenaBrawl.visible = brawlOn;
     terrains.eightKill.visible = eightOn;
     terrains.controlPoint.visible = controlOn;
     terrains.royalPolo.visible = poloOn;

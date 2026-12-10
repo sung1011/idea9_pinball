@@ -1,4 +1,11 @@
-export const MATCH_MODE_IDS = ['controlPoint', 'eightKill', 'royalPolo', 'fourTeams', 'bounty8'] as const;
+export const MATCH_MODE_IDS = [
+  'arenaBrawl',
+  'royalPolo',
+  'fourTeams',
+  'controlPoint',
+  'bounty8',
+  'eightKill',
+] as const;
 
 export type PvpMatchModeId = (typeof MATCH_MODE_IDS)[number];
 export type PveMatchModeId =
@@ -14,6 +21,7 @@ export type MatchModeId = PvpMatchModeId | PveMatchModeId;
 export const DEFAULT_MATCH_MODE: MatchModeId = 'eightKill';
 
 export const MATCH_MODE_LABEL: Record<MatchModeId, string> = {
+  arenaBrawl: '破阵擂台',
   eightKill: '八杀',
   controlPoint: '圣坛',
   royalPolo: '皇家马球',
@@ -30,12 +38,17 @@ export const MATCH_MODE_LABEL: Record<MatchModeId, string> = {
 
 export function isMatchModeId(value: string): value is PvpMatchModeId {
   return (
+    value === 'arenaBrawl' ||
     value === 'eightKill' ||
     value === 'controlPoint' ||
     value === 'royalPolo' ||
     value === 'fourTeams' ||
     value === 'bounty8'
   );
+}
+
+export function isArenaBrawlMode(mode: MatchModeId): boolean {
+  return mode === 'arenaBrawl';
 }
 
 export function isEightKill(mode: MatchModeId): boolean {

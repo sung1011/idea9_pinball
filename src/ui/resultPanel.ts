@@ -317,7 +317,7 @@ export function createResultPanel(
     headBlue.textContent = '蓝';
     head.append(headGap, headRed, headBlue);
     scores.appendChild(head);
-    if (snap.mode === 'eightKill') {
+    if (snap.mode === 'eightKill' || snap.mode === 'arenaBrawl') {
       addScoreRow(scores, '击杀', snap.redKills, snap.blueKills, true);
     } else if (snap.mode === 'royalPolo') {
       addScoreRow(scores, '进球', snap.redGoals ?? 0, snap.blueGoals ?? 0, true);

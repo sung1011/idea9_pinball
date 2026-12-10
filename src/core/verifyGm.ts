@@ -190,9 +190,9 @@ export function verifyGm(): void {
   assert(!!unlockPvpBtn && unlockPvpBtn.textContent === '解锁全部PvP', 'GM：应有解锁全部PvP按钮');
   assert(
     uiMeta.isPvpUnlocked() &&
-      uiMeta.unlockedPvpChoices().join('/') === 'controlPoint' &&
+      uiMeta.unlockedPvpChoices().join('/') === 'arenaBrawl' &&
       !uiMeta.isPveUnlocked(),
-    'GM：新档未点解锁全部PvP前仅初始解锁圣坛且 PvE 锁定',
+    'GM：新档未点解锁全部PvP前仅初始解锁破阵擂台且 PvE 锁定',
   );
   unlockPvpBtn?.click();
   assert(
@@ -200,7 +200,7 @@ export function verifyGm(): void {
       uiMeta.isPveUnlocked() &&
       PVP_CHOICE_UNLOCK_ORDER.every((c) => uiMeta.isPvpChoiceUnlocked(c)) &&
       uiMeta.unlockedPvpChoices().join('/') ===
-        'controlPoint/fourTeams/eightKill/bounty8/royalPolo/random' &&
+        'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/random' &&
       uiMeta.unlockedHeroes().join('/') === 'hook' &&
       !uiMeta.isChapterCleared('ch1_hook') &&
       uiMeta.getState().tutorialCompleted === true &&
@@ -272,7 +272,7 @@ export function verifyGm(): void {
   assert(failMeta.getState().trophies === 0, 'GM：写入失败奖杯不变');
   failHost.querySelector<HTMLButtonElement>('[data-gm-grant="unlock-all-pvp"]')?.click();
   assert(
-    failMeta.unlockedPvpChoices().join('/') === 'controlPoint' && !failMeta.isPveUnlocked(),
+    failMeta.unlockedPvpChoices().join('/') === 'arenaBrawl' && !failMeta.isPveUnlocked(),
     'GM：写入失败 PvP 与 PvE 解锁态不变',
   );
   failHost.querySelector<HTMLButtonElement>('[data-gm-grant="clear-all-campaigns"]')?.click();
@@ -346,13 +346,13 @@ export function verifyGm(): void {
     resetMeta.getState().trophies === 0 &&
       resetMeta.unlockedHeroes().join('/') === 'hook' &&
       !resetMeta.isHeroUnlocked('ring') &&
-      resetMeta.unlockedPvpChoices().join('/') === 'controlPoint' &&
+      resetMeta.unlockedPvpChoices().join('/') === 'arenaBrawl' &&
       !resetMeta.isPveUnlocked() &&
       !resetMeta.isChapterUnlocked('ch1_hook') &&
       !resetMeta.isTechUnlocked('hookBrake') &&
       !resetMeta.isChapterCleared('ch1_hook') &&
       !resetMeta.isChapterUnlocked('ch2_ring'),
-    'GM：确认后应恢复 0 杯 / 仅初始解锁钩刺与圣坛 / 锁定 PvE / 未解锁强化 / 战役未通关',
+    'GM：确认后应恢复 0 杯 / 仅初始解锁钩刺与破阵擂台 / 锁定 PvE / 未解锁强化 / 战役未通关',
   );
   assert(
     [...resetHost.querySelectorAll('.settingsGmFloat')].some((el) => el.textContent === '已初始化'),

@@ -3126,10 +3126,10 @@ canvas {
 
 .lobbyTurfModeRow {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: 5px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 4px;
   row-gap: 6px;
-  width: min(316px, 100%);
+  width: min(336px, 100%);
 }
 
 .lobbyModePill {
@@ -3137,14 +3137,14 @@ canvas {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 3.5px;
+  gap: 2.5px;
   min-height: 27px;
-  padding: 0 7px;
+  padding: 0 5px;
   border-radius: 999px;
   border: 2px solid #221409;
   background: rgba(42, 31, 18, 0.86);
   color: #EAD8B2;
-  font: 800 12.2px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  font: 800 11.5px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
   cursor: pointer;
   box-shadow:
     inset 0 1px 0 rgba(255, 240, 200, 0.14),

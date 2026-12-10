@@ -751,6 +751,11 @@ export function createArcCaster(
       phaseRemain > 0 ||
       effect?.kind === 'ultChain' ||
       (effect?.kind === 'windup' && effect.slot === 1),
+    capSkillCd(slot, maxRemain) {
+      if (cds[slot - 1] > maxRemain) {
+        cds[slot - 1] = Math.max(0, maxRemain);
+      }
+    },
     getHero: (): HeroId => 'arc',
   };
 }

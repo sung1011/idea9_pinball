@@ -680,6 +680,11 @@ export function createNailCaster(
       effect?.kind === 'windup' ? { slot: effect.slot, remain: effect.remain } : null,
     isHardBusy: () => !!effect && (effect.kind === 'windup' || effect.kind === 'dash'),
     isDisplacing: () => effect?.kind === 'dash',
+    capSkillCd(slot, maxRemain) {
+      if (cds[slot - 1] > maxRemain) {
+        cds[slot - 1] = Math.max(0, maxRemain);
+      }
+    },
     getHero: (): HeroId => 'nail',
   };
 }

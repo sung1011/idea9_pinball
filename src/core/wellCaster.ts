@@ -860,6 +860,11 @@ export function createWellCaster(
     getAimHint: (): AimHint | null => (aimingSlot === 0 ? null : { slot: aimingSlot, stage: 1 }),
     isHardBusy: () => !!effect,
     isDisplacing: () => !!effect && effect.kind === 'windup' && wellIsDisplace(effect.slot),
+    capSkillCd(slot, maxRemain) {
+      if (cds[slot - 1] > maxRemain) {
+        cds[slot - 1] = Math.max(0, maxRemain);
+      }
+    },
     getHero: (): HeroId => 'well',
   };
 }

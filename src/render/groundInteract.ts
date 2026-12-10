@@ -1,5 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import type { BallBody } from '../core/ballBody';
+import { ARENA_BRAWL_PITS } from '../core/arenaBrawl';
 import {
   ARENA_CORNER_RADIUS,
   BALL_RADIUS,
@@ -94,7 +95,8 @@ const SPRING_K = 36;
 const SPRING_DAMP = 6.4;
 const MAX_BEND = 0.44;
 
-const GRASS_BLADE_COLORS = {
+const GRASS_BLADE_COLORS: Record<MatchModeId, readonly [number, number, number]> = {
+  arenaBrawl: [0x2e521c, 0x4b7c2d, 0x7cb046] as const,
   royalPolo: [0x264e19, 0x3f7829, 0x72b043] as const,
   controlPoint: [0x214417, 0x376626, 0x62993e] as const,
   eightKill: [0x31541e, 0x4b772e, 0x7ba846] as const,
@@ -335,6 +337,28 @@ export function surfaceKindAt(mode: MatchModeId, x: number, y: number): GroundSu
     return 'grass';
   }
 
+  if (mode === 'arenaBrawl') {
+    for (const pit of ARENA_BRAWL_PITS) {
+      if (Math.hypot(x - pit.x, y - pit.y) <= pit.radius + 0.62) {
+        return 'stone';
+      }
+    }
+    if (Math.hypot(x - cx, y - cy) <= 4.1) {
+      return 'stone';
+    }
+    for (const [kx, ky] of [
+      [0, 0],
+      [MAP_WIDTH, 0],
+      [0, MAP_HEIGHT],
+      [MAP_WIDTH, MAP_HEIGHT],
+    ] as const) {
+      if (Math.hypot(x - kx, y - ky) < 4.5) {
+        return 'grass';
+      }
+    }
+    return 'sand';
+  }
+
   // eightKill：黄金比武沙场，四角圆弧及上下护栏边沿生有野草簇
   const corners = [
     [0, 0],
@@ -395,6 +419,12 @@ function overlapsObstacle(mode: MatchModeId, x: number, y: number): boolean {
       const dx = (x - p.x) / (PILLAR_WIDTH / 2 + 0.35);
       const dy = (y - p.y) / (PILLAR_HEIGHT / 2 + 0.35);
       if (dx * dx + dy * dy <= 1) {
+        return true;
+      }
+    }
+  } else if (mode === 'arenaBrawl') {
+    for (const pit of ARENA_BRAWL_PITS) {
+      if (Math.hypot(x - pit.x, y - pit.y) < pit.radius + 0.55) {
         return true;
       }
     }
@@ -575,6 +605,7 @@ export function createGroundInteractView(initialMode: MatchModeId = 'eightKill')
   root.addChild(tracksGfx, tuftsGfx, flecksGfx);
 
   const tuftsByMode: Record<MatchModeId, GrassTuft[]> = {
+    arenaBrawl: buildTuftsForMode('arenaBrawl'),
     eightKill: buildTuftsForMode('eightKill'),
     controlPoint: buildTuftsForMode('controlPoint'),
     royalPolo: buildTuftsForMode('royalPolo'),

@@ -79,10 +79,11 @@ function resolveMode(choice: LobbyModeChoice): MatchModeId {
     return choice;
   }
   const idx = Math.floor(Math.random() * MATCH_MODE_IDS.length);
-  return MATCH_MODE_IDS[idx] ?? 'controlPoint';
+  return MATCH_MODE_IDS[idx] ?? 'arenaBrawl';
 }
 
 const MODE_GOAL_TAG: Record<MatchModeId, string> = {
+  arenaBrawl: '熔坑秒杀 · 金球快充 · 先夺 6 杀胜',
   eightKill: '先到 8 杀获胜',
   controlPoint: '拔河推坛抵终线获胜',
   royalPolo: '战球先入 3 球获胜',

@@ -150,6 +150,8 @@ export type BallBody = {
   hookBrakeConvoyFollowDist: number;
   /** 必杀能量 0–100；死亡保留、换英雄/重开清空 */
   ultEnergy: number;
+  /** 待结算的全技能冷却缩减秒数（如破阵擂台拾取战意金球触发，由施放器 tick 消费） */
+  pendingCdRefund: number;
   /** 未换成能量的有效伤害+治疗余量 */
   ultCombatCredit: number;
   /** 当前存活期内连续击破数（阵亡或重开归零；≥2 头顶金冠悬赏） */
@@ -322,6 +324,7 @@ export function createBallBody(init: {
     hookBrakeConvoyLeaderId: 0,
     hookBrakeConvoyFollowDist: 0,
     ultEnergy: 0,
+    pendingCdRefund: 0,
     ultCombatCredit: 0,
     killStreak: 0,
     wallReboundReady: false,
@@ -357,6 +360,7 @@ export function clearPotionBuffs(ball: BallBody): void {
   ball.potionSpeedRemain = 0;
   ball.potionShieldRemain = 0;
   ball.potionShieldHp = 0;
+  ball.pendingCdRefund = 0;
 }
 
 export function tickPotionBuffs(ball: BallBody, dt: number): void {

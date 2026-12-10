@@ -1,5 +1,6 @@
 import {
   DEFAULT_MATCH_MODE,
+  isArenaBrawlMode,
   isBounty8Mode,
   isEightKill,
   isFourTeamsMode,
@@ -28,6 +29,8 @@ export const HELP_SHARED_LINES = [
   '被击破后 8 秒回场，回场后 2 秒无敌。',
 ] as const;
 
+export const HELP_ARENA_BRAWL_LINE =
+  '破阵擂台：击破敌骑或将其推入四边烈焰熔坑直接秒杀，拾取战意金球减冷却并快充必杀，先夺 6 杀获胜（3 秒快返场）。';
 export const HELP_EIGHT_KILL_LINE = '八杀：先到 8 杀获胜，时间到比杀数。';
 export const HELP_CONTROL_POINT_LINE =
   '圣坛：占领移动圣坛或高速撞钟将其推向敌门，推抵终点立即获胜，时间到比推进距离。';
@@ -52,8 +55,10 @@ export const HELP_PVE_TUTORIAL_LINE =
   '新手引导（钩刺五技特训）：鼠标指引战马冲锋；按数字键 1–5 开启技能瞄准预览，移动鼠标对准目标后点击鼠标左键（或再按同键）释放，按鼠标右键取消瞄准。';
 
 export function helpLines(mode: MatchModeId): readonly [string, string, string, string, string] {
-  const modeLine = isEightKill(mode)
-    ? HELP_EIGHT_KILL_LINE
+  const modeLine = isArenaBrawlMode(mode)
+    ? HELP_ARENA_BRAWL_LINE
+    : isEightKill(mode)
+      ? HELP_EIGHT_KILL_LINE
     : isRoyalPoloMode(mode)
       ? HELP_ROYAL_POLO_LINE
       : isFourTeamsMode(mode)

@@ -12,13 +12,14 @@ import type { HookTechId } from './techIds';
 export type LobbyModeChoice = MatchModeId | 'random';
 export type PvpUnlockChoice = PvpMatchModeId | 'random';
 
-/** PvP 玩法按序解锁链：首开圣坛 -> 打1局圣坛解锁四军争霸 -> 打1局四军解锁八杀 -> 打1局八杀解锁八骑赏金 -> 打1局八骑解锁皇家马球 -> 打1局马球解锁随机 */
+/** PvP 玩法按序解锁链：首开破阵擂台 -> 打1局解锁皇家马球 -> 打1局解锁四军争霸 -> 打1局解锁圣坛 -> 打1局解锁八骑赏金 -> 打1局解锁八杀 -> 打1局解锁随机 */
 export const PVP_CHOICE_UNLOCK_ORDER: readonly PvpUnlockChoice[] = [
-  'controlPoint',
-  'fourTeams',
-  'eightKill',
-  'bounty8',
+  'arenaBrawl',
   'royalPolo',
+  'fourTeams',
+  'controlPoint',
+  'bounty8',
+  'eightKill',
   'random',
 ] as const;
 
@@ -38,8 +39,15 @@ export type PvpModeBrief = {
   summary: string;
 };
 
-/** 6 种大厅 PvP 玩法入口各自独立的简明规则说明 */
+/** 7 种大厅 PvP 玩法入口各自独立的简明规则说明 */
 export const PVP_MODE_BRIEFS: Readonly<Record<PvpUnlockChoice, PvpModeBrief>> = {
+  arenaBrawl: {
+    choice: 'arenaBrawl',
+    title: '破阵擂台',
+    scaleTag: '2v2 破擂',
+    goalTag: '先夺 6 杀胜',
+    summary: '击破敌骑或将其推入四边烈焰熔坑直接秒杀，拾取战意金球减冷却并快充必杀，先夺 6 分获胜（3 秒极速返场）。',
+  },
   controlPoint: {
     choice: 'controlPoint',
     title: '圣坛',
@@ -88,7 +96,7 @@ export function pvpModeBrief(choice: LobbyModeChoice): PvpModeBrief {
   if (isPvpUnlockChoice(choice)) {
     return PVP_MODE_BRIEFS[choice];
   }
-  return PVP_MODE_BRIEFS.controlPoint;
+  return PVP_MODE_BRIEFS.arenaBrawl;
 }
 
 export type ArenaTier = {

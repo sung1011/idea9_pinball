@@ -69,8 +69,9 @@ function dummyResultSnap(partial: Partial<MatchSnapshot> = {}): MatchSnapshot {
 export function verifyMetaRank(): void {
   assert(ARENA_TIERS.length === 6, '应有 6 个比武场段位');
   assert(
-    PVP_CHOICE_UNLOCK_ORDER.join('/') === 'controlPoint/fourTeams/eightKill/bounty8/royalPolo/random',
-    'PvP 玩法解锁顺序应为 圣坛 -> 四军争霸 -> 八杀 -> 八骑赏金 -> 皇家马球 -> 随机',
+    PVP_CHOICE_UNLOCK_ORDER.join('/') ===
+      'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/random',
+    'PvP 玩法解锁顺序应为 破阵擂台 -> 皇家马球 -> 四军争霸 -> 圣坛 -> 八骑赏金 -> 八杀 -> 随机',
   );
   assert(TROPHY_MILESTONES.length === 15, '应有 15 个荣耀大道里程碑（12技能强化+3段位称号，骑士归英雄战役解锁）');
   const heroMiles = TROPHY_MILESTONES.filter((m) => m.kind === 'hero');
@@ -176,21 +177,21 @@ export function verifyMetaRank(): void {
       meta.isHeroUnlocked('hook') &&
       !meta.isHeroUnlocked('ring') &&
       meta.isPvpUnlocked() &&
-      meta.unlockedPvpChoices().join('/') === 'controlPoint' &&
-      !meta.isPvpChoiceUnlocked('fourTeams') &&
+      meta.unlockedPvpChoices().join('/') === 'arenaBrawl' &&
+      !meta.isPvpChoiceUnlocked('royalPolo') &&
       !meta.isPveUnlocked() &&
       !meta.isChapterUnlocked('ch1_hook') &&
       !meta.isChapterUnlocked('ch2_ring'),
-    '新档默认应标记 tutorialCompleted=false、0 金币、4 个空宝箱位，初始仅解锁【钩刺】与 PvP「圣坛」',
+    '新档默认应标记 tutorialCompleted=false、0 金币、4 个空宝箱位，初始仅解锁【钩刺】与 PvP「破阵擂台」',
   );
   meta.completeTutorial();
   assert(
     meta.getState().tutorialCompleted === true &&
       meta.unlockedHeroes().join('/') === 'hook' &&
-      meta.unlockedPvpChoices().join('/') === 'controlPoint' &&
+      meta.unlockedPvpChoices().join('/') === 'arenaBrawl' &&
       !meta.isPveUnlocked() &&
       !meta.isChapterUnlocked('ch1_hook'),
-    '完成新手引导后仍应仅开放【钩刺】与「圣坛」，须完成 1 局「圣坛」（不论胜负）方可开启英雄战役与四军争霸',
+    '完成新手引导后仍应仅开放【钩刺】与「破阵擂台」，须完成 1 局「破阵擂台」（不论胜负）方可开启英雄战役与皇家马球',
   );
   assert(!meta.isTechUnlocked('hookPull') && !meta.combatTechSnapshot().pull, '新档远距钩矛应锁定');
   assert(!meta.claimMilestone('m_60_pull').ok, '未达 60 杯不能领取远距钩矛');
@@ -216,12 +217,12 @@ export function verifyMetaRank(): void {
     gateLobby.show('play');
     const initPills = [...gateHost.querySelectorAll<HTMLButtonElement>('.lobbyModePill')];
     assert(
-      initPills.length === 6 &&
-        initPills[0]?.dataset.lobbyMode === 'controlPoint' &&
+      initPills.length === 7 &&
+        initPills[0]?.dataset.lobbyMode === 'arenaBrawl' &&
         initPills[0].dataset.pvpLocked === '0' &&
         initPills[0].classList.contains('isOn') &&
         initPills.slice(1).every((p) => p.dataset.pvpLocked === '1' && p.classList.contains('isPvpLocked')),
-      '初始未打首局圣坛时，仅「圣坛」胶囊解锁并默认选中，其余 5 个 PvP 玩法胶囊均处于锁定态',
+      '初始未打首局破阵擂台时，仅「破阵擂台」胶囊解锁并默认选中，其余 6 个 PvP 玩法胶囊均处于锁定态',
     );
     const hookOrbInit = gateHost.querySelector<HTMLButtonElement>('.lobbyAvatarOrb[data-lobby-hero="hook"]');
     const ringOrbInit = gateHost.querySelector<HTMLButtonElement>('.lobbyAvatarOrb[data-lobby-hero="ring"]');
@@ -235,28 +236,28 @@ export function verifyMetaRank(): void {
     );
     initPills[1]?.click();
     assert(
-      meta.getState().preferredMode === 'controlPoint' &&
-        (gateHost.querySelector('.lobbyToast.isOn')?.textContent ?? '').includes('圣坛'),
-      '未打首局圣坛前点击锁定的四军争霸胶囊不得切换玩法，且应提示先完成 1 局圣坛',
+      meta.getState().preferredMode === 'arenaBrawl' &&
+        (gateHost.querySelector('.lobbyToast.isOn')?.textContent ?? '').includes('破阵擂台'),
+      '未打首局破阵擂台前点击锁定的皇家马球胶囊不得切换玩法，且应提示先完成 1 局破阵擂台',
     );
     const pveQuickLocked = gateHost.querySelector<HTMLButtonElement>('.lobbyPveQuickBtn');
     assert(
       pveQuickLocked?.dataset.pveLocked === '1' && pveQuickLocked.classList.contains('isPveLocked'),
-      '初始未打首局圣坛前，主大厅 PvE 战役快捷条应处于锁定态',
+      '初始未打首局破阵擂台前，主大厅 PvE 战役快捷条应处于锁定态',
     );
     pveQuickLocked?.click();
     assert(
       gateLobby.getTab() === 'play' &&
-        (gateHost.querySelector('.lobbyToast.isOn')?.textContent ?? '').includes('圣坛'),
-      'PvE 未解锁时点击主大厅战役快捷条不得跳转战役页，且应提示完成 1 局圣坛开启',
+        (gateHost.querySelector('.lobbyToast.isOn')?.textContent ?? '').includes('破阵擂台'),
+      'PvE 未解锁时点击主大厅战役快捷条不得跳转战役页，且应提示完成 1 局破阵擂台开启',
     );
     const initMatchBtn = gateHost.querySelector<HTMLButtonElement>('[data-lobby-action="start-match"]');
     assert(
       initMatchBtn?.dataset.pvpLocked === '0' && !initMatchBtn.classList.contains('isPvpLocked'),
-      '初始状态下主大厅开始匹配按钮应已就绪可出战圣坛',
+      '初始状态下主大厅开始匹配按钮应已就绪可出战破阵擂台',
     );
     initMatchBtn?.click();
-    assert(gateStarted === 'controlPoint', '初始点击开始匹配应直接发起圣坛匹配');
+    assert(gateStarted === 'arenaBrawl', '初始点击开始匹配应直接发起破阵擂台匹配');
 
     gateLobby.setTab('campaign');
     assert(
@@ -273,40 +274,40 @@ export function verifyMetaRank(): void {
         ch1RowLocked.classList.contains('isLocked') &&
         ch2RowLocked?.dataset.campaignUnlocked === '0' &&
         ch2RowLocked.classList.contains('isLocked'),
-      '未完成首局圣坛前，英雄战役第一章与第二章均应处于未解锁锁定态',
+      '未完成首局破阵擂台前，英雄战役第一章与第二章均应处于未解锁锁定态',
     );
     const ch1LaunchBeforePvp = gateHost.querySelector<HTMLButtonElement>('[data-lobby-action="start-campaign"]');
     assert(
       Boolean(ch1LaunchBeforePvp?.classList.contains('isDisabled')) &&
-        (ch1LaunchBeforePvp?.textContent ?? '').includes('圣坛'),
-      '未完成首局圣坛前，第一章出征按钮应置灰并提示先完成 1 局圣坛开启英雄战役',
+        (ch1LaunchBeforePvp?.textContent ?? '').includes('破阵擂台'),
+      '未完成首局破阵擂台前，第一章出征按钮应置灰并提示先完成 1 局破阵擂台开启英雄战役',
     );
     ch1LaunchBeforePvp?.click();
     assert(
-      launchedCampaign === '' && (gateHost.querySelector('.lobbyToast.isOn')?.textContent ?? '').includes('圣坛'),
-      '未完成首局圣坛前点击出征按钮不得启动战役，且应弹出先打 1 局圣坛提示',
+      launchedCampaign === '' && (gateHost.querySelector('.lobbyToast.isOn')?.textContent ?? '').includes('破阵擂台'),
+      '未完成首局破阵擂台前点击出征按钮不得启动战役，且应弹出先打 1 局破阵擂台提示',
     );
 
-    // 打完首局圣坛（即便战败）：应同时解锁 PvE 英雄战役（第一章）与四军争霸，且仍不可跳章打第二章
+    // 打完首局破阵擂台（即便战败）：应同时解锁 PvE 英雄战役（第一章）与皇家马球，且仍不可跳章打第二章
     const firstEightLoss = meta.recordMatch({
-      matchId: 'init-cp-loss',
-      mode: 'controlPoint',
+      matchId: 'init-ab-loss',
+      mode: 'arenaBrawl',
       hero: 'hook',
       winner: 'blue',
       playerTeam: 'red',
       practice: false,
-      scoreText: '35%:100%',
+      scoreText: '3:6',
     });
     assert(
       firstEightLoss.outcome === 'loss' &&
         firstEightLoss.newlyUnlockedPve === true &&
-        firstEightLoss.newlyUnlockedPvpChoice === 'fourTeams' &&
+        firstEightLoss.newlyUnlockedPvpChoice === 'royalPolo' &&
         meta.isPveUnlocked() &&
         meta.isChapterUnlocked('ch1_hook') &&
         !meta.isChapterUnlocked('ch2_ring') &&
         meta.chapterPrerequisite('ch2_ring')?.id === 'ch1_hook' &&
-        meta.unlockedPvpChoices().join('/') === 'controlPoint/fourTeams',
-      '完成首局圣坛（即使战败）后应同时解锁 PvE 英雄战役第一章与四军争霸，第二章仍保持前置锁定不可跳章',
+        meta.unlockedPvpChoices().join('/') === 'arenaBrawl/royalPolo',
+      '完成首局破阵擂台（即使战败）后应同时解锁 PvE 英雄战役第一章与皇家马球，第二章仍保持前置锁定不可跳章',
     );
     const ch1RowInit = gateHost.querySelector<HTMLButtonElement>('[data-campaign-chapter="ch1_hook"]');
     const ch2RowInit = gateHost.querySelector<HTMLButtonElement>('[data-campaign-chapter="ch2_ring"]');
@@ -373,8 +374,8 @@ export function verifyMetaRank(): void {
       meta.isHeroUnlocked('hook') &&
       !meta.isHeroUnlocked('ring') &&
       meta.isPvpUnlocked() &&
-      meta.unlockedPvpChoices().join('/') === 'controlPoint/fourTeams' &&
-      !meta.isPvpChoiceUnlocked('eightKill') &&
+      meta.unlockedPvpChoices().join('/') === 'arenaBrawl/royalPolo' &&
+      !meta.isPvpChoiceUnlocked('fourTeams') &&
       meta.isChapterCleared('ch1_hook') &&
       meta.isChapterUnlocked('ch2_ring') &&
       meta.chapterPrerequisite('ch2_ring') === null &&
@@ -382,36 +383,51 @@ export function verifyMetaRank(): void {
     '通关第一章后应开启第二章挑战资格（第三章仍保持前置锁定）',
   );
   meta.setPreferredMode('eightKill');
-  assert(meta.getState().preferredMode === 'controlPoint', '八杀未解锁前不得切换为默认匹配模式');
+  assert(meta.getState().preferredMode === 'arenaBrawl', '八杀未解锁前不得切换为默认匹配模式');
 
-  // 验证初始即解锁圣坛，首局圣坛（不论输赢）同时解锁 PvE 与四军争霸，后续按序各打 1 局解锁：八杀 -> 八骑赏金 -> 皇家马球 -> 随机
+  // 验证初始即解锁破阵擂台，后续按序各打 1 局解锁：破阵擂台 -> 皇家马球 -> 四军争霸 -> 圣坛 -> 八骑赏金 -> 八杀 -> 随机
   const seqMeta = createMetaStore(memoryMetaStorage());
   assert(
     seqMeta.unlockedHeroes().join('/') === 'hook' &&
-      seqMeta.unlockedPvpChoices().join('/') === 'controlPoint' &&
+      seqMeta.unlockedPvpChoices().join('/') === 'arenaBrawl' &&
       !seqMeta.isPveUnlocked(),
-    '全新账号初始应仅解锁钩刺与圣坛，且 PvE 锁定',
+    '全新账号初始应仅解锁钩刺与破阵擂台，且 PvE 锁定',
   );
   const s1 = seqMeta.recordMatch({
     matchId: 'seq-1',
-    mode: 'controlPoint',
+    mode: 'arenaBrawl',
     hero: 'hook',
     winner: 'blue',
     playerTeam: 'red',
     practice: false,
-    scoreText: '40%:100%',
+    scoreText: '4:6',
   });
   assert(
     s1.outcome === 'loss' &&
       s1.newlyUnlockedPve === true &&
-      s1.newlyUnlockedPvpChoice === 'fourTeams' &&
+      s1.newlyUnlockedPvpChoice === 'royalPolo' &&
       seqMeta.isPveUnlocked() &&
       seqMeta.isChapterUnlocked('ch1_hook') &&
-      seqMeta.unlockedPvpChoices().join('/') === 'controlPoint/fourTeams',
-    '打过 1 次圣坛（即使战败）应同时解锁 PvE 英雄战役与四军争霸，且八杀仍锁定',
+      seqMeta.unlockedPvpChoices().join('/') === 'arenaBrawl/royalPolo',
+    '打过 1 次破阵擂台（即使战败）应同时解锁 PvE 英雄战役与皇家马球，且四军争霸仍锁定',
   );
   const s2 = seqMeta.recordMatch({
     matchId: 'seq-2',
+    mode: 'royalPolo',
+    hero: 'hook',
+    winner: 'red',
+    playerTeam: 'red',
+    practice: false,
+    scoreText: '3:1',
+  });
+  assert(
+    s2.outcome === 'win' &&
+      s2.newlyUnlockedPvpChoice === 'fourTeams' &&
+      seqMeta.unlockedPvpChoices().join('/') === 'arenaBrawl/royalPolo/fourTeams',
+    '打过 1 次皇家马球应立即解锁四军争霸，且圣坛仍锁定',
+  );
+  const s3 = seqMeta.recordMatch({
+    matchId: 'seq-3',
     mode: 'fourTeams',
     hero: 'hook',
     winner: 'blue',
@@ -421,28 +437,29 @@ export function verifyMetaRank(): void {
     scoreText: '第4名 (2分)',
   });
   assert(
-    s2.outcome === 'loss' &&
-      s2.newlyUnlockedPvpChoice === 'eightKill' &&
-      seqMeta.unlockedPvpChoices().join('/') === 'controlPoint/fourTeams/eightKill',
-    '打过 1 次四军争霸（即使战败）应立即解锁八杀，且八骑赏金仍锁定',
+    s3.outcome === 'loss' &&
+      s3.newlyUnlockedPvpChoice === 'controlPoint' &&
+      seqMeta.unlockedPvpChoices().join('/') === 'arenaBrawl/royalPolo/fourTeams/controlPoint',
+    '打过 1 次四军争霸（即使战败）应立即解锁圣坛，且八骑赏金仍锁定',
   );
-  const s3 = seqMeta.recordMatch({
-    matchId: 'seq-3',
-    mode: 'eightKill',
+  const s4 = seqMeta.recordMatch({
+    matchId: 'seq-4',
+    mode: 'controlPoint',
     hero: 'hook',
     winner: 'draw',
     playerTeam: 'red',
     practice: false,
-    scoreText: '6:6',
+    scoreText: '50%:50%',
   });
   assert(
-    s3.outcome === 'draw' &&
-      s3.newlyUnlockedPvpChoice === 'bounty8' &&
-      seqMeta.unlockedPvpChoices().join('/') === 'controlPoint/fourTeams/eightKill/bounty8',
-    '打过 1 次八杀（平局）应立即解锁八骑赏金，且皇家马球仍锁定',
+    s4.outcome === 'draw' &&
+      s4.newlyUnlockedPvpChoice === 'bounty8' &&
+      seqMeta.unlockedPvpChoices().join('/') ===
+        'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8',
+    '打过 1 次圣坛（平局）应立即解锁八骑赏金，且八杀仍锁定',
   );
-  const s4 = seqMeta.recordMatch({
-    matchId: 'seq-4',
+  const s5 = seqMeta.recordMatch({
+    matchId: 'seq-5',
     mode: 'bounty8',
     hero: 'hook',
     winner: 'blue',
@@ -452,25 +469,27 @@ export function verifyMetaRank(): void {
     scoreText: '第8名 (80分)',
   });
   assert(
-    s4.outcome === 'loss' &&
-      s4.newlyUnlockedPvpChoice === 'royalPolo' &&
-      seqMeta.unlockedPvpChoices().join('/') === 'controlPoint/fourTeams/eightKill/bounty8/royalPolo',
-    '打过 1 次八骑赏金（战败）应立即解锁皇家马球，且随机仍锁定',
+    s5.outcome === 'loss' &&
+      s5.newlyUnlockedPvpChoice === 'eightKill' &&
+      seqMeta.unlockedPvpChoices().join('/') ===
+        'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill',
+    '打过 1 次八骑赏金（战败）应立即解锁八杀，且随机仍锁定',
   );
-  const s5 = seqMeta.recordMatch({
-    matchId: 'seq-5',
-    mode: 'royalPolo',
+  const s6 = seqMeta.recordMatch({
+    matchId: 'seq-6',
+    mode: 'eightKill',
     hero: 'hook',
     winner: 'red',
     playerTeam: 'red',
     practice: false,
-    scoreText: '3:1',
+    scoreText: '8:5',
   });
   assert(
-    s5.outcome === 'win' &&
-      s5.newlyUnlockedPvpChoice === 'random' &&
-      seqMeta.unlockedPvpChoices().join('/') === 'controlPoint/fourTeams/eightKill/bounty8/royalPolo/random',
-    '打过 1 次皇家马球后应解锁最终的随机模式',
+    s6.outcome === 'win' &&
+      s6.newlyUnlockedPvpChoice === 'random' &&
+      seqMeta.unlockedPvpChoices().join('/') ===
+        'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/random',
+    '打过 1 次八杀后应解锁最终的随机模式',
   );
   seqMeta.setPreferredMode('random');
   assert(seqMeta.getState().preferredMode === 'random', '随机模式解锁后应可正常选中');
@@ -511,12 +530,12 @@ export function verifyMetaRank(): void {
   const baseChestNow = 1_700_000_000_000;
   const w1 = meta.recordMatch({
     matchId: 'm1',
-    mode: 'controlPoint',
+    mode: 'arenaBrawl',
     hero: 'hook',
     winner: 'red',
     playerTeam: 'red',
     practice: false,
-    scoreText: '100%:40%',
+    scoreText: '6:2',
     nowMs: baseChestNow,
   });
   assert(
@@ -531,24 +550,24 @@ export function verifyMetaRank(): void {
   );
   const dup = meta.recordMatch({
     matchId: 'm1',
-    mode: 'controlPoint',
+    mode: 'arenaBrawl',
     hero: 'hook',
     winner: 'red',
     playerTeam: 'red',
     practice: false,
-    scoreText: '100%:40%',
+    scoreText: '6:2',
     nowMs: baseChestNow + 1000,
   });
   assert(dup.duplicate && meta.getState().trophies === 45, '重复 matchId 不得重复加杯');
 
   const w2 = meta.recordMatch({
     matchId: 'm2',
-    mode: 'controlPoint',
+    mode: 'arenaBrawl',
     hero: 'hook',
     winner: 'red',
     playerTeam: 'red',
     practice: false,
-    scoreText: '100:60',
+    scoreText: '6:4',
     nowMs: baseChestNow + 2000,
   });
   assert(
@@ -591,12 +610,12 @@ export function verifyMetaRank(): void {
 
   const w3 = meta.recordMatch({
     matchId: 'm3',
-    mode: 'royalPolo',
+    mode: 'arenaBrawl',
     hero: 'hook',
     winner: 'red',
     playerTeam: 'red',
     practice: false,
-    scoreText: '3:1',
+    scoreText: '6:1',
     nowMs: baseChestNow + 400_000,
   });
   assert(w3.trophy.after === 110 && w3.chestReady && meta.getState().crownProgress >= CROWN_CHEST_TARGET, '三胜应积满皇冠宝箱');
@@ -614,12 +633,12 @@ export function verifyMetaRank(): void {
   // 第四胜消耗双倍券：110 + 30 + 5 + 15 = 160（晋级橡木校场）
   const w4 = meta.recordMatch({
     matchId: 'm4',
-    mode: 'royalPolo',
+    mode: 'arenaBrawl',
     hero: 'hook',
     winner: 'red',
     playerTeam: 'red',
     practice: false,
-    scoreText: '3:0',
+    scoreText: '6:0',
     nowMs: baseChestNow + 500_000,
   });
   assert(
@@ -662,8 +681,8 @@ export function verifyMetaRank(): void {
       resetLegacy.getState().trophies === 0 &&
       resetLegacy.getState().gold === 0 &&
       resetLegacy.unlockedHeroes().join('/') === 'hook' &&
-      resetLegacy.unlockedPvpChoices().join('/') === 'controlPoint' &&
-      resetLegacy.getState().preferredMode === 'controlPoint' &&
+      resetLegacy.unlockedPvpChoices().join('/') === 'arenaBrawl' &&
+      resetLegacy.getState().preferredMode === 'arenaBrawl' &&
       !resetLegacy.isPveUnlocked() &&
       !resetLegacy.isChapterUnlocked('ch1_hook') &&
       Object.keys(resetLegacy.getState().pveRecords).length === 0 &&
@@ -672,7 +691,7 @@ export function verifyMetaRank(): void {
       legacyStorage.getItem('ks.lastHeroId') === null &&
       legacyStorage.getItem('ks.lastModeId') === null &&
       legacyStorage.getItem(TECH_SAVE_KEY) === null,
-    '低于 v9 的全部玩家旧存档均应在启动时清空并初始化为初始号（仅解锁钩刺与圣坛、锁定 PvE、清理旧英雄/玩法缓存键）',
+    '低于 v10 的全部玩家旧存档均应在启动时清空并初始化为初始号（仅解锁钩刺与破阵擂台、锁定 PvE、清理旧英雄/玩法缓存键）',
   );
 
   for (const h of HERO_IDS) {
@@ -720,11 +739,13 @@ export function verifyMetaRank(): void {
     const allModePills = [...host.querySelectorAll<HTMLButtonElement>('.lobbyModePill')];
     assert(
       lobby.isVisible() &&
-        allModePills.length === 6 &&
+        allModePills.length === 7 &&
         allModePills.map((p) => p.dataset.lobbyMode).join('/') ===
-          'controlPoint/fourTeams/eightKill/bounty8/royalPolo/random',
-      '大厅应按解锁顺序展示 6 玩法胶囊：圣坛/四军争霸/八杀/八骑赏金/皇家马球/随机',
+          'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/random',
+      '大厅应按解锁顺序展示 7 玩法胶囊：破阵擂台/皇家马球/四军争霸/圣坛/八骑赏金/八杀/随机',
     );
+    const brawlPill = host.querySelector<HTMLButtonElement>('.lobbyModePill[data-lobby-mode="arenaBrawl"]');
+    const poloPill = host.querySelector<HTMLButtonElement>('.lobbyModePill[data-lobby-mode="royalPolo"]');
     const fourPill = host.querySelector<HTMLButtonElement>('.lobbyModePill[data-lobby-mode="fourTeams"]');
     const cpPill = host.querySelector<HTMLButtonElement>('.lobbyModePill[data-lobby-mode="controlPoint"]');
     const bountyPill = host.querySelector<HTMLButtonElement>('.lobbyModePill[data-lobby-mode="bounty8"]');
@@ -752,32 +773,32 @@ export function verifyMetaRank(): void {
       '四军争霸与八骑赏金胶囊应展示多人专属图标与配色样式',
     );
     assert(
-      cpPill?.dataset.pvpLocked === '0' &&
-        fourPill?.dataset.pvpLocked === '0' &&
-        eightPill?.dataset.pvpLocked === '1' &&
-        eightPill.classList.contains('isPvpLocked') &&
-        eightPill.querySelector('.lobbyModeLock') !== null,
-      '打过圣坛但尚未打四军争霸时，圣坛与四军争霸已解锁，八杀及后续模式应保持锁定并带锁图标',
+      brawlPill?.dataset.pvpLocked === '0' &&
+        poloPill?.dataset.pvpLocked === '0' &&
+        fourPill?.dataset.pvpLocked === '1' &&
+        fourPill.classList.contains('isPvpLocked') &&
+        fourPill.querySelector('.lobbyModeLock') !== null,
+      '打过破阵擂台但尚未打皇家马球时，破阵擂台与皇家马球已解锁，四军争霸及后续模式应保持锁定并带锁图标',
     );
-    const fourNewBadge = fourPill?.querySelector<HTMLElement>('.lobbyNewBadge') ?? null;
-    const fourBadgeStyle = fourNewBadge ? getComputedStyle(fourNewBadge) : null;
-    const fourBadgeRgb = fourBadgeStyle ? fourBadgeStyle.color : '';
-    const rgbMatch = fourBadgeRgb.match(/(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+    const poloNewBadge = poloPill?.querySelector<HTMLElement>('.lobbyNewBadge') ?? null;
+    const poloBadgeStyle = poloNewBadge ? getComputedStyle(poloNewBadge) : null;
+    const poloBadgeRgb = poloBadgeStyle ? poloBadgeStyle.color : '';
+    const rgbMatch = poloBadgeRgb.match(/(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
     const badgeR = rgbMatch ? Number(rgbMatch[1]) : 0;
     const badgeG = rgbMatch ? Number(rgbMatch[2]) : 0;
     const badgeB = rgbMatch ? Number(rgbMatch[3]) : 0;
     assert(
-      cpPill?.dataset.isNew === '0' &&
-        cpPill.querySelector('.lobbyNewBadge') === null &&
-        fourPill?.dataset.isNew === '1' &&
-        fourNewBadge?.textContent?.trim() === 'New' &&
-        fourBadgeStyle?.textTransform !== 'uppercase' &&
+      brawlPill?.dataset.isNew === '0' &&
+        brawlPill.querySelector('.lobbyNewBadge') === null &&
+        poloPill?.dataset.isNew === '1' &&
+        poloNewBadge?.textContent?.trim() === 'New' &&
+        poloBadgeStyle?.textTransform !== 'uppercase' &&
         badgeR >= 200 &&
         badgeR > badgeG * 2 &&
         badgeR > badgeB * 2 &&
-        eightPill?.dataset.isNew === '0' &&
-        eightPill.querySelector('.lobbyNewBadge') === null,
-      '新开启尚未点击/游玩的四军争霸应带红色 New 标记，已游玩的圣坛与未解锁的八杀不应带 New 标记',
+        fourPill?.dataset.isNew === '0' &&
+        fourPill.querySelector('.lobbyNewBadge') === null,
+      '新开启尚未点击/游玩的皇家马球应带红色 New 标记，已游玩的破阵擂台与未解锁的四军争霸不应带 New 标记',
     );
     assert(
       host.querySelector<HTMLElement>('[data-lobby-hero="hook"]')?.dataset.isNew === '0' &&
@@ -820,34 +841,34 @@ export function verifyMetaRank(): void {
     const initialBriefEl = host.querySelector<HTMLElement>('.lobbyModeBriefCard');
     assert(
       initialBriefEl !== null &&
-        initialBriefEl.dataset.modeBrief === 'controlPoint' &&
+        initialBriefEl.dataset.modeBrief === 'arenaBrawl' &&
         initialBriefEl.dataset.briefUnlocked === '1' &&
-        (initialBriefEl.textContent ?? '').includes(pvpModeBrief('controlPoint').summary),
-      '大厅匹配区初始应展示当前选中玩法「圣坛」的独立简明说明',
+        (initialBriefEl.textContent ?? '').includes(pvpModeBrief('arenaBrawl').summary),
+      '大厅匹配区初始应展示当前选中玩法「破阵擂台」的独立简明说明',
     );
-    eightPill?.click();
+    fourPill?.click();
     const lockedBriefEl = host.querySelector<HTMLElement>('.lobbyModeBriefCard');
     assert(
-      meta.getState().preferredMode === 'controlPoint' &&
-        (host.querySelector('.lobbyToast.isOn')?.textContent ?? '').includes('四军争霸') &&
-        lockedBriefEl?.dataset.modeBrief === 'eightKill' &&
+      meta.getState().preferredMode === 'arenaBrawl' &&
+        (host.querySelector('.lobbyToast.isOn')?.textContent ?? '').includes('皇家马球') &&
+        lockedBriefEl?.dataset.modeBrief === 'fourTeams' &&
         lockedBriefEl?.dataset.briefUnlocked === '0' &&
         lockedBriefEl.classList.contains('isLockedPreview') &&
         (lockedBriefEl.textContent ?? '').includes('未解锁预览') &&
-        (lockedBriefEl.textContent ?? '').includes(pvpModeBrief('eightKill').summary),
-      '点击未解锁的八杀胶囊不得切换模式，应提示前置解锁条件并预览八杀的独立简明说明',
+        (lockedBriefEl.textContent ?? '').includes(pvpModeBrief('fourTeams').summary),
+      '点击未解锁的四军争霸胶囊不得切换模式，应提示前置解锁条件并预览四军争霸的独立简明说明',
     );
-    fourPill?.click();
-    const fourBriefEl = host.querySelector<HTMLElement>('.lobbyModeBriefCard');
+    poloPill?.click();
+    const poloBriefEl = host.querySelector<HTMLElement>('.lobbyModeBriefCard');
     assert(
-      meta.getState().preferredMode === 'fourTeams' &&
-        host.querySelector<HTMLElement>('.lobbyModePill[data-lobby-mode="fourTeams"]')?.dataset.isNew === '0' &&
-        host.querySelector('.lobbyModePill[data-lobby-mode="fourTeams"] .lobbyNewBadge') === null &&
-        fourBriefEl?.dataset.modeBrief === 'fourTeams' &&
-        fourBriefEl?.dataset.briefUnlocked === '1' &&
-        !fourBriefEl.classList.contains('isLockedPreview') &&
-        (fourBriefEl.textContent ?? '').includes(pvpModeBrief('fourTeams').summary),
-      '点击已新开启的四军争霸胶囊应切换模式、消除 New 标记并切换展示四军争霸的独立简明说明',
+      meta.getState().preferredMode === 'royalPolo' &&
+        host.querySelector<HTMLElement>('.lobbyModePill[data-lobby-mode="royalPolo"]')?.dataset.isNew === '0' &&
+        host.querySelector('.lobbyModePill[data-lobby-mode="royalPolo"] .lobbyNewBadge') === null &&
+        poloBriefEl?.dataset.modeBrief === 'royalPolo' &&
+        poloBriefEl?.dataset.briefUnlocked === '1' &&
+        !poloBriefEl.classList.contains('isLockedPreview') &&
+        (poloBriefEl.textContent ?? '').includes(pvpModeBrief('royalPolo').summary),
+      '点击已新开启的皇家马球胶囊应切换模式、消除 New 标记并切换展示皇家马球的独立简明说明',
     );
     assert(
       !(host.textContent ?? '').includes('科技') && !(host.textContent ?? '').includes('训练'),
@@ -1141,7 +1162,7 @@ export function verifyMetaRank(): void {
     );
     // 玩家可直接点击开始匹配打 PvP，不被新手引导强制拦截
     host.querySelector<HTMLButtonElement>('[data-lobby-action="start-match"]')?.click();
-    assert(directPvpStarted === 'controlPoint', '新号在主界面无需先过新手引导即可直接发起圣坛 PvP 匹配');
+    assert(directPvpStarted === 'arenaBrawl', '新号在主界面无需先过新手引导即可直接发起破阵擂台 PvP 匹配');
 
     // 点击新手引导后，指向提示气泡与红色 New 标记均应立即消失并触发引导回调
     host.querySelector<HTMLButtonElement>('[data-lobby-action="start-tutorial"]')?.click();
@@ -1155,45 +1176,45 @@ export function verifyMetaRank(): void {
     freshNMeta.completeTutorial();
     assert(
       !freshNMeta.isPveUnlocked() && host.querySelectorAll('.lobbyNewBadge').length === 0,
-      '尚未打首局圣坛时，PvE 与四军争霸仍未开启，大厅不应出现其他 New 标记',
+      '尚未打首局破阵擂台时，PvE 与皇家马球仍未开启，大厅不应出现其他 New 标记',
     );
     freshNMeta.recordMatch({
-      matchId: 'fresh-n-cp-1',
-      mode: 'controlPoint',
+      matchId: 'fresh-n-ab-1',
+      mode: 'arenaBrawl',
       hero: 'hook',
       winner: 'blue',
       playerTeam: 'red',
       practice: false,
-      scoreText: '20%:100%',
+      scoreText: '2:6',
     });
     assert(
       freshNMeta.isPveUnlocked() &&
         freshNMeta.isChapterNew('ch1_hook') &&
-        freshNMeta.isPvpChoiceNew('fourTeams') &&
+        freshNMeta.isPvpChoiceNew('royalPolo') &&
         host.querySelectorAll('.lobbyBattleChestSlot.is-empty').length === CHEST_SLOT_COUNT &&
-        host.querySelector('.lobbyModePill[data-lobby-mode="fourTeams"] .lobbyNewBadge')?.textContent?.trim() === 'New' &&
+        host.querySelector('.lobbyModePill[data-lobby-mode="royalPolo"] .lobbyNewBadge')?.textContent?.trim() === 'New' &&
         host.querySelector('.lobbyPveQuickBtn .lobbyNewBadge')?.textContent?.trim() === 'New' &&
         host.querySelector('[data-lobby-nav="campaign"] .lobbyNewBadge')?.textContent?.trim() === 'New',
-      '首局圣坛战败应同时开启英雄战役与四军争霸（不掉落胜场宝箱），四军争霸胶囊与战役入口显示红色 New',
+      '首局破阵擂台战败应同时开启英雄战役与皇家马球（不掉落胜场宝箱），皇家马球胶囊与战役入口显示红色 New',
     );
     // 赢下 2 局 PvP：掉落 5 分钟见习木箱 -> UI 点击宝箱开始解锁 -> 秒开完成后点击领取金币 -> 荣耀大道消耗金币解锁 60 杯节点
     freshNMeta.recordMatch({
       matchId: 'fresh-win-chest-1',
-      mode: 'controlPoint',
+      mode: 'arenaBrawl',
       hero: 'hook',
       winner: 'red',
       playerTeam: 'red',
       practice: false,
-      scoreText: '100%:30%',
+      scoreText: '6:2',
     });
     freshNMeta.recordMatch({
       matchId: 'fresh-win-chest-2',
-      mode: 'controlPoint',
+      mode: 'arenaBrawl',
       hero: 'hook',
       winner: 'red',
       playerTeam: 'red',
       practice: false,
-      scoreText: '100%:50%',
+      scoreText: '6:3',
     });
     const chestSlot0 = host.querySelector<HTMLButtonElement>('[data-battle-chest-slot="0"]');
     assert(
@@ -1225,11 +1246,11 @@ export function verifyMetaRank(): void {
       '在荣耀大道点击已达标节点解锁按钮应消耗 60 金币并解锁该荣耀节点',
     );
     freshLobby.setTab('play');
-    host.querySelector<HTMLButtonElement>('.lobbyModePill[data-lobby-mode="fourTeams"]')?.click();
+    host.querySelector<HTMLButtonElement>('.lobbyModePill[data-lobby-mode="royalPolo"]')?.click();
     assert(
-      !freshNMeta.isPvpChoiceNew('fourTeams') &&
-        host.querySelector('.lobbyModePill[data-lobby-mode="fourTeams"] .lobbyNewBadge') === null,
-      '点击新开启的「四军争霸」胶囊后，其红色 New 标记应立即消失',
+      !freshNMeta.isPvpChoiceNew('royalPolo') &&
+        host.querySelector('.lobbyModePill[data-lobby-mode="royalPolo"] .lobbyNewBadge') === null,
+      '点击新开启的「皇家马球」胶囊后，其红色 New 标记应立即消失',
     );
     freshNMeta.recordPveRun({
       matchId: 'fresh-n-ch1',
@@ -1272,7 +1293,7 @@ export function verifyMetaRank(): void {
     );
     const reloadedNMeta = createMetaStore(freshNStorage);
     assert(
-      !reloadedNMeta.isPvpChoiceNew('fourTeams') &&
+      !reloadedNMeta.isPvpChoiceNew('royalPolo') &&
         !reloadedNMeta.isHeroNew('ring') &&
         reloadedNMeta.isChapterNew('ch3_nail'),
       '点击消除红色 New 标记后的已读状态应持久化到存档，未点击的新章节仍保持 New 标记',

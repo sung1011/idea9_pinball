@@ -191,8 +191,7 @@ export type SkillCaster = {
   getHero: () => HeroId;
 };
 
-/** 按英雄建施放器；默认钩刺，避免拆坏既有 verify。荣耀大道强化按传入快照生效，AI 默认空。 */
-export function createSkillCaster(hero: HeroId = 'hook', opts: SkillCasterOpts = {}): SkillCaster {
+function buildRawSkillCaster(hero: HeroId = 'hook', opts: SkillCasterOpts = {}): SkillCaster {
   if (hero === 'ring') {
     return createRingCaster(opts.techs);
   }
@@ -218,6 +217,32 @@ export function createSkillCaster(hero: HeroId = 'hook', opts: SkillCasterOpts =
     return createGaleCaster(opts.techs);
   }
   return createHookCaster(opts.techs);
+}
+
+function consumePendingCdRefund(base: SkillCaster, ball: BallBody): void {
+  if (ball.pendingCdRefund > 0) {
+    const refund = ball.pendingCdRefund;
+    ball.pendingCdRefund = 0;
+    const cur = base.getCds();
+    for (let s = 1; s <= 4; s += 1) {
+      const slot = s as 1 | 2 | 3 | 4;
+      base.capSkillCd?.(slot, Math.max(0, cur[s - 1] - refund));
+    }
+  }
+}
+
+/** 按英雄建施放器；默认钩刺，避免拆坏既有 verify。荣耀大道强化按传入快照生效，AI 默认空。 */
+export function createSkillCaster(hero: HeroId = 'hook', opts: SkillCasterOpts = {}): SkillCaster {
+  const base = buildRawSkillCaster(hero, opts);
+  return {
+    ...base,
+    tick(ball, dt, roster) {
+      consumePendingCdRefund(base, ball);
+      const hits = base.tick(ball, dt, roster);
+      consumePendingCdRefund(base, ball);
+      return hits;
+    },
+  };
 }
 
 /** 钩刺施放：按下进瞄可无限持有；释放后才走前摇，再出效果。 */

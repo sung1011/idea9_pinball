@@ -666,6 +666,11 @@ export function createRingCaster(
         : null,
     isHardBusy: () => !!effect,
     isDisplacing: () => slideRemain > 0,
+    capSkillCd(slot, maxRemain) {
+      if (cds[slot - 1] > maxRemain) {
+        cds[slot - 1] = Math.max(0, maxRemain);
+      }
+    },
     getHero: (): HeroId => 'ring',
   };
 }

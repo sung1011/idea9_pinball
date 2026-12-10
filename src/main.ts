@@ -96,6 +96,7 @@ import { verifyPveChapter6 } from './core/verifyPveChapter6';
 import { verifyPveTutorial } from './core/verifyPveTutorial';
 import { verifyQuake } from './core/verifyQuake';
 import { verifyGale } from './core/verifyGale';
+import { verifyArenaBrawl } from './core/verifyArenaBrawl';
 import { creditUltCombat } from './core/ultEnergy';
 import { heroZh, pickRandomHero, type HeroId } from './heroes/heroIds';
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
@@ -212,6 +213,7 @@ async function boot(): Promise<void> {
   verifyPveTutorial();
   verifyQuake();
   verifyGale();
+  verifyArenaBrawl();
   document.documentElement.dataset.verifyBoot = 'ok';
 
   const host = document.querySelector<HTMLDivElement>('#app');
@@ -269,13 +271,13 @@ async function boot(): Promise<void> {
   const firstUnlockedHero = (): HeroId => metaStore.unlockedHeroes()[0] ?? 'hook';
   if (!metaStore.getState().tutorialCompleted) {
     clearLastHeroId();
-    saveLastModeId('controlPoint');
+    saveLastModeId('arenaBrawl');
   }
   const wantedHero = loadLastHeroId();
   const startHero = metaStore.isHeroUnlocked(wantedHero) ? wantedHero : firstUnlockedHero();
   let savedPvpHero: HeroId = startHero;
   const rawMode = loadLastModeId();
-  let matchMode: MatchModeId = metaStore.isPvpChoiceUnlocked(rawMode) ? rawMode : 'controlPoint';
+  let matchMode: MatchModeId = metaStore.isPvpChoiceUnlocked(rawMode) ? rawMode : 'arenaBrawl';
   let savedPvpMode: MatchModeId = matchMode;
   let rosterMode: MatchModeId = matchMode;
   const freezeCombatTechs = (): void => {
@@ -787,9 +789,9 @@ async function boot(): Promise<void> {
       practice = false;
       activeCampaignId = null;
       clearLastHeroId();
-      saveLastModeId('controlPoint');
+      saveLastModeId('arenaBrawl');
       savedPvpHero = 'hook';
-      savedPvpMode = 'controlPoint';
+      savedPvpMode = 'arenaBrawl';
       control.setHero(player, 'hook');
       returnToLobby();
       lobby.show('play');
@@ -902,7 +904,7 @@ async function boot(): Promise<void> {
       lobby.show('campaign');
       return;
     }
-    const safeChoice: LobbyModeChoice = metaStore.isPvpChoiceUnlocked(choice) ? choice : 'controlPoint';
+    const safeChoice: LobbyModeChoice = metaStore.isPvpChoiceUnlocked(choice) ? choice : 'arenaBrawl';
     if (!metaStore.isHeroUnlocked(player.hero)) {
       control.setHero(player, firstUnlockedHero());
     }
@@ -1071,6 +1073,8 @@ async function boot(): Promise<void> {
             poloBall: snap.poloBall,
             fireRing: snap.fireRing,
             altar: snap.altar,
+            brawlOrbs: snap.arenaBrawl?.orbs,
+            brawlPits: snap.arenaBrawl?.pits,
           }),
         );
       }
@@ -1191,7 +1195,7 @@ async function boot(): Promise<void> {
           rank: null,
           note:
             firstTimeTutorial && !metaStore.isPveUnlocked()
-              ? '★ 新骑授枪礼成！初始已解锁【钩刺】与 PvP「圣坛」，完成 1 局「圣坛」（不论胜负）即可开启「英雄战役」与「四军争霸」'
+              ? '★ 新骑授枪礼成！初始已解锁【钩刺】与 PvP「破阵擂台」，完成 1 局「破阵擂台」（不论胜负）即可开启「英雄战役」与「皇家马球」'
               : '★ 新骑授枪礼成！已重温快捷键 1-5 与鼠标瞄准释放，可返回主大厅出战',
         };
         settledMatchId = next.matchId;
@@ -1218,7 +1222,7 @@ async function boot(): Promise<void> {
         if (pveRec.newlyUnlockedHero) {
           clearParts.push(
             pveRec.newlyUnlockedPvp
-              ? `★ 首通解锁骑士【${heroZh(pveRec.newlyUnlockedHero)}】并开启 PvP「圣坛」玩法！`
+              ? `★ 首通解锁骑士【${heroZh(pveRec.newlyUnlockedHero)}】并开启 PvP「破阵擂台」玩法！`
               : `★ 首通解锁新骑士【${heroZh(pveRec.newlyUnlockedHero)}】！`,
           );
         } else {
@@ -1237,7 +1241,7 @@ async function boot(): Promise<void> {
       } else {
         const scoreText = isLargeMapMode(next.mode)
           ? `第${next.playerRank ?? 1}名 (${next.redScore}分)`
-          : next.mode === 'eightKill'
+          : next.mode === 'eightKill' || next.mode === 'arenaBrawl'
             ? `${next.redKills}:${next.blueKills}`
             : next.mode === 'royalPolo'
               ? `${next.redGoals ?? 0}:${next.blueGoals ?? 0}`
@@ -1307,6 +1311,7 @@ async function boot(): Promise<void> {
       rift: next.rift,
       respawns: next.respawns,
       fireRing: next.fireRing,
+      arenaBrawl: next.arenaBrawl,
     });
     hookSkillFx.sync(balls, dt);
     ringSkillFx.sync(balls, dt);

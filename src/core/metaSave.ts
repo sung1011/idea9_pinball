@@ -50,8 +50,8 @@ import {
 import type { TechStorage } from './techSave';
 
 export const META_SAVE_KEY = 'ks.metaSave';
-/** v9 全服流程纪元：启动时将旧存档一次性初始化为全新初始号（初始直接进入主大厅，仅解锁【钩刺】与 PvP「圣坛」，新手引导自选+New指向提示），后续游玩进度正常持久化保存。 */
-export const META_SAVE_VERSION = 9;
+/** v10 全服流程纪元：启动时将旧存档一次性初始化为全新初始号（初始直接进入主大厅，仅解锁【钩刺】与首关 PvP「破阵擂台」，按 破阵擂台→皇家马球→四军争霸→圣坛→八骑赏金→八杀→随机 依次解锁），后续游玩进度正常持久化保存。 */
+export const META_SAVE_VERSION = 10;
 
 export type BattleChest = {
   id: string;
@@ -301,10 +301,10 @@ function defaultMetaState(): MetaState {
     doubleVoucherCount: 0,
     titles: ['见习骑士'],
     equippedTitle: '见习骑士',
-    preferredMode: 'controlPoint',
+    preferredMode: 'arenaBrawl',
     playedPvpModes: [],
     seenHeroes: ['hook'],
-    seenPvpChoices: ['controlPoint'],
+    seenPvpChoices: ['arenaBrawl'],
     seenChapters: [],
     seenLobbyTabs: [],
     history: [],
@@ -368,7 +368,7 @@ function parseModeChoice(v: unknown): LobbyModeChoice {
   if (v === 'random') {
     return 'random';
   }
-  return typeof v === 'string' && isMatchModeId(v) ? v : 'controlPoint';
+  return typeof v === 'string' && isMatchModeId(v) ? v : 'arenaBrawl';
 }
 
 function parseHistory(raw: unknown): MatchHistoryItem[] {
@@ -500,7 +500,7 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
   const preferredMode: LobbyModeChoice =
     unlockedHeroes.length > 0 && choiceUnlockedWith(unlockedHeroes, playedPvpModes, rawPreferred)
       ? rawPreferred
-      : 'controlPoint';
+      : 'arenaBrawl';
   const tutorialCompleted = raw.tutorialCompleted === true;
 
   const seenHeroSet = new Set<HeroId>();
@@ -531,10 +531,10 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
       }
     }
     if (playedPvpModes.length === 0) {
-      seenChoiceSet.add('controlPoint');
+      seenChoiceSet.add('arenaBrawl');
     }
   } else {
-    seenChoiceSet.add('controlPoint');
+    seenChoiceSet.add('arenaBrawl');
     for (const m of playedPvpModes) {
       if (choiceUnlockedWith(unlockedHeroes, playedPvpModes, m)) {
         seenChoiceSet.add(m);
@@ -1551,7 +1551,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
           : state.seenLobbyTabs,
       });
       return ok
-        ? { ok: true, message: `已解锁全部 ${HERO_IDS.length} 位骑士英雄（已开启 PvP「圣坛」）` }
+        ? { ok: true, message: `已解锁全部 ${HERO_IDS.length} 位骑士英雄（已开启 PvP「破阵擂台」）` }
         : { ok: false, message: statusMessage || '保存失败' };
     },
     gmUnlockAllPvp() {
@@ -1599,7 +1599,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         tutorialCompleted: true,
       });
       return ok
-        ? { ok: true, message: '英雄战役全章节已通关（对应骑士与 PvP「圣坛」已解锁）' }
+        ? { ok: true, message: '英雄战役全章节已通关（对应骑士与 PvP「破阵擂台」已解锁）' }
         : { ok: false, message: statusMessage || '保存失败' };
     },
     gmUnlockAll() {

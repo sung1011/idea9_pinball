@@ -1,4 +1,5 @@
 import { Container, Graphics, Text } from 'pixi.js';
+import type { ArenaBrawlSnapshot, BrawlOrb, BrawlPitBurst } from '../core/arenaBrawl';
 import type { BallBody } from '../core/ballBody';
 import { listBoomFlashes, type BoomFlash } from '../core/boomFlashes';
 import { listEqualizeFlashes, type EqualizeFlash } from '../core/chainEqualize';
@@ -29,6 +30,7 @@ export type FieldOverlayExtras = {
   rift?: RiftSnapshot | null;
   respawns?: Record<number, number>;
   fireRing?: FireRingSnapshot | null;
+  arenaBrawl?: ArenaBrawlSnapshot | null;
 };
 
 export const RESPAWN_WARN_SEC = 1.4;
@@ -613,6 +615,65 @@ export function createFieldOverlay(): FieldOverlay {
   labels.eventMode = 'none';
   root.addChild(gfx, labels);
 
+/** 破阵擂台：战意大金球（mega）与战意金豆（spark）动态光晕与星芒核心 */
+function paintBrawlOrb(g: Graphics, orb: BrawlOrb): void {
+  const pulse = 0.5 + 0.5 * Math.sin(orb.age * 7.2 + orb.id * 1.7);
+  const r = orb.radius * (1 + 0.07 * pulse);
+  const isMega = orb.kind === 'mega';
+  const coreCol = isMega ? 0xffd43b : 0xffbe0b;
+  const rimCol = isMega ? 0xfff3bf : 0xffe066;
+
+  // 外圈呼吸金辉与落地软影
+  g.circle(orb.x, orb.y, r * (isMega ? 1.85 : 1.55));
+  g.fill({ color: 0xffb703, alpha: isMega ? 0.22 + 0.1 * pulse : 0.16 + 0.08 * pulse });
+  if (isMega) {
+    g.circle(orb.x, orb.y, r * (1.42 + 0.14 * pulse));
+    g.stroke({ color: 0xffe066, width: 0.055, alpha: 0.88 });
+  }
+  g.ellipse(orb.x + r * 0.08, orb.y + r * 0.22, r * 0.92, r * 0.62);
+  g.fill({ color: 0x1a0f07, alpha: 0.36 });
+
+  // 金球主体
+  g.circle(orb.x, orb.y, r);
+  g.fill({ color: 0xf59f00, alpha: 0.96 });
+  g.circle(orb.x, orb.y - r * 0.05, r * 0.8);
+  g.fill({ color: coreCol, alpha: 0.98 });
+  g.circle(orb.x, orb.y, r);
+  g.stroke({ color: 0x5c3808, width: isMega ? 0.07 : 0.052, alpha: 0.92 });
+
+  // 大金球中央四角战意星芒
+  if (isMega) {
+    const s = r * 0.58;
+    g.moveTo(orb.x, orb.y - s);
+    g.lineTo(orb.x + s * 0.32, orb.y - s * 0.32);
+    g.lineTo(orb.x + s, orb.y);
+    g.lineTo(orb.x + s * 0.32, orb.y + s * 0.32);
+    g.lineTo(orb.x, orb.y + s);
+    g.lineTo(orb.x - s * 0.32, orb.y + s * 0.32);
+    g.lineTo(orb.x - s, orb.y);
+    g.lineTo(orb.x - s * 0.32, orb.y - s * 0.32);
+    g.closePath();
+    g.fill({ color: 0xffffff, alpha: 0.88 });
+  }
+
+  // 左上方高光点
+  g.circle(orb.x - r * 0.32, orb.y - r * 0.32, r * 0.24);
+  g.fill({ color: rimCol, alpha: 0.82 });
+}
+
+/** 破阵擂台：敌骑被推入烈焰熔坑时的赤金火柱爆裂环 */
+function paintBrawlPitBurst(g: Graphics, burst: BrawlPitBurst): void {
+  const t = 1 - Math.max(0, Math.min(1, burst.remain / Math.max(0.01, burst.life)));
+  const r = 1.45 + t * 2.15;
+  const alpha = (1 - t) * 0.92;
+  g.circle(burst.x, burst.y, r);
+  g.fill({ color: 0xff6b00, alpha: alpha * 0.34 });
+  g.circle(burst.x, burst.y, r);
+  g.stroke({ color: 0xffe066, width: 0.16 * (1 - t * 0.5), alpha });
+  g.circle(burst.x, burst.y, r * 0.68);
+  g.stroke({ color: 0xff4d00, width: 0.12, alpha: alpha * 0.9 });
+}
+
   const sync = (balls: readonly BallBody[], extras: FieldOverlayExtras = {}): void => {
     gfx.clear();
     for (const child of labels.removeChildren()) {
@@ -620,6 +681,14 @@ export function createFieldOverlay(): FieldOverlay {
     }
     if (extras.fireRing) {
       paintFireRing(gfx, extras.fireRing);
+    }
+    if (extras.arenaBrawl) {
+      for (const burst of extras.arenaBrawl.bursts) {
+        paintBrawlPitBurst(gfx, burst);
+      }
+      for (const orb of extras.arenaBrawl.orbs) {
+        paintBrawlOrb(gfx, orb);
+      }
     }
     if (extras.rift) {
       paintRift(gfx, extras.rift);

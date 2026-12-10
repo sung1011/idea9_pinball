@@ -49,6 +49,7 @@ import {
 } from './constants';
 import {
   DEFAULT_MATCH_MODE,
+  isArenaBrawlMode,
   isBounty8Mode,
   isControlPointMode,
   isEightKill,
@@ -58,6 +59,16 @@ import {
   isRoyalPoloMode,
   type MatchModeId,
 } from './matchMode';
+import {
+  ARENA_BRAWL_KILL_LIMIT,
+  ARENA_BRAWL_MATCH_POINT,
+  ARENA_BRAWL_PIT_PUSH_WINDOW_SEC,
+  ARENA_BRAWL_PLAY_SEC,
+  ARENA_BRAWL_RESPAWN_MIN_ULT,
+  ARENA_BRAWL_RESPAWN_SEC,
+  createArenaBrawlField,
+  type ArenaBrawlSnapshot,
+} from './arenaBrawl';
 import {
   createPveChapter1Controller,
   createPveChapter1Roster,
@@ -283,6 +294,7 @@ export type MatchSnapshot = {
   potionWarn?: PotionWarning | null;
   poloBall?: PoloBallSnapshot | null;
   poloBurst?: PoloGoalBurst | null;
+  arenaBrawl?: ArenaBrawlSnapshot | null;
   rift: RiftSnapshot | null;
   standings?: readonly StandingEntry[];
   fireRing?: FireRingSnapshot | null;
@@ -686,6 +698,9 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     if (isPveMode(mode)) {
       return pveTimeLimitOf();
     }
+    if (isArenaBrawlMode(mode)) {
+      return ARENA_BRAWL_PLAY_SEC;
+    }
     if (isRoyalPoloMode(mode)) {
       return POLO_PLAY_SEC;
     }
@@ -709,6 +724,8 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   const potions = createPotionField(rng);
   const rift = createRiftHazard(rng);
   const polo = createPoloField();
+  const brawl = createArenaBrawlField(rng);
+  const pitExecutions = new Set<number>();
   const pveCh1 = createPveChapter1Controller();
   const pveCh2 = createPveChapter2Controller();
   const pveCh3 = createPveChapter3Controller();
@@ -1088,7 +1105,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     if (isControlPointMode(mode)) {
       return tryFinishByAltar();
     }
-    if (isEightKill(mode) || isRoyalPoloMode(mode) || suddenDeath) {
+    if (isEightKill(mode) || isArenaBrawlMode(mode) || isRoyalPoloMode(mode) || suddenDeath) {
       return false;
     }
     if (redScore === blueScore) {
@@ -1120,21 +1137,22 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   };
 
   const tryFinishByKills = (): boolean => {
-    if (!isEightKill(mode) || phase !== 'playing') {
+    if ((!isEightKill(mode) && !isArenaBrawlMode(mode)) || phase !== 'playing') {
       return false;
     }
     if (redKills === blueKills) {
       return false;
     }
-    if (Math.max(redKills, blueKills) < EIGHT_KILL_LIMIT) {
+    const limit = isArenaBrawlMode(mode) ? ARENA_BRAWL_KILL_LIMIT : EIGHT_KILL_LIMIT;
+    if (Math.max(redKills, blueKills) < limit) {
       return false;
     }
-    finish(redKills > blueKills ? 'red' : 'blue', '先到8杀');
+    finish(redKills > blueKills ? 'red' : 'blue', isArenaBrawlMode(mode) ? '先夺6杀' : '先到8杀');
     return true;
   };
 
   const tryFinishOtKill = (): boolean => {
-    if (!isEightKill(mode) || phase !== 'overtime') {
+    if ((!isEightKill(mode) && !isArenaBrawlMode(mode)) || phase !== 'overtime') {
       return false;
     }
     if (redKills === blueKills) {
@@ -1196,16 +1214,18 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       }
       return;
     }
-    const redVal = isEightKill(mode)
-      ? redKills
-      : isRoyalPoloMode(mode)
-        ? redGoals
-        : redScore;
-    const blueVal = isEightKill(mode)
-      ? blueKills
-      : isRoyalPoloMode(mode)
-        ? blueGoals
-        : blueScore;
+    const redVal =
+      isEightKill(mode) || isArenaBrawlMode(mode)
+        ? redKills
+        : isRoyalPoloMode(mode)
+          ? redGoals
+          : redScore;
+    const blueVal =
+      isEightKill(mode) || isArenaBrawlMode(mode)
+        ? blueKills
+        : isRoyalPoloMode(mode)
+          ? blueGoals
+          : blueScore;
     if (redVal > blueVal) {
       finish('red', phase === 'overtime' ? '加时' : '时间到');
       return;
@@ -1250,7 +1270,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         ball.spawnY = ring.cy + (dy / dist) * safeR;
       }
     }
-    respawns[ball.id] = RESPAWN_SEC;
+    respawns[ball.id] = isArenaBrawlMode(mode) ? ARENA_BRAWL_RESPAWN_SEC : RESPAWN_SEC;
   };
 
   const respawnBall = (ball: BallBody): void => {
@@ -1278,6 +1298,9 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     }
     clearKitAuras(ball);
     clearPotionBuffs(ball);
+    if (isArenaBrawlMode(mode)) {
+      ball.ultEnergy = Math.max(ball.ultEnergy, ARENA_BRAWL_RESPAWN_MIN_ULT);
+    }
     grantInvincible(ball, SPAWN_INVINCIBLE_SEC);
     if (isLargeMapMode(mode)) {
       const c = arenaCenter();
@@ -1304,6 +1327,39 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       }
     }
     return best ? (balls.find((ball) => ball.id === best.sourceId) ?? null) : null;
+  };
+
+  const latestEnemyMarkWithin = (victim: BallBody, windowSec: number): BallBody | null => {
+    let best: DamageMark | null = null;
+    for (const mark of marks) {
+      if (mark.victimId !== victim.id || now - mark.at > windowSec) {
+        continue;
+      }
+      const candidate = balls.find((b) => b.id === mark.sourceId);
+      if (!candidate || (victim.team && candidate.team === victim.team)) {
+        continue;
+      }
+      if (!best || mark.at > best.at) {
+        best = mark;
+      }
+    }
+    return best ? (balls.find((ball) => ball.id === best.sourceId) ?? null) : null;
+  };
+
+  const nearestOpposingRider = (victim: BallBody): BallBody | null => {
+    let best: BallBody | null = null;
+    let bestD = Number.POSITIVE_INFINITY;
+    for (const other of balls) {
+      if (other.id === victim.id || !other.team || other.team === victim.team) {
+        continue;
+      }
+      const d = Math.hypot(other.x - victim.x, other.y - victim.y);
+      if (d < bestD) {
+        bestD = d;
+        best = other;
+      }
+    }
+    return best;
   };
 
   const grantShutdownBounty = (killer: BallBody): void => {
@@ -1532,6 +1588,58 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       return;
     }
 
+    if (isArenaBrawlMode(mode)) {
+      const wasPitExec = pitExecutions.delete(victim.id);
+      brawl.onKnockoutDrop(koX, koY, victim.id, true);
+      if (killerTeam === 'red') {
+        redKills += 1;
+      } else {
+        blueKills += 1;
+      }
+      redScore = redKills;
+      blueScore = blueKills;
+      const teamKillsVal = killerTeam === 'red' ? redKills : blueKills;
+      const teamLabel = killerTeam === 'red' ? '红' : '蓝';
+      if (wasPitExec) {
+        source.ultEnergy = Math.min(ULT_ENERGY_MAX, source.ultEnergy + 24);
+        bountyFloats.push({
+          x: koX,
+          y: koY - 0.85,
+          text: '★ 破擂绝杀! +1',
+          color: 0xffd43b,
+          scaleMul: 1.44,
+        });
+        pushEvent({
+          kind: 'knockout',
+          team: killerTeam,
+          points: 1,
+          text: `${source.label}破擂绝杀${victim.label}！${teamLabel} ${teamKillsVal}/${ARENA_BRAWL_KILL_LIMIT}`,
+        });
+      } else if (victimStreak >= BOUNTY_STREAK_MIN) {
+        grantShutdownBounty(source);
+        pushEvent({
+          kind: 'knockout',
+          team: killerTeam,
+          points: 1,
+          text: `${source.label}终结${victim.label} · 悬赏+${BOUNTY_SHUTDOWN_ULT}能 · ${teamLabel} ${teamKillsVal}/${ARENA_BRAWL_KILL_LIMIT}`,
+        });
+      } else {
+        const streakTag = source.killStreak >= BOUNTY_STREAK_MIN ? `(${source.killStreak}连杀)` : '';
+        pushEvent({
+          kind: 'knockout',
+          team: killerTeam,
+          points: 1,
+          text: `${source.label}击破${victim.label}${streakTag} · ${teamLabel} ${teamKillsVal}/${ARENA_BRAWL_KILL_LIMIT}`,
+        });
+      }
+      if (phase === 'overtime') {
+        tryFinishOtKill();
+        return;
+      }
+      tryFinishByKills();
+      return;
+    }
+
     if (isEightKill(mode)) {
       if (killerTeam === 'red') {
         redKills += 1;
@@ -1637,7 +1745,11 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         continue;
       }
       if (hit.environment) {
-        const creditSource = isLargeMapMode(mode) ? latestMarkSource(victim.id) : null;
+        const creditSource = isArenaBrawlMode(mode)
+          ? (latestEnemyMarkWithin(victim, ARENA_BRAWL_PIT_PUSH_WINDOW_SEC) ?? nearestOpposingRider(victim))
+          : isLargeMapMode(mode)
+            ? latestMarkSource(victim.id)
+            : null;
         resolveKnockout(victim, creditSource, seen);
         continue;
       }
@@ -1787,7 +1899,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   };
 
   const tickMidpoint = (dt: number, bellRamIds: readonly number[] = []): void => {
-    if (isEightKill(mode) || isRoyalPoloMode(mode) || isLargeMapMode(mode)) {
+    if (isEightKill(mode) || isArenaBrawlMode(mode) || isRoyalPoloMode(mode) || isLargeMapMode(mode)) {
       hold = 'none';
       midpointAfterglow = false;
       altarContested = false;
@@ -1943,9 +2055,10 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     suddenDeath = false;
     pushEvent({
       kind: 'phase',
-      text: isEightKill(mode)
-        ? '加时 30 秒 · 先超前 1 杀'
-        : isRoyalPoloMode(mode)
+      text:
+        isEightKill(mode) || isArenaBrawlMode(mode)
+          ? '加时 30 秒 · 先超前 1 杀'
+          : isRoyalPoloMode(mode)
           ? '加时 30 秒 · 黄金入球'
           : isLargeMapMode(mode)
             ? '加时 30 秒 · 榜首争锋'
@@ -1991,7 +2104,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         enterSuddenDeath();
         return;
       }
-      if (isEightKill(mode)) {
+      if (isEightKill(mode) || isArenaBrawlMode(mode)) {
         if (redKills !== blueKills) {
           finishByTime();
           return;
@@ -2028,7 +2141,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         finishByHp();
         return;
       }
-      if (isEightKill(mode)) {
+      if (isEightKill(mode) || isArenaBrawlMode(mode)) {
         if (redKills !== blueKills) {
           finishByTime();
           return;
@@ -2101,6 +2214,8 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     potions.reset();
     rift.reset();
     polo.reset();
+    brawl.reset();
+    pitExecutions.clear();
     polo.step(0, balls, isRoyalPoloMode(mode));
     elapsedSec = 0;
     finishReason = '';
@@ -2221,6 +2336,56 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       }
 
       processKnockouts(hits);
+      const brawlOn =
+        isArenaBrawlMode(mode) && (phase === 'playing' || phase === 'overtime');
+      if (brawlOn) {
+        brawl.onCombatHits(hits, balls, true);
+        const brawlStep = brawl.step(
+          clockDt,
+          balls,
+          true,
+          (v) => latestEnemyMarkWithin(v, ARENA_BRAWL_PIT_PUSH_WINDOW_SEC) !== null,
+        );
+        for (const pe of brawlStep.pitEvents) {
+          if (pe.hit.damage > 0 || pe.lethal) {
+            extraHits.push(pe.hit);
+          }
+          if (pe.lethal) {
+            pitExecutions.add(pe.ball.id);
+            processKnockouts([pe.hit]);
+          } else {
+            bountyFloats.push({
+              x: pe.ball.x,
+              y: pe.ball.y + (pe.pit.side === 'north' ? 0.85 : -0.85),
+              text: '烈焰灼退!',
+              color: 0xff922b,
+              scaleMul: 1.08,
+            });
+          }
+        }
+        for (const heal of brawlStep.heals) {
+          potionHeals.push(heal);
+        }
+        for (const pick of brawlStep.pickups) {
+          bountyFloats.push({
+            x: pick.x,
+            y: pick.y - 0.55,
+            text:
+              pick.kind === 'mega'
+                ? `战意沸腾! 怒+${pick.ultGain} · 冷却-3s`
+                : `战意+${pick.ultGain} · 冷却-1.5s`,
+            color: pick.kind === 'mega' ? 0xffe066 : 0xffd43b,
+            scaleMul: pick.kind === 'mega' ? 1.26 : 1.08,
+          });
+          if (pick.kind === 'mega') {
+            pushEvent({
+              kind: 'potion',
+              team: pick.ball.team,
+              text: `${pick.ball.label}夺得战意金球（怒气+${pick.ultGain} · 全技能-3s）`,
+            });
+          }
+        }
+      }
       tickRespawns(clockDt);
       tickMidpoint(clockDt, bellRamIds);
 
@@ -2368,9 +2533,12 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     snapshot(): MatchSnapshot {
       const pveOn = isPveMode(mode);
       const isEightMp =
-        isEightKill(mode) &&
-        phase === 'playing' &&
-        (redKills >= EIGHT_KILL_MATCH_POINT || blueKills >= EIGHT_KILL_MATCH_POINT);
+        (isEightKill(mode) &&
+          phase === 'playing' &&
+          (redKills >= EIGHT_KILL_MATCH_POINT || blueKills >= EIGHT_KILL_MATCH_POINT)) ||
+        (isArenaBrawlMode(mode) &&
+          phase === 'playing' &&
+          (redKills >= ARENA_BRAWL_MATCH_POINT || blueKills >= ARENA_BRAWL_MATCH_POINT));
       const isPoloMp =
         isRoyalPoloMode(mode) &&
         ((phase === 'playing' &&
@@ -2434,6 +2602,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         potionWarn: potions.warningSnapshot(),
         poloBall: polo.snapshot(),
         poloBurst: polo.burstSnapshot(),
+        arenaBrawl: brawl.snapshot(isArenaBrawlMode(mode)),
         rift: rift.snapshot(),
         standings: pveOn ? undefined : board,
         fireRing: computeFireRing(),
@@ -2486,7 +2655,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         tryFinishByGoals();
         return;
       }
-      if (isEightKill(mode)) {
+      if (isEightKill(mode) || isArenaBrawlMode(mode)) {
         if (points < 0) {
           const current = team === 'red' ? redKills : blueKills;
           points = Math.max(points, -current);
@@ -2498,6 +2667,10 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
           redKills += points;
         } else {
           blueKills += points;
+        }
+        if (isArenaBrawlMode(mode)) {
+          redScore = redKills;
+          blueScore = blueKills;
         }
         pushEvent({
           kind: 'score',

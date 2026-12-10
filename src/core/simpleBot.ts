@@ -45,6 +45,8 @@ export type SimpleBotTickContext = {
     pushing: 'red' | 'blue' | 'none';
     contested: boolean;
   } | null;
+  brawlOrbs?: readonly { x: number; y: number; kind: 'mega' | 'spark' }[];
+  brawlPits?: readonly { x: number; y: number; radius: number; side: 'north' | 'south' }[];
 };
 
 export type SimpleBot = {
@@ -672,6 +674,39 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
         if (plen > 1e-6) {
           aimX = pdx / plen;
           aimY = pdy / plen;
+        }
+      }
+      if (ctx?.brawlOrbs && ctx.brawlOrbs.length > 0 && bot.ultEnergy < ULT_ENERGY_MAX - 8) {
+        let bestOrb: { x: number; y: number; kind: 'mega' | 'spark' } | null = null;
+        let bestScore = Number.POSITIVE_INFINITY;
+        for (const orb of ctx.brawlOrbs) {
+          const d = Math.hypot(orb.x - bot.x, orb.y - bot.y);
+          const weighted = orb.kind === 'mega' ? d - 2.6 : d;
+          if (d <= (orb.kind === 'mega' ? 11 : 6.2) && weighted < bestScore) {
+            bestScore = weighted;
+            bestOrb = orb;
+          }
+        }
+        if (bestOrb && (!enemy || approach.enemyD > 3.6 || bestOrb.kind === 'mega')) {
+          const odx = bestOrb.x - bot.x;
+          const ody = bestOrb.y - bot.y;
+          const olen = Math.hypot(odx, ody);
+          if (olen > 1e-6) {
+            aimX = odx / olen;
+            aimY = ody / olen;
+          }
+        }
+      }
+      if (ctx?.brawlPits && ctx.brawlPits.length > 0) {
+        for (const pit of ctx.brawlPits) {
+          const d = Math.hypot(bot.x - pit.x, bot.y - pit.y);
+          if (d <= pit.radius + 1.55) {
+            const safeY = pit.side === 'north' ? 0.85 : -0.85;
+            const nLen = Math.hypot(aimX, safeY) || 1;
+            aimX /= nLen;
+            aimY = safeY / nLen;
+            break;
+          }
         }
       }
       bot.aimX = aimX;

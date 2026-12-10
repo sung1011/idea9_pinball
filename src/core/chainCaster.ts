@@ -843,6 +843,11 @@ export function createChainCaster(
     isHardBusy: () => effect?.kind === 'windup',
     isDisplacing: () =>
       effect?.kind === 'allyFly' || effect?.kind === 'grappleFly' || leechRemain > 0,
+    capSkillCd(slot, maxRemain) {
+      if (cds[slot - 1] > maxRemain) {
+        cds[slot - 1] = Math.max(0, maxRemain);
+      }
+    },
     getHero: (): HeroId => 'chain',
   };
 }

@@ -1,6 +1,7 @@
 import type { MatchSnapshot } from '../core/matchSession';
 import type { BallBody } from '../core/ballBody';
 import {
+  isArenaBrawlMode,
   isBounty8Mode,
   isControlPointMode,
   isEightKill,
@@ -155,16 +156,18 @@ export function createMatchHud(host: HTMLElement): MatchHud {
         redVal = myEntry ? myEntry.score : snap.redScore;
         blueVal = topRival ? topRival.score : snap.blueScore;
       } else {
-        redVal = isEightKill(snap.mode)
-          ? snap.redKills
-          : isRoyalPoloMode(snap.mode)
-            ? (snap.redGoals ?? 0)
-            : snap.redScore;
-        blueVal = isEightKill(snap.mode)
-          ? snap.blueKills
-          : isRoyalPoloMode(snap.mode)
-            ? (snap.blueGoals ?? 0)
-            : snap.blueScore;
+        redVal =
+          isEightKill(snap.mode) || isArenaBrawlMode(snap.mode)
+            ? snap.redKills
+            : isRoyalPoloMode(snap.mode)
+              ? (snap.redGoals ?? 0)
+              : snap.redScore;
+        blueVal =
+          isEightKill(snap.mode) || isArenaBrawlMode(snap.mode)
+            ? snap.blueKills
+            : isRoyalPoloMode(snap.mode)
+              ? (snap.blueGoals ?? 0)
+              : snap.blueScore;
       }
       const controlTug = isControlPointMode(snap.mode);
       red.value.textContent = String(redVal);
@@ -173,7 +176,9 @@ export function createMatchHud(host: HTMLElement): MatchHud {
       clock.classList.toggle('isOvertime', snap.phase === 'overtime');
       clock.classList.toggle('isResult', snap.phase === 'result');
       cluster.dataset.hold =
-        large || isEightKill(snap.mode) || isRoyalPoloMode(snap.mode) ? 'none' : snap.midpoint;
+        large || isEightKill(snap.mode) || isArenaBrawlMode(snap.mode) || isRoyalPoloMode(snap.mode)
+          ? 'none'
+          : snap.midpoint;
       cluster.dataset.mode = snap.mode;
       cluster.classList.toggle('isMatchPoint', !!snap.matchPoint);
 
