@@ -141,17 +141,17 @@ export const SKILL_DEMO_SPECS: Readonly<Record<HeroId, Readonly<Record<SkillSlot
   ring: {
     5: {
       caption: '召唤沉磁井向心强吸 3 秒 · 聚敌引爆超新星',
-      durationSec: 4.4,
-      spanW: 15.4,
-      spanH: 9.4,
-      aimAtSec: 0.1,
-      releaseAtSec: 0.3,
+      durationSec: 4.5,
+      spanW: 16.4,
+      spanH: 9.8,
+      aimAtSec: 0.08,
+      releaseAtSec: 0.22,
       casterHoldBeforeRelease: true,
       casterHoldAfterRelease: true,
-      pointerOffset: { dx: 1.35, dy: 0 },
-      caster: { dx: -3.35, dy: 0, vx: 0, vy: 0, facingX: 1, facingY: 0 },
-      dummy1: { dx: 3.05, dy: -1.65, vx: 0, vy: 0, facingX: -1, facingY: 0.4, hp: 140, maxHp: 140 },
-      dummy2: { dx: 3.25, dy: 1.55, vx: 0, vy: 0, facingX: -1, facingY: -0.4, hp: 140, maxHp: 140 },
+      pointerOffset: { dx: 1.55, dy: 0 },
+      caster: { dx: -4.25, dy: 0, vx: 0, vy: 0, facingX: 1, facingY: 0 },
+      dummy1: { dx: -0.15, dy: -2.15, vx: 0, vy: 0, facingX: 1, facingY: 0.6, hp: 140, maxHp: 140 },
+      dummy2: { dx: 3.25, dy: 2.15, vx: 0, vy: 0, facingX: -1, facingY: -0.6, hp: 140, maxHp: 140 },
     },
     1: {
       caption: '开场磁震爆发 · 随身辉环持续灼伤减速',
@@ -216,15 +216,25 @@ export const SKILL_DEMO_SPECS: Readonly<Record<HeroId, Readonly<Record<SkillSlot
       dummy2: { dx: 1.65, dy: 1.05, vx: 0, vy: 0, facingX: -1, facingY: 0, hp: 140, maxHp: 140 },
     },
     1: {
-      caption: '披甲震退提速减伤 · 期满回血迸发碎甲铁雨',
-      durationSec: 4.4,
-      aimAtSec: 0.08,
-      releaseAtSec: 0.2,
+      caption: '披甲震退抗伤减免 60% · 迎敌碎甲迸发铁雨重伤',
+      durationSec: 3.6,
+      aimAtSec: 0.06,
+      releaseAtSec: 0.18,
       casterHoldBeforeRelease: true,
       casterHoldAfterRelease: true,
-      caster: { dx: -1.5, dy: 0, vx: 0, vy: 0, facingX: 1, facingY: 0, hp: 64, maxHp: MAX_HP },
-      dummy1: { dx: 1.25, dy: -0.1, vx: 0, vy: 0, facingX: -1, facingY: 0, hp: 150, maxHp: 150 },
-      dummy2: { dx: -3.15, dy: 0.65, vx: 0, vy: 0, facingX: -1, facingY: 0, hp: 150, maxHp: 150 },
+      caster: { dx: -1.35, dy: 0, vx: 0, vy: 0, facingX: 1, facingY: 0, hp: 82, maxHp: MAX_HP },
+      dummy1: {
+        dx: 2.35,
+        dy: -0.12,
+        vx: -5.8,
+        vy: 0,
+        facingX: -1,
+        facingY: 0,
+        hp: 150,
+        maxHp: 150,
+        motion: 'chargeCaster',
+      },
+      dummy2: { dx: 0.55, dy: 0.95, vx: 0, vy: 0, facingX: 1, facingY: 0, hp: 150, maxHp: 150 },
     },
     2: {
       caption: '架盾迎击冲锋敌骑 · 弹反震退高额反伤',
@@ -389,11 +399,11 @@ export const SKILL_DEMO_SPECS: Readonly<Record<HeroId, Readonly<Record<SkillSlot
     4: {
       caption: '化为无碰撞雷影 · 穿透敌躯连续闪斩提速',
       durationSec: 3.5,
-      aimAtSec: 0.08,
-      releaseAtSec: 0.22,
-      caster: { dx: -3.4, dy: 0, vx: 6.4, vy: 0, facingX: 1, facingY: 0 },
-      dummy1: { dx: -0.35, dy: 0, vx: 0, vy: 0, facingX: -1, facingY: 0, hp: 140, maxHp: 140 },
-      dummy2: { dx: 2.0, dy: 0, vx: 0, vy: 0, facingX: -1, facingY: 0, hp: 140, maxHp: 140 },
+      aimAtSec: 0.06,
+      releaseAtSec: 0.16,
+      caster: { dx: -3.3, dy: 0, vx: 6.8, vy: 0, facingX: 1, facingY: 0 },
+      dummy1: { dx: -0.85, dy: 0, vx: 0, vy: 0, facingX: -1, facingY: 0, hp: 140, maxHp: 140 },
+      dummy2: { dx: 1.35, dy: 0, vx: 0, vy: 0, facingX: -1, facingY: 0, hp: 140, maxHp: 140 },
       postAimDir: { x: 1, y: 0 },
     },
   },
@@ -401,16 +411,16 @@ export const SKILL_DEMO_SPECS: Readonly<Record<HeroId, Readonly<Record<SkillSlot
     5: {
       caption: '立桩张开天罗绳阵拉敌 · 强力收网重创定身',
       durationSec: 4.2,
-      spanW: 15.2,
-      spanH: 9.2,
-      aimAtSec: 0.1,
-      releaseAtSec: 0.3,
+      spanW: 16.2,
+      spanH: 9.6,
+      aimAtSec: 0.08,
+      releaseAtSec: 0.24,
       casterHoldBeforeRelease: true,
       casterHoldAfterRelease: true,
-      pointerOffset: { dx: 1.4, dy: 0 },
-      caster: { dx: -3.2, dy: 0, vx: 0, vy: 0, facingX: 1, facingY: 0 },
-      dummy1: { dx: 2.75, dy: -1.45, vx: 0, vy: 0, facingX: -1, facingY: 0, hp: 145, maxHp: 145 },
-      dummy2: { dx: 2.95, dy: 1.35, vx: 0, vy: 0, facingX: -1, facingY: 0, hp: 145, maxHp: 145 },
+      pointerOffset: { dx: 1.55, dy: 0 },
+      caster: { dx: -4.2, dy: 0, vx: 0, vy: 0, facingX: 1, facingY: 0 },
+      dummy1: { dx: -0.05, dy: -2.05, vx: 0, vy: 0, facingX: 1, facingY: 0.5, hp: 145, maxHp: 145 },
+      dummy2: { dx: 3.15, dy: 2.05, vx: 0, vy: 0, facingX: -1, facingY: -0.5, hp: 145, maxHp: 145 },
     },
     1: {
       caption: '自身与索桩双心共振 · 连续四轮绳阵爆破',
@@ -672,6 +682,8 @@ export type SkillDemoStepEvents = {
 
 export type SkillDemoMetrics = {
   skillDamageTotal: number;
+  enemyHpLost: number;
+  enemyDamageFloats: number;
   healTotal: number;
   activeRamHits: number;
   venomHits: number;
@@ -908,6 +920,8 @@ export function createSkillDemoRunner(): SkillDemoRunner {
   let impactScore = 0;
   let metrics: SkillDemoMetrics = {
     skillDamageTotal: 0,
+    enemyHpLost: 0,
+    enemyDamageFloats: 0,
     healTotal: 0,
     activeRamHits: 0,
     venomHits: 0,
@@ -950,6 +964,8 @@ export function createSkillDemoRunner(): SkillDemoRunner {
     impactScore = 0;
     metrics = {
       skillDamageTotal: 0,
+      enemyHpLost: 0,
+      enemyDamageFloats: 0,
       healTotal: 0,
       activeRamHits: 0,
       venomHits: 0,
@@ -960,6 +976,7 @@ export function createSkillDemoRunner(): SkillDemoRunner {
     };
     prevStatus.clear();
 
+    control.setHero(casterBall, currentHero);
     resetActorBall(
       casterBall,
       anchorX,
@@ -969,10 +986,6 @@ export function createSkillDemoRunner(): SkillDemoRunner {
       currentHero,
       currentSlot === 5 ? ULT_ENERGY_MAX : 0,
     );
-    control.setHero(casterBall, currentHero);
-    if (currentSlot === 5) {
-      casterBall.ultEnergy = ULT_ENERGY_MAX;
-    }
 
     resetActorBall(dummy1, anchorX, anchorY, spec.dummy1, 'blue', 'nail', 0);
 
@@ -1231,10 +1244,46 @@ export function createSkillDemoRunner(): SkillDemoRunner {
       ...takeHealFloats(phys.heals),
       ...floatsFromShield(shieldGrants),
     ];
+    for (const fl of floats) {
+      if (fl.kind === 'damage' && fl.unitId !== casterBall.id) {
+        const victim = activeBalls.find((b) => b.id === fl.unitId);
+        if (victim && victim.team !== casterBall.team) {
+          metrics.enemyDamageFloats += 1;
+        }
+      }
+    }
+    let hpLostNow = 0;
+    for (const b of activeBalls) {
+      if (b !== casterBall && b.team !== casterBall.team) {
+        hpLostNow += Math.max(0, b.maxHp - Math.max(0, b.hp));
+      }
+    }
+    metrics.enemyHpLost = Math.max(metrics.enemyHpLost, hpLostNow);
 
-    // 镜头轻柔跟随施法者与主木桩中点，保持整个技能作用过程稳居视窗中央
-    const focusX = dummy1.inPlay ? casterBall.x * 0.45 + dummy1.x * 0.55 : casterBall.x;
-    const focusY = dummy1.inPlay ? casterBall.y * 0.45 + dummy1.y * 0.55 : casterBall.y;
+    // 镜头轻柔跟随施法者、目标与指向阵地中点，确保大半径法阵（沉磁井/天罗绞杀/囚环）完整居中不裁边
+    let minBoxX = casterBall.x - 1.2;
+    let maxBoxX = casterBall.x + 1.2;
+    let minBoxY = casterBall.y - 1.2;
+    let maxBoxY = casterBall.y + 1.2;
+    for (const b of activeBalls) {
+      if (b.inPlay) {
+        minBoxX = Math.min(minBoxX, b.x - 1.2);
+        maxBoxX = Math.max(maxBoxX, b.x + 1.2);
+        minBoxY = Math.min(minBoxY, b.y - 1.2);
+        maxBoxY = Math.max(maxBoxY, b.y + 1.2);
+      }
+    }
+    if (spec.pointerOffset) {
+      const px = anchorX + spec.pointerOffset.dx;
+      const py = anchorY + spec.pointerOffset.dy;
+      const pad = currentSlot === 5 ? 3.8 : 2.4;
+      minBoxX = Math.min(minBoxX, px - pad);
+      maxBoxX = Math.max(maxBoxX, px + pad);
+      minBoxY = Math.min(minBoxY, py - pad);
+      maxBoxY = Math.max(maxBoxY, py + pad);
+    }
+    const focusX = (minBoxX + maxBoxX) * 0.5;
+    const focusY = (minBoxY + maxBoxY) * 0.5;
     const spanW = spec.spanW ?? 14.2;
     const spanH = spec.spanH ?? 8.8;
     const clampedFocusX = Math.max(spanW * 0.48, Math.min(MAP_WIDTH - spanW * 0.48, focusX));

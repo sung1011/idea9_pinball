@@ -108,16 +108,12 @@ export function createSkillDemoSandbox(deps: SkillDemoSandboxDeps): SkillDemoSan
   };
 
   const mount = (canvas: HTMLCanvasElement, hero: HeroId, slot: SkillSlot): void => {
-    const sameTarget =
-      active &&
-      targetCanvas === canvas &&
-      runner.getHero() === hero &&
-      runner.getSlot() === slot;
+    const sameDemo = active && runner.getHero() === hero && runner.getSlot() === slot;
     targetCanvas = canvas;
     targetCtx = canvas.getContext('2d');
     active = Boolean(targetCtx);
     dirtyClean = true;
-    if (!sameTarget) {
+    if (!sameDemo) {
       clearTransientFx();
       runner.configure(hero, slot, deps.getTechs());
     }

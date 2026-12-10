@@ -27,6 +27,6 @@
     "titleBar.activeForeground": "#e7e7e7",
     "titleBar.inactiveBackground": "#35565f99",
     "titleBar.inactiveForeground": "#e7e7e799"
-  },
+},
   "peacock.color": "#35565f"
 }
