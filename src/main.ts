@@ -97,6 +97,7 @@ import { verifyPveTutorial } from './core/verifyPveTutorial';
 import { verifyQuake } from './core/verifyQuake';
 import { verifyGale } from './core/verifyGale';
 import { verifyArenaBrawl } from './core/verifyArenaBrawl';
+import { verifySkillDemos } from './core/verifySkillDemos';
 import { creditUltCombat } from './core/ultEnergy';
 import { heroZh, pickRandomHero, type HeroId } from './heroes/heroIds';
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
@@ -134,6 +135,7 @@ import { createNewHeroesFxView } from './render/newHeroesFxView';
 import { createCombatFeel } from './render/combatFeel';
 import { createCombatFloatView } from './render/combatFloatView';
 import { createCombatHitFxView } from './render/combatHitFx';
+import { createSkillDemoSandbox } from './render/skillDemoSandbox';
 import { createVisibleLockGate, createWorldViewSession, shiftWorldViewLayout } from './render/worldViewLock';
 import { applyWorldTransform, type WorldTransform } from './render/worldTransform';
 import { createBattleRadarHud } from './ui/battleRadarHud';
@@ -214,6 +216,7 @@ async function boot(): Promise<void> {
   verifyQuake();
   verifyGale();
   verifyArenaBrawl();
+  verifySkillDemos();
   document.documentElement.dataset.verifyBoot = 'ok';
 
   const host = document.querySelector<HTMLDivElement>('#app');
@@ -364,6 +367,30 @@ async function boot(): Promise<void> {
   const combatFeel = createCombatFeel();
   const combatAudio = createCombatAudio();
   const battleCamera = createBattleCamera();
+  const skillDemoSandbox = createSkillDemoSandbox({
+    app,
+    world,
+    ballsLayer,
+    arena,
+    fields,
+    aimPreview,
+    hoofDust,
+    combatHitFx,
+    combatFloats,
+    combatFeel,
+    skillFxViews: [
+      hookSkillFx,
+      ringSkillFx,
+      chainSkillFx,
+      nailSkillFx,
+      arcSkillFx,
+      wellSkillFx,
+      mirrorSkillFx,
+      newHeroesFx,
+    ],
+    getTechs: () => metaStore.combatTechSnapshot(),
+    restoreWorldRules: () => applyWorldRules(matchMode),
+  });
   app.stage.addChild(world);
 
   const standalone = isStandaloneDisplay();
@@ -420,6 +447,8 @@ async function boot(): Promise<void> {
   };
 
   applyViewLayout(true);
+  skillDemoSandbox.verifyLiveBlit(host, transform);
+  document.documentElement.dataset.verifySkillDemoBlit = 'ok';
 
   let settleRaf = 0;
   let settleRemaining = 0;
@@ -482,6 +511,9 @@ async function boot(): Promise<void> {
   let appScene: AppScene = 'lobby';
   const setAppScene = (scene: AppScene): void => {
     appScene = scene;
+    if (scene === 'battle') {
+      skillDemoSandbox.ensureBattleClean();
+    }
     host.dataset.appScene = scene;
     host.classList.toggle('isLobby', scene !== 'battle');
   };
@@ -872,6 +904,7 @@ async function boot(): Promise<void> {
     },
     onOpenSettings: () => settings.open(),
     onChanged: () => settings.setHero(player.hero),
+    skillDemo: skillDemoSandbox,
   });
   lobbySync = () => lobby.sync();
 
@@ -1003,6 +1036,14 @@ async function boot(): Promise<void> {
     const rawDt = ticker.deltaMS / 1000;
     if (appScene !== 'battle') {
       liveWorldTransform = transform;
+      poloView.under.visible = false;
+      poloView.over.visible = false;
+      pveStageView.under.visible = false;
+      pveStageView.over.visible = false;
+      for (let i = 0; i < viewHandles.length; i += 1) {
+        viewHandles[i].view.root.visible = false;
+      }
+      skillDemoSandbox.tickAndRenderInLobby(rawDt, transform);
       applyWorldTransform(world, transform);
       battleRadarHud.sync(
         match.snapshot(),
@@ -1023,10 +1064,6 @@ async function boot(): Promise<void> {
       arena.syncStalls([]);
       arena.syncMode('royalPolo');
       arena.syncInteract([], Math.min(rawDt, 0.05), null);
-      poloView.under.visible = false;
-      poloView.over.visible = false;
-      pveStageView.under.visible = false;
-      pveStageView.over.visible = false;
       pveHud.sync(match.snapshot(), false);
       tutorialHud.sync({
         snap: match.snapshot(),
@@ -1034,11 +1071,9 @@ async function boot(): Promise<void> {
         aimingSlot: 0,
         isBraking: false,
       });
-      for (let i = 0; i < viewHandles.length; i += 1) {
-        viewHandles[i].view.root.visible = false;
-      }
       return;
     }
+    skillDemoSandbox.ensureBattleClean();
     poloView.under.visible = true;
     poloView.over.visible = true;
     for (let i = 0; i < viewHandles.length; i += 1) {

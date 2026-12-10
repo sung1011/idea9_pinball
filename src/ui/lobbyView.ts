@@ -5,7 +5,7 @@ import {
   heroStandeeUrl,
   tournamentCrestUrl,
 } from '../heroes/heroAvatars';
-import { lobbySkillOverview } from '../heroes/kitLabels';
+import { lobbySkillOverview, skillShorts, ultShort } from '../heroes/kitLabels';
 import { skillIconUrl } from '../heroes/skillIcons';
 import type { SkillSlot } from '../input/actionTypes';
 import { heroTechSlots } from '../core/heroTechSlots';
@@ -39,6 +39,12 @@ import {
   campaignChapterForHero,
   type CampaignChapterId,
 } from '../core/pveTypes';
+import {
+  DEFAULT_ROSTER_SKILL_SLOT,
+  KNIGHT_ROSTER_SKILL_ORDER,
+  SKILL_DEMO_SPECS,
+} from '../core/skillDemoScripts';
+import type { LobbySkillDemoBridge } from '../render/skillDemoSandbox';
 
 export type LobbyTabId = 'play' | 'campaign' | 'knights' | 'road';
 
@@ -62,6 +68,7 @@ export type LobbyViewOpts = {
   onOpenHelp: (inspectMode?: LobbyModeChoice) => void;
   onOpenSettings: () => void;
   onChanged?: () => void;
+  skillDemo?: LobbySkillDemoBridge;
 };
 
 const HERO_MOUNT_TAG: Record<HeroId, string> = {
@@ -119,11 +126,54 @@ function makeImg(src: string, className: string, alt = ''): HTMLImageElement {
   img.alt = alt;
   img.draggable = false;
   img.decoding = 'async';
+  if (!src) {
+    img.hidden = true;
+    return img;
+  }
   img.onerror = () => {
     img.hidden = true;
   };
   img.src = src;
   return img;
+}
+
+function skillFallbackGlyph(hero: HeroId, slot: SkillSlot): string {
+  if (slot === 5) {
+    return ultShort(hero).slice(0, 2);
+  }
+  return skillShorts(hero)[slot - 1] ?? String(slot);
+}
+
+function mountSkillIcon(
+  box: HTMLElement,
+  src: string,
+  imgClass: string,
+  hero: HeroId,
+  slot: SkillSlot,
+  alt: string,
+): void {
+  const fallback = el(
+    'span',
+    slot === 5 ? 'lobbySkillIconFallback isUlt' : 'lobbySkillIconFallback',
+    skillFallbackGlyph(hero, slot),
+  );
+  fallback.setAttribute('aria-hidden', 'true');
+  if (!src) {
+    box.appendChild(fallback);
+    return;
+  }
+  fallback.hidden = true;
+  const img = document.createElement('img');
+  img.className = imgClass;
+  img.alt = alt;
+  img.draggable = false;
+  img.decoding = 'async';
+  img.onerror = () => {
+    img.hidden = true;
+    fallback.hidden = false;
+  };
+  img.src = src;
+  box.append(img, fallback);
 }
 
 function goldenHelmShieldSvg(): string {
@@ -274,6 +324,7 @@ function hangingArenaBannerSvg(arena: ArenaTier): string {
 export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyView {
   let activeTab: LobbyTabId = 'play';
   let inspectHero: HeroId = opts.getHero();
+  let inspectSkillSlot: SkillSlot = DEFAULT_ROSTER_SKILL_SLOT;
   let inspectModeChoice: PvpUnlockChoice | null = null;
   let selectedChapterId: CampaignChapterId = 'ch1_hook';
   let openSkillSlot: SkillSlot | null = null;
@@ -881,7 +932,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       hexBtn.title = isEnhanced ? `${overview.name}（荣耀大道已强化 · 点击查看说明）` : `${overview.name}（点击查看技能说明）`;
 
       const inner = el('span', 'lobbyHexInner');
-      inner.appendChild(makeImg(iconUrl, 'lobbyHexImg', overview.name));
+      mountSkillIcon(inner, iconUrl, 'lobbyHexImg', showHero, slotNum, overview.name);
       hexBtn.appendChild(inner);
 
       if (isEnhanced) {
@@ -922,7 +973,14 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
 
       const popHead = el('div', 'lobbySkillPopHead');
       const iconFrame = el('span', 'lobbySkillPopIconFrame');
-      iconFrame.appendChild(makeImg(activeIconUrl, 'lobbySkillPopIcon', activeOverview.name));
+      mountSkillIcon(
+        iconFrame,
+        activeIconUrl,
+        'lobbySkillPopIcon',
+        showHero,
+        openSkillSlot,
+        activeOverview.name,
+      );
 
       const titleStack = el('div', 'lobbySkillPopTitleCol');
       const nameRow = el('div', 'lobbySkillPopNameRow');
@@ -1363,7 +1421,10 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         if (unlocked) {
           opts.meta.markHeroSeen(id);
         }
-        inspectHero = id;
+        if (inspectHero !== id) {
+          inspectHero = id;
+          inspectSkillSlot = DEFAULT_ROSTER_SKILL_SLOT;
+        }
         render();
       });
       list.appendChild(row);
@@ -1430,92 +1491,216 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     }
     heroBanner.append(standeeThumb, infoBox, actBox);
 
-    // 全部 5 项技能与对应「荣耀大道强化」（点击直接跳转到荣耀大道对应位置）
-    const skillsScroller = el('div', 'armorySkillsScroller');
-    const allSlots: readonly SkillSlot[] = [1, 2, 3, 4, 5];
-    for (const slotNum of allSlots) {
+    // 5 技能横向页签（固定排序：必杀技 -> 技能1 -> 技能2 -> 技能3 -> 技能4，默认必杀技）+ 下方「左描述 · 右真实释放演示」
+    const activeSlot: SkillSlot = KNIGHT_ROSTER_SKILL_ORDER.includes(inspectSkillSlot)
+      ? inspectSkillSlot
+      : DEFAULT_ROSTER_SKILL_SLOT;
+    inspectSkillSlot = activeSlot;
+
+    const tabsBar = el('div', 'armorySkillTabsBar');
+    tabsBar.setAttribute('role', 'tablist');
+    tabsBar.setAttribute('aria-label', '骑士技能切换页签');
+
+    const tabSlotTag = (slotNum: SkillSlot): string =>
+      slotNum === 5 ? '必杀技' : `技能${slotNum}`;
+
+    for (const slotNum of KNIGHT_ROSTER_SKILL_ORDER) {
       const ov = lobbySkillOverview(inspectHero, slotNum);
       const roadMile = milestoneForHeroSkill(inspectHero, slotNum);
-
-      const skillCard = el('div', slotNum === 5 ? 'armorySkillRow isUlt' : 'armorySkillRow');
-      skillCard.dataset.armorySkillSlot = String(slotNum);
-
-      const iconBox = el('span', 'armoryTechIconFrame');
-      iconBox.appendChild(makeImg(skillIconUrl(inspectHero, slotNum), 'armoryTechIcon', ov.name));
-
-      const mainCol = el('div', 'armorySkillMainCol');
-      const headLine = el('div', 'armorySkillHeadLine');
-      headLine.append(
-        el('strong', 'armoryTechName', ov.name),
-        el('span', 'armorySkillSlotBadge', ov.slotLabel),
-        el('span', 'armorySkillCdBadge', ov.metaTag),
+      const isSelected = slotNum === activeSlot;
+      const techEnhanced = Boolean(
+        roadMile?.techId &&
+          opts.meta.isTechUnlocked(roadMile.techId) &&
+          opts.meta.isTechEnabled(roadMile.techId),
       );
-      mainCol.append(headLine, el('p', 'armorySkillBaseDesc', ov.desc));
 
-      if (roadMile && roadMile.techId) {
-        const unlocked = opts.meta.isTechUnlocked(roadMile.techId);
-        const enabled = opts.meta.isTechEnabled(roadMile.techId);
-        const reached = opts.meta.isMilestoneReached(roadMile.id);
-        const affordable = opts.meta.isMilestoneAffordable(roadMile.id);
-        const claimable = reached && !unlocked && affordable;
-        const cannotUnlock = reached && !unlocked && !affordable;
-        const stateKey: 'unlocked' | 'claimable' | 'cannot' | 'locked' = unlocked
-          ? 'unlocked'
-          : claimable
-            ? 'claimable'
-            : cannotUnlock
-              ? 'cannot'
-              : 'locked';
+      const tabBtn = el(
+        'button',
+        [
+          'armorySkillTabBtn',
+          slotNum === 5 ? 'isUltTab' : '',
+          isSelected ? 'isActive' : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      );
+      tabBtn.type = 'button';
+      tabBtn.setAttribute('role', 'tab');
+      tabBtn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+      tabBtn.dataset.armorySkillSlot = String(slotNum);
 
-        const statusText =
-          stateKey === 'unlocked'
-            ? enabled
-              ? '已解锁'
-              : '已解锁(已暂停)'
-            : stateKey === 'claimable'
-              ? '可解锁'
-              : stateKey === 'cannot'
-                ? '不可解锁'
-                : '未解锁';
-
-        const jumpBtn = el('button', `armoryRoadJumpBtn is-state-${stateKey}`);
-        jumpBtn.type = 'button';
-        jumpBtn.dataset.gotoRoadMilestone = roadMile.id;
-        jumpBtn.dataset.upgradeState = stateKey;
-        jumpBtn.classList.toggle('isUnlocked', unlocked && enabled);
-        jumpBtn.classList.toggle('isClaimable', claimable);
-        jumpBtn.classList.toggle('isCannotUnlock', cannotUnlock);
-        jumpBtn.classList.toggle('isLocked', stateKey === 'locked');
-        jumpBtn.title = '点击跳转到荣耀大道对应强化位置并查看详细描述';
-
-        const jumpTop = el('span', 'armoryRoadJumpHead');
-        jumpTop.append(
-          el('strong', 'armoryRoadJumpTitle', `★ 荣耀大道强化：${roadMile.title}`),
-          el(
-            'span',
-            `armoryRoadJumpStatus is-state-${stateKey}`,
-            `${roadMile.trophies}杯/${roadMile.goldCost}金 · ${statusText}`,
-          ),
-          el('span', 'armoryRoadJumpArrow', '前往荣耀大道 →'),
-        );
-        jumpBtn.appendChild(jumpTop);
-
-        jumpBtn.addEventListener('click', (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          jumpToRoadMilestone(roadMile.id);
-        });
-        mainCol.appendChild(jumpBtn);
+      const tabIconWrap = el('span', 'armorySkillTabIconWrap');
+      mountSkillIcon(
+        tabIconWrap,
+        skillIconUrl(inspectHero, slotNum),
+        'armorySkillTabIcon',
+        inspectHero,
+        slotNum,
+        ov.name,
+      );
+      if (techEnhanced) {
+        tabIconWrap.appendChild(el('span', 'armorySkillTabStar', '★'));
       }
 
-      skillCard.append(iconBox, mainCol);
-      skillsScroller.appendChild(skillCard);
+      const tabTextCol = el('span', 'armorySkillTabText');
+      tabTextCol.append(
+        el('span', 'armorySkillTabKind', tabSlotTag(slotNum)),
+        el('strong', 'armorySkillTabName', ov.name),
+      );
+
+      tabBtn.append(tabIconWrap, tabTextCol);
+      tabBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        if (inspectSkillSlot !== slotNum) {
+          inspectSkillSlot = slotNum;
+          render();
+        } else {
+          opts.skillDemo?.replay();
+        }
+      });
+      tabsBar.appendChild(tabBtn);
     }
 
-    detailCol.append(heroBanner, skillsScroller);
+    const activeOv = lobbySkillOverview(inspectHero, activeSlot);
+    const activeMile = milestoneForHeroSkill(inspectHero, activeSlot);
+    const demoSpec = SKILL_DEMO_SPECS[inspectHero][activeSlot];
+    const activeEnhanced = Boolean(
+      activeMile?.techId &&
+        opts.meta.isTechUnlocked(activeMile.techId) &&
+        opts.meta.isTechEnabled(activeMile.techId),
+    );
+
+    const tabPanel = el(
+      'div',
+      activeSlot === 5 ? 'armorySkillTabPanel isUlt' : 'armorySkillTabPanel',
+    );
+    tabPanel.setAttribute('role', 'tabpanel');
+    tabPanel.dataset.activeSkillSlot = String(activeSlot);
+
+    // 左栏：当前技能详细描述 + 荣耀大道强化单行状态/跳转
+    const descPane = el('div', 'armorySkillDescPane');
+    const headRow = el('div', 'armorySkillDetailHead');
+    const bigIconBox = el('span', 'armoryTechIconFrame isLarge');
+    mountSkillIcon(
+      bigIconBox,
+      skillIconUrl(inspectHero, activeSlot),
+      'armoryTechIcon',
+      inspectHero,
+      activeSlot,
+      activeOv.name,
+    );
+    const headLine = el('div', 'armorySkillHeadLine');
+    headLine.append(
+      el('strong', 'armoryTechName isLarge', activeOv.name),
+      el('span', 'armorySkillSlotBadge', tabSlotTag(activeSlot)),
+      el('span', 'armorySkillCdBadge', activeOv.metaTag),
+    );
+    headRow.append(bigIconBox, headLine);
+
+    const descText = el('p', 'armorySkillBaseDesc isPanelDesc', activeOv.desc);
+    descPane.append(headRow, descText);
+
+    if (activeMile && activeMile.techId) {
+      const unlocked = opts.meta.isTechUnlocked(activeMile.techId);
+      const enabled = opts.meta.isTechEnabled(activeMile.techId);
+      const reached = opts.meta.isMilestoneReached(activeMile.id);
+      const affordable = opts.meta.isMilestoneAffordable(activeMile.id);
+      const claimable = reached && !unlocked && affordable;
+      const cannotUnlock = reached && !unlocked && !affordable;
+      const stateKey: 'unlocked' | 'claimable' | 'cannot' | 'locked' = unlocked
+        ? 'unlocked'
+        : claimable
+          ? 'claimable'
+          : cannotUnlock
+            ? 'cannot'
+            : 'locked';
+
+      const statusText =
+        stateKey === 'unlocked'
+          ? enabled
+            ? '已解锁'
+            : '已解锁(已暂停)'
+          : stateKey === 'claimable'
+            ? '可解锁'
+            : stateKey === 'cannot'
+              ? '不可解锁'
+              : '未解锁';
+
+      const jumpBtn = el('button', `armoryRoadJumpBtn is-state-${stateKey}`);
+      jumpBtn.type = 'button';
+      jumpBtn.dataset.gotoRoadMilestone = activeMile.id;
+      jumpBtn.dataset.upgradeState = stateKey;
+      jumpBtn.classList.toggle('isUnlocked', unlocked && enabled);
+      jumpBtn.classList.toggle('isClaimable', claimable);
+      jumpBtn.classList.toggle('isCannotUnlock', cannotUnlock);
+      jumpBtn.classList.toggle('isLocked', stateKey === 'locked');
+      jumpBtn.title = '点击跳转到荣耀大道对应强化位置并查看详细描述';
+
+      const jumpTop = el('span', 'armoryRoadJumpHead');
+      jumpTop.append(
+        el('strong', 'armoryRoadJumpTitle', `★ 荣耀大道强化：${activeMile.title}`),
+        el(
+          'span',
+          `armoryRoadJumpStatus is-state-${stateKey}`,
+          `${activeMile.trophies}杯/${activeMile.goldCost}金 · ${statusText}`,
+        ),
+        el('span', 'armoryRoadJumpArrow', '前往荣耀大道 →'),
+      );
+      jumpBtn.appendChild(jumpTop);
+
+      jumpBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        jumpToRoadMilestone(activeMile.id);
+      });
+      descPane.appendChild(jumpBtn);
+    } else {
+      const ultHint = el(
+        'div',
+        'armoryUltEnergyNote',
+        '★ 必杀充能：随时间自动充能，对敌造成伤害或治疗友军可加速积满 100 能量释放',
+      );
+      descPane.appendChild(ultHint);
+    }
+
+    // 右栏：微缩静音靶场真实释放演示视窗
+    const demoPane = el('div', 'armorySkillDemoPane');
+    const demoViewport = el('div', 'armoryDemoViewport');
+    demoViewport.dataset.demoHero = inspectHero;
+    demoViewport.dataset.demoSlot = String(activeSlot);
+
+    const demoCanvas = document.createElement('canvas');
+    demoCanvas.className = 'armoryDemoCanvas';
+    demoCanvas.setAttribute('aria-label', `${heroZh(inspectHero)} · ${activeOv.name} 实时释放演示`);
+
+    const topHud = el('div', 'armoryDemoTopHud');
+    const liveBadge = el(
+      'span',
+      activeEnhanced ? 'armoryDemoLiveBadge isEnhanced' : 'armoryDemoLiveBadge',
+      activeEnhanced ? '● 实时释放 · 含强化' : '● 实时释放演示',
+    );
+    const replayBtn = el('button', 'armoryDemoReplayBtn', '↻ 重播');
+    replayBtn.type = 'button';
+    replayBtn.dataset.demoAction = 'replay';
+    replayBtn.title = '重新从头播放本次技能释放';
+    replayBtn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      opts.skillDemo?.replay();
+    });
+    topHud.append(liveBadge, replayBtn);
+
+    const captionBar = el('div', 'armoryDemoCaption', demoSpec.caption);
+    demoViewport.append(demoCanvas, topHud, captionBar);
+    demoPane.appendChild(demoViewport);
+
+    tabPanel.append(descPane, demoPane);
+    detailCol.append(heroBanner, tabsBar, tabPanel);
     sheet.append(rosterCol, detailCol);
     board.appendChild(sheet);
     stageBody.appendChild(board);
+
+    opts.skillDemo?.mount(demoCanvas, inspectHero, activeSlot);
   };
 
   /** 计算玩家当前杯数在等宽里程碑节点上的连续进度百分比（0..100）。 */
@@ -2178,8 +2363,17 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       const ov = lobbySkillOverview(chapter.hero, sNum);
       const hasRoadBoost = Boolean(milestoneForHeroSkill(chapter.hero, sNum));
       const pill = el('span', sNum === 5 ? 'campaignSkillChip isUlt' : 'campaignSkillChip');
+      const chipIconWrap = el('span', 'campaignSkillChipIconWrap');
+      mountSkillIcon(
+        chipIconWrap,
+        skillIconUrl(chapter.hero, sNum),
+        'campaignSkillChipImg',
+        chapter.hero,
+        sNum,
+        ov.name,
+      );
       pill.append(
-        makeImg(skillIconUrl(chapter.hero, sNum), 'campaignSkillChipImg', ov.name),
+        chipIconWrap,
         el('strong', 'campaignSkillChipName', `${sNum === 5 ? '必杀' : `${sNum}技`}·${ov.name}`),
       );
       if (hasRoadBoost) {
@@ -2284,6 +2478,9 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     }
     root.dataset.lobbyTab = activeTab;
     renderTopBeam();
+    if (activeTab !== 'knights') {
+      opts.skillDemo?.unmount();
+    }
     stageBody.replaceChildren();
     if (activeTab === 'play') {
       renderPlayTab();
@@ -2352,6 +2549,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       openRoadMilestoneId = null;
       focusedRoadMilestoneId = null;
       inspectHero = opts.getHero();
+      inspectSkillSlot = DEFAULT_ROSTER_SKILL_SLOT;
       visible = true;
       root.classList.add('isOn');
       if (!drainAndAnimateAutoCrownChest()) {
@@ -2366,6 +2564,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       inspectModeChoice = null;
       openRoadMilestoneId = null;
       focusedRoadMilestoneId = null;
+      opts.skillDemo?.unmount();
       visible = false;
       root.classList.remove('isOn');
     },
@@ -2377,6 +2576,9 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       if (tab !== 'road') {
         openRoadMilestoneId = null;
         focusedRoadMilestoneId = null;
+      }
+      if (tab === 'knights' && activeTab !== 'knights') {
+        inspectSkillSlot = DEFAULT_ROSTER_SKILL_SLOT;
       }
       if (tab === 'campaign' && activeTab !== 'campaign') {
         selectedChapterId = pickFrontierCampaignChapter();
@@ -2394,6 +2596,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     },
     dispose() {
       unsub();
+      opts.skillDemo?.unmount();
       window.clearInterval(chestTickTimer);
       clearHeroSwitchAnim();
       clearCrownBurstAnim();

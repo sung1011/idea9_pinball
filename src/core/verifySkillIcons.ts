@@ -4,12 +4,18 @@ import type { SkillSlot } from '../input/actionTypes';
 import { HERO_IDS } from '../heroes/heroIds';
 import { skillNames, skillShorts } from '../heroes/kitLabels';
 import {
+  ARC_ULT_ICON_BYTES,
+  ARC_ULT_ICON_FILE,
   CHAIN_ULT_ICON_BYTES,
   CHAIN_ULT_ICON_FILE,
   GALE_ULT_ICON_BYTES,
   GALE_ULT_ICON_FILE,
   HOOK_ULT_ICON_BYTES,
   HOOK_ULT_ICON_FILE,
+  MIRROR_ULT_ICON_BYTES,
+  MIRROR_ULT_ICON_FILE,
+  NAIL_ULT_ICON_BYTES,
+  NAIL_ULT_ICON_FILE,
   QUAKE_ULT_ICON_BYTES,
   QUAKE_ULT_ICON_FILE,
   RING_ULT_ICON_BYTES,
@@ -18,6 +24,8 @@ import {
   SKILL_ICON_COUNT,
   SKILL_ICON_FILES,
   SKILL_ICON_LABELS,
+  WELL_ULT_ICON_BYTES,
+  WELL_ULT_ICON_FILE,
   skillIconFile,
   skillIconUrl,
 } from '../heroes/skillIcons';
@@ -62,10 +70,14 @@ export function verifySkillIcons(): void {
   assert(skillIconFile('quake', 5) === QUAKE_ULT_ICON_FILE, '技能图标：震锤 5 应映射陨星贯阵图');
   assert(GALE_ULT_ICON_FILE === 'skill-gale-5-ult.webp' && GALE_ULT_ICON_BYTES === 31314, '技能图标：风镰必杀图应就绪');
   assert(skillIconFile('gale', 5) === GALE_ULT_ICON_FILE, '技能图标：风镰 5 应映射暴风骑阵图');
-  assert(skillIconFile('nail', 5) === '', '技能图标：钉壳第五键仍不挂图');
-  assert(skillIconFile('arc', 5) === '', '技能图标：闪弧第五键仍不挂图');
-  assert(skillIconFile('well', 5) === '', '技能图标：井绳第五键仍不挂图');
-  assert(skillIconFile('mirror', 5) === '', '技能图标：镜卫第五键仍不挂图');
+  assert(NAIL_ULT_ICON_FILE === 'skill-nail-5-ult.webp' && NAIL_ULT_ICON_BYTES === 47836, '技能图标：钉壳必杀图应就绪');
+  assert(skillIconFile('nail', 5) === NAIL_ULT_ICON_FILE && skillIconUrl('nail', 5).endsWith(NAIL_ULT_ICON_FILE), '技能图标：钉壳 5 应映射铁壁撼地图');
+  assert(ARC_ULT_ICON_FILE === 'skill-arc-5-ult.webp' && ARC_ULT_ICON_BYTES === 45872, '技能图标：闪弧必杀图应就绪');
+  assert(skillIconFile('arc', 5) === ARC_ULT_ICON_FILE && skillIconUrl('arc', 5).endsWith(ARC_ULT_ICON_FILE), '技能图标：闪弧 5 应映射千雷穿影图');
+  assert(WELL_ULT_ICON_FILE === 'skill-well-5-ult.webp' && WELL_ULT_ICON_BYTES === 54776, '技能图标：井绳必杀图应就绪');
+  assert(skillIconFile('well', 5) === WELL_ULT_ICON_FILE && skillIconUrl('well', 5).endsWith(WELL_ULT_ICON_FILE), '技能图标：井绳 5 应映射天罗绞杀图');
+  assert(MIRROR_ULT_ICON_FILE === 'skill-mirror-5-ult.webp' && MIRROR_ULT_ICON_BYTES === 35498, '技能图标：镜卫必杀图应就绪');
+  assert(skillIconFile('mirror', 5) === MIRROR_ULT_ICON_FILE && skillIconUrl('mirror', 5).endsWith(MIRROR_ULT_ICON_FILE), '技能图标：镜卫 5 应映射圣镜棱光图');
 
   for (const hero of HERO_IDS) {
     const names = skillNames(hero);
@@ -189,11 +201,10 @@ export function verifySkillIcons(): void {
   assert(!!nailImgs[3]?.src.includes('skill-nail-4-anchor.webp'), '技能图标：切到钉壳后 4 槽应为钉锚图');
   assert(btns[0].querySelector('.touchSkillName')?.textContent === '甲', '技能图标：钉壳 1 短名应为甲');
   assert(btns[0].classList.contains('isCd'), '技能图标：钉壳 1 应走真实 CD');
-  assert(!!ultImg && (ultImg.hidden || ultImg.classList.contains('isMiss')), '技能图标：钉壳第五键仍不挂图');
-  assert(!ultImg?.src.includes(HOOK_ULT_ICON_FILE) || ultImg.hidden, '技能图标：钉壳必杀不应显示无畏冲锋图');
-  assert(!ultImg?.src.includes(RING_ULT_ICON_FILE) || ultImg.hidden, '技能图标：钉壳必杀不应显示沉磁井图');
-  assert(!ultImg?.src.includes(CHAIN_ULT_ICON_FILE) || ultImg.hidden, '技能图标：钉壳必杀不应显示均血图');
-  assert(!ultImg?.src.includes('skill-nail-'), '技能图标：钉壳第五键不应挂钉壳图');
+  assert(!!ultImg?.src.includes(NAIL_ULT_ICON_FILE) && !ultImg.hidden, '技能图标：钉壳第五键应挂铁壁撼地图');
+  assert(!ultImg?.src.includes(HOOK_ULT_ICON_FILE), '技能图标：钉壳必杀不应显示无畏冲锋图');
+  assert(!ultImg?.src.includes(RING_ULT_ICON_FILE), '技能图标：钉壳必杀不应显示沉磁井图');
+  assert(!ultImg?.src.includes(CHAIN_ULT_ICON_FILE), '技能图标：钉壳必杀不应显示均血图');
   assert(!ultBtn?.classList.contains('isCd'), '技能图标：钉壳必杀不应走技能 CD');
   assert(!ultBtn?.querySelector('.touchSkillCdWipe'), '技能图标：钉壳必杀不应有 CD 径向遮罩');
   assert(ultRing?.style.getPropertyValue('--ult-energy') === '0.4200', '技能图标：钉壳能量环应按能量比例');
@@ -220,11 +231,11 @@ export function verifySkillIcons(): void {
   assert(!!arcImgs[3]?.src.includes('skill-arc-4-phase.webp'), '技能图标：切到闪弧后 4 槽应为虚影图');
   assert(btns[0].querySelector('.touchSkillName')?.textContent === '闪', '技能图标：闪弧 1 短名应为闪');
   assert(btns[0].classList.contains('isCd'), '技能图标：闪弧 1 应走真实 CD');
-  assert(!!ultImg && (ultImg.hidden || ultImg.classList.contains('isMiss')), '技能图标：闪弧第五键仍不挂图');
-  assert(!ultImg?.src.includes(HOOK_ULT_ICON_FILE) || ultImg.hidden, '技能图标：闪弧必杀不应显示无畏冲锋图');
-  assert(!ultImg?.src.includes(RING_ULT_ICON_FILE) || ultImg.hidden, '技能图标：闪弧必杀不应显示沉磁井图');
-  assert(!ultImg?.src.includes(CHAIN_ULT_ICON_FILE) || ultImg.hidden, '技能图标：闪弧必杀不应显示均血图');
-  assert(!ultImg?.src.includes('skill-nail-') && !ultImg?.src.includes('skill-arc-'), '技能图标：闪弧第五键不应挂钉壳或闪弧图');
+  assert(!!ultImg?.src.includes(ARC_ULT_ICON_FILE) && !ultImg.hidden, '技能图标：闪弧第五键应挂千雷穿影图');
+  assert(!ultImg?.src.includes(HOOK_ULT_ICON_FILE), '技能图标：闪弧必杀不应显示无畏冲锋图');
+  assert(!ultImg?.src.includes(RING_ULT_ICON_FILE), '技能图标：闪弧必杀不应显示沉磁井图');
+  assert(!ultImg?.src.includes(CHAIN_ULT_ICON_FILE), '技能图标：闪弧必杀不应显示均血图');
+  assert(!ultImg?.src.includes(NAIL_ULT_ICON_FILE), '技能图标：闪弧必杀不应残留铁壁撼地图');
   assert(!ultBtn?.classList.contains('isCd'), '技能图标：闪弧必杀不应走技能 CD');
   assert(!ultBtn?.querySelector('.touchSkillCdWipe'), '技能图标：闪弧必杀不应有 CD 径向遮罩');
   assert(ultRing?.style.getPropertyValue('--ult-energy') === '0.4200', '技能图标：闪弧能量环应按能量比例');
@@ -251,11 +262,11 @@ export function verifySkillIcons(): void {
   assert(!!wellImgs[3]?.src.includes('skill-well-4-bind.webp'), '技能图标：切到井绳后 4 槽应为回索图');
   assert(btns[0].querySelector('.touchSkillName')?.textContent === '爆', '技能图标：井绳 1 短名应为爆');
   assert(btns[0].classList.contains('isCd'), '技能图标：井绳 1 应走真实 CD');
-  assert(!!ultImg && (ultImg.hidden || ultImg.classList.contains('isMiss')), '技能图标：井绳第五键仍不挂图');
-  assert(!ultImg?.src.includes(HOOK_ULT_ICON_FILE) || ultImg.hidden, '技能图标：井绳必杀不应显示无畏冲锋图');
-  assert(!ultImg?.src.includes(RING_ULT_ICON_FILE) || ultImg.hidden, '技能图标：井绳必杀不应显示沉磁井图');
-  assert(!ultImg?.src.includes(CHAIN_ULT_ICON_FILE) || ultImg.hidden, '技能图标：井绳必杀不应显示均血图');
-  assert(!ultImg?.src.includes('skill-nail-') && !ultImg?.src.includes('skill-arc-') && !ultImg?.src.includes('skill-well-'), '技能图标：井绳第五键不应挂钉壳、闪弧或井绳图');
+  assert(!!ultImg?.src.includes(WELL_ULT_ICON_FILE) && !ultImg.hidden, '技能图标：井绳第五键应挂天罗绞杀图');
+  assert(!ultImg?.src.includes(HOOK_ULT_ICON_FILE), '技能图标：井绳必杀不应显示无畏冲锋图');
+  assert(!ultImg?.src.includes(RING_ULT_ICON_FILE), '技能图标：井绳必杀不应显示沉磁井图');
+  assert(!ultImg?.src.includes(CHAIN_ULT_ICON_FILE), '技能图标：井绳必杀不应显示均血图');
+  assert(!ultImg?.src.includes(NAIL_ULT_ICON_FILE) && !ultImg?.src.includes(ARC_ULT_ICON_FILE), '技能图标：井绳必杀不应残留钉壳或闪弧图');
   assert(!ultBtn?.classList.contains('isCd'), '技能图标：井绳必杀不应走技能 CD');
   assert(!ultBtn?.querySelector('.touchSkillCdWipe'), '技能图标：井绳必杀不应有 CD 径向遮罩');
   assert(ultRing?.style.getPropertyValue('--ult-energy') === '0.4200', '技能图标：井绳能量环应按能量比例');
@@ -282,16 +293,15 @@ export function verifySkillIcons(): void {
   assert(!!mirrorImgs[3]?.src.includes('skill-mirror-4-wall.webp'), '技能图标：切到镜卫后 4 槽应为镜壁图');
   assert(btns[0].querySelector('.touchSkillName')?.textContent === '折', '技能图标：镜卫 1 短名应为折');
   assert(btns[0].classList.contains('isCd'), '技能图标：镜卫 1 应走真实 CD');
-  assert(!!ultImg && (ultImg.hidden || ultImg.classList.contains('isMiss')), '技能图标：镜卫第五键仍不挂图');
-  assert(!ultImg?.src.includes(HOOK_ULT_ICON_FILE) || ultImg.hidden, '技能图标：镜卫必杀不应显示无畏冲锋图');
-  assert(!ultImg?.src.includes(RING_ULT_ICON_FILE) || ultImg.hidden, '技能图标：镜卫必杀不应显示沉磁井图');
-  assert(!ultImg?.src.includes(CHAIN_ULT_ICON_FILE) || ultImg.hidden, '技能图标：镜卫必杀不应显示均血图');
+  assert(!!ultImg?.src.includes(MIRROR_ULT_ICON_FILE) && !ultImg.hidden, '技能图标：镜卫第五键应挂圣镜棱光图');
+  assert(!ultImg?.src.includes(HOOK_ULT_ICON_FILE), '技能图标：镜卫必杀不应显示无畏冲锋图');
+  assert(!ultImg?.src.includes(RING_ULT_ICON_FILE), '技能图标：镜卫必杀不应显示沉磁井图');
+  assert(!ultImg?.src.includes(CHAIN_ULT_ICON_FILE), '技能图标：镜卫必杀不应显示均血图');
   assert(
-    !ultImg?.src.includes('skill-nail-') &&
-      !ultImg?.src.includes('skill-arc-') &&
-      !ultImg?.src.includes('skill-well-') &&
-      !ultImg?.src.includes('skill-mirror-'),
-    '技能图标：镜卫第五键不应挂钉壳、闪弧、井绳或镜卫图',
+    !ultImg?.src.includes(NAIL_ULT_ICON_FILE) &&
+      !ultImg?.src.includes(ARC_ULT_ICON_FILE) &&
+      !ultImg?.src.includes(WELL_ULT_ICON_FILE),
+    '技能图标：镜卫必杀不应残留钉壳、闪弧或井绳图',
   );
   assert(!ultBtn?.classList.contains('isCd'), '技能图标：镜卫必杀不应走技能 CD');
   assert(!ultBtn?.querySelector('.touchSkillCdWipe'), '技能图标：镜卫必杀不应有 CD 径向遮罩');
@@ -329,9 +339,9 @@ export function verifySkillIcons(): void {
   assert(!btns[0].querySelector<HTMLImageElement>('img.touchSkillIcon')?.src.includes('skill-nail-'), '技能图标：切走钉壳后 1 槽不应残留甲垒');
   assert(!btns[0].querySelector<HTMLImageElement>('img.touchSkillIcon')?.src.includes('skill-arc-'), '技能图标：切走闪弧后 1 槽不应残留侧闪');
   assert(!btns[0].querySelector<HTMLImageElement>('img.touchSkillIcon')?.src.includes('skill-mirror-'), '技能图标：切走镜卫后井绳 1 槽不应残留折光');
-  assert(!!ultImg && (ultImg.hidden || ultImg.classList.contains('isMiss')), '技能图标：切到无挂图英雄后必杀图应藏');
-  assert(!ultImg?.src.includes(RING_ULT_ICON_FILE) || ultImg.hidden, '技能图标：切走磁环后必杀不应仍显示沉磁井');
-  assert(!ultImg?.src.includes(CHAIN_ULT_ICON_FILE) || ultImg.hidden, '技能图标：切走链生后必杀不应仍显示均血');
+  assert(!!ultImg?.src.includes(WELL_ULT_ICON_FILE) && !ultImg.hidden, '技能图标：切到井绳后必杀图应为天罗绞杀');
+  assert(!ultImg?.src.includes(RING_ULT_ICON_FILE), '技能图标：切走磁环后必杀不应仍显示沉磁井');
+  assert(!ultImg?.src.includes(CHAIN_ULT_ICON_FILE), '技能图标：切走链生后必杀不应仍显示均血');
   pad.sync({ aimingSlot: 0, skillCds: [0, 0, 0, 0], fineTuneOn: false, hero: 'mirror' });
   assert(
     !!btns[3].querySelector<HTMLImageElement>('img.touchSkillIcon')?.src.includes('skill-mirror-4-wall.webp'),

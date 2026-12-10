@@ -87,6 +87,22 @@ export const RING_ULT_ICON_BYTES = 39678;
 export const CHAIN_ULT_ICON_FILE = 'skill-chain-5-ult.webp';
 export const CHAIN_ULT_ICON_BYTES = 39614;
 
+/** 钉壳第五键铁壁撼地：512 WebP 轻卡通徽章全幅插画。 */
+export const NAIL_ULT_ICON_FILE = 'skill-nail-5-ult.webp';
+export const NAIL_ULT_ICON_BYTES = 47836;
+
+/** 闪弧第五键千雷穿影：512 WebP 轻卡通徽章全幅插画。 */
+export const ARC_ULT_ICON_FILE = 'skill-arc-5-ult.webp';
+export const ARC_ULT_ICON_BYTES = 45872;
+
+/** 井绳第五键天罗绞杀：512 WebP 轻卡通徽章全幅插画。 */
+export const WELL_ULT_ICON_FILE = 'skill-well-5-ult.webp';
+export const WELL_ULT_ICON_BYTES = 54776;
+
+/** 镜卫第五键圣镜棱光：512 WebP 轻卡通徽章全幅插画。 */
+export const MIRROR_ULT_ICON_FILE = 'skill-mirror-5-ult.webp';
+export const MIRROR_ULT_ICON_BYTES = 35498;
+
 /** 震锤第五键陨星贯阵：512 WebP 轻卡通徽章全幅插画。 */
 export const QUAKE_ULT_ICON_FILE = 'skill-quake-5-ult.webp';
 export const QUAKE_ULT_ICON_BYTES = 40316;
@@ -105,6 +121,18 @@ export function skillIconFile(hero: HeroId, slot: SkillSlot): string {
     }
     if (hero === 'chain') {
       return CHAIN_ULT_ICON_FILE;
+    }
+    if (hero === 'nail') {
+      return NAIL_ULT_ICON_FILE;
+    }
+    if (hero === 'arc') {
+      return ARC_ULT_ICON_FILE;
+    }
+    if (hero === 'well') {
+      return WELL_ULT_ICON_FILE;
+    }
+    if (hero === 'mirror') {
+      return MIRROR_ULT_ICON_FILE;
     }
     if (hero === 'quake') {
       return QUAKE_ULT_ICON_FILE;

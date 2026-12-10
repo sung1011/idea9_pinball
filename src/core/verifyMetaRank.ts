@@ -1009,7 +1009,7 @@ export function verifyMetaRank(): void {
       '英雄战役页应标注通关解锁对应骑士，且不残留训练或科技文案',
     );
 
-    // 骑士名册：显示骑士介绍、5 项技能说明与荣耀大道强化；未解锁骑士横幅按钮跳转到英雄战役对应章节
+    // 骑士名册：显示骑士介绍、5 技能页签（排序：必杀技 5 -> 技能 1,2,3,4，默认必杀技）、左描述+荣耀强化与右实时释放演示
     lobby.setTab('knights');
     assert(host.querySelectorAll('.lobbyRosterItem').length === 9, '骑士名册应展示全部 9 位骑士');
     assert(
@@ -1017,32 +1017,55 @@ export function verifyMetaRank(): void {
       '骑士名册不应残留“科技”或“训练”文案',
     );
     assert((host.querySelector('.armoryHeroDesc')?.textContent?.length ?? 0) >= 18, '骑士名册应显示骑士流派与背景介绍');
-    assert(host.querySelectorAll('[data-armory-skill-slot]').length === 5, '骑士名册应完整展示该骑士 5 项技能说明');
+    const skillTabs = [...host.querySelectorAll<HTMLButtonElement>('[data-armory-skill-slot]')];
+    assert(
+      skillTabs.length === 5 &&
+        skillTabs.map((b) => b.dataset.armorySkillSlot).join('/') === '5/1/2/3/4' &&
+        skillTabs[0]?.classList.contains('isActive') &&
+        skillTabs[0]?.getAttribute('aria-selected') === 'true' &&
+        host.querySelector<HTMLElement>('.armorySkillTabPanel')?.dataset.activeSkillSlot === '5' &&
+        host.querySelector<HTMLElement>('.armoryDemoViewport')?.dataset.demoHero === 'hook' &&
+        host.querySelector<HTMLElement>('.armoryDemoViewport')?.dataset.demoSlot === '5' &&
+        host.querySelector('canvas.armoryDemoCanvas') !== null,
+      '骑士名册应按「必杀技、技能1、技能2、技能3、技能4」顺序渲染 5 个技能页签，默认选中必杀技并展示实时释放演示视窗',
+    );
     const rosterImgSrc = host.querySelector<HTMLImageElement>('.armoryAvatarImg')?.src ?? '';
     assert(rosterImgSrc.includes('heroAvatars/avatar-'), '骑士名册应使用专属英雄头像而非技能图标');
 
-    // 当前 bestTrophies=160、金币=480：m_60_pull 已解锁、m_150_stab 可解锁、m_300_shove 未解锁
+    // 点击切换到技能 1 -> 校验已解锁 m_60_pull；切换到技能 3 -> 校验未解锁 m_300_shove；切换到技能 2 -> 校验 m_150_stab 不可解锁与可解锁
+    host.querySelector<HTMLButtonElement>('[data-armory-skill-slot="1"]')?.click();
     const pullJumpBtn = host.querySelector<HTMLButtonElement>('[data-goto-road-milestone="m_60_pull"]');
-    const shoveJumpBtn = host.querySelector<HTMLButtonElement>('[data-goto-road-milestone="m_300_shove"]');
     assert(
-      host.querySelector('.armoryRoadJumpDesc') === null &&
+      host.querySelector<HTMLElement>('.armorySkillTabPanel')?.dataset.activeSkillSlot === '1' &&
+        host.querySelector<HTMLElement>('.armoryDemoViewport')?.dataset.demoSlot === '1' &&
+        host.querySelector('.armoryRoadJumpDesc') === null &&
         pullJumpBtn?.dataset.upgradeState === 'unlocked' &&
         (pullJumpBtn.textContent ?? '').includes('60杯/60金 · 已解锁') &&
-        !(pullJumpBtn.textContent ?? '').includes('70%') &&
+        !(pullJumpBtn.textContent ?? '').includes('70%'),
+      '点击技能 1 页签应切换为钩矛描述、同步演示槽位并显示单行已解锁强化状态',
+    );
+    const unlockedStatusBg = getComputedStyle(
+      pullJumpBtn!.querySelector<HTMLElement>('.armoryRoadJumpStatus')!,
+    ).backgroundColor;
+
+    host.querySelector<HTMLButtonElement>('[data-armory-skill-slot="3"]')?.click();
+    const shoveJumpBtn = host.querySelector<HTMLButtonElement>('[data-goto-road-milestone="m_300_shove"]');
+    assert(
+      host.querySelector<HTMLElement>('.armorySkillTabPanel')?.dataset.activeSkillSlot === '3' &&
+        host.querySelector<HTMLElement>('.armoryDemoViewport')?.dataset.demoSlot === '3' &&
         shoveJumpBtn !== null &&
         shoveJumpBtn.dataset.upgradeState === 'locked' &&
         (shoveJumpBtn.textContent ?? '').includes('盾冲护盾') &&
         (shoveJumpBtn.textContent ?? '').includes('300杯/130金 · 未解锁') &&
         !(shoveJumpBtn.textContent ?? '').includes('20 点护盾'),
-      '骑士名册技能强化项应仅保留单行摘要（不含详细描述），并区分已解锁与未解锁状态',
+      '点击技能 3 页签应切换为盾冲描述、同步演示槽位并显示单行未解锁强化状态',
     );
-    const unlockedStatusBg = getComputedStyle(
-      pullJumpBtn!.querySelector<HTMLElement>('.armoryRoadJumpStatus')!,
-    ).backgroundColor;
     const lockedStatusBg = getComputedStyle(
       shoveJumpBtn!.querySelector<HTMLElement>('.armoryRoadJumpStatus')!,
     ).backgroundColor;
-    // 验证达到 150 杯但金币不足时显示红色「不可解锁」，金币充足时显示金色「可解锁」，且四态背景色各不相同
+
+    // 切换到技能 2：验证达到 150 杯但金币不足时显示红色「不可解锁」，金币充足时显示金色「可解锁」，且四态背景色各不相同
+    host.querySelector<HTMLButtonElement>('[data-armory-skill-slot="2"]')?.click();
     meta.gmAdjustGold(-480); // 金币清 0 -> 杯数够但金币不足 -> 不可解锁
     const cannotJumpBtn = host.querySelector<HTMLButtonElement>('[data-goto-road-milestone="m_150_stab"]');
     const cannotStatusBg = getComputedStyle(
@@ -1075,9 +1098,29 @@ export function verifyMetaRank(): void {
       '跳转至荣耀大道后应高亮目标节点并自动弹出该强化项的悬浮描述窗',
     );
 
-    // 骑士名册查看未解锁骑士（链生）：点击「前往英雄战役（第四章）→」应跳转到英雄战役页签
+    // 骑士名册查看未解锁骑士（链生）及遍历全 9 英雄技能页签：无任何空 src 裂图，且切换英雄重置回默认必杀技页签
     lobby.setTab('knights');
+    for (const hId of HERO_IDS) {
+      host.querySelector<HTMLButtonElement>(`[data-knight-hero="${hId}"]`)?.click();
+      const tabImgs = [...host.querySelectorAll<HTMLImageElement>('.armorySkillTabIcon, .armoryTechIcon')];
+      assert(
+        tabImgs.length === 6 &&
+          tabImgs.every(
+            (img) =>
+              !img.hidden &&
+              (img.getAttribute('src') ?? '').includes(`/skillIcons/skill-${hId}-`) &&
+              (img.getAttribute('src') ?? '').endsWith('.webp'),
+          ),
+        `骑士名册英雄 ${hId} 的全部 5 个技能页签与详情大图标均应挂载有效 WebP 技能图（无裂图）`,
+      );
+    }
     host.querySelector<HTMLButtonElement>('[data-knight-hero="chain"]')?.click();
+    assert(
+      host.querySelector<HTMLElement>('.armorySkillTabPanel')?.dataset.activeSkillSlot === '5' &&
+        host.querySelector<HTMLElement>('.armoryDemoViewport')?.dataset.demoHero === 'chain' &&
+        host.querySelector<HTMLElement>('.armoryDemoViewport')?.dataset.demoSlot === '5',
+      '在骑士名册切换查看另一位英雄时，应自动重置为默认展示该英雄的必杀技页签与对应演示',
+    );
     const heroJumpBtn = host.querySelector<HTMLButtonElement>('[data-goto-campaign-chapter="ch4_chain"]');
     assert(heroJumpBtn !== null, '骑士名册查看未解锁骑士时应提供前往英雄战役对应章节按钮');
     heroJumpBtn?.click();
