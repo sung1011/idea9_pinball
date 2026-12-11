@@ -19,7 +19,7 @@ import {
   RIGHT_JOUST_POST,
   RIGHT_PILLAR,
 } from '../core/constants';
-import type { MatchModeId } from '../core/matchMode';
+import { isLargeMapMode, type MatchModeId } from '../core/matchMode';
 import type { PoloBallSnapshot } from '../core/poloBall';
 
 export type GroundSurface = 'grass' | 'sand' | 'stone';
@@ -97,6 +97,7 @@ const MAX_BEND = 0.44;
 
 const GRASS_BLADE_COLORS: Record<MatchModeId, readonly [number, number, number]> = {
   arenaBrawl: [0x2e521c, 0x4b7c2d, 0x7cb046] as const,
+  kofDuel: [0x344d1d, 0x55782d, 0x8ab046] as const,
   royalPolo: [0x264e19, 0x3f7829, 0x72b043] as const,
   controlPoint: [0x214417, 0x376626, 0x62993e] as const,
   eightKill: [0x31541e, 0x4b772e, 0x7ba846] as const,
@@ -108,6 +109,9 @@ const GRASS_BLADE_COLORS: Record<MatchModeId, readonly [number, number, number]>
   pveCh4: [0x1a422b, 0x2d6a46, 0x56a874] as const,
   pveCh5: [0x16263a, 0x264463, 0x4a82a8] as const,
   pveCh6: [0x4a3b18, 0x786126, 0xb8963c] as const,
+  pveCh7: [0x1b3a44, 0x2e6472, 0x5cc0ce] as const,
+  pveCh8: [0x3b2818, 0x634424, 0xa3743a] as const,
+  pveCh9: [0x194834, 0x2e7a58, 0x5ec690] as const,
   pveTutorial: [0x274d1b, 0x43782a, 0x74ae45] as const,
 } as const;
 
@@ -125,16 +129,7 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 function modeDimensions(mode: MatchModeId): { w: number; h: number } {
-  if (
-    mode === 'fourTeams' ||
-    mode === 'bounty8' ||
-    mode === 'pveCh1' ||
-    mode === 'pveCh2' ||
-    mode === 'pveCh3' ||
-    mode === 'pveCh4' ||
-    mode === 'pveCh5' ||
-    mode === 'pveCh6'
-  ) {
+  if (isLargeMapMode(mode)) {
     return { w: 84, h: 46 };
   }
   return { w: MAP_WIDTH, h: MAP_HEIGHT };
@@ -149,6 +144,36 @@ export function surfaceKindAt(mode: MatchModeId, x: number, y: number): GroundSu
   if (mode === 'pveTutorial') {
     if (Math.abs(y - cy) <= 3.6 && x >= 3.2 && x <= dims.w - 2.6) {
       return 'sand';
+    }
+    return 'grass';
+  }
+
+  if (mode === 'pveCh9') {
+    if (Math.hypot(x - 48.0, y - cy) <= 8.2) {
+      return 'stone';
+    }
+    if (Math.abs(y - cy) <= 3.8 && x >= 8.0 && x <= 78.0) {
+      return 'sand';
+    }
+    return 'grass';
+  }
+
+  if (mode === 'pveCh8') {
+    if (Math.hypot(x - 50.0, y - cy) <= 8.8) {
+      return 'stone';
+    }
+    if (Math.abs(y - cy) <= 4.8 && x >= 8.0 && x <= 78.0) {
+      return 'sand';
+    }
+    return 'grass';
+  }
+
+  if (mode === 'pveCh7') {
+    if (Math.hypot(x - 48.0, y - cy) <= 8.4) {
+      return 'stone';
+    }
+    if (Math.abs(y - cy) <= 2.6 && x >= 10.0 && x <= 76.0) {
+      return 'stone';
     }
     return 'grass';
   }
@@ -359,6 +384,23 @@ export function surfaceKindAt(mode: MatchModeId, x: number, y: number): GroundSu
     return 'sand';
   }
 
+  if (mode === 'kofDuel') {
+    if (Math.hypot(x - cx, y - cy) <= 4.35) {
+      return 'stone';
+    }
+    for (const [kx, ky] of [
+      [0, 0],
+      [MAP_WIDTH, 0],
+      [0, MAP_HEIGHT],
+      [MAP_WIDTH, MAP_HEIGHT],
+    ] as const) {
+      if (Math.hypot(x - kx, y - ky) < 4.5) {
+        return 'grass';
+      }
+    }
+    return 'sand';
+  }
+
   // eightKill：黄金比武沙场，四角圆弧及上下护栏边沿生有野草簇
   const corners = [
     [0, 0],
@@ -389,16 +431,7 @@ function insideModeInner(mode: MatchModeId, x: number, y: number, pad = 0.52): b
 }
 
 function overlapsObstacle(mode: MatchModeId, x: number, y: number): boolean {
-  if (
-    mode === 'fourTeams' ||
-    mode === 'bounty8' ||
-    mode === 'pveCh1' ||
-    mode === 'pveCh2' ||
-    mode === 'pveCh3' ||
-    mode === 'pveCh4' ||
-    mode === 'pveCh5' ||
-    mode === 'pveCh6'
-  ) {
+  if (isLargeMapMode(mode)) {
     for (const [px, py] of [
       [26, 15],
       [58, 15],
@@ -428,7 +461,7 @@ function overlapsObstacle(mode: MatchModeId, x: number, y: number): boolean {
         return true;
       }
     }
-  } else if (mode === 'eightKill') {
+  } else if (mode === 'eightKill' || mode === 'kofDuel') {
     for (const p of [LEFT_JOUST_POST, RIGHT_JOUST_POST]) {
       if (Math.hypot(x - p.x, y - p.y) < EIGHT_KILL_POST_RADIUS + 0.4) {
         return true;
@@ -441,37 +474,37 @@ function overlapsObstacle(mode: MatchModeId, x: number, y: number): boolean {
 function buildTuftsForMode(mode: MatchModeId): GrassTuft[] {
   const tufts: GrassTuft[] = [];
   const { w, h } = modeDimensions(mode);
-  const isLarge =
-    mode === 'fourTeams' ||
-    mode === 'bounty8' ||
-    mode === 'pveCh1' ||
-    mode === 'pveCh2' ||
-    mode === 'pveCh3' ||
-    mode === 'pveCh4' ||
-    mode === 'pveCh5' ||
-    mode === 'pveCh6';
+  const isLarge = isLargeMapMode(mode);
   const modeSalt =
     mode === 'royalPolo'
       ? 11
       : mode === 'controlPoint'
         ? 29
-        : mode === 'fourTeams'
-          ? 71
-          : mode === 'bounty8'
-            ? 89
-            : mode === 'pveCh1'
-              ? 107
-              : mode === 'pveCh2'
-                ? 131
-                : mode === 'pveCh3'
-                  ? 149
-                  : mode === 'pveCh4'
-                    ? 167
-                    : mode === 'pveCh5'
-                      ? 191
-                      : mode === 'pveCh6'
-                        ? 211
-                        : 53;
+        : mode === 'kofDuel'
+          ? 41
+          : mode === 'fourTeams'
+            ? 71
+            : mode === 'bounty8'
+              ? 89
+              : mode === 'pveCh1'
+                ? 107
+                : mode === 'pveCh2'
+                  ? 131
+                  : mode === 'pveCh3'
+                    ? 149
+                    : mode === 'pveCh4'
+                      ? 167
+                      : mode === 'pveCh5'
+                        ? 191
+                        : mode === 'pveCh6'
+                          ? 211
+                          : mode === 'pveCh7'
+                            ? 229
+                            : mode === 'pveCh8'
+                              ? 241
+                              : mode === 'pveCh9'
+                                ? 257
+                                : 53;
   const stepX = isLarge ? 2.75 : mode === 'royalPolo' ? 1.56 : mode === 'controlPoint' ? 1.5 : 1.24;
   const stepY = isLarge ? 2.45 : mode === 'royalPolo' ? 1.38 : mode === 'controlPoint' ? 1.32 : 1.12;
 
@@ -606,6 +639,7 @@ export function createGroundInteractView(initialMode: MatchModeId = 'eightKill')
 
   const tuftsByMode: Record<MatchModeId, GrassTuft[]> = {
     arenaBrawl: buildTuftsForMode('arenaBrawl'),
+    kofDuel: buildTuftsForMode('kofDuel'),
     eightKill: buildTuftsForMode('eightKill'),
     controlPoint: buildTuftsForMode('controlPoint'),
     royalPolo: buildTuftsForMode('royalPolo'),
@@ -617,6 +651,9 @@ export function createGroundInteractView(initialMode: MatchModeId = 'eightKill')
     pveCh4: buildTuftsForMode('pveCh4'),
     pveCh5: buildTuftsForMode('pveCh5'),
     pveCh6: buildTuftsForMode('pveCh6'),
+    pveCh7: buildTuftsForMode('pveCh7'),
+    pveCh8: buildTuftsForMode('pveCh8'),
+    pveCh9: buildTuftsForMode('pveCh9'),
     pveTutorial: buildTuftsForMode('pveTutorial'),
   };
 

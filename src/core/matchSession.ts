@@ -9,7 +9,7 @@ import { breakHookBrakeConvoyFor } from './hookBrakeConvoy';
 import { applyHpLoss } from './hpLoss';
 import { ALL_TEAM_IDS, BOUNTY8_TEAM_IDS, FOUR_TEAM_IDS, TEAM_META } from './teamMeta';
 import { clearUltEnergy, ULT_ENERGY_MAX } from './ultEnergy';
-import { pickRandomHero, type HeroId } from '../heroes/heroIds';
+import { HERO_IDS, heroZh, pickRandomHero, type HeroId } from '../heroes/heroIds';
 import type { CollisionHit } from './collisionDamage';
 import {
   ALTAR_BELL_RADIUS,
@@ -33,6 +33,8 @@ import {
   EIGHT_KILL_MATCH_POINT,
   EIGHT_KILL_RIFT_ENABLED,
   facingTowardControl,
+  MAP_HEIGHT,
+  MAP_WIDTH,
   MATCH_COUNTDOWN_SEC,
   MATCH_OVERTIME_SEC,
   MATCH_PLAY_SEC,
@@ -54,11 +56,27 @@ import {
   isControlPointMode,
   isEightKill,
   isFourTeamsMode,
+  isKofDuelMode,
   isLargeMapMode,
   isPveMode,
   isRoyalPoloMode,
   type MatchModeId,
 } from './matchMode';
+import {
+  buildOpponentKofLineup,
+  formatKofRelayBanner,
+  KOF_CHALLENGER_START_ULT,
+  KOF_DUEL_MATCH_POINT,
+  KOF_DUEL_PLAY_SEC,
+  KOF_DUEL_WIN_KILLS,
+  KOF_RELAY_DELAY_SEC,
+  KOF_VICTOR_HEAL,
+  KOF_VICTOR_ULT_BONUS,
+  kofSlotLabel,
+  normalizeKofLineup,
+  type KofDuelSnapshot,
+  type KofSlotIndex,
+} from './kofDuel';
 import {
   ARENA_BRAWL_KILL_LIMIT,
   ARENA_BRAWL_MATCH_POINT,
@@ -99,6 +117,21 @@ import {
   createPveChapter6Roster,
   PVE_CH6_TIME_LIMIT_SEC,
 } from './pveChapter6';
+import {
+  createPveChapter7Controller,
+  createPveChapter7Roster,
+  PVE_CH7_TIME_LIMIT_SEC,
+} from './pveChapter7';
+import {
+  createPveChapter8Controller,
+  createPveChapter8Roster,
+  PVE_CH8_TIME_LIMIT_SEC,
+} from './pveChapter8';
+import {
+  createPveChapter9Controller,
+  createPveChapter9Roster,
+  PVE_CH9_TIME_LIMIT_SEC,
+} from './pveChapter9';
 import {
   createPveTutorialController,
   createPveTutorialRoster,
@@ -216,6 +249,8 @@ export type MatchConfig = {
   mode?: MatchModeId;
   random?: () => number;
   practice?: boolean;
+  kofRedLineup?: readonly [HeroId, HeroId, HeroId];
+  kofBlueLineup?: readonly [HeroId, HeroId, HeroId];
 };
 
 export type MatchEvent = {
@@ -297,6 +332,7 @@ export type MatchSnapshot = {
   poloBall?: PoloBallSnapshot | null;
   poloBurst?: PoloGoalBurst | null;
   arenaBrawl?: ArenaBrawlSnapshot | null;
+  kofDuel?: KofDuelSnapshot | null;
   rift: RiftSnapshot | null;
   standings?: readonly StandingEntry[];
   fireRing?: FireRingSnapshot | null;
@@ -497,11 +533,47 @@ export function createRosterForMode(
   if (mode === 'pveCh6') {
     return createPveChapter6Roster();
   }
+  if (mode === 'pveCh7') {
+    return createPveChapter7Roster();
+  }
+  if (mode === 'pveCh8') {
+    return createPveChapter8Roster();
+  }
+  if (mode === 'pveCh9') {
+    return createPveChapter9Roster();
+  }
   if (isPveMode(mode)) {
     return createPveChapter1Roster();
   }
   const playerHero = opts.player ?? 'hook';
   const botAt = (idx: number): HeroId => opts.botHeroes?.[idx] ?? pickRandomHero(random);
+  if (isKofDuelMode(mode)) {
+    const midY = MAP_HEIGHT * 0.5;
+    return [
+      createRosterBall({
+        x: 4.4,
+        y: midY,
+        facingX: 1,
+        facingY: 0,
+        color: 0xe24a4a,
+        label: '红1',
+        team: 'red',
+        teamSlot: 1,
+        hero: playerHero,
+      }),
+      createRosterBall({
+        x: MAP_WIDTH - 4.4,
+        y: midY,
+        facingX: -1,
+        facingY: 0,
+        color: 0x3d7cf0,
+        label: '蓝1',
+        team: 'blue',
+        teamSlot: 1,
+        hero: botAt(0),
+      }),
+    ];
+  }
   if (!isLargeMapMode(mode)) {
     return createMatchRoster(
       {
@@ -692,7 +764,13 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
               ? PVE_CH5_TIME_LIMIT_SEC
               : mode === 'pveCh6'
                 ? PVE_CH6_TIME_LIMIT_SEC
-                : PVE_CH1_TIME_LIMIT_SEC;
+                : mode === 'pveCh7'
+                  ? PVE_CH7_TIME_LIMIT_SEC
+                  : mode === 'pveCh8'
+                    ? PVE_CH8_TIME_LIMIT_SEC
+                    : mode === 'pveCh9'
+                      ? PVE_CH9_TIME_LIMIT_SEC
+                      : PVE_CH1_TIME_LIMIT_SEC;
   const playSecOf = (): number => {
     if (config.playSec !== undefined) {
       return config.playSec;
@@ -702,6 +780,9 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     }
     if (isArenaBrawlMode(mode)) {
       return ARENA_BRAWL_PLAY_SEC;
+    }
+    if (isKofDuelMode(mode)) {
+      return KOF_DUEL_PLAY_SEC;
     }
     if (isRoyalPoloMode(mode)) {
       return POLO_PLAY_SEC;
@@ -734,6 +815,9 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   const pveCh4 = createPveChapter4Controller();
   const pveCh5 = createPveChapter5Controller();
   const pveCh6 = createPveChapter6Controller();
+  const pveCh7 = createPveChapter7Controller();
+  const pveCh8 = createPveChapter8Controller();
+  const pveCh9 = createPveChapter9Controller();
   const pveTutorial = createPveTutorialController();
   const activePve = () =>
     mode === 'pveTutorial'
@@ -748,7 +832,27 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
               ? pveCh5
               : mode === 'pveCh6'
                 ? pveCh6
-                : pveCh1;
+                : mode === 'pveCh7'
+                  ? pveCh7
+                  : mode === 'pveCh8'
+                    ? pveCh8
+                    : mode === 'pveCh9'
+                      ? pveCh9
+                      : pveCh1;
+
+  let hasExplicitKofLineup = Boolean(config.kofRedLineup || config.kofBlueLineup);
+  let kofRedLineup: [HeroId, HeroId, HeroId] = normalizeKofLineup(
+    config.kofRedLineup,
+    HERO_IDS,
+    balls.find((b) => b.team === 'red')?.hero ?? 'hook',
+  );
+  let kofBlueLineup: [HeroId, HeroId, HeroId] = config.kofBlueLineup
+    ? [config.kofBlueLineup[0], config.kofBlueLineup[1], config.kofBlueLineup[2]]
+    : buildOpponentKofLineup(balls.find((b) => b.team === 'blue')?.hero, rng);
+  let kofRedIdx: KofSlotIndex = 0;
+  let kofBlueIdx: KofSlotIndex = 0;
+  let kofBannerText = '';
+  let kofBannerRemain = 0;
 
   const initCountdown = mode === 'pveTutorial' ? 0 : countdownSec;
   let phase: MatchPhase = initCountdown > 0 ? 'countdown' : 'playing';
@@ -1107,7 +1211,13 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     if (isControlPointMode(mode)) {
       return tryFinishByAltar();
     }
-    if (isEightKill(mode) || isArenaBrawlMode(mode) || isRoyalPoloMode(mode) || suddenDeath) {
+    if (
+      isEightKill(mode) ||
+      isArenaBrawlMode(mode) ||
+      isKofDuelMode(mode) ||
+      isRoyalPoloMode(mode) ||
+      suddenDeath
+    ) {
       return false;
     }
     if (redScore === blueScore) {
@@ -1139,22 +1249,29 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   };
 
   const tryFinishByKills = (): boolean => {
-    if ((!isEightKill(mode) && !isArenaBrawlMode(mode)) || phase !== 'playing') {
+    if ((!isEightKill(mode) && !isArenaBrawlMode(mode) && !isKofDuelMode(mode)) || phase !== 'playing') {
       return false;
     }
     if (redKills === blueKills) {
       return false;
     }
-    const limit = isArenaBrawlMode(mode) ? ARENA_BRAWL_KILL_LIMIT : EIGHT_KILL_LIMIT;
+    const limit = isKofDuelMode(mode)
+      ? KOF_DUEL_WIN_KILLS
+      : isArenaBrawlMode(mode)
+        ? ARENA_BRAWL_KILL_LIMIT
+        : EIGHT_KILL_LIMIT;
     if (Math.max(redKills, blueKills) < limit) {
       return false;
     }
-    finish(redKills > blueKills ? 'red' : 'blue', isArenaBrawlMode(mode) ? '先夺6杀' : '先到8杀');
+    finish(
+      redKills > blueKills ? 'red' : 'blue',
+      isKofDuelMode(mode) ? '连破三骑' : isArenaBrawlMode(mode) ? '先夺6杀' : '先到8杀',
+    );
     return true;
   };
 
   const tryFinishOtKill = (): boolean => {
-    if ((!isEightKill(mode) && !isArenaBrawlMode(mode)) || phase !== 'overtime') {
+    if ((!isEightKill(mode) && !isArenaBrawlMode(mode) && !isKofDuelMode(mode)) || phase !== 'overtime') {
       return false;
     }
     if (redKills === blueKills) {
@@ -1217,13 +1334,13 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       return;
     }
     const redVal =
-      isEightKill(mode) || isArenaBrawlMode(mode)
+      isEightKill(mode) || isArenaBrawlMode(mode) || isKofDuelMode(mode)
         ? redKills
         : isRoyalPoloMode(mode)
           ? redGoals
           : redScore;
     const blueVal =
-      isEightKill(mode) || isArenaBrawlMode(mode)
+      isEightKill(mode) || isArenaBrawlMode(mode) || isKofDuelMode(mode)
         ? blueKills
         : isRoyalPoloMode(mode)
           ? blueGoals
@@ -1272,7 +1389,11 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         ball.spawnY = ring.cy + (dy / dist) * safeR;
       }
     }
-    respawns[ball.id] = isArenaBrawlMode(mode) ? ARENA_BRAWL_RESPAWN_SEC : RESPAWN_SEC;
+    respawns[ball.id] = isKofDuelMode(mode)
+      ? KOF_RELAY_DELAY_SEC
+      : isArenaBrawlMode(mode)
+        ? ARENA_BRAWL_RESPAWN_SEC
+        : RESPAWN_SEC;
   };
 
   const respawnBall = (ball: BallBody): void => {
@@ -1300,7 +1421,19 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     }
     clearKitAuras(ball);
     clearPotionBuffs(ball);
-    if (isArenaBrawlMode(mode)) {
+    if (isKofDuelMode(mode)) {
+      const slotIdx = ball.team === 'red' ? kofRedIdx : kofBlueIdx;
+      const nextHero = ball.team === 'red' ? kofRedLineup[slotIdx] : kofBlueLineup[slotIdx];
+      ball.hero = nextHero;
+      ball.ultEnergy = KOF_CHALLENGER_START_ULT;
+      bountyFloats.push({
+        x: ball.x,
+        y: ball.y - 0.7,
+        text: `${kofSlotLabel(slotIdx)} · ${heroZh(nextHero)}登场!`,
+        color: ball.team === 'red' ? 0xff9e7d : 0x7cc4ff,
+        scaleMul: 1.24,
+      });
+    } else if (isArenaBrawlMode(mode)) {
       ball.ultEnergy = Math.max(ball.ultEnergy, ARENA_BRAWL_RESPAWN_MIN_ULT);
     }
     grantInvincible(ball, SPAWN_INVINCIBLE_SEC);
@@ -1409,7 +1542,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   };
 
   const resolveKnockout = (victim: BallBody, source: BallBody | null, seen: Set<number>): void => {
-    if (!victim.inPlay || victim.hp > 0 || seen.has(victim.id)) {
+    if (phase === 'result' || !victim.inPlay || victim.hp > 0 || seen.has(victim.id)) {
       return;
     }
     seen.add(victim.id);
@@ -1593,6 +1726,99 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       return;
     }
 
+    if (isKofDuelMode(mode)) {
+      if (killerTeam === 'red') {
+        redKills += 1;
+      } else {
+        blueKills += 1;
+      }
+      redScore = redKills;
+      blueScore = blueKills;
+      teamScores.red = redKills;
+      teamScores.blue = blueKills;
+      const teamKillsVal = killerTeam === 'red' ? redKills : blueKills;
+      if (phase === 'overtime' || suddenDeath) {
+        delete respawns[victim.id];
+        pushEvent({
+          kind: 'knockout',
+          team: killerTeam,
+          points: 1,
+          text: `${source.label}【${heroZh(source.hero)}】加时绝杀【${heroZh(victim.hero)}】！`,
+        });
+        finish(killerTeam, '加时绝杀');
+        return;
+      }
+      if (teamKillsVal >= KOF_DUEL_WIN_KILLS) {
+        delete respawns[victim.id];
+        bountyFloats.push({
+          x: koX,
+          y: koY - 0.85,
+          text: '★ 连破三骑!',
+          color: 0xffd43b,
+          scaleMul: 1.42,
+        });
+        pushEvent({
+          kind: 'knockout',
+          team: killerTeam,
+          points: 1,
+          text: `${source.label}【${heroZh(source.hero)}】击破敌方主将【${heroZh(victim.hero)}】 · 连破三骑！`,
+        });
+        finish(killerTeam, '连破三骑');
+        return;
+      }
+
+      let nextSlot: KofSlotIndex;
+      let nextHero: HeroId;
+      if (victimTeam === 'red') {
+        kofRedIdx = Math.min(2, kofRedIdx + 1) as KofSlotIndex;
+        nextSlot = kofRedIdx;
+        nextHero = kofRedLineup[kofRedIdx];
+      } else {
+        kofBlueIdx = Math.min(2, kofBlueIdx + 1) as KofSlotIndex;
+        nextSlot = kofBlueIdx;
+        nextHero = kofBlueLineup[kofBlueIdx];
+      }
+
+      if (source.inPlay && source.hp > 0) {
+        const beforeHp = source.hp;
+        source.hp = Math.min(source.maxHp, source.hp + KOF_VICTOR_HEAL);
+        const healed = source.hp - beforeHp;
+        if (healed >= 1) {
+          potionHeals.push({
+            unitId: source.id,
+            amount: healed,
+            x: source.x,
+            y: source.y,
+            sourceId: source.id,
+          });
+        }
+        source.ultEnergy = Math.min(ULT_ENERGY_MAX, source.ultEnergy + KOF_VICTOR_ULT_BONUS);
+        grantInvincible(source, KOF_RELAY_DELAY_SEC + 0.55);
+        const distToEnemySpawn = Math.hypot(source.x - victim.spawnX, source.y - victim.spawnY);
+        if (distToEnemySpawn < 6.2) {
+          source.vx = (MAP_WIDTH * 0.5 - source.x) * 1.15;
+          source.vy *= 0.4;
+        }
+        bountyFloats.push({
+          x: source.x,
+          y: source.y - 0.65,
+          text: `凯旋回气 +${KOF_VICTOR_HEAL}血`,
+          color: 0x74f29c,
+          scaleMul: 1.18,
+        });
+      }
+
+      kofBannerText = formatKofRelayBanner(victimTeam === 'red' ? 'red' : 'blue', nextSlot, nextHero);
+      kofBannerRemain = 2.6;
+      pushEvent({
+        kind: 'knockout',
+        team: killerTeam,
+        points: 1,
+        text: `${source.label}【${heroZh(source.hero)}】破敌！${kofBannerText}`,
+      });
+      return;
+    }
+
     if (isArenaBrawlMode(mode)) {
       brawl.onKnockoutDrop(koX, koY, victim.id, true);
       if (killerTeam === 'red') {
@@ -1749,11 +1975,12 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         continue;
       }
       if (hit.environment) {
-        const creditSource = isArenaBrawlMode(mode)
-          ? (latestEnemyMarkWithin(victim, ARENA_BRAWL_PIT_PUSH_WINDOW_SEC) ?? nearestOpposingRider(victim))
-          : isLargeMapMode(mode)
-            ? latestMarkSource(victim.id)
-            : null;
+        const creditSource =
+          isArenaBrawlMode(mode) || isKofDuelMode(mode)
+            ? (latestEnemyMarkWithin(victim, ARENA_BRAWL_PIT_PUSH_WINDOW_SEC) ?? nearestOpposingRider(victim))
+            : isLargeMapMode(mode)
+              ? latestMarkSource(victim.id)
+              : null;
         resolveKnockout(victim, creditSource, seen);
         continue;
       }
@@ -1764,7 +1991,10 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       if (!ball.inPlay || ball.hp > 0) {
         continue;
       }
-      resolveKnockout(ball, latestMarkSource(ball.id), seen);
+      const fallback = isKofDuelMode(mode)
+        ? (latestMarkSource(ball.id) ?? nearestOpposingRider(ball))
+        : latestMarkSource(ball.id);
+      resolveKnockout(ball, fallback, seen);
     }
   };
 
@@ -1903,7 +2133,13 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   };
 
   const tickMidpoint = (dt: number, bellRamIds: readonly number[] = []): void => {
-    if (isEightKill(mode) || isArenaBrawlMode(mode) || isRoyalPoloMode(mode) || isLargeMapMode(mode)) {
+    if (
+      isEightKill(mode) ||
+      isArenaBrawlMode(mode) ||
+      isKofDuelMode(mode) ||
+      isRoyalPoloMode(mode) ||
+      isLargeMapMode(mode)
+    ) {
       hold = 'none';
       midpointAfterglow = false;
       altarContested = false;
@@ -2060,7 +2296,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     pushEvent({
       kind: 'phase',
       text:
-        isEightKill(mode) || isArenaBrawlMode(mode)
+        isEightKill(mode) || isArenaBrawlMode(mode) || isKofDuelMode(mode)
           ? '加时 30 秒 · 先超前 1 杀'
           : isRoyalPoloMode(mode)
           ? '加时 30 秒 · 黄金入球'
@@ -2108,7 +2344,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         enterSuddenDeath();
         return;
       }
-      if (isEightKill(mode) || isArenaBrawlMode(mode)) {
+      if (isEightKill(mode) || isArenaBrawlMode(mode) || isKofDuelMode(mode)) {
         if (redKills !== blueKills) {
           finishByTime();
           return;
@@ -2145,7 +2381,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         finishByHp();
         return;
       }
-      if (isEightKill(mode) || isArenaBrawlMode(mode)) {
+      if (isEightKill(mode) || isArenaBrawlMode(mode) || isKofDuelMode(mode)) {
         if (redKills !== blueKills) {
           finishByTime();
           return;
@@ -2254,7 +2490,32 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       const pve0 = pveCtrl.snapshot(balls, 0);
       redScore = pve0.kills;
       blueScore = pve0.livesLeft;
+      kofRedIdx = 0;
+      kofBlueIdx = 0;
+      kofBannerText = '';
+      kofBannerRemain = 0;
     } else {
+      kofRedIdx = 0;
+      kofBlueIdx = 0;
+      kofBannerText = '';
+      kofBannerRemain = 0;
+      if (isKofDuelMode(mode)) {
+        if (!hasExplicitKofLineup) {
+          const redHero = balls.find((b) => b.team === 'red')?.hero ?? 'hook';
+          const blueHero = balls.find((b) => b.team === 'blue')?.hero;
+          kofRedLineup = normalizeKofLineup(undefined, HERO_IDS, redHero);
+          kofBlueLineup = buildOpponentKofLineup(blueHero, rng);
+        }
+        for (const ball of balls) {
+          if (ball.team === 'red') {
+            ball.hero = kofRedLineup[0];
+          } else if (ball.team === 'blue') {
+            ball.hero = kofBlueLineup[0];
+          }
+        }
+        kofBannerText = `先锋对决：${heroZh(kofRedLineup[0])} VS ${heroZh(kofBlueLineup[0])}`;
+        kofBannerRemain = 2.6;
+      }
       for (const ball of balls) {
         resetBall(ball, openingInvincible, balls, mode);
       }
@@ -2274,6 +2535,9 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       now += clockDt;
       if (phase === 'playing' || phase === 'overtime') {
         elapsedSec += clockDt;
+        if (kofBannerRemain > 0) {
+          kofBannerRemain = Math.max(0, kofBannerRemain - clockDt);
+        }
       }
 
       if (isPveMode(mode)) {
@@ -2528,6 +2792,14 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       mode = next;
       setLargeArenaEnabled(isLargeMapMode(next));
     },
+    setKofLineups(
+      red: readonly [HeroId, HeroId, HeroId],
+      blue?: readonly [HeroId, HeroId, HeroId],
+    ): void {
+      hasExplicitKofLineup = true;
+      kofRedLineup = [red[0], red[1], red[2]];
+      kofBlueLineup = blue ? [blue[0], blue[1], blue[2]] : buildOpponentKofLineup(undefined, rng);
+    },
     setPractice(next: boolean): void {
       practice = !!next;
     },
@@ -2542,7 +2814,10 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
           (redKills >= EIGHT_KILL_MATCH_POINT || blueKills >= EIGHT_KILL_MATCH_POINT)) ||
         (isArenaBrawlMode(mode) &&
           phase === 'playing' &&
-          (redKills >= ARENA_BRAWL_MATCH_POINT || blueKills >= ARENA_BRAWL_MATCH_POINT));
+          (redKills >= ARENA_BRAWL_MATCH_POINT || blueKills >= ARENA_BRAWL_MATCH_POINT)) ||
+        (isKofDuelMode(mode) &&
+          phase === 'playing' &&
+          (redKills >= KOF_DUEL_MATCH_POINT || blueKills >= KOF_DUEL_MATCH_POINT));
       const isPoloMp =
         isRoyalPoloMode(mode) &&
         ((phase === 'playing' &&
@@ -2607,6 +2882,19 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         poloBall: polo.snapshot(),
         poloBurst: polo.burstSnapshot(),
         arenaBrawl: brawl.snapshot(isArenaBrawlMode(mode)),
+        kofDuel: isKofDuelMode(mode)
+          ? {
+              redLineup: kofRedLineup,
+              blueLineup: kofBlueLineup,
+              redIndex: kofRedIdx,
+              blueIndex: kofBlueIdx,
+              redDefeated: Math.min(KOF_DUEL_WIN_KILLS, blueKills),
+              blueDefeated: Math.min(KOF_DUEL_WIN_KILLS, redKills),
+              roundNum: Math.min(5, redKills + blueKills + 1),
+              bannerText: kofBannerRemain > 0 ? kofBannerText : '',
+              bannerRemain: kofBannerRemain,
+            }
+          : null,
         rift: rift.snapshot(),
         standings: pveOn ? undefined : board,
         fireRing: computeFireRing(),
@@ -2659,7 +2947,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         tryFinishByGoals();
         return;
       }
-      if (isEightKill(mode) || isArenaBrawlMode(mode)) {
+      if (isEightKill(mode) || isArenaBrawlMode(mode) || isKofDuelMode(mode)) {
         if (points < 0) {
           const current = team === 'red' ? redKills : blueKills;
           points = Math.max(points, -current);
@@ -2672,9 +2960,13 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         } else {
           blueKills += points;
         }
-        if (isArenaBrawlMode(mode)) {
+        if (isArenaBrawlMode(mode) || isKofDuelMode(mode)) {
           redScore = redKills;
           blueScore = blueKills;
+        }
+        if (isKofDuelMode(mode)) {
+          kofBlueIdx = Math.min(2, Math.max(0, redKills)) as KofSlotIndex;
+          kofRedIdx = Math.min(2, Math.max(0, blueKills)) as KofSlotIndex;
         }
         pushEvent({
           kind: 'score',

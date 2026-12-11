@@ -18,8 +18,8 @@ export function verifyPveChapter1(): void {
   // 1. 章节英雄指定与 PvP 列表隔离校验：第一章钩刺、第二章磁环、第三章钉壳
   assert(
     MATCH_MODE_IDS.join('/') ===
-      'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill',
-    'MATCH_MODE_IDS 应包含 6 个按解锁顺序排列的 PvP 匹配模式',
+      'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/kofDuel',
+    'MATCH_MODE_IDS 应包含 7 个按解锁顺序排列的 PvP 匹配模式',
   );
   assert(isPveMode('pveCh1') && isLargeMapMode('pveCh1'), 'pveCh1 应识别为大地图 PvE 模式');
   assert(

@@ -508,6 +508,11 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
 
   return {
     tick(dt, roster, phase, chargeRemain = 0, seekMid = true, ctx) {
+      if (caster.getHero() !== bot.hero) {
+        caster.reset();
+        caster = createSkillCaster(bot.hero);
+        wait = nextWait(random, intervalScale) * 0.35;
+      }
       tickUltEnergy(bot, dt);
       if (!bot.inPlay || phase === 'result') {
         bot.hasAim = false;

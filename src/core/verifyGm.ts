@@ -200,7 +200,7 @@ export function verifyGm(): void {
       uiMeta.isPveUnlocked() &&
       PVP_CHOICE_UNLOCK_ORDER.every((c) => uiMeta.isPvpChoiceUnlocked(c)) &&
       uiMeta.unlockedPvpChoices().join('/') ===
-        'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/random' &&
+        'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/kofDuel/random' &&
       uiMeta.unlockedHeroes().join('/') === 'hook' &&
       !uiMeta.isChapterCleared('ch1_hook') &&
       uiMeta.getState().tutorialCompleted === true &&

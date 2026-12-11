@@ -6,6 +6,7 @@ import { takeShieldAbsorbs } from './core/hpLoss';
 import {
   isControlPointMode,
   isEightKill,
+  isKofDuelMode,
   isLargeMapMode,
   isMatchModeId,
   isPveMode,
@@ -98,6 +99,7 @@ import { verifyQuake } from './core/verifyQuake';
 import { verifyGale } from './core/verifyGale';
 import { verifyArenaBrawl } from './core/verifyArenaBrawl';
 import { verifySkillDemos } from './core/verifySkillDemos';
+import { verifyUpdatesACB } from './core/verifyUpdatesACB';
 import { creditUltCombat } from './core/ultEnergy';
 import { heroZh, pickRandomHero, type HeroId } from './heroes/heroIds';
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
@@ -219,6 +221,7 @@ async function boot(): Promise<void> {
   verifyGale();
   verifyArenaBrawl();
   verifySkillDemos();
+  verifyUpdatesACB();
   document.documentElement.dataset.verifyBoot = 'ok';
 
   const host = document.querySelector<HTMLDivElement>('#app');
@@ -300,7 +303,7 @@ async function boot(): Promise<void> {
   const applyWorldRules = (mode: MatchModeId): void => {
     setLargeArenaEnabled(isLargeMapMode(mode));
     setArenaPillarsEnabled(isControlPointMode(mode));
-    setEightKillPostsEnabled(isEightKill(mode));
+    setEightKillPostsEnabled(isEightKill(mode) || isKofDuelMode(mode));
     setRoyalPoloPostsEnabled(isRoyalPoloMode(mode));
     arena.syncMode(mode);
     poloView.syncMode(mode);
@@ -565,6 +568,8 @@ async function boot(): Promise<void> {
     setLargeArenaEnabled(isLargeMapMode(mode));
     if (
       mode !== rosterMode ||
+      isKofDuelMode(mode) ||
+      isKofDuelMode(rosterMode) ||
       isPveMode(mode) ||
       isPveMode(rosterMode) ||
       isLargeMapMode(mode) ||
@@ -647,7 +652,7 @@ async function boot(): Promise<void> {
       }
       freezeCombatTechs();
       bus.reset();
-    } else if (!practice && !metaStore.isHeroUnlocked(player.hero)) {
+    } else if (!practice && !isKofDuelMode(matchMode) && !metaStore.isHeroUnlocked(player.hero)) {
       control.setHero(player, firstUnlockedHero());
       bus.reset();
     }
@@ -669,6 +674,9 @@ async function boot(): Promise<void> {
     combatStatsPanel.sync(isPveMode(matchMode) ? [player] : balls, player.id);
     match.setPractice(practice);
     match.reset();
+    if (isKofDuelMode(matchMode) && control.getCaster().getHero() !== player.hero) {
+      control.setHero(player, player.hero);
+    }
     poloView.sync(match.snapshot().poloBall ?? null, match.snapshot().poloBurst ?? null);
     pveStageView.sync(match.snapshot().pve ?? null, balls, 0);
     control.reset();
@@ -872,17 +880,23 @@ async function boot(): Promise<void> {
     // 关卡默认强制指定对应英雄（无视该英雄是否已解锁），并激活满配英雄特质
     control.setHero(player, chapter.hero);
     applyMatchMode(
-      chapter.id === 'ch6_well'
-        ? 'pveCh6'
-        : chapter.id === 'ch5_arc'
-          ? 'pveCh5'
-          : chapter.id === 'ch4_chain'
-            ? 'pveCh4'
-            : chapter.id === 'ch3_nail'
-              ? 'pveCh3'
-              : chapter.id === 'ch2_ring'
-                ? 'pveCh2'
-                : 'pveCh1',
+      chapter.id === 'ch9_gale'
+        ? 'pveCh9'
+        : chapter.id === 'ch8_quake'
+          ? 'pveCh8'
+          : chapter.id === 'ch7_mirror'
+            ? 'pveCh7'
+            : chapter.id === 'ch6_well'
+              ? 'pveCh6'
+              : chapter.id === 'ch5_arc'
+                ? 'pveCh5'
+                : chapter.id === 'ch4_chain'
+                  ? 'pveCh4'
+                  : chapter.id === 'ch3_nail'
+                    ? 'pveCh3'
+                    : chapter.id === 'ch2_ring'
+                      ? 'pveCh2'
+                      : 'pveCh1',
       false,
     );
     lobby.hide();
@@ -929,7 +943,14 @@ async function boot(): Promise<void> {
       plan.botHeroes && plan.botHeroes.length > 0
         ? plan.botHeroes
         : [plan.allyHero, plan.blue1Hero, plan.blue2Hero];
+    if (isKofDuelMode(plan.mode) && plan.kofRedLineup) {
+      savedPvpHero = metaStore.isHeroUnlocked(player.hero) ? player.hero : firstUnlockedHero();
+      match.setKofLineups(plan.kofRedLineup, plan.kofBlueLineup);
+    }
     applyMatchMode(plan.mode, false, plannedBots);
+    if (isKofDuelMode(plan.mode) && plan.kofRedLineup) {
+      match.setKofLineups(plan.kofRedLineup, plan.kofBlueLineup);
+    }
     lobby.hide();
     setAppScene('battle');
     restart(true);
@@ -958,6 +979,7 @@ async function boot(): Promise<void> {
       playerHero: player.hero,
       playerTrophies: mState.trophies,
       playerTitle: mState.equippedTitle,
+      kofRedLineup: metaStore.getKofLineup(player.hero),
       onReady: (plan) => enterBattleWithPlan(plan),
       onCancel: () => returnToLobby(),
     });
@@ -975,6 +997,10 @@ async function boot(): Promise<void> {
       const restoreHero = metaStore.isHeroUnlocked(savedPvpHero) ? savedPvpHero : firstUnlockedHero();
       savedPvpHero = restoreHero;
       applyMatchMode(savedPvpMode, false);
+      control.setHero(player, restoreHero);
+    } else if (!metaStore.isHeroUnlocked(player.hero)) {
+      const restoreHero = metaStore.isHeroUnlocked(savedPvpHero) ? savedPvpHero : firstUnlockedHero();
+      savedPvpHero = restoreHero;
       control.setHero(player, restoreHero);
     }
     setAppScene('lobby');
@@ -1163,6 +1189,17 @@ async function boot(): Promise<void> {
       }
       const frameHits = [...step.hits, ...skillHits];
       match.tick(dt, frameHits, step.bellRamIds);
+      if (isKofDuelMode(matchMode) && control.getCaster().getHero() !== player.hero) {
+        const keepHp = player.hp;
+        const keepUlt = player.ultEnergy;
+        const keepInv = player.invincibleRemain;
+        control.setHero(player, player.hero);
+        player.hp = keepHp;
+        player.ultEnergy = keepUlt;
+        player.invincibleRemain = keepInv;
+        bus.reset();
+        touchPad.releaseStick();
+      }
       const extraHits = match.takeExtraHits();
       const potionHeals = match.takePotionHeals();
       const knockouts = match.takeKnockouts();
@@ -1299,15 +1336,20 @@ async function boot(): Promise<void> {
       } else {
         const scoreText = isLargeMapMode(next.mode)
           ? `第${next.playerRank ?? 1}名 (${next.redScore}分)`
-          : next.mode === 'eightKill' || next.mode === 'arenaBrawl'
+          : next.mode === 'eightKill' || next.mode === 'arenaBrawl' || next.mode === 'kofDuel'
             ? `${next.redKills}:${next.blueKills}`
             : next.mode === 'royalPolo'
               ? `${next.redGoals ?? 0}:${next.blueGoals ?? 0}`
               : `${next.redScore}%:${next.blueScore}%`;
+        const settledHero = isKofDuelMode(next.mode)
+          ? metaStore.isHeroUnlocked(next.kofDuel?.redLineup[0] ?? savedPvpHero)
+            ? (next.kofDuel?.redLineup[0] ?? savedPvpHero)
+            : savedPvpHero
+          : player.hero;
         const rank = metaStore.recordMatch({
           matchId: next.matchId,
           mode: next.mode,
-          hero: player.hero,
+          hero: settledHero,
           winner: next.winner,
           playerTeam: 'red',
           placement: next.playerRank,

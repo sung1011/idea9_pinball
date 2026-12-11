@@ -112,15 +112,45 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
               ? '#131f30'
               : snap.mode === 'pveCh6'
                 ? '#362a14'
-                : isPveMode(snap.mode)
-              ? '#2d3f1d'
-              : isBounty8Mode(snap.mode)
-                ? '#3b491e'
-                : '#28451e';
+                : snap.mode === 'pveCh7'
+                  ? '#16313c'
+                  : snap.mode === 'pveCh8'
+                    ? '#2f1d14'
+                    : snap.mode === 'pveCh9'
+                      ? '#15382a'
+                      : isPveMode(snap.mode)
+                        ? '#2d3f1d'
+                        : isBounty8Mode(snap.mode)
+                          ? '#3b491e'
+                          : '#28451e';
     ctx.fillRect(0, 0, MINIMAP_W, MINIMAP_H);
 
     if (isPveMode(snap.mode)) {
-      if (snap.mode === 'pveCh6') {
+      if (snap.mode === 'pveCh7') {
+        ctx.fillStyle = 'rgba(130, 232, 255, 0.22)';
+        ctx.fillRect(10 * sx, cy - 2.6 * sy, 66 * sx, 5.2 * sy);
+        ctx.beginPath();
+        ctx.arc(48 * sx, cy, 8.2 * sx, 0, Math.PI * 2);
+        ctx.strokeStyle = '#74e8ff';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      } else if (snap.mode === 'pveCh8') {
+        ctx.fillStyle = 'rgba(255, 135, 67, 0.24)';
+        ctx.fillRect(8 * sx, cy - 4.6 * sy, 70 * sx, 9.2 * sy);
+        ctx.beginPath();
+        ctx.arc(50 * sx, cy, 8.6 * sx, 0, Math.PI * 2);
+        ctx.strokeStyle = '#ff922b';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      } else if (snap.mode === 'pveCh9') {
+        ctx.fillStyle = 'rgba(116, 242, 180, 0.22)';
+        ctx.fillRect(8 * sx, cy - 3.6 * sy, 70 * sx, 7.2 * sy);
+        ctx.beginPath();
+        ctx.arc(48 * sx, cy, 8.0 * sx, 0, Math.PI * 2);
+        ctx.strokeStyle = '#63e6be';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      } else if (snap.mode === 'pveCh6') {
         // 第六章：赤砂突围大峡道 + 东侧逃亡山口红线 + 捕兽铁夹坑
         ctx.fillStyle = 'rgba(217, 164, 65, 0.3)';
         ctx.fillRect(6 * sx, cy - 5.0 * sy, 72 * sx, 10.0 * sy);

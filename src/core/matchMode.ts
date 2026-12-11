@@ -5,6 +5,7 @@ export const MATCH_MODE_IDS = [
   'controlPoint',
   'bounty8',
   'eightKill',
+  'kofDuel',
 ] as const;
 
 export type PvpMatchModeId = (typeof MATCH_MODE_IDS)[number];
@@ -15,6 +16,9 @@ export type PveMatchModeId =
   | 'pveCh4'
   | 'pveCh5'
   | 'pveCh6'
+  | 'pveCh7'
+  | 'pveCh8'
+  | 'pveCh9'
   | 'pveTutorial';
 export type MatchModeId = PvpMatchModeId | PveMatchModeId;
 
@@ -27,12 +31,16 @@ export const MATCH_MODE_LABEL: Record<MatchModeId, string> = {
   royalPolo: '皇家马球',
   fourTeams: '四军争霸',
   bounty8: '八骑赏金',
+  kofDuel: '三骑车轮擂',
   pveCh1: '战役·第一章',
   pveCh2: '战役·第二章',
   pveCh3: '战役·第三章',
   pveCh4: '战役·第四章',
   pveCh5: '战役·第五章',
   pveCh6: '战役·第六章',
+  pveCh7: '战役·第七章',
+  pveCh8: '战役·第八章',
+  pveCh9: '战役·第九章',
   pveTutorial: '新手引导',
 };
 
@@ -43,7 +51,8 @@ export function isMatchModeId(value: string): value is PvpMatchModeId {
     value === 'controlPoint' ||
     value === 'royalPolo' ||
     value === 'fourTeams' ||
-    value === 'bounty8'
+    value === 'bounty8' ||
+    value === 'kofDuel'
   );
 }
 
@@ -71,6 +80,10 @@ export function isBounty8Mode(mode: MatchModeId): boolean {
   return mode === 'bounty8';
 }
 
+export function isKofDuelMode(mode: MatchModeId): boolean {
+  return mode === 'kofDuel';
+}
+
 export function isTutorialMode(mode: MatchModeId): boolean {
   return mode === 'pveTutorial';
 }
@@ -83,6 +96,9 @@ export function isPveMode(mode: MatchModeId): boolean {
     mode === 'pveCh4' ||
     mode === 'pveCh5' ||
     mode === 'pveCh6' ||
+    mode === 'pveCh7' ||
+    mode === 'pveCh8' ||
+    mode === 'pveCh9' ||
     mode === 'pveTutorial'
   );
 }
@@ -97,13 +113,19 @@ export function isLargeMapMode(mode: MatchModeId): boolean {
     mode === 'pveCh3' ||
     mode === 'pveCh4' ||
     mode === 'pveCh5' ||
-    mode === 'pveCh6'
+    mode === 'pveCh6' ||
+    mode === 'pveCh7' ||
+    mode === 'pveCh8' ||
+    mode === 'pveCh9'
   );
 }
 
 export function modeRiderCount(mode: MatchModeId): number {
   if (isPveMode(mode)) {
     return 1;
+  }
+  if (isKofDuelMode(mode)) {
+    return 2;
   }
   return isLargeMapMode(mode) ? 8 : 4;
 }

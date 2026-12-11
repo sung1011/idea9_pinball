@@ -68,6 +68,15 @@ export type PveActId =
   | 'act1_canyon'
   | 'act2_swaptrap'
   | 'act3_beastking'
+  | 'act1_prism'
+  | 'act2_refract_gate'
+  | 'act3_golem'
+  | 'act1_fissure_line'
+  | 'act2_trench_leap'
+  | 'act3_warlord'
+  | 'act1_slipstream_hunt'
+  | 'act2_cyclone_towers'
+  | 'act3_stormlord'
   | 'tut_move'
   | 'tut_skill1'
   | 'tut_skill2'
@@ -309,8 +318,8 @@ export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
     title: '棱镜圣堂',
     subtitle: '折光蓄能 · 镜壁折射 · 圣堂魔像审判',
     hero: 'mirror',
-    available: false,
-    traitNote: '指定出战：镜卫（专属试炼筹备中 · 通关本章解锁骑士【镜卫】）',
+    available: true,
+    traitNote: '指定出战：镜卫（关卡内全技能强化激活 · 通关本章解锁骑士【镜卫】并开启第八章试炼，皇冠宝箱 +1）',
     acts: [
       {
         badge: '第一幕',
@@ -342,8 +351,8 @@ export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
     title: '裂岳破城',
     subtitle: '摆锤反冲 · 裂地震障 · 陨星撞关决战',
     hero: 'quake',
-    available: false,
-    traitNote: '指定出战：震锤（专属试炼筹备中 · 通关本章解锁骑士【震锤】）',
+    available: true,
+    traitNote: '指定出战：撼地（关卡内全技能强化激活 · 通关本章解锁骑士【撼地】并开启第九章试炼，皇冠宝箱 +1）',
     acts: [
       {
         badge: '第一幕',
@@ -375,8 +384,8 @@ export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
     title: '苍岚风峡',
     subtitle: '穿风接刃 · 顺风飙驰 · 暴风骑阵斩首',
     hero: 'gale',
-    available: false,
-    traitNote: '指定出战：风镰（专属试炼筹备中 · 通关本章解锁骑士【风镰】）',
+    available: true,
+    traitNote: '指定出战：疾岚（关卡内全技能强化激活 · 通关终章解锁骑士【疾岚】，完成九骑全集结，皇冠宝箱 +1）',
     acts: [
       {
         badge: '第一幕',
@@ -466,7 +475,8 @@ export type PveObjectiveMarker = {
     | 'phantomClone'
     | 'outlawRider'
     | 'cliffCannon'
-    | 'goldenStag';
+    | 'goldenStag'
+    | 'resonator';
   label: string;
   x: number;
   y: number;

@@ -2,6 +2,7 @@ import { HERO_IDS, heroZh, type HeroId } from '../heroes/heroIds';
 import {
   isBounty8Mode,
   isFourTeamsMode,
+  isKofDuelMode,
   MATCH_MODE_LABEL,
   type MatchModeId,
   type PvpMatchModeId,
@@ -12,7 +13,7 @@ import type { HookTechId } from './techIds';
 export type LobbyModeChoice = MatchModeId | 'random';
 export type PvpUnlockChoice = PvpMatchModeId | 'random';
 
-/** PvP 玩法按序解锁链：首开破阵擂台 -> 打1局解锁皇家马球 -> 打1局解锁四军争霸 -> 打1局解锁圣坛 -> 打1局解锁八骑赏金 -> 打1局解锁八杀 -> 打1局解锁随机 */
+/** PvP 玩法按序解锁链：首开破阵擂台 -> 皇家马球 -> 四军争霸 -> 圣坛 -> 八骑赏金 -> 八杀 -> 三骑车轮擂 -> 随机 */
 export const PVP_CHOICE_UNLOCK_ORDER: readonly PvpUnlockChoice[] = [
   'arenaBrawl',
   'royalPolo',
@@ -20,6 +21,7 @@ export const PVP_CHOICE_UNLOCK_ORDER: readonly PvpUnlockChoice[] = [
   'controlPoint',
   'bounty8',
   'eightKill',
+  'kofDuel',
   'random',
 ] as const;
 
@@ -82,6 +84,13 @@ export const PVP_MODE_BRIEFS: Readonly<Record<PvpUnlockChoice, PvpModeBrief>> = 
     scaleTag: '2v2 球赛',
     goalTag: '先入 3 球胜',
     summary: '骑乘冲撞或枪尖抽射战球攻入敌方球门，率先攻入 3 球获胜，到时比进球数。',
+  },
+  kofDuel: {
+    choice: 'kofDuel',
+    title: '三骑车轮擂',
+    scaleTag: '1v1 车轮',
+    goalTag: '连破 3 骑胜',
+    summary: '双方各排先锋、中坚、主将按序 1v1 单挑，胜者残血回气迎战下一骑，连破敌方 3 骑获胜。',
   },
   random: {
     choice: 'random',
@@ -730,6 +739,30 @@ export function generateMatchCardRoster(opts: {
         isPlayer: false,
       };
     });
+  }
+
+  if (opts.mode && isKofDuelMode(opts.mode)) {
+    const b1Cups = nearTrophies();
+    return [
+      {
+        slot: 'player',
+        team: 'red',
+        name: '我方主骑',
+        title: opts.playerTitle || '见习骑士',
+        hero: opts.playerHero,
+        trophies: opts.playerTrophies,
+        isPlayer: true,
+      },
+      {
+        slot: 'blue1',
+        team: 'blue',
+        name: takeName(),
+        title: titleFor(b1Cups),
+        hero: opts.blue1Hero,
+        trophies: b1Cups,
+        isPlayer: false,
+      },
+    ];
   }
 
   const allyCups = nearTrophies();

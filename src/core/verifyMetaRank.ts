@@ -71,7 +71,7 @@ export function verifyMetaRank(): void {
   assert(ARENA_TIERS.length === 6, '应有 6 个比武场段位');
   assert(
     PVP_CHOICE_UNLOCK_ORDER.join('/') ===
-      'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/random',
+      'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/kofDuel/random',
     'PvP 玩法解锁顺序应为 破阵擂台 -> 皇家马球 -> 四军争霸 -> 圣坛 -> 八骑赏金 -> 八杀 -> 随机',
   );
   assert(TROPHY_MILESTONES.length === 15, '应有 15 个荣耀大道里程碑（12技能强化+3段位称号，骑士归英雄战役解锁）');
@@ -241,12 +241,12 @@ export function verifyMetaRank(): void {
     );
     const initPills = [...gateHost.querySelectorAll<HTMLButtonElement>('.lobbyModePill')];
     assert(
-      initPills.length === 7 &&
+      initPills.length === 8 &&
         initPills[0]?.dataset.lobbyMode === 'arenaBrawl' &&
         initPills[0].dataset.pvpLocked === '0' &&
         initPills[0].classList.contains('isOn') &&
         initPills.slice(1).every((p) => p.dataset.pvpLocked === '1' && p.classList.contains('isPvpLocked')),
-      '初始未打首局破阵擂台时，仅「破阵擂台」胶囊解锁并默认选中，其余 6 个 PvP 玩法胶囊均处于锁定态',
+      '初始未打首局破阵擂台时，仅「破阵擂台」胶囊解锁并默认选中，其余 7 个 PvP 玩法胶囊均处于锁定态',
     );
     gateHost.querySelector<HTMLButtonElement>('.lobbyAvatarOrb[data-lobby-hero="ring"]')?.click();
     assert(
@@ -507,10 +507,26 @@ export function verifyMetaRank(): void {
   });
   assert(
     s6.outcome === 'win' &&
-      s6.newlyUnlockedPvpChoice === 'random' &&
+      s6.newlyUnlockedPvpChoice === 'kofDuel' &&
       seqMeta.unlockedPvpChoices().join('/') ===
-        'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/random',
-    '打过 1 次八杀后应解锁最终的随机模式',
+        'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/kofDuel',
+    '打过 1 次八杀后应解锁三骑车轮擂，且随机仍锁定',
+  );
+  const s7 = seqMeta.recordMatch({
+    matchId: 'seq-7',
+    mode: 'kofDuel',
+    hero: 'hook',
+    winner: 'red',
+    playerTeam: 'red',
+    practice: false,
+    scoreText: '3:1',
+  });
+  assert(
+    s7.outcome === 'win' &&
+      s7.newlyUnlockedPvpChoice === 'random' &&
+      seqMeta.unlockedPvpChoices().join('/') ===
+        'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/kofDuel/random',
+    '打过 1 次三骑车轮擂后应解锁最终的随机模式',
   );
   seqMeta.setPreferredMode('random');
   assert(seqMeta.getState().preferredMode === 'random', '随机模式解锁后应可正常选中');
@@ -760,10 +776,10 @@ export function verifyMetaRank(): void {
     const allModePills = [...host.querySelectorAll<HTMLButtonElement>('.lobbyModePill')];
     assert(
       lobby.isVisible() &&
-        allModePills.length === 7 &&
+        allModePills.length === 8 &&
         allModePills.map((p) => p.dataset.lobbyMode).join('/') ===
-          'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/random',
-      '大厅应按解锁顺序展示 7 玩法胶囊：破阵擂台/皇家马球/四军争霸/圣坛/八骑赏金/八杀/随机',
+          'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/kofDuel/random',
+      '大厅应按解锁顺序展示 8 玩法胶囊：破阵擂台/皇家马球/四军争霸/圣坛/八骑赏金/八杀/三骑车轮擂/随机',
     );
     const brawlPill = host.querySelector<HTMLButtonElement>('.lobbyModePill[data-lobby-mode="arenaBrawl"]');
     const poloPill = host.querySelector<HTMLButtonElement>('.lobbyModePill[data-lobby-mode="royalPolo"]');
@@ -1419,12 +1435,27 @@ export function verifyMetaRank(): void {
     assert(freshNMeta.getState().crownProgress === 2, '测试前置应处于 2/3 皇冠');
     freshLobby.hide();
     freshLobby.show('play');
+    const crownHeaderAt2 = host.querySelector<HTMLElement>('.lobbyChestPlaque.isCrownHeaderA');
+    const chestSlotsRowAt2 = host.querySelector<HTMLElement>('.lobbyChestSlotsRowA');
+    const pipsAt2 = [...host.querySelectorAll<HTMLElement>('.lobbyCrownPipA')];
     assert(
       !host.querySelector('.lobbyCrownAutoBurst')?.classList.contains('isPlaying') &&
         freshNMeta.getState().crownProgress === 2 &&
         freshNMeta.getState().gold === baselineGold &&
-        goldBeforeBattleExit >= 0,
-      '出战斗返回大厅时皇冠未满 3 次不得误触发开箱动画或发金币',
+        goldBeforeBattleExit >= 0 &&
+        !!crownHeaderAt2 &&
+        !!chestSlotsRowAt2 &&
+        crownHeaderAt2.getBoundingClientRect().bottom <= chestSlotsRowAt2.getBoundingClientRect().top + 6 &&
+        pipsAt2.length === 3 &&
+        pipsAt2[0]!.getBoundingClientRect().left < pipsAt2[1]!.getBoundingClientRect().left &&
+        pipsAt2[1]!.getBoundingClientRect().left < pipsAt2[2]!.getBoundingClientRect().left &&
+        pipsAt2[0]!.dataset.filled === '1' &&
+        pipsAt2[0]!.classList.contains('isFilled') &&
+        pipsAt2[1]!.dataset.filled === '1' &&
+        pipsAt2[1]!.classList.contains('isFilled') &&
+        pipsAt2[2]!.dataset.filled === '0' &&
+        pipsAt2[2]!.classList.contains('isGhost'),
+      '2/3 皇冠时 4 宝箱上方应横向展示 2 枚实体金冠 + 1 枚虚影皇冠，且未满 3 冠不误触发开箱动画',
     );
     freshLobby.hide();
     freshNMeta.recordMatch({
@@ -1439,11 +1470,14 @@ export function verifyMetaRank(): void {
     assert(freshNMeta.getState().crownProgress === 3, '战斗结算刚满 3 皇冠尚未出战斗时应保持 3/3');
     freshLobby.show('play');
     const expectedBurstGold = crownChestGoldForArena(freshNMeta.currentArena().index);
+    const pipsAt0 = [...host.querySelectorAll<HTMLElement>('.lobbyCrownPipA')];
     assert(
       Boolean(host.querySelector('.lobbyCrownAutoBurst')?.classList.contains('isPlaying')) &&
         freshNMeta.getState().crownProgress === 0 &&
-        freshNMeta.getState().gold === baselineGold + expectedBurstGold,
-      '战斗满 3 次皇冠后退出战斗返回大厅时，应自动播放开箱动画并无需点击直接发放大量金币',
+        freshNMeta.getState().gold === baselineGold + expectedBurstGold &&
+        pipsAt0.length === 3 &&
+        pipsAt0.every((p) => p.dataset.filled === '0' && p.classList.contains('isGhost')),
+      '战斗满 3 次皇冠后退出战斗返回大厅时，应自动播放开箱动画并发放金币，上方三皇冠重置为 3 枚虚影态',
     );
     freshLobby.dispose();
 
@@ -1558,6 +1592,41 @@ export function verifyMetaRank(): void {
           Math.abs(wideA.relBottomRightX - wideB.relBottomRightX) < 0.5,
         '浏览器窗口横向拉宽时，主页面左右 UI 应始终贴合场上边线，不得随窗口左右外漂',
       );
+
+      // 验证主界面左下三大按钮（骑士名册 / 英雄战役 / 荣耀大道）进入后均可通过左上【返回主界面】、木板右上【×】、Esc 键与草地空白点击顺畅返回
+      stageMeta.gmUnlockAllPvp();
+      stageLobby.show('play');
+
+      // 1) 骑士名册 -> 左上【← 返回主界面】按钮
+      stageHost.querySelector<HTMLButtonElement>('[data-lobby-nav="knights"]')?.click();
+      assert(
+        stageLobby.getTab() === 'knights' &&
+          stageHost.querySelector('[data-lobby-action="back-home"]') !== null &&
+          stageHost.querySelector('[data-lobby-action="close-board"]') !== null,
+        '点击左下骑士名册应进入骑士名册，同时显示左上返回主界面按钮与木板右上关闭按钮',
+      );
+      stageHost.querySelector<HTMLButtonElement>('[data-lobby-action="back-home"]')?.click();
+      assert(stageLobby.getTab() === 'play', '在骑士名册点击左上【返回主界面】按钮应立即返回主界面');
+
+      // 2) 英雄战役 -> 木板右上【×】关闭按钮
+      stageHost.querySelector<HTMLButtonElement>('[data-lobby-nav="campaign"]')?.click();
+      assert(stageLobby.getTab() === 'campaign', '点击左下英雄战役应进入英雄战役页');
+      stageHost.querySelector<HTMLButtonElement>('[data-lobby-action="close-board"]')?.click();
+      assert(stageLobby.getTab() === 'play', '在英雄战役点击木板右上【×】按钮应立即返回主界面');
+
+      // 3) 荣耀大道 -> Esc 快捷键 & 草地空白区点击返回
+      stageHost.querySelector<HTMLButtonElement>('[data-lobby-nav="road"]')?.click();
+      assert(stageLobby.getTab() === 'road', '点击左下荣耀大道应进入荣耀大道页');
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      assert(stageLobby.getTab() === 'play', '在二级页按 Esc 键应立即返回主界面');
+
+      stageHost.querySelector<HTMLButtonElement>('[data-lobby-nav="road"]')?.click();
+      assert(stageLobby.getTab() === 'road', '再次进入荣耀大道页');
+      stageHost
+        .querySelector<HTMLElement>('.lobbyStageBody')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      assert(stageLobby.getTab() === 'play', '在二级页点击木板外侧草地空白区应返回主界面');
+
       stageLobby.dispose();
     } finally {
       stageHost.remove();

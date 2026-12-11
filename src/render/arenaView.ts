@@ -34,6 +34,7 @@ import {
   isControlPointMode,
   isEightKill,
   isFourTeamsMode,
+  isKofDuelMode,
   isLargeMapMode,
   isRoyalPoloMode,
   type MatchModeId,
@@ -1602,6 +1603,189 @@ function drawPveCh6Terrain(): Container {
   return g;
 }
 
+/** 三骑车轮擂（24×20 皇家宿命单挑擂台：赤金暖砂 + 中央白石八角三冠擂台徽记 + 东西对决起跑弧） */
+function drawKofDuelTerrain(): Container {
+  const g = new Graphics();
+  const w = MAP_WIDTH;
+  const h = MAP_HEIGHT;
+  const cx = w * 0.5;
+  const cy = h * 0.5;
+
+  g.rect(0, 0, w, h);
+  g.fill({ color: 0xa9824c });
+
+  // 四角草坡切角衬底
+  for (const [kx, ky] of [
+    [0, 0],
+    [w, 0],
+    [0, h],
+    [w, h],
+  ] as const) {
+    g.circle(kx, ky, 4.55);
+    g.fill({ color: 0x3b6023, alpha: 0.92 });
+  }
+
+  // 外圈双环皇家决斗线
+  g.ellipse(cx, cy, 9.6, 7.6);
+  g.stroke({ color: 0x805a2d, width: 0.14, alpha: 0.45 });
+  g.ellipse(cx, cy, 8.8, 6.9);
+  g.stroke({ color: 0xf4dfb2, width: 0.06, alpha: 0.42 });
+
+  // 中央白石鎏金八角单挑圣台
+  g.circle(cx, cy + 0.08, 4.42);
+  g.fill({ color: 0x452d17, alpha: 0.35 });
+  g.circle(cx, cy, 4.32);
+  g.fill({ color: 0xd4c7ad, alpha: 0.94 });
+  g.stroke({ color: ROYAL_GOLD, width: 0.14, alpha: 0.9 });
+  g.circle(cx, cy, 3.35);
+  g.fill({ color: 0xebe1cb, alpha: 0.88 });
+  g.stroke({ color: 0x8f7754, width: 0.06, alpha: 0.65 });
+
+  // 中轴宿命交锋线与三冠星纹（象征先锋/中坚/主将三阵）
+  g.moveTo(cx, cy - 3.15);
+  g.lineTo(cx, cy + 3.15);
+  g.stroke({ color: ROYAL_GOLD, width: 0.075, alpha: 0.72 });
+  for (const sy of [-1.45, 0, 1.45] as const) {
+    g.circle(cx, cy + sy, sy === 0 ? 0.46 : 0.34);
+    g.fill({ color: ROYAL_GOLD, alpha: 0.85 });
+    g.stroke({ color: 0x5c3d14, width: 0.045, alpha: 0.8 });
+  }
+
+  // 红蓝 1v1 先锋/接力登场踏圈
+  g.circle(4.4, cy, 1.45);
+  g.stroke({ color: 0xe25548, width: 0.09, alpha: 0.68 });
+  g.circle(w - 4.4, cy, 1.45);
+  g.stroke({ color: 0x4f8ee8, width: 0.09, alpha: 0.68 });
+
+  paintStaticGrassGrain(g, 'kofDuel', 0x2b4819, 0x7aa442, 1.15);
+
+  g.roundRect(0.16, 0.16, w - 0.32, h - 0.32, Math.max(0.45, ARENA_CORNER_RADIUS - 0.14));
+  g.stroke({ color: WOOD_DARK, width: 0.22, alpha: 0.95 });
+  g.roundRect(0.24, 0.24, w - 0.48, h - 0.48, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
+  g.stroke({ color: ROYAL_GOLD, width: 0.07, alpha: 0.85 });
+
+  return g;
+}
+
+/** 第七章·棱镜圣堂（84×46 大地图晶石回廊：琉璃青苔草甸 + 白银折光长廊 + 八角棱镜审判圣坛） */
+function drawPveCh7Terrain(): Container {
+  const g = new Graphics();
+  const w = LARGE_MAP_WIDTH;
+  const h = LARGE_MAP_HEIGHT;
+  const cy = h * 0.5;
+
+  g.rect(0, 0, w, h);
+  g.fill({ color: 0x17313a });
+  const stripeW = 5.6;
+  for (let x = 0, idx = 0; x < w; x += stripeW, idx += 1) {
+    if (idx % 2 === 1) {
+      g.rect(x, 0, Math.min(stripeW, w - x), h);
+      g.fill({ color: 0x1e3d47, alpha: 0.52 });
+    }
+  }
+
+  // 白银棱光长廊
+  g.roundRect(10.0, cy - 2.7, 66.0, 5.4, 1.6);
+  g.fill({ color: 0xcbdbe2, alpha: 0.86 });
+  g.stroke({ color: 0x74e8ff, width: 0.12, alpha: 0.78 });
+
+  // 东殿八角棱镜审判台
+  const ax = 48.0;
+  g.circle(ax, cy, 8.4);
+  g.fill({ color: 0xdbe8ee, alpha: 0.92 });
+  g.stroke({ color: 0x74e8ff, width: 0.16, alpha: 0.88 });
+  g.circle(ax, cy, 5.4);
+  g.stroke({ color: 0x3bc9db, width: 0.11, alpha: 0.7 });
+  for (let k = 0; k < 8; k += 1) {
+    const a = (k * Math.PI) / 4;
+    g.moveTo(ax + Math.cos(a) * 2.2, cy + Math.sin(a) * 2.2);
+    g.lineTo(ax + Math.cos(a) * 8.1, cy + Math.sin(a) * 8.1);
+    g.stroke({ color: 0x66d9e8, width: 0.09, alpha: 0.55 });
+  }
+
+  paintStaticGrassGrain(g, 'pveCh7', 0x12262e, 0x4db5c4, 2.2);
+
+  g.roundRect(0.16, 0.16, w - 0.32, h - 0.32, Math.max(0.45, ARENA_CORNER_RADIUS - 0.14));
+  g.stroke({ color: 0x0d1d24, width: 0.26, alpha: 0.96 });
+  g.roundRect(0.24, 0.24, w - 0.48, h - 0.48, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
+  g.stroke({ color: 0x74e8ff, width: 0.068, alpha: 0.86 });
+  return g;
+}
+
+/** 第八章·裂岳破城（84×46 大地图黑曜熔岩要塞：焦土荒坡 + 裂岩攻城大道 + 黑曜熔火督军台） */
+function drawPveCh8Terrain(): Container {
+  const g = new Graphics();
+  const w = LARGE_MAP_WIDTH;
+  const h = LARGE_MAP_HEIGHT;
+  const cy = h * 0.5;
+
+  g.rect(0, 0, w, h);
+  g.fill({ color: 0x2d1e14 });
+  const stripeW = 5.6;
+  for (let x = 0, idx = 0; x < w; x += stripeW, idx += 1) {
+    if (idx % 2 === 1) {
+      g.rect(x, 0, Math.min(stripeW, w - x), h);
+      g.fill({ color: 0x38261a, alpha: 0.5 });
+    }
+  }
+
+  g.roundRect(8.0, cy - 4.8, 70.0, 9.6, 2.0);
+  g.fill({ color: 0x614127, alpha: 0.92 });
+  g.stroke({ color: 0xff922b, width: 0.12, alpha: 0.65 });
+
+  const ax = 50.0;
+  g.circle(ax, cy, 8.8);
+  g.fill({ color: 0x352c2a, alpha: 0.95 });
+  g.stroke({ color: 0xff7b29, width: 0.16, alpha: 0.86 });
+  g.circle(ax, cy, 5.6);
+  g.stroke({ color: 0xffb366, width: 0.11, alpha: 0.62 });
+
+  paintStaticGrassGrain(g, 'pveCh8', 0x24170e, 0x8f6432, 2.2);
+
+  g.roundRect(0.16, 0.16, w - 0.32, h - 0.32, Math.max(0.45, ARENA_CORNER_RADIUS - 0.14));
+  g.stroke({ color: 0x1c110b, width: 0.26, alpha: 0.96 });
+  g.roundRect(0.24, 0.24, w - 0.48, h - 0.48, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
+  g.stroke({ color: 0xff922b, width: 0.068, alpha: 0.86 });
+  return g;
+}
+
+/** 第九章·苍岚风峡（84×46 大地图翡翠风峡：苍翠风草坡 + 顺风流沙风道 + 苍岚风暴祭坛） */
+function drawPveCh9Terrain(): Container {
+  const g = new Graphics();
+  const w = LARGE_MAP_WIDTH;
+  const h = LARGE_MAP_HEIGHT;
+  const cy = h * 0.5;
+
+  g.rect(0, 0, w, h);
+  g.fill({ color: 0x163a2c });
+  const stripeW = 5.6;
+  for (let x = 0, idx = 0; x < w; x += stripeW, idx += 1) {
+    if (idx % 2 === 1) {
+      g.rect(x, 0, Math.min(stripeW, w - x), h);
+      g.fill({ color: 0x1d4736, alpha: 0.52 });
+    }
+  }
+
+  g.roundRect(8.0, cy - 3.8, 70.0, 7.6, 2.0);
+  g.fill({ color: 0x8ea388, alpha: 0.72 });
+  g.stroke({ color: 0x63e6be, width: 0.12, alpha: 0.74 });
+
+  const ax = 48.0;
+  g.circle(ax, cy, 8.2);
+  g.fill({ color: 0xc2dfd4, alpha: 0.9 });
+  g.stroke({ color: 0x38d9a9, width: 0.16, alpha: 0.88 });
+  g.circle(ax, cy, 5.0);
+  g.stroke({ color: 0x96f2d7, width: 0.11, alpha: 0.72 });
+
+  paintStaticGrassGrain(g, 'pveCh9', 0x112d21, 0x4eb886, 2.2);
+
+  g.roundRect(0.16, 0.16, w - 0.32, h - 0.32, Math.max(0.45, ARENA_CORNER_RADIUS - 0.14));
+  g.stroke({ color: 0x0c2118, width: 0.26, alpha: 0.96 });
+  g.roundRect(0.24, 0.24, w - 0.48, h - 0.48, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
+  g.stroke({ color: 0x63e6be, width: 0.068, alpha: 0.86 });
+  return g;
+}
+
 /** 新骑校场（24×20 单屏皇家授枪训练坪：翠绿草场 + 中轴金砂试枪道 + 白垩授枪准星圈） */
 function drawPveTutorialTerrain(): Container {
   const g = new Graphics();
@@ -1659,16 +1843,19 @@ function drawPerimeterWall(mode: MatchModeId): Graphics {
     mode === 'pveCh3' ||
     mode === 'pveCh4' ||
     mode === 'pveCh5' ||
-    mode === 'pveCh6'
+    mode === 'pveCh6' ||
+    mode === 'pveCh7' ||
+    mode === 'pveCh8' ||
+    mode === 'pveCh9'
   ) {
     wall.roundRect(-0.72, -0.72, w + 1.44, h + 1.44, ARENA_CORNER_RADIUS + 0.62);
     wall.fill({
       color:
-        mode === 'pveCh2'
+        mode === 'pveCh2' || mode === 'pveCh7'
           ? 0x141e2b
-          : mode === 'pveCh3'
+          : mode === 'pveCh3' || mode === 'pveCh8'
             ? 0x1b1719
-            : mode === 'pveCh4'
+            : mode === 'pveCh4' || mode === 'pveCh9'
               ? 0x162720
               : mode === 'pveCh5'
                 ? 0x0e1624
@@ -1679,11 +1866,11 @@ function drawPerimeterWall(mode: MatchModeId): Graphics {
     wall.roundRect(-0.52, -0.52, w + 1.04, h + 1.04, ARENA_CORNER_RADIUS + 0.44);
     wall.fill({
       color:
-        mode === 'pveCh2'
+        mode === 'pveCh2' || mode === 'pveCh7'
           ? 0x26384d
-          : mode === 'pveCh3'
+          : mode === 'pveCh3' || mode === 'pveCh8'
             ? 0x362d2a
-            : mode === 'pveCh4'
+            : mode === 'pveCh4' || mode === 'pveCh9'
               ? 0x2d453b
               : mode === 'pveCh5'
                 ? 0x202e45
@@ -1697,19 +1884,21 @@ function drawPerimeterWall(mode: MatchModeId): Graphics {
     wall.roundRect(-0.24, -0.24, w + 0.48, h + 0.48, ARENA_CORNER_RADIUS + 0.2);
     wall.stroke({
       color:
-        mode === 'pveCh2'
+        mode === 'pveCh2' || mode === 'pveCh9'
           ? 0x38d9a9
-          : mode === 'pveCh3'
-            ? 0xff922b
-            : mode === 'pveCh4'
-              ? 0x69db7c
-              : mode === 'pveCh5'
-                ? 0x66d9e8
-                : mode === 'pveCh6'
-                  ? 0xf59f00
-                  : mode === 'fourTeams' || mode === 'pveCh1'
-                    ? ROYAL_GOLD
-                    : 0x9d978b,
+          : mode === 'pveCh7'
+            ? 0x74e8ff
+            : mode === 'pveCh3' || mode === 'pveCh8'
+              ? 0xff922b
+              : mode === 'pveCh4'
+                ? 0x69db7c
+                : mode === 'pveCh5'
+                  ? 0x66d9e8
+                  : mode === 'pveCh6'
+                    ? 0xf59f00
+                    : mode === 'fourTeams' || mode === 'pveCh1'
+                      ? ROYAL_GOLD
+                      : 0x9d978b,
       width: 0.1,
       alpha: 0.85,
     });
@@ -1863,6 +2052,7 @@ export function createArenaView(): ArenaView {
 
   const outerWalls: Record<MatchModeId, Graphics> = {
     arenaBrawl: drawPerimeterWall('arenaBrawl'),
+    kofDuel: drawPerimeterWall('kofDuel'),
     eightKill: drawPerimeterWall('eightKill'),
     controlPoint: drawPerimeterWall('controlPoint'),
     royalPolo: drawPerimeterWall('royalPolo'),
@@ -1874,10 +2064,14 @@ export function createArenaView(): ArenaView {
     pveCh4: drawPerimeterWall('pveCh4'),
     pveCh5: drawPerimeterWall('pveCh5'),
     pveCh6: drawPerimeterWall('pveCh6'),
+    pveCh7: drawPerimeterWall('pveCh7'),
+    pveCh8: drawPerimeterWall('pveCh8'),
+    pveCh9: drawPerimeterWall('pveCh9'),
     pveTutorial: drawPerimeterWall('pveTutorial'),
   };
   root.addChild(
     outerWalls.arenaBrawl,
+    outerWalls.kofDuel,
     outerWalls.eightKill,
     outerWalls.controlPoint,
     outerWalls.royalPolo,
@@ -1889,6 +2083,9 @@ export function createArenaView(): ArenaView {
     outerWalls.pveCh4,
     outerWalls.pveCh5,
     outerWalls.pveCh6,
+    outerWalls.pveCh7,
+    outerWalls.pveCh8,
+    outerWalls.pveCh9,
     outerWalls.pveTutorial,
   );
 
@@ -1898,6 +2095,7 @@ export function createArenaView(): ArenaView {
 
   const terrains: Record<MatchModeId, Container> = {
     arenaBrawl: drawArenaBrawlTerrain(),
+    kofDuel: drawKofDuelTerrain(),
     eightKill: drawEightKillTerrain(),
     controlPoint: drawControlPointTerrain(),
     royalPolo: drawRoyalPoloTerrain(),
@@ -1909,6 +2107,9 @@ export function createArenaView(): ArenaView {
     pveCh4: drawPveCh4Terrain(),
     pveCh5: drawPveCh5Terrain(),
     pveCh6: drawPveCh6Terrain(),
+    pveCh7: drawPveCh7Terrain(),
+    pveCh8: drawPveCh8Terrain(),
+    pveCh9: drawPveCh9Terrain(),
     pveTutorial: drawPveTutorialTerrain(),
   };
 
@@ -1931,6 +2132,7 @@ export function createArenaView(): ArenaView {
   inner.mask = clip;
   inner.addChild(
     terrains.arenaBrawl,
+    terrains.kofDuel,
     terrains.eightKill,
     terrains.controlPoint,
     terrains.royalPolo,
@@ -1942,6 +2144,9 @@ export function createArenaView(): ArenaView {
     terrains.pveCh4,
     terrains.pveCh5,
     terrains.pveCh6,
+    terrains.pveCh7,
+    terrains.pveCh8,
+    terrains.pveCh9,
     terrains.pveTutorial,
   );
   inner.addChild(groundInteract.root);
@@ -1977,6 +2182,7 @@ export function createArenaView(): ArenaView {
     activeMode = mode;
     controlOn = isControlPointMode(mode);
     const brawlOn = isArenaBrawlMode(mode);
+    const kofOn = isKofDuelMode(mode);
     const eightOn = isEightKill(mode);
     const poloOn = isRoyalPoloMode(mode);
     const fourOn = isFourTeamsMode(mode);
@@ -1987,6 +2193,9 @@ export function createArenaView(): ArenaView {
     const ch4On = mode === 'pveCh4';
     const ch5On = mode === 'pveCh5';
     const ch6On = mode === 'pveCh6';
+    const ch7On = mode === 'pveCh7';
+    const ch8On = mode === 'pveCh8';
+    const ch9On = mode === 'pveCh9';
     const tutOn = mode === 'pveTutorial';
     const large = isLargeMapMode(mode);
 
@@ -2004,6 +2213,7 @@ export function createArenaView(): ArenaView {
     clip.fill({ color: 0xffffff });
 
     outerWalls.arenaBrawl.visible = brawlOn;
+    outerWalls.kofDuel.visible = kofOn;
     outerWalls.eightKill.visible = eightOn;
     outerWalls.controlPoint.visible = controlOn;
     outerWalls.royalPolo.visible = poloOn;
@@ -2015,9 +2225,13 @@ export function createArenaView(): ArenaView {
     outerWalls.pveCh4.visible = ch4On;
     outerWalls.pveCh5.visible = ch5On;
     outerWalls.pveCh6.visible = ch6On;
+    outerWalls.pveCh7.visible = ch7On;
+    outerWalls.pveCh8.visible = ch8On;
+    outerWalls.pveCh9.visible = ch9On;
     outerWalls.pveTutorial.visible = tutOn;
 
     terrains.arenaBrawl.visible = brawlOn;
+    terrains.kofDuel.visible = kofOn;
     terrains.eightKill.visible = eightOn;
     terrains.controlPoint.visible = controlOn;
     terrains.royalPolo.visible = poloOn;
@@ -2029,14 +2243,17 @@ export function createArenaView(): ArenaView {
     terrains.pveCh4.visible = ch4On;
     terrains.pveCh5.visible = ch5On;
     terrains.pveCh6.visible = ch6On;
+    terrains.pveCh7.visible = ch7On;
+    terrains.pveCh8.visible = ch8On;
+    terrains.pveCh9.visible = ch9On;
     terrains.pveTutorial.visible = tutOn;
 
     leftPillar.visible = controlOn;
     rightPillar.visible = controlOn;
     focalPads.visible = eightOn;
     largeFocalPads.visible = large;
-    leftJoustPost.visible = eightOn;
-    rightJoustPost.visible = eightOn;
+    leftJoustPost.visible = eightOn || kofOn;
+    rightJoustPost.visible = eightOn || kofOn;
     largePosts.visible = large;
 
     groundInteract.syncMode(mode);

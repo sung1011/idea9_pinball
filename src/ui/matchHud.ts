@@ -1,15 +1,18 @@
 import type { MatchSnapshot } from '../core/matchSession';
 import type { BallBody } from '../core/ballBody';
+import { KOF_SLOT_LABELS } from '../core/kofDuel';
 import {
   isArenaBrawlMode,
   isBounty8Mode,
   isControlPointMode,
   isEightKill,
+  isKofDuelMode,
   isLargeMapMode,
   isPveMode,
   isRoyalPoloMode,
 } from '../core/matchMode';
 import { teamMetaOf } from '../core/teamMeta';
+import { heroZh } from '../heroes/heroIds';
 
 export type MatchHud = {
   sync: (snap: MatchSnapshot, balls: readonly BallBody[], selfId?: number) => void;
@@ -157,13 +160,13 @@ export function createMatchHud(host: HTMLElement): MatchHud {
         blueVal = topRival ? topRival.score : snap.blueScore;
       } else {
         redVal =
-          isEightKill(snap.mode) || isArenaBrawlMode(snap.mode)
+          isEightKill(snap.mode) || isArenaBrawlMode(snap.mode) || isKofDuelMode(snap.mode)
             ? snap.redKills
             : isRoyalPoloMode(snap.mode)
               ? (snap.redGoals ?? 0)
               : snap.redScore;
         blueVal =
-          isEightKill(snap.mode) || isArenaBrawlMode(snap.mode)
+          isEightKill(snap.mode) || isArenaBrawlMode(snap.mode) || isKofDuelMode(snap.mode)
             ? snap.blueKills
             : isRoyalPoloMode(snap.mode)
               ? (snap.blueGoals ?? 0)
@@ -176,7 +179,11 @@ export function createMatchHud(host: HTMLElement): MatchHud {
       clock.classList.toggle('isOvertime', snap.phase === 'overtime');
       clock.classList.toggle('isResult', snap.phase === 'result');
       cluster.dataset.hold =
-        large || isEightKill(snap.mode) || isArenaBrawlMode(snap.mode) || isRoyalPoloMode(snap.mode)
+        large ||
+        isEightKill(snap.mode) ||
+        isArenaBrawlMode(snap.mode) ||
+        isKofDuelMode(snap.mode) ||
+        isRoyalPoloMode(snap.mode)
           ? 'none'
           : snap.midpoint;
       cluster.dataset.mode = snap.mode;
@@ -219,7 +226,37 @@ export function createMatchHud(host: HTMLElement): MatchHud {
         delete tugBar.dataset.push;
       }
 
-      if (large && snap.standings && snap.standings.length > 0) {
+      if (isKofDuelMode(snap.mode) && snap.kofDuel) {
+        standingsRow.classList.add('isOn');
+        standingsRow.replaceChildren();
+        const kof = snap.kofDuel;
+        const makeSidePips = (
+          team: 'red' | 'blue',
+          lineup: readonly [import('../heroes/heroIds').HeroId, import('../heroes/heroIds').HeroId, import('../heroes/heroIds').HeroId],
+          activeIdx: number,
+          defeatedCount: number,
+        ): void => {
+          lineup.forEach((hero, idx) => {
+            const defeated = idx < defeatedCount;
+            const active = !defeated && idx === activeIdx;
+            const chip = document.createElement('span');
+            chip.className = [
+              'matchHudRankChip',
+              'isKofPip',
+              team === 'red' ? 'isSelf' : 'isFoe',
+              defeated ? 'isDefeated' : active ? 'isActive' : 'isWaiting',
+            ].join(' ');
+            chip.textContent = `${KOF_SLOT_LABELS[idx]}·${heroZh(hero)}${defeated ? '✕' : active ? '⚔' : ''}`;
+            standingsRow.appendChild(chip);
+          });
+        };
+        makeSidePips('red', kof.redLineup, kof.redIndex, kof.redDefeated);
+        const vsSep = document.createElement('span');
+        vsSep.className = 'matchHudKofVs';
+        vsSep.textContent = 'VS';
+        standingsRow.appendChild(vsSep);
+        makeSidePips('blue', kof.blueLineup, kof.blueIndex, kof.blueDefeated);
+      } else if (large && snap.standings && snap.standings.length > 0) {
         standingsRow.classList.add('isOn');
         const top4 = snap.standings.slice(0, 4);
         const myEntry = snap.standings.find((s) => s.isPlayerTeam);
@@ -267,7 +304,10 @@ export function createMatchHud(host: HTMLElement): MatchHud {
           event.kind === 'potion' ||
           (event.kind === 'phase' && !charging),
       );
-      toast.textContent = tip?.text ?? (waiting.length > 0 ? waiting.join(' · ') : '');
+      toast.textContent =
+        (snap.kofDuel?.bannerText ? snap.kofDuel.bannerText : '') ||
+        tip?.text ||
+        (waiting.length > 0 ? waiting.join(' · ') : '');
 
       const counting = snap.phase === 'countdown';
       const self = selfId !== undefined ? balls.find((ball) => ball.id === selfId) : undefined;
@@ -282,7 +322,9 @@ export function createMatchHud(host: HTMLElement): MatchHud {
         openingHint.textContent = '栏内待命 · Esc / 点空白跳过';
       } else if (selfRespawn) {
         opening.dataset.kind = 'respawn';
-        openingNum.textContent = formatRespawnNeed(selfRemain);
+        openingNum.textContent = isKofDuelMode(snap.mode)
+          ? `下一骑披挂登场 ${formatHudCount(selfRemain)} 秒`
+          : formatRespawnNeed(selfRemain);
         openingHint.textContent = '';
       } else {
         delete opening.dataset.kind;

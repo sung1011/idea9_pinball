@@ -1,8 +1,14 @@
-import { heroZh, type HeroId } from '../heroes/heroIds';
+import { HERO_IDS, heroZh, type HeroId } from '../heroes/heroIds';
 import { heroAvatarUrl } from '../heroes/heroAvatars';
+import {
+  buildOpponentKofLineup,
+  KOF_SLOT_LABELS,
+  normalizeKofLineup,
+} from '../core/kofDuel';
 import {
   isBounty8Mode,
   isFourTeamsMode,
+  isKofDuelMode,
   MATCH_MODE_IDS,
   MATCH_MODE_LABEL,
   modeRiderCount,
@@ -26,6 +32,8 @@ export type MatchPlan = {
   blue2Hero: HeroId;
   botHeroes: HeroId[];
   roster: MatchCardParticipant[];
+  kofRedLineup?: readonly [HeroId, HeroId, HeroId];
+  kofBlueLineup?: readonly [HeroId, HeroId, HeroId];
 };
 
 export type MatchmakingOverlay = {
@@ -40,6 +48,7 @@ export type StartMatchmakingOpts = {
   playerHero: HeroId;
   playerTrophies: number;
   playerTitle: string;
+  kofRedLineup?: readonly [HeroId, HeroId, HeroId];
   onReady: (plan: MatchPlan) => void;
   onCancel?: () => void;
   /** 可选自定义等待毫秒（单测用），默认队列 1150ms + 对战卡 1550ms。 */
@@ -84,6 +93,7 @@ function resolveMode(choice: LobbyModeChoice): MatchModeId {
 
 const MODE_GOAL_TAG: Record<MatchModeId, string> = {
   arenaBrawl: '熔坑秒杀 · 金球快充 · 先夺 6 杀胜',
+  kofDuel: '1v1 三骑车轮战 · 胜者残血回气 · 连破 3 骑胜',
   eightKill: '先到 8 杀获胜',
   controlPoint: '拔河推坛抵终线获胜',
   royalPolo: '战球先入 3 球获胜',
@@ -95,6 +105,9 @@ const MODE_GOAL_TAG: Record<MatchModeId, string> = {
   pveCh4: '英雄战役 · 第四章：圣链誓约',
   pveCh5: '英雄战役 · 第五章：暗夜惊雷',
   pveCh6: '英雄战役 · 第六章：荒原猎阵',
+  pveCh7: '英雄战役 · 第七章：棱镜圣堂',
+  pveCh8: '英雄战役 · 第八章：裂岳破城',
+  pveCh9: '英雄战役 · 第九章：苍岚风峡',
   pveTutorial: '新骑校场 · 钩刺五技与键鼠实战引导',
 };
 
@@ -252,6 +265,46 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
       return;
     }
 
+    if (isKofDuelMode(plan.mode) && plan.kofRedLineup && plan.kofBlueLineup) {
+      const grid = el('div', 'mmVersusGrid isKofDuel');
+      const makeKofCol = (
+        team: 'red' | 'blue',
+        badgeText: string,
+        p: MatchCardParticipant | undefined,
+        lineup: readonly [HeroId, HeroId, HeroId],
+      ): HTMLElement => {
+        const col = el('div', team === 'red' ? 'mmTeamCol isRed' : 'mmTeamCol isBlue');
+        col.appendChild(el('div', team === 'red' ? 'mmTeamBadge isRed' : 'mmTeamBadge isBlue', badgeText));
+        if (p) {
+          col.appendChild(makeTeamRow(p, '三骑车轮'));
+        }
+        const strip = el('div', 'mmKofLineupRow');
+        lineup.forEach((hero, idx) => {
+          const chip = el('div', 'mmKofSlotChip');
+          const port = makePortrait(hero, team);
+          port.classList.add('isMini');
+          chip.append(
+            el('span', 'mmKofSlotRole', KOF_SLOT_LABELS[idx] ?? '先锋'),
+            port,
+            el('strong', 'mmKofSlotHero', heroZh(hero)),
+          );
+          strip.appendChild(chip);
+        });
+        col.appendChild(strip);
+        return col;
+      };
+      const redP = plan.roster.find((r) => r.team === 'red');
+      const blueP = plan.roster.find((r) => r.team === 'blue');
+      grid.append(
+        makeKofCol('red', '我方三骑顺位', redP, plan.kofRedLineup),
+        el('div', 'mmVsBadge', '1v1'),
+        makeKofCol('blue', '敌方三骑顺位', blueP, plan.kofBlueLineup),
+      );
+      const hint = el('p', 'mmVersusHint', '车轮擂即将开闸 · 点击任意处立刻进场');
+      card.append(header, grid, hint);
+      return;
+    }
+
     const grid = el('div', 'mmVersusGrid');
     const redCol = el('div', 'mmTeamCol isRed');
     redCol.appendChild(el('div', 'mmTeamBadge isRed', '红方阵营'));
@@ -287,16 +340,30 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
 
       const mode = resolveMode(opts.modeChoice);
       const totalSlots = modeRiderCount(mode);
-      const kits = pickMatchRosterKits(opts.playerHero);
+      const kofOn = isKofDuelMode(mode);
+      const redLineup = kofOn
+        ? normalizeKofLineup(opts.kofRedLineup, HERO_IDS, opts.playerHero)
+        : undefined;
+      const effectivePlayerHero = redLineup ? redLineup[0] : opts.playerHero;
+      const kits = pickMatchRosterKits(effectivePlayerHero);
       const roster = generateMatchCardRoster({
         mode,
         playerTrophies: opts.playerTrophies,
         playerTitle: opts.playerTitle,
-        playerHero: opts.playerHero,
+        playerHero: effectivePlayerHero,
         allyHero: kits.ally,
         blue1Hero: kits.blue1,
         blue2Hero: kits.blue2,
       });
+      const blueLineup = kofOn
+        ? buildOpponentKofLineup(roster.find((r) => !r.isPlayer)?.hero)
+        : undefined;
+      if (blueLineup) {
+        const opp = roster.find((r) => !r.isPlayer);
+        if (opp) {
+          opp.hero = blueLineup[0];
+        }
+      }
       const botHeroes = roster.filter((r) => !r.isPlayer).map((r) => r.hero);
       readyPlan = {
         mode,
@@ -305,6 +372,8 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
         blue2Hero: botHeroes[2] ?? kits.blue2,
         botHeroes,
         roster,
+        kofRedLineup: redLineup,
+        kofBlueLineup: blueLineup,
       };
 
       const arena = arenaForTrophies(opts.playerTrophies);

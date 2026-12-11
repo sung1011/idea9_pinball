@@ -122,6 +122,7 @@ export function verifyLargeMapModes(): void {
     goldRider.x = 1.8;
     goldRider.y = 1.8;
     goldRider.hp = 5;
+    goldRider.potionShieldHp = 0;
     goldRider.invincibleRemain = 0;
     fourSession.tick(0.6, []);
     fourSession.takeExtraHits();

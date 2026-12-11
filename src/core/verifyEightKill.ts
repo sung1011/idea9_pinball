@@ -569,8 +569,8 @@ export function verifyEightKill(): void {
   settings.open();
   assert(
     MATCH_MODE_IDS.join('/') ===
-      'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill',
-    '八杀：玩法顺序应为破阵擂台/皇家马球/四军争霸/圣坛/八骑赏金/八杀',
+      'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/kofDuel',
+    '八杀：玩法顺序应为破阵擂台/皇家马球/四军争霸/圣坛/八骑赏金/八杀/三骑车轮擂',
   );
   assert(
     !host.querySelector('select.settingsModePick') &&

@@ -4,6 +4,7 @@ import {
   isBounty8Mode,
   isEightKill,
   isFourTeamsMode,
+  isKofDuelMode,
   isPveMode,
   isRoyalPoloMode,
   type MatchModeId,
@@ -32,6 +33,8 @@ export const HELP_SHARED_LINES = [
 export const HELP_ARENA_BRAWL_LINE =
   '破阵擂台：击破敌骑或将其推入四边烈焰熔坑直接秒杀，拾取战意金球减冷却并快充必杀，先夺 6 杀获胜（3 秒快返场）。';
 export const HELP_EIGHT_KILL_LINE = '八杀：先到 8 杀获胜，时间到比杀数。';
+export const HELP_KOF_DUEL_LINE =
+  '三骑车轮擂：1v1 宿命单挑，双方各排定「先锋 / 中坚 / 主将」3 骑顺位；胜者保留残血并获「凯旋回气」迎接敌方下一骑，连破 3 骑获胜！';
 export const HELP_CONTROL_POINT_LINE =
   '圣坛：占领移动圣坛或高速撞钟将其推向敌门，推抵终点立即获胜，时间到比推进距离。';
 export const HELP_ROYAL_POLO_LINE = '皇家马球：撞击或枪尖抽射战球攻入敌门，先入 3 球获胜。';
@@ -51,35 +54,49 @@ export const HELP_PVE_CH5_LINE =
   '战役·第五章（暗夜惊雷）：指定满强化闪弧出战，第一幕化身【虚影】穿透雷网扫射与滚雷球，或投空地【雷影信标】接【侧闪】折跃拔除 3 座暗哨雷烽台；第二幕对正面无敌的玄盾连弩车施放【侧闪】瞬闪车尾弱点破甲，衔接【回印+掠刃】双刺爆印；第三幕冲入三影分身阵开【千雷穿影】三段瞬斩或认准脚下雷核真身背刺击败【暗夜影刃统领·影牙】！';
 export const HELP_PVE_CH6_LINE =
   '战役·第六章（荒原猎阵）：指定满强化井绳出战，第一幕横跨峡道投【索桩】拉紧【回索】绊马线绊翻 6 骑东逃突围掠夺骑并以【索爆】双心绞杀；第二幕骑马踏上捕兽铁夹坑施放【易位】将 3 名堡圈内的铁障重炮官直接换进巨夹碎甲；第三幕投【天罗锁井】巨网或横拉【索桩+回索】绊翻冲锋击败【狂暴巨角兽王·饕鬃】！';
+export const HELP_PVE_CH7_LINE =
+  '战役·第七章（棱镜圣堂）：指定满强化镜卫出战，第一幕立【镜壁】配合【反棱】反弹圣堂弩机与浮游炮，第二幕借【折闪】穿壁突袭棱镜法阵并拦截秘银信使，第三幕【碎镜】破甲或【双镜回廊】折跃轰杀【圣堂审判魔像】！';
+export const HELP_PVE_CH8_LINE =
+  '战役·第八章（裂岳破城）：指定满强化撼地出战，第一幕以【裂波】震碎重盾步兵方阵，第二幕施放【踏岳】跃过黑曜拒马壕沟粉碎攻城弩并截杀重甲冲车，第三幕【横扫】将【黑曜熔岩督军】轰撞石壁眩晕接【天崩地裂】斩首！';
+export const HELP_PVE_CH9_LINE =
+  '战役·第九章（苍岚风峡）：指定满强化疾岚出战，第一幕铺设【顺风带】极速冲阵穿袭风峡轻骑，第二幕掷出【回旋风刃】接【燕返】瞬闪穿障斩落高台风语者并追猎金羽灵鹿，第三幕开启【飓风眼】聚拢击败【苍岚飓风领主】！';
 export const HELP_PVE_TUTORIAL_LINE =
   '新手引导（钩刺五技特训）：鼠标指引战马冲锋；按数字键 1–5 开启技能瞄准预览，移动鼠标对准目标后点击鼠标左键（或再按同键）释放，按鼠标右键取消瞄准。';
 
 export function helpLines(mode: MatchModeId): readonly [string, string, string, string, string] {
   const modeLine = isArenaBrawlMode(mode)
     ? HELP_ARENA_BRAWL_LINE
-    : isEightKill(mode)
-      ? HELP_EIGHT_KILL_LINE
-    : isRoyalPoloMode(mode)
-      ? HELP_ROYAL_POLO_LINE
-      : isFourTeamsMode(mode)
-        ? HELP_FOUR_TEAMS_LINE
-        : isBounty8Mode(mode)
-          ? HELP_BOUNTY8_LINE
-          : mode === 'pveTutorial'
-            ? HELP_PVE_TUTORIAL_LINE
-            : mode === 'pveCh2'
-              ? HELP_PVE_CH2_LINE
-              : mode === 'pveCh3'
-                ? HELP_PVE_CH3_LINE
-                : mode === 'pveCh4'
-                  ? HELP_PVE_CH4_LINE
-                  : mode === 'pveCh5'
-                    ? HELP_PVE_CH5_LINE
-                    : mode === 'pveCh6'
-                      ? HELP_PVE_CH6_LINE
-                      : isPveMode(mode)
-                  ? HELP_PVE_CH1_LINE
-                  : HELP_CONTROL_POINT_LINE;
+    : isKofDuelMode(mode)
+      ? HELP_KOF_DUEL_LINE
+      : isEightKill(mode)
+        ? HELP_EIGHT_KILL_LINE
+        : isRoyalPoloMode(mode)
+          ? HELP_ROYAL_POLO_LINE
+          : isFourTeamsMode(mode)
+            ? HELP_FOUR_TEAMS_LINE
+            : isBounty8Mode(mode)
+              ? HELP_BOUNTY8_LINE
+              : mode === 'pveTutorial'
+                ? HELP_PVE_TUTORIAL_LINE
+                : mode === 'pveCh2'
+                  ? HELP_PVE_CH2_LINE
+                  : mode === 'pveCh3'
+                    ? HELP_PVE_CH3_LINE
+                    : mode === 'pveCh4'
+                      ? HELP_PVE_CH4_LINE
+                      : mode === 'pveCh5'
+                        ? HELP_PVE_CH5_LINE
+                        : mode === 'pveCh6'
+                          ? HELP_PVE_CH6_LINE
+                          : mode === 'pveCh7'
+                            ? HELP_PVE_CH7_LINE
+                            : mode === 'pveCh8'
+                              ? HELP_PVE_CH8_LINE
+                              : mode === 'pveCh9'
+                                ? HELP_PVE_CH9_LINE
+                                : isPveMode(mode)
+                                  ? HELP_PVE_CH1_LINE
+                                  : HELP_CONTROL_POINT_LINE;
   return [
     HELP_SHARED_LINES[0],
     HELP_SHARED_LINES[1],

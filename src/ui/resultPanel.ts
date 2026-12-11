@@ -339,7 +339,17 @@ export function createResultPanel(
     headBlue.textContent = '蓝';
     head.append(headGap, headRed, headBlue);
     scores.appendChild(head);
-    if (snap.mode === 'eightKill' || snap.mode === 'arenaBrawl') {
+    if (snap.mode === 'kofDuel') {
+      addScoreRow(scores, '连破骑数', `${snap.redKills} / 3`, `${snap.blueKills} / 3`, true);
+      if (snap.kofDuel) {
+        addScoreRow(
+          scores,
+          '三骑阵容',
+          snap.kofDuel.redLineup.map((h) => heroZh(h)).join('·'),
+          snap.kofDuel.blueLineup.map((h) => heroZh(h)).join('·'),
+        );
+      }
+    } else if (snap.mode === 'eightKill' || snap.mode === 'arenaBrawl') {
       addScoreRow(scores, '击杀', snap.redKills, snap.blueKills, true);
     } else if (snap.mode === 'royalPolo') {
       addScoreRow(scores, '进球', snap.redGoals ?? 0, snap.blueGoals ?? 0, true);
