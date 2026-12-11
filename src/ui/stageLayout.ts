@@ -1,4 +1,8 @@
-import { MAP_HEIGHT, MAP_WIDTH } from '../core/constants';
+import {
+  IPHONE_LANDSCAPE_LOGICAL_WIDTH,
+  MAP_HEIGHT,
+  MAP_WIDTH,
+} from '../core/constants';
 
 export type SafeInsets = {
   top: number;
@@ -146,10 +150,14 @@ export function computeLandscapeStage(viewW: number, viewH: number, insets: Safe
 }
 
 export function applyStageVars(host: HTMLElement, stage: StageRect, layoutW?: number, layoutH?: number): void {
+  const uiScale = stage.width > 0 ? stage.width / IPHONE_LANDSCAPE_LOGICAL_WIDTH : 1;
   host.style.setProperty('--stage-left', `${stage.x}px`);
   host.style.setProperty('--stage-top', `${stage.y}px`);
   host.style.setProperty('--stage-right', `${stage.x + stage.width}px`);
   host.style.setProperty('--stage-bottom', `${stage.y + stage.height}px`);
+  host.style.setProperty('--stage-width', `${stage.width}px`);
+  host.style.setProperty('--stage-height', `${stage.height}px`);
+  host.style.setProperty('--stage-ui-scale', `${uiScale}`);
   host.style.setProperty('--stage-center-x', `${stage.x + stage.width / 2}px`);
   host.style.setProperty('--stage-center-y', `${stage.y + stage.height * 0.42}px`);
   const width = layoutW ?? host.clientWidth;

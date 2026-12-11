@@ -23,6 +23,7 @@ import { TECH_SAVE_KEY } from './techSave';
 import { createLobbyView } from '../ui/lobbyView';
 import { createMatchmakingOverlay } from '../ui/matchmakingOverlay';
 import { createResultPanel } from '../ui/resultPanel';
+import { applyStageVars, computeLandscapeStage } from '../ui/stageLayout';
 import type { MatchSnapshot } from './matchSession';
 
 function assert(cond: boolean, message: string): void {
@@ -215,6 +216,29 @@ export function verifyMetaRank(): void {
       onOpenSettings: () => {},
     });
     gateLobby.show('play');
+    const initDrawer = gateHost.querySelector<HTMLElement>('.lobbyModeDrawer');
+    const initHeroCells = [...gateHost.querySelectorAll<HTMLButtonElement>('.lobbyHeroGridA .lobbyAvatarOrb.isGridCellA')];
+    assert(
+      initDrawer !== null &&
+        initDrawer.hidden === true &&
+        gateHost.querySelector('.lobbyScroll') === null &&
+        gateHost.querySelector('.lobbyBannerBox') === null &&
+        gateHost.querySelector('.lobbyBottomBeam') === null &&
+        gateHost.querySelector('.lobbyTriArrow') === null &&
+        initHeroCells.length === 9 &&
+        gateHost.querySelector('.lobbyHeroGridCountA')?.textContent?.trim() === '1/9' &&
+        initHeroCells[0]?.dataset.lobbyHero === 'hook' &&
+        initHeroCells[0].classList.contains('isEquipped') &&
+        !initHeroCells[0].classList.contains('isLocked') &&
+        initHeroCells.slice(1).every((c) => c.classList.contains('isLocked')) &&
+        (gateHost.querySelector('.lobbyHeroHeaderPill .lobbyScrollHeroName')?.textContent ?? '') === '钩刺',
+      '主界面左侧应展示 3×3 全部 9 位英雄头像方阵（初始 1/9 解锁装备钩刺）并移除立绘左右翻页箭头，默认收起玩法抽屉',
+    );
+    gateHost.querySelector<HTMLButtonElement>('[data-lobby-action="toggle-mode-drawer"]')?.click();
+    assert(
+      gateHost.querySelector<HTMLElement>('.lobbyModeDrawer')?.hidden === false,
+      '点击右下玩法切换卡应展开 7 玩法抽屉',
+    );
     const initPills = [...gateHost.querySelectorAll<HTMLButtonElement>('.lobbyModePill')];
     assert(
       initPills.length === 7 &&
@@ -224,16 +248,13 @@ export function verifyMetaRank(): void {
         initPills.slice(1).every((p) => p.dataset.pvpLocked === '1' && p.classList.contains('isPvpLocked')),
       '初始未打首局破阵擂台时，仅「破阵擂台」胶囊解锁并默认选中，其余 6 个 PvP 玩法胶囊均处于锁定态',
     );
-    const hookOrbInit = gateHost.querySelector<HTMLButtonElement>('.lobbyAvatarOrb[data-lobby-hero="hook"]');
-    const ringOrbInit = gateHost.querySelector<HTMLButtonElement>('.lobbyAvatarOrb[data-lobby-hero="ring"]');
+    gateHost.querySelector<HTMLButtonElement>('.lobbyAvatarOrb[data-lobby-hero="ring"]')?.click();
     assert(
-      hookOrbInit !== null &&
-        !hookOrbInit.classList.contains('isLocked') &&
-        hookOrbInit.classList.contains('isEquipped') &&
-        ringOrbInit !== null &&
-        ringOrbInit.classList.contains('isLocked'),
-      '初始大厅应解锁并装备【钩刺】，其余英雄保持锁定',
+      (gateHost.querySelector('.lobbyHeroHeaderPill .lobbyScrollHeroName')?.textContent ?? '') === '钩刺' &&
+        (gateHost.querySelector('.lobbyToast.isOn')?.textContent ?? '').includes('未解锁'),
+      '初始仅解锁【钩刺】时点击左侧九骑方阵中未解锁英雄应保持钩刺装备并提示战役解锁途径',
     );
+    gateHost.querySelector<HTMLButtonElement>('[data-lobby-action="toggle-mode-drawer"]')?.click();
     initPills[1]?.click();
     assert(
       meta.getState().preferredMode === 'arenaBrawl' &&
@@ -754,15 +775,20 @@ export function verifyMetaRank(): void {
       (cpPill?.textContent ?? '').includes('圣坛') && !(cpPill?.textContent ?? '').includes('占点'),
       '主大厅模式胶囊应显示更名后的「圣坛」而非旧名「占点」',
     );
-    const heroPickerRow = host.querySelector<HTMLElement>('.lobbyHeroPickerRow');
+    const heroGridTray = host.querySelector<HTMLElement>('.lobbyHeroGridTrayA');
+    const pedestalStage = host.querySelector<HTMLElement>('.lobbyPedestalStageA');
     const skillBarRow = host.querySelector<HTMLElement>('.lobbySkillBarRow');
     assert(
-      !!heroPickerRow &&
+      !!heroGridTray &&
+        heroGridTray.querySelectorAll('.lobbyAvatarOrb.isGridCellA').length === 9 &&
+        host.querySelector('.lobbyTriArrow') === null &&
+        !!pedestalStage &&
+        !!pedestalStage.querySelector('.lobbyStonePedestalA') &&
         !!skillBarRow &&
-        heroPickerRow.querySelectorAll('.lobbyAvatarOrb').length === 5 &&
         skillBarRow.querySelectorAll('.lobbyHexBadge').length === 5 &&
-        heroPickerRow.getBoundingClientRect().bottom <= skillBarRow.getBoundingClientRect().top + 2,
-      '主界面英雄与技能应采用上下布局：上层为英雄轮盘，下层为五技能徽章',
+        heroGridTray.getBoundingClientRect().right <= pedestalStage.getBoundingClientRect().left + 16 &&
+        pedestalStage.getBoundingClientRect().bottom <= skillBarRow.getBoundingClientRect().top + 8,
+      '主界面应采用左侧 3×3 全英雄方阵 + 中轴露天石台大立绘（无左右箭头）+ 下方五技能圆角徽章托盘布局',
     );
     assert(
       !!fourPill?.classList.contains('isMulti') &&
@@ -807,11 +833,12 @@ export function verifyMetaRank(): void {
         host.querySelector('[data-lobby-hero="ring"] .lobbyNewBadge')?.textContent?.trim() === 'New' &&
         host.querySelector<HTMLElement>('[data-lobby-hero="nail"]')?.dataset.isNew === '0' &&
         host.querySelector('[data-lobby-hero="nail"] .lobbyNewBadge') === null &&
+        host.querySelector('[data-lobby-action="toggle-mode-drawer"] .lobbyNewBadge')?.textContent?.trim() === 'New' &&
         host.querySelector<HTMLElement>('.lobbyPveQuickBtn')?.dataset.isNew === '1' &&
         host.querySelector('.lobbyPveQuickBtn .lobbyNewBadge')?.textContent?.trim() === 'New' &&
         host.querySelector('[data-lobby-nav="knights"] .lobbyNewBadge')?.textContent?.trim() === 'New' &&
         host.querySelector('[data-lobby-nav="campaign"] .lobbyNewBadge')?.textContent?.trim() === 'New',
-      '新解锁尚未点击的磁环、新开启的第三章快捷入口及对应底栏页签应显示红色 New 标记',
+      '存在新解锁骑士磁环与新玩法时，左侧九骑方阵对应磁环头像、玩法切换卡、第三章战役入口及骑士名册入口应显示红色 New 标记',
     );
     const briefSummaries = new Set<string>();
     const briefGoals = new Set<string>();
@@ -838,37 +865,49 @@ export function verifyMetaRank(): void {
         briefGoals.size === PVP_CHOICE_UNLOCK_ORDER.length,
       '全部 6 种 PvP 玩法说明与目标标签应各自独立、互不重复',
     );
+    assert(
+      host.querySelector<HTMLElement>('.lobbyModeDrawer')?.hidden === true,
+      '主大厅初始默认收起 7 玩法抽屉保持界面简洁',
+    );
+    host.querySelector<HTMLButtonElement>('[data-lobby-action="toggle-mode-drawer"]')?.click();
+    assert(
+      host.querySelector<HTMLElement>('.lobbyModeDrawer')?.hidden === false,
+      '点击玩法切换卡应展开 7 玩法抽屉',
+    );
     const initialBriefEl = host.querySelector<HTMLElement>('.lobbyModeBriefCard');
     assert(
       initialBriefEl !== null &&
         initialBriefEl.dataset.modeBrief === 'arenaBrawl' &&
         initialBriefEl.dataset.briefUnlocked === '1' &&
         (initialBriefEl.textContent ?? '').includes(pvpModeBrief('arenaBrawl').summary),
-      '大厅匹配区初始应展示当前选中玩法「破阵擂台」的独立简明说明',
+      '大厅玩法抽屉初始应展示当前选中玩法「破阵擂台」的独立简明说明',
     );
     fourPill?.click();
     const lockedBriefEl = host.querySelector<HTMLElement>('.lobbyModeBriefCard');
     assert(
       meta.getState().preferredMode === 'arenaBrawl' &&
+        host.querySelector<HTMLElement>('.lobbyModeDrawer')?.hidden === false &&
         (host.querySelector('.lobbyToast.isOn')?.textContent ?? '').includes('皇家马球') &&
         lockedBriefEl?.dataset.modeBrief === 'fourTeams' &&
         lockedBriefEl?.dataset.briefUnlocked === '0' &&
         lockedBriefEl.classList.contains('isLockedPreview') &&
         (lockedBriefEl.textContent ?? '').includes('未解锁预览') &&
         (lockedBriefEl.textContent ?? '').includes(pvpModeBrief('fourTeams').summary),
-      '点击未解锁的四军争霸胶囊不得切换模式，应提示前置解锁条件并预览四军争霸的独立简明说明',
+      '点击未解锁的四军争霸胶囊不得切换模式且抽屉保持展开，应提示前置解锁条件并预览四军争霸的独立简明说明',
     );
-    poloPill?.click();
+    host.querySelector<HTMLButtonElement>('.lobbyModePill[data-lobby-mode="royalPolo"]')?.click();
     const poloBriefEl = host.querySelector<HTMLElement>('.lobbyModeBriefCard');
     assert(
       meta.getState().preferredMode === 'royalPolo' &&
+        host.querySelector<HTMLElement>('.lobbyModeDrawer')?.hidden === true &&
+        (host.querySelector('.lobbyModeNameA')?.textContent ?? '') === '皇家马球' &&
         host.querySelector<HTMLElement>('.lobbyModePill[data-lobby-mode="royalPolo"]')?.dataset.isNew === '0' &&
         host.querySelector('.lobbyModePill[data-lobby-mode="royalPolo"] .lobbyNewBadge') === null &&
         poloBriefEl?.dataset.modeBrief === 'royalPolo' &&
         poloBriefEl?.dataset.briefUnlocked === '1' &&
         !poloBriefEl.classList.contains('isLockedPreview') &&
         (poloBriefEl.textContent ?? '').includes(pvpModeBrief('royalPolo').summary),
-      '点击已新开启的皇家马球胶囊应切换模式、消除 New 标记并切换展示皇家马球的独立简明说明',
+      '点击已新开启的皇家马球胶囊应切换模式、自动收起抽屉、刷新右下当前玩法卡并消除 New 标记',
     );
     assert(
       !(host.textContent ?? '').includes('科技') && !(host.textContent ?? '').includes('训练'),
@@ -917,12 +956,12 @@ export function verifyMetaRank(): void {
     host.querySelector<HTMLButtonElement>('.lobbySkillPopClose')?.click();
     assert(host.querySelector('.lobbySkillPopover') === null, '点击关闭按钮应收起技能悬浮窗');
 
-    const centerAvatarSrc = host.querySelector<HTMLImageElement>('.lobbyAvatarOrb.isCenter img')?.src ?? '';
-    assert(centerAvatarSrc.includes('heroAvatars/avatar-hook.webp'), '大厅选人轮盘应渲染专属英雄头像');
+    const dockAvatarSrc = host.querySelector<HTMLImageElement>('.lobbyDockAvatarThumb')?.src ?? '';
+    assert(dockAvatarSrc.includes('heroAvatars/avatar-hook.webp'), '左下骑士名册入口应渲染当前英雄专属头像');
     const standeeSrc = host.querySelector<HTMLImageElement>('.lobbyStandeeImg')?.src ?? '';
-    assert(standeeSrc.includes('heroStandees/standee-hook.webp'), '大厅羊皮卷轴应渲染英雄与坐骑立绘');
+    assert(standeeSrc.includes('heroStandees/standee-hook.webp'), '中轴露天石台应渲染当前英雄与坐骑大立绘');
 
-    // 主界面选已通过战役第二章解锁的磁环 -> 立即切换并触发方向性切换动效；点未解锁的链生 -> 提示前往英雄战役第四章解锁
+    // 主界面左侧 3×3 九骑方阵一键直选已解锁英雄并触发方向性切换动效；点击未解锁英雄提示对应战役章节
     assert(
       !host.querySelector('.lobbyLeftShowcase')?.classList.contains('isHeroSwitching'),
       '首次打开主界面未切换英雄时不应误触发切换动效',
@@ -932,12 +971,14 @@ export function verifyMetaRank(): void {
     assert(
       pickedHero === 'ring' &&
         (host.querySelector('.lobbyScrollHeroName')?.textContent ?? '') === '磁环' &&
+        !!host.querySelector('[data-lobby-hero="ring"]')?.classList.contains('isEquipped') &&
         !!switchedShowcase?.classList.contains('isHeroSwitching') &&
         switchedShowcase.dataset.switchDir === 'next' &&
+        !meta.isHeroNew('ring') &&
         host.querySelector<HTMLElement>('[data-lobby-hero="ring"]')?.dataset.isNew === '0' &&
         host.querySelector('[data-lobby-hero="ring"] .lobbyNewBadge') === null &&
         host.querySelector('[data-lobby-nav="knights"] .lobbyNewBadge') === null,
-      '主界面点击新解锁的磁环应立即切换为实际出战英雄、触发正向入场切换动效并消除其红色 N 标记',
+      '主界面点击左侧方阵中已解锁的磁环应一键切换出战、触发正向入场动效并消除其红色 New 标记',
     );
     host.querySelector<HTMLButtonElement>('[data-lobby-hero="chain"]')?.click();
     const lockedToast = host.querySelector('.lobbyToast.isOn')?.textContent ?? '';
@@ -947,15 +988,17 @@ export function verifyMetaRank(): void {
         lockedToast.includes('未解锁') &&
         lockedToast.includes('英雄战役') &&
         lockedToast.includes('第四章'),
-      '主界面点击未解锁骑士应提示在英雄战役逐章通关至对应章节解锁',
+      '主界面点击左侧方阵中未解锁骑士应提示在英雄战役逐章通关至对应章节解锁',
     );
     host.querySelector<HTMLButtonElement>('[data-lobby-hero="hook"]')?.click();
     const switchedBackShowcase = host.querySelector<HTMLElement>('.lobbyLeftShowcase');
     assert(
       pickedHero === 'hook' &&
+        (host.querySelector('.lobbyScrollHeroName')?.textContent ?? '') === '钩刺' &&
+        !!host.querySelector('[data-lobby-hero="hook"]')?.classList.contains('isEquipped') &&
         !!switchedBackShowcase?.classList.contains('isHeroSwitching') &&
         switchedBackShowcase.dataset.switchDir === 'prev',
-      '主界面点击左侧钩刺应切回钩刺出战并触发反向入场切换动效',
+      '主界面点击左侧方阵中的钩刺应切回钩刺出战并触发反向入场切换动效',
     );
     host.querySelector<HTMLButtonElement>('[data-lobby-skill-slot="1"]')?.click();
     assert(
@@ -1318,7 +1361,7 @@ export function verifyMetaRank(): void {
         host.querySelector('[data-lobby-hero="ring"] .lobbyNewBadge')?.textContent?.trim() === 'New' &&
         host.querySelector('.lobbyPveQuickBtn .lobbyNewBadge')?.textContent?.trim() === 'New' &&
         host.querySelector('[data-lobby-nav="knights"] .lobbyNewBadge')?.textContent?.trim() === 'New',
-      '通关第二章解锁新骑士【磁环】与第三章后，对应英雄头像、骑士名册页签与战役快捷入口应显示红色 New 标记',
+      '通关第二章解锁新骑士【磁环】与第三章后，左侧九骑方阵中磁环头像、骑士名册入口与战役快捷入口应显示红色 New 标记',
     );
     host.querySelector<HTMLButtonElement>('[data-lobby-nav="knights"]')?.click();
     assert(
@@ -1345,12 +1388,13 @@ export function verifyMetaRank(): void {
     assert(
       host.querySelector('[data-lobby-nav="knights"] .lobbyNewBadge') === null &&
         host.querySelector('[data-lobby-hero="ring"] .lobbyNewBadge') === null,
-      '返回匹配出战页后，已点击过的【磁环】与骑士名册底栏页签不应再显示 New 标记',
+      '返回匹配出战页后，已点击过的【磁环】与骑士名册入口不应再显示 New 标记',
     );
     freshNMeta.gmUnlockAllHeroes();
     assert(
-      host.querySelector('.lobbyTriArrow.isNext .lobbyNewBadge')?.textContent?.trim() === 'New',
-      '轮盘可视范围外存在新解锁英雄时，右侧轮盘翻页箭头应提示红色 New 标记',
+      host.querySelector('.lobbyHeroGridCountA')?.textContent?.trim() === '9/9' &&
+        host.querySelectorAll('.lobbyHeroGridA .lobbyAvatarOrb .lobbyNewBadge').length === 7,
+      '解锁全部英雄后，左侧 3×3 九骑方阵应显示 9/9 且全部 7 位新解锁骑士头像直接展示红色 New 标记',
     );
     // 验证出战斗返回大厅时皇冠未满 3 次不误播动画，满 3 次自动播动画并直发大量金币
     const goldBeforeBattleExit = freshNMeta.getState().gold;
@@ -1444,6 +1488,80 @@ export function verifyMetaRank(): void {
     host.querySelector<HTMLButtonElement>('[data-result-action="lobby"]')?.click();
     assert(returnedLobby, '结算板应支持一键返回大厅');
     assert(host.querySelector('.techFab') === null, '局内不应再渲染训练悬浮按钮');
+
+    // 验证主页面 UI 统一贴合场上四边，浏览器窗口拉高或拉宽时不随窗口边缘外漂
+    const stageHost = document.createElement('div');
+    document.body.appendChild(stageHost);
+    try {
+      const stageMeta = createMetaStore(memoryMetaStorage());
+      stageMeta.markTutorialSeen();
+      const stageLobby = createLobbyView(stageHost, {
+        meta: stageMeta,
+        getHero: () => 'hook',
+        onPickHero: () => {},
+        onStartMatch: () => {},
+        onOpenHelp: () => {},
+        onOpenSettings: () => {},
+      });
+      stageLobby.show('play');
+      const zeroInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+
+      const checkFieldLocked = (winW: number, winH: number) => {
+        stageHost.style.cssText = `position:fixed;left:0;top:0;width:${winW}px;height:${winH}px`;
+        const st = computeLandscapeStage(winW, winH, zeroInsets);
+        applyStageVars(stageHost, st, winW, winH);
+        const fieldRect = stageHost.querySelector<HTMLElement>('.lobbyFieldBox')!.getBoundingClientRect();
+        const topPlaque = stageHost.querySelector<HTMLElement>('.lobbyTopPlaque')!.getBoundingClientRect();
+        const leftGrid = stageHost.querySelector<HTMLElement>('.lobbyHeroGridTrayA')!.getBoundingClientRect();
+        const bottomLeft = stageHost.querySelector<HTMLElement>('.lobbyBottomLeftDockA')!.getBoundingClientRect();
+        const topRight = stageHost.querySelector<HTMLElement>('.lobbyTopControls')!.getBoundingClientRect();
+        const bottomRight = stageHost.querySelector<HTMLElement>('.lobbyBottomRightA')!.getBoundingClientRect();
+        assert(
+          Math.abs(fieldRect.left - st.x) < 1.5 &&
+            Math.abs(fieldRect.top - st.y) < 1.5 &&
+            Math.abs(fieldRect.width - st.width) < 1.5 &&
+            Math.abs(fieldRect.height - st.height) < 1.5,
+          `主页面场上容器应严格对齐绿茵比武场地矩形 (${winW}×${winH})`,
+        );
+        for (const r of [topPlaque, leftGrid, bottomLeft, topRight, bottomRight]) {
+          assert(
+            r.left >= st.x - 1 &&
+              r.right <= st.x + st.width + 1 &&
+              r.top >= st.y - 1 &&
+              r.bottom <= st.y + st.height + 1,
+            `主页面所有角落/侧边 UI 均应落在比武场地内部而非贴浏览器窗口外缘 (${winW}×${winH})`,
+          );
+        }
+        return {
+          st,
+          relTopLeftX: topPlaque.left - st.x,
+          relTopLeftY: topPlaque.top - st.y,
+          relBottomRightX: st.x + st.width - bottomRight.right,
+          relBottomRightY: st.y + st.height - bottomRight.bottom,
+        };
+      };
+
+      const tallA = checkFieldLocked(1280, 680);
+      const tallB = checkFieldLocked(1280, 1080);
+      assert(
+        tallB.st.y > 160 &&
+          Math.abs(tallA.relTopLeftY - tallB.relTopLeftY) < 0.5 &&
+          Math.abs(tallA.relBottomRightY - tallB.relBottomRightY) < 0.5,
+        '浏览器窗口纵向拉高时，主页面上下 UI 应始终贴合场上边线，不得随窗口顶底外漂',
+      );
+
+      const wideA = checkFieldLocked(1650, 700);
+      const wideB = checkFieldLocked(2480, 700);
+      assert(
+        wideB.st.x > 350 &&
+          Math.abs(wideA.relTopLeftX - wideB.relTopLeftX) < 0.5 &&
+          Math.abs(wideA.relBottomRightX - wideB.relBottomRightX) < 0.5,
+        '浏览器窗口横向拉宽时，主页面左右 UI 应始终贴合场上边线，不得随窗口左右外漂',
+      );
+      stageLobby.dispose();
+    } finally {
+      stageHost.remove();
+    }
   } finally {
     host.remove();
   }

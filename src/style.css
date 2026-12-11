@@ -66,6 +66,9 @@ html.isStandalone #app {
   --stage-top: 8px;
   --stage-right: calc(100% - 8px);
   --stage-bottom: calc(100% - 8px);
+  --stage-width: 956px;
+  --stage-height: 440px;
+  --stage-ui-scale: 1;
   --stage-center-x: 50%;
   --stage-center-y: 42%;
 }
@@ -4815,186 +4818,6 @@ canvas {
   border-color: var(--wood-frame-dark);
 }
 
-/* ==================== MacBook 16:10 / 桌面大屏主大厅自适应比例（放大中央展台并保留左右两侧比武场可见区） ==================== */
-@media (min-width: 1180px) and (min-height: 700px) {
-  .lobbyPlayStage {
-    width: min(1040px, 76vw);
-    max-height: 468px;
-    gap: 28px;
-  }
-
-  .lobbyLeftShowcase {
-    gap: 10px;
-  }
-
-  .lobbyScroll {
-    max-width: 560px;
-    height: 268px;
-  }
-
-  .lobbyScrollRoller {
-    width: 28px;
-    height: 284px;
-  }
-
-  .lobbyScrollSheet {
-    height: 260px;
-    padding: 10px 18px 8px;
-  }
-
-  .lobbyScrollHeroName {
-    font-size: 21px;
-  }
-
-  .lobbyScrollMountTag {
-    font-size: 13px;
-  }
-
-  .lobbyStandeeImg {
-    max-height: 212px;
-  }
-
-  .lobbyHeroBar {
-    gap: 8px;
-  }
-
-  .lobbyHeroPickerRow {
-    gap: 9px;
-  }
-
-  .lobbyAvatarCarousel {
-    gap: 8px;
-  }
-
-  .lobbyAvatarOrb {
-    width: 46px;
-    height: 46px;
-  }
-
-  .lobbyAvatarOrb.isEdge {
-    width: 38px;
-    height: 38px;
-  }
-
-  .lobbyAvatarOrb.isCenter {
-    width: 58px;
-    height: 58px;
-  }
-
-  .lobbyHexWrap {
-    --hex-step: 50px;
-  }
-
-  .lobbyHexRow {
-    gap: 8px;
-  }
-
-  .lobbyHexBadge {
-    width: 42px;
-    height: 46px;
-    padding: 3px;
-  }
-
-  .lobbySkillPopover {
-    width: 368px;
-    padding: 12px 14px;
-  }
-
-  .lobbySkillPopName {
-    font-size: 16px;
-  }
-
-  .lobbySkillPopDesc {
-    font-size: 13px;
-  }
-
-  .lobbySkillPopBoostText {
-    font-size: 12.5px;
-  }
-
-  .lobbyOakBoard {
-    width: min(1080px, 80vw);
-    max-height: 520px;
-  }
-
-  .lobbyRightMatch {
-    max-height: 438px;
-    gap: 6px;
-  }
-
-  .lobbyWarBannerSvg {
-    width: 150px;
-    height: 88px;
-  }
-
-  .lobbyBattleChestSlot {
-    height: 52px;
-  }
-
-  .lobbyModePill {
-    min-height: 29px;
-  }
-
-  .lobbyModeBriefCard {
-    padding: 6px 10px 7px;
-  }
-
-  .lobbyModeBriefTitle {
-    font-size: 12.5px;
-  }
-
-  .lobbyModeBriefDesc {
-    font-size: 11.5px;
-    line-height: 1.36;
-  }
-
-  .lobbyOakMatchBtn {
-    padding: 7px;
-  }
-
-  .lobbyGoldMatchPlate {
-    min-height: 48px;
-    padding: 5px 14px;
-  }
-
-  .lobbyMatchBtnTitle {
-    font-size: 23px;
-  }
-
-  .armorySkillTabsBar {
-    gap: 7px;
-  }
-
-  .armorySkillTabBtn {
-    min-height: 40px;
-    padding: 5px 8px;
-  }
-
-  .armorySkillTabIconWrap {
-    width: 26px;
-    height: 26px;
-  }
-
-  .armorySkillTabName {
-    font-size: 12.5px;
-  }
-
-  .armorySkillTabPanel {
-    gap: 12px;
-    padding: 10px 12px;
-  }
-
-  .armorySkillBaseDesc.isPanelDesc {
-    font-size: 13px;
-    line-height: 1.5;
-  }
-
-  .armoryDemoCaption {
-    font-size: 11.5px;
-    padding: 4px 10px;
-  }
-}
-
 /* ==================== 大地图四军争霸 & 八骑赏金：左上雷达小地图 / 屏边来袭预警 / 实时排行条 / 8骑对战卡 ==================== */
 .battleRadarHud {
   position: absolute;
@@ -8200,6 +8023,1216 @@ canvas {
   overflow: hidden;
   flex: none;
 }
+
+/* ============================================================================
+   主界面重设计 · 方案 A「皇家绿茵中轴展台」（极简聚焦版）
+   移除顶底厚重木梁、羊皮卷轴外框与重复挂旗，露出绿茵校场并聚焦中轴骑士与黄金出战动线
+   ============================================================================ */
+
+.lobbySrOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.lobbyRoot {
+  background: radial-gradient(
+    ellipse at 50% 48%,
+    rgba(16, 30, 10, 0.02) 0%,
+    rgba(14, 26, 9, 0.14) 66%,
+    rgba(16, 12, 6, 0.42) 100%
+  );
+}
+
+.lobbyRoot.isOn {
+  display: block;
+}
+
+/* 场上贴边坐标容器：严格锚定至绿茵比武场地四边 (--stage-left / --stage-top / 956×440 × --stage-ui-scale)，浏览器窗口任意拉宽拉高均不随窗口外框漂移 */
+.lobbyFieldBox {
+  position: absolute;
+  left: var(--stage-left, 0px);
+  top: var(--stage-top, 0px);
+  width: 956px;
+  height: 440px;
+  transform-origin: 0 0;
+  transform: scale(var(--stage-ui-scale, 1));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-sizing: border-box;
+  pointer-events: auto;
+}
+
+#app.isLobby .updatePrompt {
+  top: calc(var(--stage-top, 8px) + 56px * var(--stage-ui-scale, 1));
+  right: calc(100% - var(--stage-right, calc(100% - 8px)) + 12px * var(--stage-ui-scale, 1));
+}
+
+/* ---------- 顶部透明悬浮栏：左上段位盾牌 + 中轴英雄铭牌/二级页胶囊导航 + 右上资源与设置 ---------- */
+.lobbyTopBeam {
+  height: auto;
+  min-height: 56px;
+  padding: 10px 12px 2px 12px;
+  background: none;
+  border-bottom: 0;
+  box-shadow: none;
+  pointer-events: none;
+  z-index: 24;
+  gap: 10px;
+}
+
+.lobbyTopBeam > * {
+  pointer-events: auto;
+}
+
+.lobbyTopPlaque.isFloatingCardA {
+  height: auto;
+  margin: 0;
+  padding: 6px 14px 6px 8px;
+  gap: 10px;
+  border: 2.5px solid #24150B;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #F9EDD2 0%, #EAD3A5 100%);
+  box-shadow:
+    0 5px 14px rgba(15, 22, 8, 0.38),
+    inset 0 2px 0 rgba(255, 252, 240, 0.88);
+}
+
+.lobbyCrestBoxA {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: linear-gradient(145deg, #FFE380 0%, #C88714 100%);
+  border: 2px solid #24150B;
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-shadow: inset 0 1px 0 #FFF7C8;
+}
+
+.lobbyRankInfoA {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lobbyRankRowA {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.lobbyTopPlaque.isFloatingCardA .lobbyArenaCapsuleName {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #26160B;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.lobbyCupBadgeA {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 8px 1px 5px;
+  border-radius: 999px;
+  background: rgba(240, 180, 41, 0.28);
+  border: 1px solid rgba(164, 105, 12, 0.38);
+  color: #7C4403;
+}
+
+.lobbyCupBadgeA .lobbyGobletIcon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.lobbyCupBadgeA .lobbyCupNum {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #6E3B02;
+  line-height: 1.1;
+}
+
+.lobbyTopPlaque.isFloatingCardA .lobbyTopProgTrack {
+  width: 132px;
+  height: 7px;
+  border: 1.5px solid #24150B;
+  background: #3B2614;
+}
+
+/* 主界面顶部中轴：黑金悬浮英雄铭牌 */
+.lobbyHeroHeaderPill {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 9px;
+  padding: 5px 18px;
+  border-radius: 999px;
+  background: rgba(31, 19, 10, 0.85);
+  border: 2px solid #E5B23A;
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 236, 176, 0.22);
+  white-space: nowrap;
+}
+
+.lobbyHeroHeaderPill .lobbyScrollHeroName {
+  font-size: 17.5px;
+  font-weight: 900;
+  color: #FFF4D2;
+  letter-spacing: 0.05em;
+  line-height: 1.15;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.72);
+}
+
+.lobbyHeroHeaderPill .lobbyScrollMountTag {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #F3C969;
+  line-height: 1.15;
+}
+
+/* 二级页顶部中轴：紧凑悬浮分页与一键回主界面胶囊条 */
+.lobbySubNavPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(31, 19, 10, 0.88);
+  border: 2px solid #24150B;
+  box-shadow:
+    0 5px 12px rgba(10, 14, 5, 0.42),
+    inset 0 1px 0 rgba(255, 232, 168, 0.22);
+}
+
+.lobbySubNavBtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: #EAD6AE;
+  font: 900 12px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.lobbySubNavBtn:hover {
+  background: rgba(255, 232, 176, 0.12);
+  color: #FFF4D2;
+}
+
+.lobbySubNavBtn.isOn {
+  background: linear-gradient(180deg, #F9EDD2 0%, #E7CC98 100%);
+  border-color: #24150B;
+  color: #26160A;
+  box-shadow: inset 0 1.5px 0 #FFFDF4;
+}
+
+.lobbyGoldOrbBadge.isInlineSub {
+  position: static;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-width: 1.8px;
+  font-size: 10.5px;
+}
+
+/* 右上角金币胶囊 + 引导胶囊 + 橡木方钮 */
+.lobbyGoldPlaque.isCoinPillA {
+  height: 38px;
+  padding: 0 13px 0 9px;
+  gap: 6px;
+  border-radius: 999px;
+  border: 2.5px solid #24150B;
+  background: linear-gradient(180deg, #3C2513 0%, #26160A 100%);
+  color: #FFE694;
+  box-shadow:
+    0 4px 10px rgba(12, 18, 6, 0.36),
+    inset 0 1px 0 rgba(255, 224, 130, 0.25);
+}
+
+.lobbyGoldPlaque.isCoinPillA .lobbyGoldNum {
+  font-size: 14px;
+  font-weight: 900;
+  color: #FFE694;
+}
+
+.lobbyTutorialBtn.isTutPillA {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 38px;
+  padding: 0 12px 0 10px;
+  border-radius: 12px;
+  border: 2.5px solid #24150B;
+  background: linear-gradient(180deg, #F7E7C4 0%, #E4CA96 100%);
+  color: #2C1B0E;
+  font: 900 12.5px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  cursor: pointer;
+  box-shadow:
+    0 4px 10px rgba(12, 18, 6, 0.3),
+    inset 0 1.5px 0 rgba(255, 250, 236, 0.85);
+}
+
+.lobbyTutorialBtn.isTutPillA.isRecommended {
+  border: 2.5px solid #FFE278;
+  background: linear-gradient(180deg, #8B4E16 0%, #522C0B 100%);
+  color: #FFF4C8;
+}
+
+.lobbyTutSvgWrap {
+  display: inline-flex;
+  flex: none;
+}
+
+.lobbySquareBtn.isWoodIconA {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  border: 2.5px solid #24150B;
+  background: linear-gradient(180deg, #7C4F27 0%, #563417 100%);
+  color: #F9E8C6;
+  font-size: 16px;
+  box-shadow:
+    0 4px 10px rgba(12, 18, 6, 0.34),
+    inset 0 1px 0 rgba(235, 188, 128, 0.4);
+}
+
+/* ---------- 主舞台与二级页容器高度释放 ---------- */
+.lobbyRoot[data-lobby-tab="play"] .lobbyStageBody {
+  position: relative;
+  padding: 0;
+  display: block;
+}
+
+.lobbyRoot:not([data-lobby-tab="play"]) .lobbyStageBody {
+  padding: 6px 12px 10px 12px;
+}
+
+.lobbyOakBoard {
+  width: 100%;
+  max-width: 932px;
+  max-height: 368px;
+}
+
+/* ---------- 方案 A 主界面全画幅中轴布局 ---------- */
+.lobbyPlayStage.lobbyPlayStageA {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-height: none;
+  display: block;
+}
+
+/* 中轴露天石台 + 大立绘 + 左右 ‹ › 快切 + 5 技能圆角徽章 */
+.lobbyLeftShowcase.lobbyCenterStageA {
+  position: absolute;
+  left: 50%;
+  top: 41%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  z-index: 12;
+  pointer-events: none;
+}
+
+.lobbyPedestalStageA {
+  position: relative;
+  width: 396px;
+  height: 224px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.lobbyStonePedestalA {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 286px;
+  height: 80px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at 50% 42%,
+    #EAE1CC 0%,
+    #C7B89A 62%,
+    #8E7D60 88%,
+    #4F4332 100%
+  );
+  border: 3px solid #24150B;
+  box-shadow:
+    0 14px 24px rgba(14, 24, 8, 0.52),
+    inset 0 3px 6px rgba(255, 250, 235, 0.75),
+    inset 0 -6px 10px rgba(52, 35, 18, 0.55);
+  z-index: 1;
+}
+
+.lobbyStonePedestalInnerA {
+  position: absolute;
+  inset: 7px 15px;
+  border-radius: 50%;
+  border: 1.8px dashed rgba(74, 51, 25, 0.45);
+  pointer-events: none;
+}
+
+.lobbyLeftShowcase.lobbyCenterStageA.isHeroSwitching .lobbyStonePedestalA {
+  animation: lobbyPedestalPulseA 0.38s cubic-bezier(0.22, 1.18, 0.36, 1) both;
+}
+
+@keyframes lobbyPedestalPulseA {
+  0% {
+    transform: translateX(-50%) scale(0.95);
+  }
+  60% {
+    transform: translateX(-50%) scale(1.03);
+    box-shadow:
+      0 0 18px rgba(255, 218, 102, 0.55),
+      0 14px 24px rgba(14, 24, 8, 0.52),
+      inset 0 3px 6px rgba(255, 250, 235, 0.85),
+      inset 0 -6px 10px rgba(52, 35, 18, 0.55);
+  }
+  100% {
+    transform: translateX(-50%) scale(1);
+  }
+}
+
+.lobbyStandeeWrap.isOpenStageA {
+  position: relative;
+  z-index: 2;
+  width: 344px;
+  height: 220px;
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 12px;
+  box-sizing: border-box;
+}
+
+.lobbyStandeeWrap.isOpenStageA .lobbyStandeeAura {
+  width: 72%;
+  height: 76%;
+  bottom: 14px;
+}
+
+.lobbyStandeeImg.isLargeA {
+  width: 340px;
+  max-width: 100%;
+  max-height: 214px;
+  object-fit: contain;
+  filter: drop-shadow(0 11px 13px rgba(15, 25, 8, 0.52));
+}
+
+.lobbyStandeeWrap.isOpenStageA.isPreviewLocked .lobbyStandeeImg.isLargeA {
+  filter: saturate(0.72) contrast(0.95) drop-shadow(0 11px 13px rgba(15, 25, 8, 0.52));
+}
+
+.lobbyTriArrow.isArrowBoxA {
+  position: absolute;
+  top: 52%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 48px;
+  border-radius: 13px;
+  background: rgba(34, 21, 11, 0.78);
+  border: 2px solid rgba(240, 195, 88, 0.82);
+  color: #FFE596;
+  font: 900 22px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.36);
+  filter: none;
+  z-index: 4;
+  pointer-events: auto;
+  transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+}
+
+.lobbyTriArrow.isArrowBoxA::before {
+  display: none;
+}
+
+.lobbyTriArrow.isArrowBoxA.isPrev {
+  left: 0;
+}
+
+.lobbyTriArrow.isArrowBoxA.isNext {
+  right: 0;
+}
+
+.lobbyTriArrow.isArrowBoxA:hover {
+  transform: translateY(-50%) scale(1.07);
+  background: rgba(52, 32, 16, 0.9);
+  border-color: #FFE484;
+}
+
+.lobbyTriArrow.isArrowBoxA:active {
+  transform: translateY(-48%) scale(0.98);
+}
+
+/* 中轴底部 5 技能圆角黄铜托盘 */
+.lobbyHexWrap.isSkillTrayA {
+  --hex-step: 47px;
+  padding: 6px 11px;
+  border-radius: 18px;
+  background: rgba(30, 18, 10, 0.85);
+  border: 2px solid rgba(226, 178, 76, 0.74);
+  box-shadow: 0 8px 18px rgba(10, 16, 6, 0.48);
+  pointer-events: auto;
+}
+
+.lobbyHexWrap.isSkillTrayA .lobbyHexRow {
+  gap: 7px;
+}
+
+.lobbyHexBadge.isSquareMedalA {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 11px;
+  border: 2px solid #D4A13A;
+  background: #2B1B0F;
+  box-shadow: inset 0 0 0 1px rgba(255, 232, 162, 0.28);
+  filter: drop-shadow(0 3px 5px rgba(12, 16, 5, 0.5));
+}
+
+.lobbyHexBadge.isSquareMedalA::before {
+  display: none;
+  clip-path: none;
+}
+
+.lobbyHexBadge.isSquareMedalA.isUlt {
+  width: 44px;
+  height: 44px;
+  border-color: #FFE066;
+  box-shadow:
+    0 0 10px rgba(255, 204, 51, 0.52),
+    inset 0 0 0 1px rgba(255, 244, 190, 0.45);
+}
+
+.lobbyHexBadge.isSquareMedalA.isLit {
+  border-color: #FFF099;
+  box-shadow: 0 0 8px rgba(255, 214, 78, 0.65);
+}
+
+.lobbyHexBadge.isSquareMedalA.isActive {
+  border-color: #FFF8C2;
+  transform: translateY(-3px) scale(1.06);
+}
+
+.lobbyHexBadge.isSquareMedalA .lobbyHexInner {
+  clip-path: none;
+  border-radius: 9px;
+}
+
+.lobbySkillKeyCapA {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  z-index: 2;
+  min-width: 12px;
+  padding: 0 3.5px;
+  border-radius: 5px;
+  background: rgba(20, 12, 6, 0.92);
+  border: 1px solid rgba(240, 196, 98, 0.55);
+  color: #FFE599;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 12px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.lobbyHexWrap.isSkillTrayA .lobbySkillPopover {
+  width: 320px;
+}
+
+.lobbyHexBadge.isSquareMedalA .lobbyHexBoostStar {
+  top: -5px;
+  right: -5px;
+  bottom: auto;
+}
+
+/* ---------- 左下军需与导航坞：上排紧凑宝箱托盘 + 下排三大功能卡 ---------- */
+.lobbyBottomLeftDockA {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  z-index: 16;
+}
+
+.lobbyBattleChestRack.lobbyChestTrayA {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  padding: 5px 8px;
+  border-radius: 15px;
+  background: rgba(28, 18, 9, 0.84);
+  border: 2px solid rgba(212, 165, 83, 0.56);
+  box-shadow: 0 6px 14px rgba(10, 16, 5, 0.42);
+}
+
+.lobbyBattleChestSlot.isMiniChestA {
+  width: 48px;
+  height: 44px;
+  padding: 2px 3px;
+  border-radius: 10px;
+  border: 1.8px solid #6B4826;
+  background: rgba(58, 37, 19, 0.92);
+  color: #EAD6B2;
+  gap: 1px;
+  flex: none;
+}
+
+.lobbyBattleChestSlot.isMiniChestA .battleChestSvgWrap svg {
+  width: 21px;
+  height: 18px;
+}
+
+.lobbyBattleChestSlot.isMiniChestA.is-empty {
+  border-style: dashed;
+  border-color: rgba(226, 200, 155, 0.36);
+  background: transparent;
+  color: rgba(235, 215, 180, 0.62);
+  box-shadow: none;
+}
+
+.lobbyBattleChestSlot.isMiniChestA.is-sealed {
+  background: rgba(58, 37, 19, 0.92);
+  border-color: #6B4826;
+}
+
+.lobbyBattleChestSlot.isMiniChestA.is-unlocking {
+  background: linear-gradient(180deg, #3C6088 0%, #233A56 100%);
+  border-color: #8CC9FF;
+  color: #E4F4FF;
+}
+
+.lobbyBattleChestSlot.isMiniChestA.is-ready {
+  background: linear-gradient(180deg, #FFE270 0%, #D99316 100%);
+  border-color: #24150B;
+  color: #24150B;
+}
+
+.miniChestPlusA {
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+  opacity: 0.72;
+}
+
+.miniChestSubA {
+  font-size: 9.5px;
+  font-weight: 900;
+  line-height: 1.05;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.miniChestSubA.isReadyText {
+  color: #24150B;
+}
+
+.lobbyChestPlaque.isCrownMiniA {
+  height: 40px;
+  padding: 0 4px 0 8px;
+  margin-left: 1px;
+  gap: 5px;
+  border: 0;
+  border-left: 1.5px solid rgba(235, 200, 138, 0.26);
+  border-radius: 0 10px 10px 0;
+  background: transparent;
+  box-shadow: none;
+  color: #FFE07D;
+}
+
+.lobbyChestPlaque.isCrownMiniA.isReady {
+  padding: 0 7px 0 8px;
+  border-radius: 10px;
+  border: 1.8px solid #24150B;
+  background: linear-gradient(180deg, #FFF09E 0%, #E7A925 100%);
+  color: #261507;
+}
+
+.lobbyChestArt.isMiniCrownImg {
+  width: 27px;
+  height: 27px;
+}
+
+.lobbyChestPlaque.isCrownMiniA .lobbyChestCount {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: inherit;
+}
+
+.lobbyNavDockA {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.lobbyDockCardA,
+.lobbyDockCardA.lobbyPveQuickBtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  height: 42px;
+  padding: 0 12px 0 9px;
+  border-radius: 13px;
+  border: 2.5px solid #24150B;
+  background: linear-gradient(180deg, #F8E9C8 0%, #E4CA96 100%);
+  color: #28180C;
+  font: 900 12.5px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow:
+    0 5px 12px rgba(12, 18, 6, 0.38),
+    inset 0 2px 0 rgba(255, 250, 236, 0.85);
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+
+.lobbyDockCardA:hover,
+.lobbyDockCardA.lobbyPveQuickBtn:hover {
+  filter: brightness(1.04);
+}
+
+.lobbyDockCardA:active,
+.lobbyDockCardA.lobbyPveQuickBtn:active {
+  transform: translateY(1px);
+}
+
+.lobbyDockCardA.lobbyPveQuickBtn.isPveLocked {
+  background: linear-gradient(180deg, #DDD1BC 0%, #BCAE94 100%);
+  border-color: #24150B;
+  color: #544432;
+  opacity: 0.94;
+}
+
+.lobbyDockAvatarThumb {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1.8px solid #24150B;
+  object-fit: cover;
+  flex: none;
+}
+
+.lobbyDockSvgWrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.lobbyDockSubPill {
+  position: absolute;
+  top: -7px;
+  right: -4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #D93025;
+  border: 1.8px solid #24150B;
+  color: #FFF8EC;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1.25;
+  pointer-events: none;
+}
+
+.lobbyDockSubPill.isLock {
+  padding: 1px 4px;
+  background: #4C3F33;
+}
+
+.lobbyGoldOrbBadge.isDockOrb {
+  top: -10px;
+  right: -7px;
+  min-width: 20px;
+  height: 20px;
+  font-size: 11px;
+}
+
+/* ---------- 右下黄金出战区：当前玩法切换卡 + 7 玩法弹出抽屉 + 鎏金【开始对战】 ---------- */
+.lobbyRightMatch.lobbyBottomRightA {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  width: 248px;
+  height: auto;
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: 8px;
+  z-index: 20;
+}
+
+.lobbyModeSelectorWrapA {
+  position: relative;
+  width: 100%;
+}
+
+.lobbyModeCardA {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, #3A2212 0%, #23140A 100%);
+  border: 2.5px solid #E2A93B;
+  box-shadow:
+    0 6px 16px rgba(12, 18, 6, 0.45),
+    inset 0 1px 0 rgba(255, 228, 152, 0.22);
+  color: #FFF3D1;
+  cursor: pointer;
+  text-align: left;
+  box-sizing: border-box;
+  transition: filter 0.12s ease, transform 0.1s ease;
+}
+
+.lobbyModeCardA:hover {
+  filter: brightness(1.06);
+}
+
+.lobbyModeCardA.isOpen {
+  border-color: #FFE484;
+  box-shadow:
+    0 0 0 2px rgba(255, 222, 118, 0.35),
+    0 6px 16px rgba(12, 18, 6, 0.5);
+}
+
+.lobbyModeCardLeftA {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lobbyModeEmblemA {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #FF7E29 0%, #B52414 100%);
+  border: 2px solid #FFE066;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.lobbyModeEmblemA.is-royalPolo {
+  background: linear-gradient(145deg, #4CA64C 0%, #246828 100%);
+}
+
+.lobbyModeEmblemA.is-fourTeams {
+  background: linear-gradient(145deg, #7E3661 0%, #461938 100%);
+}
+
+.lobbyModeEmblemA.is-controlPoint {
+  background: linear-gradient(145deg, #D98E16 0%, #8A4F08 100%);
+}
+
+.lobbyModeEmblemA.is-bounty8 {
+  background: linear-gradient(145deg, #B84325 0%, #6E1F10 100%);
+}
+
+.lobbyModeEmblemA.is-eightKill {
+  background: linear-gradient(145deg, #9C2F2B 0%, #591614 100%);
+}
+
+.lobbyModeEmblemA.is-random {
+  background: linear-gradient(145deg, #C6933A 0%, #734E16 100%);
+}
+
+.lobbyModeTitlesA {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lobbyModeNameA {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #FFE8A3;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.lobbyModeMetaA {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #D5BC90;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lobbyModeSwitchChipA {
+  position: relative;
+  flex: none;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: rgba(240, 184, 58, 0.2);
+  border: 1.5px solid rgba(255, 216, 108, 0.65);
+  color: #FFE066;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.lobbyNewBadge.isSwitchBadge {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  font-size: 9.5px;
+}
+
+/* 7 玩法向上展开羊皮纸抽屉 */
+.lobbyModeDrawer {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: 344px;
+  padding: 8px 10px 9px;
+  border-radius: 16px;
+  border: 2.5px solid #24150B;
+  background: linear-gradient(180deg, #FBF1DA 0%, #EAD4A8 100%);
+  box-shadow:
+    inset 0 2px 0 #FFFDF4,
+    0 14px 28px rgba(8, 12, 4, 0.62);
+  box-sizing: border-box;
+  z-index: 45;
+}
+
+.lobbyModeDrawer[hidden] {
+  display: none !important;
+}
+
+.lobbyModeDrawerHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+
+.lobbyModeDrawerTitle {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #2A190C;
+}
+
+.lobbyTurfModeRow.isDrawerGridA {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  width: 100%;
+  margin-bottom: 6px;
+}
+
+.lobbyModePill.isDrawerPillA {
+  min-height: 27px;
+  padding: 0 6px;
+  border-radius: 9px;
+  font-size: 11.5px;
+}
+
+.lobbyModeBriefCard.isDrawerBriefA {
+  width: 100%;
+  padding: 5px 8px 6px;
+  border-radius: 9px;
+}
+
+/* 巨型单层浮雕鎏金【开始对战】主按钮 */
+.lobbyOakMatchBtn.lobbyStartCtaA {
+  width: 100%;
+  padding: 0;
+  border-radius: 17px;
+  border: 3px solid #24150B;
+  background: none;
+  box-shadow: 0 8px 18px rgba(14, 20, 6, 0.5);
+  overflow: hidden;
+}
+
+.lobbyGoldMatchPlate.isDirectGoldA {
+  min-height: 58px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #FFE373 0%, #EFA81E 55%, #C97D09 100%);
+  box-shadow:
+    inset 0 3px 0 #FFF7CC,
+    inset 0 -4px 0 rgba(138, 76, 4, 0.65);
+}
+
+.lobbyOakMatchBtn.lobbyStartCtaA.isPvpLocked .lobbyGoldMatchPlate.isDirectGoldA {
+  background: linear-gradient(180deg, #D9CEB8 0%, #B5A487 60%, #8E7E63 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 250, 240, 0.7),
+    inset 0 -3px 0 rgba(70, 56, 38, 0.55);
+}
+
+/* ---------- 左中 3×3 九骑轻透方阵（全英雄一键直选，自动在左上段位卡与左下宝箱坞之间垂直居中） ---------- */
+.lobbyHeroGridTrayA {
+  position: absolute;
+  left: 12px;
+  top: 6px;
+  bottom: 118px;
+  margin: auto 0;
+  height: fit-content;
+  padding: 7px 9px 9px;
+  border-radius: 16px;
+  background: rgba(26, 17, 9, 0.72);
+  border: 1.8px solid rgba(224, 178, 84, 0.52);
+  box-shadow:
+    0 8px 18px rgba(10, 16, 5, 0.36),
+    inset 0 1px 0 rgba(255, 236, 178, 0.16);
+  box-sizing: border-box;
+  z-index: 15;
+}
+
+.lobbyHeroGridHeadA {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 0 2px;
+}
+
+.lobbyHeroGridTitleA {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #EAD3A2;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+.lobbyHeroGridCountA {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #FFE07D;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.lobbyHeroGridA {
+  display: grid;
+  grid-template-columns: repeat(3, 42px);
+  gap: 7px;
+}
+
+.lobbyAvatarOrb.isGridCellA {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.lobbyAvatarOrb.isGridCellA:hover {
+  transform: translateY(-1.5px);
+  filter: brightness(1.06);
+}
+
+.lobbyHeroCellFrameA {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 11px;
+  overflow: hidden;
+  border: 2px solid #8E6835;
+  background: #2E1E11;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 232, 172, 0.24),
+    0 3px 6px rgba(10, 14, 4, 0.48);
+  box-sizing: border-box;
+}
+
+.lobbyAvatarOrb.isGridCellA.isEquipped {
+  z-index: 2;
+  transform: scale(1.04);
+}
+
+.lobbyAvatarOrb.isGridCellA.isEquipped .lobbyHeroCellFrameA {
+  border: 2.5px solid #FFE47A;
+  box-shadow:
+    0 0 0 2px #24150B,
+    0 0 11px rgba(255, 212, 72, 0.82),
+    inset 0 0 0 1px rgba(255, 250, 224, 0.65);
+}
+
+.lobbyAvatarOrb.isGridCellA.isEquipped::after {
+  content: '✓';
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  z-index: 3;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1.8px solid #24150B;
+  background: linear-gradient(180deg, #8EF05C 0%, #37A820 100%);
+  color: #132609;
+  font-size: 9.5px;
+  font-weight: 900;
+  line-height: 12px;
+  text-align: center;
+  box-sizing: border-box;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.lobbyAvatarOrb.isGridCellA.isLocked .lobbyHeroCellFrameA {
+  border-color: rgba(96, 72, 46, 0.72);
+  background: #22160D;
+}
+
+.lobbyAvatarOrb.isGridCellA.isLocked .lobbyAvatarImg {
+  filter: grayscale(0.65) brightness(0.66);
+}
+
+.lobbyHeroCellLockA {
+  position: absolute;
+  right: -2px;
+  bottom: -3px;
+  z-index: 2;
+  display: inline-flex;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.78));
+  pointer-events: none;
+}
+
+.lobbyAvatarOrb.isGridCellA .lobbyNewBadge.isOrbBadge {
+  top: -6px;
+  right: -5px;
+  font-size: 9px;
+}
+
+.lobbyHeroGridTrayA.isHeroSwitching .lobbyAvatarOrb.isGridCellA.isEquipped {
+  animation: lobbyCenterOrbPop 0.32s cubic-bezier(0.22, 1.28, 0.36, 1) both;
+}
+
+/* 二级页在固定 956×440 场上坐标系内保持统一紧凑排版，不受外部浏览器窗口高度影响 */
+.lobbyFieldBox .lobbyParchmentInner.isCampaign {
+  grid-template-columns: 192px 1fr;
+  gap: 8px;
+  padding: 6px 8px;
+}
+
+.lobbyFieldBox .campaignDetailCol {
+  gap: 5px;
+  overflow-y: auto;
+}
+
+.lobbyFieldBox .campaignHeroHeader {
+  padding: 5px 8px;
+  gap: 8px;
+}
+
+.lobbyFieldBox .campaignStandeeBox {
+  width: 52px;
+  height: 52px;
+  flex-basis: 52px;
+}
+
+.lobbyFieldBox .campaignDetailTitle {
+  font-size: 15px;
+}
+
+.lobbyFieldBox .campaignTraitRibbon,
+.lobbyFieldBox .campaignRecordRow {
+  font-size: 10.5px;
+  line-height: 1.25;
+}
+
+.lobbyFieldBox .campaignActCard {
+  padding: 5px 7px;
+  gap: 2px;
+}
+
+.lobbyFieldBox .campaignActDesc {
+  font-size: 10px;
+  line-height: 1.24;
+}
+
+.lobbyFieldBox .campaignLoadoutStrip {
+  padding: 4px 7px;
+  gap: 5px;
+}
+
+.lobbyFieldBox .campaignLoadoutLabel {
+  font-size: 10px;
+}
+
+.lobbyFieldBox .campaignSkillChip {
+  font-size: 10px;
+  padding: 1.5px 6px 1.5px 2.5px;
+}
+
+.lobbyFieldBox .campaignLaunchBtn {
+  padding: 6px 12px;
+  font-size: 13.5px;
+}
+
+.lobbyFieldBox .lobbyParchmentInner.isKnights {
+  grid-template-columns: 186px 1fr;
+  gap: 8px;
+  padding: 6px 8px;
+}
+
+.lobbyFieldBox .armoryHeroBanner {
+  padding: 4px 8px;
+  gap: 8px;
+}
+
+.lobbyFieldBox .armoryStandeeImg {
+  width: 76px;
+  height: 52px;
+}
+
+.lobbyFieldBox .lobbyParchmentInner.isKnights .armoryHeroDesc {
+  font-size: 10.5px;
+  line-height: 1.28;
+}
+
 
 
 

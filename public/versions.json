@@ -1,5 +1,23 @@
 [
   {
+    "id": "v0.0.140-lobby-ui-lock-to-arena-field-edges",
+    "version": "0.0.140",
+    "date": "2026-12-11",
+    "summary": "主页面 UI 统一锚定至绿茵比武场地四边（新增 lobbyFieldBox 绑定 --stage-left/--stage-top/--stage-ui-scale），浏览器窗口任意拉宽或拉高时 UI 始终贴合场上边线而不随窗口外框移动"
+  },
+  {
+    "id": "v0.0.139-lobby-left-nine-hero-grid",
+    "version": "0.0.139",
+    "date": "2026-12-11",
+    "summary": "主界面立绘左侧加入 3×3 九骑轻透方阵（展示全部英雄头像、解锁计数、当前出战金框绿勾、未解锁锁标与 New 提醒，支持一键直选切换）并移除立绘两侧翻页箭头"
+  },
+  {
+    "id": "v0.0.138-redesign-lobby-open-turf-center-stage",
+    "version": "0.0.138",
+    "date": "2026-12-11",
+    "summary": "重设计主界面为「皇家绿茵中轴展台」极简聚焦布局：移除顶底厚木梁、羊皮卷外框与重复挂旗，中央露天石台放大展示出战骑士与5技能徽章（左右箭头快切英雄），左下整合紧凑4槽宝箱+皇冠箱托盘与三大功能入口，右下精简为当前玩法卡（点击展开7玩法抽屉）与开始对战主按钮"
+  },
+  {
     "id": "v0.0.137-hook-skill1-pull-enemy-in",
     "version": "0.0.137",
     "date": "2026-12-11",
