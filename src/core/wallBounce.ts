@@ -14,6 +14,7 @@ import {
   LEFT_PILLAR,
   PILLAR_HEIGHT,
   PILLAR_WIDTH,
+  POLO_FIELD_OBSTACLES,
   POLO_GOAL_POSTS,
   POLO_POST_RADIUS,
   RIGHT_JOUST_POST,
@@ -265,6 +266,11 @@ export function resolveArenaObstacles(ball: BallBody): boolean {
         hit = true;
       }
     }
+    for (const obs of POLO_FIELD_OBSTACLES) {
+      if (resolveRoundPostWall(ball, obs, obs.radius)) {
+        hit = true;
+      }
+    }
   }
   if (isLargeArenaEnabled()) {
     for (const post of LARGE_MAP_POSTS) {
@@ -289,7 +295,14 @@ export type BallOverlap = {
 
 /** 等质量弹性分离；伤害 / 枪尖门闩 / 普攻 CD / 弹开由 collisionDamage 在接触后结算。虚晃与踏岳腾空中不碰。 */
 export function resolveBallBall(a: BallBody, b: BallBody): BallOverlap | null {
-  if (a.phaseRemain > 0 || b.phaseRemain > 0 || a.airborneRemain > 0 || b.airborneRemain > 0) {
+  if (
+    a.phaseRemain > 0 ||
+    b.phaseRemain > 0 ||
+    a.airborneRemain > 0 ||
+    b.airborneRemain > 0 ||
+    a.hookYankRemain > 0 ||
+    b.hookYankRemain > 0
+  ) {
     return null;
   }
   let dx = b.x - a.x;

@@ -14,7 +14,7 @@ export type HookActiveFx =
       targetId: number;
     }
   | {
-      kind: 'hookFly';
+      kind: 'hookYank';
       ballId: number;
       team?: TeamId;
       targetId: number;
@@ -184,9 +184,34 @@ export type HookBurstFx =
       life: number;
     };
 
+export type HookPullTag = {
+  x: number;
+  y: number;
+  text: string;
+  color: number;
+  scaleMul?: number;
+};
+
 const MAX_BURSTS = 120;
 const activeMap = new Map<number, HookActiveFx>();
 const bursts: HookBurstFx[] = [];
+const pullTags: HookPullTag[] = [];
+
+export function pushHookPullTag(tag: HookPullTag): void {
+  if (pullTags.length >= 24) {
+    pullTags.shift();
+  }
+  pullTags.push(tag);
+}
+
+export function takeHookPullTags(): HookPullTag[] {
+  if (pullTags.length === 0) {
+    return [];
+  }
+  const out = pullTags.slice();
+  pullTags.length = 0;
+  return out;
+}
 
 export function setHookActiveFx(ballId: number, fx: HookActiveFx | null): void {
   if (!fx) {
@@ -242,4 +267,5 @@ export function tickHookSkillFx(dt: number): void {
 export function resetHookSkillFx(): void {
   activeMap.clear();
   bursts.length = 0;
+  pullTags.length = 0;
 }

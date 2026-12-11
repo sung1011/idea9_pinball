@@ -9,6 +9,9 @@ import {
   BOUNTY_STREAK_MIN,
   MAP_HEIGHT,
   MAP_WIDTH,
+  POLO_GOAL_Y_MAX,
+  POLO_GOAL_Y_MIN,
+  POLO_SHIELD_POST_X_INSET,
 } from './constants';
 import type { HeroId } from '../heroes/heroIds';
 import { ARC_MARK, ARC_SIDESTEP, ARC_ULT } from '../heroes/arcKit';
@@ -641,8 +644,15 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
         const enemyGoalX = attackRight ? MAP_WIDTH : 0;
         const ownGoalX = attackRight ? 0 : MAP_WIDTH;
         const goalCenterY = MAP_HEIGHT / 2;
+        const enemyShieldX = attackRight ? MAP_WIDTH - POLO_SHIELD_POST_X_INSET : POLO_SHIELD_POST_X_INSET;
+        const shieldAhead = attackRight ? polo.x < enemyShieldX - 0.8 : polo.x > enemyShieldX + 0.8;
+        const targetGoalY = shieldAhead
+          ? polo.y <= goalCenterY
+            ? POLO_GOAL_Y_MIN + 1.15
+            : POLO_GOAL_Y_MAX - 1.15
+          : goalCenterY;
         const gDx = enemyGoalX - polo.x;
-        const gDy = goalCenterY - polo.y;
+        const gDy = targetGoalY - polo.y;
         const gLen = Math.hypot(gDx, gDy) || 1;
         const gx = gDx / gLen;
         const gy = gDy / gLen;

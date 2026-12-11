@@ -125,6 +125,7 @@ export function createPveTutorialController(): PveChapter1Controller {
     b.burnRemain = 0;
     b.invincibleRemain = 0;
     b.allowOverCap = false;
+    b.hookYankRemain = 0;
     b.pveShieldIntact = false;
     b.pveMoraleBuff = false;
     b.pveTumbleRemain = 0;
@@ -310,13 +311,13 @@ export function createPveTutorialController(): PveChapter1Controller {
       spawnDummy(roster, 'drummer', 12.6, 10.0, {
         label: '后排战鼓靶',
         hp: 28,
-        pinned: true,
+        pinned: false,
         hookPriority: 140,
       });
       out?.floats.push({
         x: player.x,
         y: player.y - 1.2,
-        text: '第 2 课 · 按 [1] + 左键越盾出钩!',
+        text: '第 2 课 · 按 [1] + 左键越盾将战鼓靶拉过来!',
         color: 0xffe066,
         scaleMul: 1.26,
       });
@@ -522,58 +523,68 @@ export function createPveTutorialController(): PveChapter1Controller {
           out.events.push({
             kind: 'score',
             team: 'red',
-            text: '控马冲撞通过！接下来学习【快捷键 1 + 鼠标左键】施放【钩矛】越障锁敌！',
+            text: '控马冲撞通过！接下来学习【快捷键 1 + 鼠标左键】施放【钩矛】越盾拉敌！',
           });
           setupStep(1, roster, out);
           return out;
         }
       } else if (stepIdx === 1) {
-        // 前排重盾木偶锁死不可损毁；后排战鼓靶被 1·钩矛锁定并飞抵身旁时一击斩碎！
+        // 前排重盾木偶锁死不可损毁；后排战鼓靶被 1·钩矛越盾锁定并硬拽至自身枪尖前时一击斩碎！
         for (let i = 1; i < roster.length; i += 1) {
           const b = roster[i];
           const m = metas.get(b.id);
           if (!b.inPlay || !m) {
             continue;
           }
-          b.x = m.homeX;
-          b.y = m.homeY;
-          b.vx = 0;
-          b.vy = 0;
           if (m.role === 'shield') {
+            b.x = m.homeX;
+            b.y = m.homeY;
+            b.vx = 0;
+            b.vy = 0;
             b.hp = 9999;
           } else if (m.role === 'drummer') {
-            if (player.pveHookCast?.targetId === b.id || skillHitVictims.has(b.id)) {
+            if (
+              player.pveHookCast?.targetId === b.id ||
+              skillHitVictims.has(b.id) ||
+              b.hookYankRemain > 0
+            ) {
               m.latchedByHook = true;
             }
-            const dist = Math.hypot(player.x - b.x, player.y - b.y);
             if (!m.latchedByHook) {
+              b.x = m.homeX;
+              b.y = m.homeY;
+              b.vx = 0;
+              b.vy = 0;
               b.hp = b.maxHp;
-            } else if (b.hp <= 0 || dist <= player.radius + b.radius + 0.42) {
-              const dx = b.x;
-              const dy = b.y;
-              clearSlot(b);
-              kills += 1;
-              combo += 1;
-              maxCombo = Math.max(maxCombo, combo);
-              out.knockouts.push({
-                victimId: b.id,
-                victimLabel: '后排战鼓靶',
-                victimTeam: 'blue',
-                x: dx,
-                y: dy,
-                sourceId: player.id,
-                sourceLabel: player.label,
-                sourceTeam: 'red',
-                bountyShutdown: true,
-                killerStreak: 2,
-              });
-              out.events.push({
-                kind: 'score',
-                team: 'red',
-                text: '漂亮！【钩矛】越盾飞刺成功！现在用【快捷键 2 + 鼠标左键】横扫近身围敌！',
-              });
-              setupStep(2, roster, out);
-              return out;
+            } else {
+              const dist = Math.hypot(player.x - b.x, player.y - b.y);
+              if (b.hp <= 0 || dist <= player.radius + b.radius + 0.55) {
+                const dx = b.x;
+                const dy = b.y;
+                clearSlot(b);
+                kills += 1;
+                combo += 1;
+                maxCombo = Math.max(maxCombo, combo);
+                out.knockouts.push({
+                  victimId: b.id,
+                  victimLabel: '后排战鼓靶',
+                  victimTeam: 'blue',
+                  x: dx,
+                  y: dy,
+                  sourceId: player.id,
+                  sourceLabel: player.label,
+                  sourceTeam: 'red',
+                  bountyShutdown: true,
+                  killerStreak: 2,
+                });
+                out.events.push({
+                  kind: 'score',
+                  team: 'red',
+                  text: '漂亮！【钩矛】越盾生擒拉回斩杀成功！现在用【快捷键 2 + 鼠标左键】横扫近身围敌！',
+                });
+                setupStep(2, roster, out);
+                return out;
+              }
             }
           }
         }
@@ -976,13 +987,13 @@ export function createPveTutorialController(): PveChapter1Controller {
             stepIndex: 1,
             totalSteps: 6,
             badge: '新手引导 2/6 · 快捷键 [1] 钩矛',
-            title: '前排重盾封路！用【1 · 钩矛】越障钩杀后排战鼓靶',
+            title: '前排重盾封路！用【1 · 钩矛】越盾把后排战鼓靶勾拉至面前斩碎',
             keySlot: 1,
             keyLabel: '1',
             skillName: '钩矛',
-            step1Text: '按键盘 [1] 键开启【钩矛】瞄准扇面',
-            step2Text: '移动鼠标对准盾墙后的【后排战鼓靶】，点击 [鼠标左键] 出钩！（右键取消）',
-            subTip: '钩刺特质：钩矛可越过前排肉盾直取后排高价值目标，并将自身飞拽突进',
+            step1Text: '按键盘 [1] 键开启【钩矛】窄束瞄准走廊',
+            step2Text: '移动鼠标锁定盾墙后的【后排战鼓靶】，点击 [鼠标左键] 将其生擒拉过来！（右键取消）',
+            subTip: '钩刺特质：钩矛可越过前排肉盾将后排高价值目标硬拽至自身枪尖前，方便顺手接连刺或盾冲',
             targetRemain,
             targetTotal: stepTargetTotal,
           };

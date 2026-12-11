@@ -125,6 +125,9 @@ function capSpeed(ball: BallBody): void {
 }
 
 function applyFrictionAndFacing(ball: BallBody, dt: number): void {
+  if (ball.hookYankRemain > 0) {
+    return;
+  }
   const mul = Number.isFinite(ball.frictionMul) ? Math.max(0, ball.frictionMul) : 1;
   const cap = speedCapOf(ball);
   const speed0 = Math.hypot(ball.vx, ball.vy);

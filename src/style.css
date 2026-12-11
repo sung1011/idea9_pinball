@@ -391,7 +391,10 @@ canvas {
 }
 
 .resultPanel {
-  overflow: hidden;
+  width: min(510px, 94vw);
+  max-height: min(90vh, 700px);
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .helpCardHead,
@@ -647,6 +650,154 @@ canvas {
   color: var(--team-blue);
   font-weight: 700;
   text-align: right;
+}
+
+.resultStatsSection {
+  position: relative;
+  z-index: 1;
+  margin-top: 10px;
+  padding: 8px 10px 9px;
+  border-radius: 12px;
+  border: 1.5px solid var(--panel-border);
+  background: rgba(212, 193, 154, 0.3);
+  box-shadow: inset 0 1px 3px rgba(92, 58, 26, 0.14);
+}
+
+.resultStatsSection[hidden] {
+  display: none;
+}
+
+.resultStatsHead {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+  text-align: left;
+}
+
+.resultStatsTableWrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.resultStatsTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.2px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.resultStatsTable th {
+  padding: 3px 5px 5px;
+  font-size: 11.2px;
+  font-weight: 800;
+  color: var(--ink-muted);
+  border-bottom: 1px solid rgba(166, 124, 82, 0.45);
+  white-space: nowrap;
+}
+
+.resultStatsTable th.isRiderCol {
+  text-align: left;
+}
+
+.resultStatsTable th.isNumCol {
+  text-align: right;
+}
+
+.resultStatsRow td {
+  padding: 4.5px 5px;
+  border-bottom: 1px dashed rgba(166, 124, 82, 0.28);
+  vertical-align: middle;
+}
+
+.resultStatsRow:last-child td {
+  border-bottom: none;
+}
+
+.resultStatsRow.isMe {
+  background: rgba(240, 196, 68, 0.22);
+  font-weight: 800;
+}
+
+.resultStatsRiderCell {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 116px;
+  white-space: nowrap;
+}
+
+.resultStatsRiderName {
+  color: var(--ink);
+  font-weight: 800;
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.resultStatsBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 4.5px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 900;
+  line-height: 1.15;
+  flex-shrink: 0;
+}
+
+.resultStatsBadge.isMeBadge {
+  background: rgba(196, 61, 61, 0.16);
+  border: 1px solid rgba(196, 61, 61, 0.55);
+  color: #8f221b;
+}
+
+.resultStatsBadge.isMvpBadge {
+  background: linear-gradient(180deg, #ffe58f 0%, #df9b22 100%);
+  border: 1px solid #6b430b;
+  color: #2b1604;
+  box-shadow: 0 1px 2px rgba(43, 22, 4, 0.25);
+}
+
+.resultStatsNumCell {
+  text-align: right;
+  color: var(--ink);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.resultStatsNumCell.isHeal {
+  color: #2b7a3e;
+}
+
+.resultStatsNumText {
+  display: block;
+}
+
+.resultStatsMiniTrack {
+  display: block;
+  width: 52px;
+  height: 3.5px;
+  margin: 2px 0 0 auto;
+  border-radius: 999px;
+  background: rgba(92, 58, 26, 0.16);
+  overflow: hidden;
+}
+
+.resultStatsMiniFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.resultStatsMiniFill.is-dmg {
+  background: linear-gradient(90deg, #d9653b 0%, #e09f24 100%);
+}
+
+.resultStatsMiniFill.is-taken {
+  background: linear-gradient(90deg, #4d79b8 0%, #7ba4db 100%);
 }
 
 .resultPanelAgain {

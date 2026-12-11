@@ -101,6 +101,7 @@ import { verifySkillDemos } from './core/verifySkillDemos';
 import { creditUltCombat } from './core/ultEnergy';
 import { heroZh, pickRandomHero, type HeroId } from './heroes/heroIds';
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
+import { takeHookPullTags } from './core/hookSkillFx';
 import { takeHookShieldGrants } from './core/hookShield';
 import { EMPTY_COMBAT_TECHS, type CombatTechSnapshot } from './core/techIds';
 import { createMetaStore } from './core/metaSave';
@@ -135,6 +136,7 @@ import { createNewHeroesFxView } from './render/newHeroesFxView';
 import { createCombatFeel } from './render/combatFeel';
 import { createCombatFloatView } from './render/combatFloatView';
 import { createCombatHitFxView } from './render/combatHitFx';
+import { createKnockoutSpectacleView } from './render/knockoutSpectacleView';
 import { createSkillDemoSandbox } from './render/skillDemoSandbox';
 import { createVisibleLockGate, createWorldViewSession, shiftWorldViewLayout } from './render/worldViewLock';
 import { applyWorldTransform, type WorldTransform } from './render/worldTransform';
@@ -327,6 +329,7 @@ async function boot(): Promise<void> {
   const wellSkillFx = createWellSkillFxView();
   const mirrorSkillFx = createMirrorSkillFxView();
   const newHeroesFx = createNewHeroesFxView();
+  const knockoutSpectacle = createKnockoutSpectacleView();
   world.addChild(hookSkillFx.under);
   world.addChild(ringSkillFx.under);
   world.addChild(chainSkillFx.under);
@@ -335,6 +338,7 @@ async function boot(): Promise<void> {
   world.addChild(wellSkillFx.under);
   world.addChild(mirrorSkillFx.under);
   world.addChild(newHeroesFx.under);
+  world.addChild(knockoutSpectacle.under);
   world.addChild(poloView.over);
   world.addChild(pveStageView.over);
   const ballsLayer = new Container();
@@ -362,6 +366,7 @@ async function boot(): Promise<void> {
   world.addChild(aimPreview.root);
   const combatHitFx = createCombatHitFxView();
   world.addChild(combatHitFx.root);
+  world.addChild(knockoutSpectacle.over);
   const combatFloats = createCombatFloatView();
   world.addChild(combatFloats.root);
   const combatFeel = createCombatFeel();
@@ -652,6 +657,7 @@ async function boot(): Promise<void> {
     }
     resetMatchFieldFx();
     combatHitFx.clear();
+    knockoutSpectacle.clear();
     combatFloats.clear();
     combatFeel.clear();
     hoofDust.clear();
@@ -1040,6 +1046,8 @@ async function boot(): Promise<void> {
       poloView.over.visible = false;
       pveStageView.under.visible = false;
       pveStageView.over.visible = false;
+      knockoutSpectacle.under.visible = false;
+      knockoutSpectacle.over.visible = false;
       for (let i = 0; i < viewHandles.length; i += 1) {
         viewHandles[i].view.root.visible = false;
       }
@@ -1076,6 +1084,8 @@ async function boot(): Promise<void> {
     skillDemoSandbox.ensureBattleClean();
     poloView.under.visible = true;
     poloView.over.visible = true;
+    knockoutSpectacle.under.visible = true;
+    knockoutSpectacle.over.visible = true;
     for (let i = 0; i < viewHandles.length; i += 1) {
       viewHandles[i].view.root.visible = true;
     }
@@ -1160,10 +1170,19 @@ async function boot(): Promise<void> {
       combatStats.applyHits(frameHits);
       combatStats.applyHits(extraHits);
       combatStats.applyHeals(step.heals);
+      combatStats.applyKnockouts(knockouts);
       const allHits = [...frameHits, ...extraHits];
       creditUltCombat(balls, allHits, step.heals);
       combatHitFx.spawnFromHits(allHits, balls);
       combatHitFx.spawnKnockouts(knockouts);
+      const streakTags = knockoutSpectacle.spawnFromKnockouts(
+        knockouts,
+        balls,
+        match.snapshot().respawns,
+      );
+      for (const st of streakTags) {
+        combatFloats.spawnTag(st.x, st.y, st.text, st.color, st.scaleMul, 1.32);
+      }
       combatFeel.onCombatFrame(allHits, knockouts, balls);
       combatFeel.trackSpearReady(balls);
       combatAudio.playHits(allHits, balls);
@@ -1196,6 +1215,9 @@ async function boot(): Promise<void> {
       for (const bf of bountyFloats) {
         combatFloats.spawnTag(bf.x, bf.y, bf.text, bf.color, bf.scaleMul ?? 1.22, 1.38);
       }
+      for (const pt of takeHookPullTags()) {
+        combatFloats.spawnTag(pt.x, pt.y, pt.text, pt.color, pt.scaleMul ?? 1.32, 1.35);
+      }
       hoofDust.sync(
         isPveMode(matchMode) ? balls.filter((b) => !b.pveRole || b.pveRole === 'scout') : balls,
         dt,
@@ -1205,6 +1227,7 @@ async function boot(): Promise<void> {
     combatHitFx.tick(rawDt);
     combatFloats.tick(rawDt);
     const next = match.snapshot();
+    knockoutSpectacle.tick(balls, next.respawns, rawDt);
     const camSnap = battleCamera.step({
       mode: next.mode,
       player,
@@ -1315,7 +1338,14 @@ async function boot(): Promise<void> {
       isBraking: control.isBraking(),
       canExit: true,
     });
-    resultPanel.sync(next, lastTechReward);
+    const resultStatsRows =
+      next.phase === 'result' && !isTutorialMode(next.mode)
+        ? combatStats.tableSnapshot(
+            isPveMode(next.mode) ? [player] : balls.filter((b) => !b.pveRole),
+            player.id,
+          )
+        : undefined;
+    resultPanel.sync(next, lastTechReward, resultStatsRows);
     arena.syncHold(next.midpoint, next.midpointAfterglow, next.altar);
     arena.syncStalls(next.stalls);
     arena.syncMode(next.mode);

@@ -367,7 +367,7 @@ function canReachSpearStrike(source: BallBody, victim: BallBody): boolean {
  * 直接结算中距长枪穿刺/掠刺，消除高速掠身“枪尖已穿身却不掉血”的盲区。
  */
 export function applySpearReachCombat(a: BallBody, b: BallBody): CollisionHit[] {
-  if (a.phaseRemain > 0 || b.phaseRemain > 0) {
+  if (a.phaseRemain > 0 || b.phaseRemain > 0 || a.hookYankRemain > 0 || b.hookYankRemain > 0) {
     return [];
   }
   if (a.invincibleRemain > 0 || b.invincibleRemain > 0) {

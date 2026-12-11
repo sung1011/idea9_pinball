@@ -52,15 +52,13 @@ import { resolveArenaObstacles } from './wallBounce';
 import { applyHookBleed } from './hookBleed';
 import { beginHookBrakeConvoy, convoyBlocksSkillRelease, isValidTechEnemy } from './hookBrakeConvoy';
 import { grantHookShoveShield } from './hookShield';
-import { clearHookActiveFx, setHookActiveFx, spawnHookBurst } from './hookSkillFx';
+import { clearHookActiveFx, pushHookPullTag, setHookActiveFx, spawnHookBurst } from './hookSkillFx';
 import { HOOK_PULL_TECH } from './hookTech';
 import { tryHookPoloBall } from './poloBall';
-import { raycastTerrainGrapple } from './tacticalMarkers';
 import { copyCombatTechs, EMPTY_COMBAT_TECHS, type CombatTechSnapshot } from './techIds';
 
 const EPS = 1e-8;
 const TIME_EPS = 1e-7;
-const ARRIVE_PAD = 0.08;
 const TOUCH_PAD = 0.12;
 
 export type SkillCds = [number, number, number, number];
@@ -84,8 +82,6 @@ export type AimHint = {
 
 type Effect =
   | { kind: 'windup'; slot: SkillSlot; remain: number; aimX: number; aimY: number; targetId?: number }
-  | { kind: 'hookFly'; targetId: number }
-  | { kind: 'terrainFly'; x: number; y: number; remain: number }
   | { kind: 'stab'; nextIn: number; index: number; aimX: number; aimY: number }
   | {
       kind: 'dash';
@@ -99,6 +95,13 @@ type Effect =
       lastY: number;
     }
   | UltEffect;
+
+type HookYankState = {
+  targetId: number;
+  remain: number;
+  dirX: number;
+  dirY: number;
+};
 
 export { applyHardCc, scaleHardCc } from './hardCc';
 
@@ -160,10 +163,7 @@ function isHardBusy(effect: Effect | null): boolean {
 }
 
 function isDisplacing(effect: Effect | null): boolean {
-  return (
-    !!effect &&
-    (effect.kind === 'hookFly' || effect.kind === 'terrainFly' || effect.kind === 'dash' || isUltEffect(effect))
-  );
+  return !!effect && (effect.kind === 'dash' || isUltEffect(effect));
 }
 
 export type SkillCasterOpts = {
@@ -250,6 +250,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
   let aimingSlot: SkillSlot | 0 = 0;
   const cds = emptyCds();
   let effect: Effect | null = null;
+  let yank: HookYankState | null = null;
   let brakeRemain = 0;
   let brakeArmed = false;
   let brakeElapsed = 0;
@@ -262,6 +263,9 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
   const stabHitCounts = new Map<number, number>();
   let now = 0;
   let lastBallId = -1;
+  let lastBall: BallBody | null = null;
+  let lastRoster: readonly BallBody[] = [];
+  let lastSample: ActionSample | null = null;
 
   const techsOf = (): CombatTechSnapshot => copyCombatTechs(getTechs?.() ?? EMPTY_COMBAT_TECHS);
 
@@ -296,15 +300,6 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       });
       return;
     }
-    if (effect?.kind === 'hookFly') {
-      setHookActiveFx(ball.id, {
-        kind: 'hookFly',
-        ballId: ball.id,
-        team: ball.team,
-        targetId: effect.targetId,
-      });
-      return;
-    }
     if (effect?.kind === 'dash') {
       setHookActiveFx(ball.id, {
         kind: 'dash',
@@ -314,6 +309,15 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
         dirY: effect.dirY,
         remain: effect.remainTime,
         total: HOOK_SHOVE.dashTime,
+      });
+      return;
+    }
+    if (yank) {
+      setHookActiveFx(ball.id, {
+        kind: 'hookYank',
+        ballId: ball.id,
+        team: ball.team,
+        targetId: yank.targetId,
       });
       return;
     }
@@ -418,9 +422,6 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     const delay = hookWindup(slot);
     const lockId = slot === 1 ? (pickHookPull(ball, roster, ball.facingX, ball.facingY)?.target.id ?? -1) : -1;
     if (slot === 4 || delay <= 0) {
-      if (effect?.kind === 'hookFly') {
-        effect = null;
-      }
       brakeMax = HOOK_BRAKE.brakeTime;
       brakeElapsed = 0;
       brakeRemain = brakeMax;
@@ -441,6 +442,9 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
 
   const handleInput = (ball: BallBody, sample: ActionSample, roster: readonly BallBody[] = []): void => {
     lastBallId = ball.id;
+    lastBall = ball;
+    lastRoster = roster;
+    lastSample = sample;
     if (consumeAimBreak(ball)) {
       aimingSlot = 0;
     }
@@ -510,6 +514,97 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     }
   };
 
+  const clearYank = (roster: readonly BallBody[]): void => {
+    if (!yank) {
+      return;
+    }
+    const prev = roster.find((b) => b.id === yank!.targetId);
+    if (prev) {
+      prev.hookYankRemain = 0;
+    }
+    yank = null;
+  };
+
+  const settleYankedTarget = (
+    ball: BallBody,
+    target: BallBody,
+    frontDir: { x: number; y: number },
+  ): void => {
+    target.hookYankRemain = 0;
+    if (!target.pinLocked) {
+      target.vx = -frontDir.x * 0.45;
+      target.vy = -frontDir.y * 0.45;
+      target.pinRemain = Math.max(target.pinRemain, HOOK_PULL.arriveHoldSec);
+      target.pinX = target.x;
+      target.pinY = target.y;
+    }
+    openActiveRam(ball);
+    ball.spearCdRemain = 0;
+    spawnHookBurst({
+      kind: 'hookArrive',
+      ownerId: ball.id,
+      x: (ball.x + target.x) * 0.5,
+      y: (ball.y + target.y) * 0.5,
+      dirX: frontDir.x,
+      dirY: frontDir.y,
+      remain: 0.28,
+      life: 0.28,
+    });
+  };
+
+  const applyHookYank = (ball: BallBody, roster: readonly BallBody[], step = 0): void => {
+    if (!yank) {
+      return;
+    }
+    yank.remain -= step;
+    const target = roster.find((other) => other.id === yank!.targetId);
+    if (!target || !target.inPlay || target.pinLocked || target.pveRole === 'boss') {
+      if (target) {
+        target.hookYankRemain = 0;
+      }
+      yank = null;
+      return;
+    }
+    const frontDir = unitVec(ball.facingX, ball.facingY) ?? { x: yank.dirX, y: yank.dirY };
+    yank.dirX = frontDir.x;
+    yank.dirY = frontDir.y;
+    const landingDist = ball.radius + target.radius + HOOK_PULL.frontGap;
+    const anchorX = ball.x + frontDir.x * landingDist;
+    const anchorY = ball.y + frontDir.y * landingDist;
+    const toAx = anchorX - target.x;
+    const toAy = anchorY - target.y;
+    const distToAnchor = Math.hypot(toAx, toAy);
+    const centerDist = Math.hypot(target.x - ball.x, target.y - ball.y);
+    const arriveStep = HOOK_PULL.pullSpeed * Math.max(step, 1 / 60) * 0.85 + 0.14;
+
+    if (distToAnchor <= arriveStep || centerDist <= landingDist + 0.08 || yank.remain <= TIME_EPS) {
+      if (distToAnchor <= arriveStep + 0.35 && !segmentBlocked(target.x, target.y, anchorX, anchorY)) {
+        target.x = anchorX;
+        target.y = anchorY;
+        resolveArenaObstacles(target);
+      }
+      settleYankedTarget(ball, target, frontDir);
+      yank = null;
+      return;
+    }
+
+    target.pinRemain = 0;
+    target.vx = (toAx / distToAnchor) * HOOK_PULL.pullSpeed;
+    target.vy = (toAy / distToAnchor) * HOOK_PULL.pullSpeed;
+    target.allowOverCap = true;
+    target.hookYankRemain = Math.max(0.08, yank.remain + 0.04);
+    target.pveTumbleRemain = Math.max(target.pveTumbleRemain ?? 0, 0.28);
+
+    if (!effect && !brakeArmed) {
+      const bSpd = Math.hypot(ball.vx, ball.vy);
+      if (bSpd > HOOK_PULL.casterBraceSpeedCap) {
+        const s = HOOK_PULL.casterBraceSpeedCap / bSpd;
+        ball.vx *= s;
+        ball.vy *= s;
+      }
+    }
+  };
+
   const resolveHook = (
     ball: BallBody,
     roster: readonly BallBody[],
@@ -529,33 +624,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     };
     if (!target) {
       cds[0] = Math.min(cds[0], HOOK_PULL.missCd);
-      const hookedPolo = tryHookPoloBall(ball, fallbackDir.x, fallbackDir.y, HOOK_PULL.range);
-      if (!hookedPolo) {
-        const grapple = raycastTerrainGrapple(
-          ball.x,
-          ball.y,
-          fallbackDir.x,
-          fallbackDir.y,
-          HOOK_PULL.range,
-          HOOK_PULL.terrainMinDist,
-        );
-        if (grapple) {
-          cancelBrake();
-          spawnHookBurst({
-            kind: 'hookLatch',
-            ownerId: ball.id,
-            x: grapple.hitX,
-            y: grapple.hitY,
-            dirX: fallbackDir.x,
-            dirY: fallbackDir.y,
-            farTech: false,
-            remain: 0.34,
-            life: 0.34,
-          });
-          effect = { kind: 'terrainFly', x: grapple.x, y: grapple.y, remain: 0.65 };
-          return [];
-        }
-      }
+      tryHookPoloBall(ball, fallbackDir.x, fallbackDir.y, HOOK_PULL.range);
       spawnHookBurst({
         kind: 'hookMiss',
         ownerId: ball.id,
@@ -570,13 +639,16 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       return [];
     }
     cancelBrake();
+    clearYank(roster);
     const hits: CollisionHit[] = [];
-    const dmg = applySkillDamage(target, ball, HOOK_PULL.damage);
+    const techs = techsOf();
+    const path = Math.hypot(target.x - pullOriginX, target.y - pullOriginY);
+    const isFarSnipe = path + 1e-9 >= HOOK_PULL.range * HOOK_PULL.farRatio;
+    const rawDmg = isFarSnipe ? HOOK_PULL.farDamage : HOOK_PULL.damage;
+    const dmg = applySkillDamage(target, ball, rawDmg);
     if (dmg) {
       hits.push(dmg);
     }
-    const techs = techsOf();
-    const path = Math.hypot(target.x - pullOriginX, target.y - pullOriginY);
     let triggeredFar = false;
     if (
       techs.pull &&
@@ -588,7 +660,18 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       pullFarDone = true;
       triggeredFar = true;
     }
+    if (isFarSnipe) {
+      pushHookPullTag({
+        x: target.x,
+        y: target.y - 0.85,
+        text: '★ 远距神钩!',
+        color: 0xffe066,
+        scaleMul: 1.32,
+      });
+    }
     const linkDir = unitVec(target.x - ball.x, target.y - ball.y) ?? fallbackDir;
+    ball.facingX = linkDir.x;
+    ball.facingY = linkDir.y;
     spawnHookBurst({
       kind: 'hookLatch',
       ownerId: ball.id,
@@ -596,14 +679,16 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       y: target.y - linkDir.y * target.radius * 0.82,
       dirX: linkDir.x,
       dirY: linkDir.y,
-      farTech: triggeredFar,
-      remain: 0.36,
-      life: 0.36,
+      farTech: isFarSnipe || triggeredFar,
+      remain: isFarSnipe ? 0.46 : 0.36,
+      life: isFarSnipe ? 0.46 : 0.36,
     });
-    const gap = Math.hypot(target.x - ball.x, target.y - ball.y);
-    const touch = ball.radius + target.radius;
-    if (gap <= touch + TOUCH_PAD) {
-      openActiveRam(ball);
+
+    if (!target.inPlay || target.hp <= 0 || target.pinLocked || target.pveRole === 'boss') {
+      const gap = Math.hypot(target.x - ball.x, target.y - ball.y);
+      if (gap <= ball.radius + target.radius + TOUCH_PAD + 0.6) {
+        openActiveRam(ball);
+      }
       spawnHookBurst({
         kind: 'hookArrive',
         ownerId: ball.id,
@@ -616,7 +701,20 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       });
       return hits;
     }
-    effect = { kind: 'hookFly', targetId: target.id };
+
+    const landingDist = ball.radius + target.radius + HOOK_PULL.frontGap;
+    const gap = Math.hypot(target.x - ball.x, target.y - ball.y);
+    if (gap <= landingDist + 0.14) {
+      settleYankedTarget(ball, target, linkDir);
+      return hits;
+    }
+    yank = {
+      targetId: target.id,
+      remain: HOOK_PULL.maxPullSec,
+      dirX: linkDir.x,
+      dirY: linkDir.y,
+    };
+    applyHookYank(ball, roster, 0);
     return hits;
   };
 
@@ -849,55 +947,6 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     return [];
   };
 
-  const applyHookFly = (ball: BallBody, roster: readonly BallBody[], step = 0): void => {
-    if (effect?.kind === 'terrainFly') {
-      effect.remain -= step;
-      const dist = Math.hypot(effect.x - ball.x, effect.y - ball.y);
-      const dir = unitVec(effect.x - ball.x, effect.y - ball.y);
-      if (!dir || dist <= ARRIVE_PAD + HOOK_PULL.terrainFlySpeed / 60 || effect.remain <= TIME_EPS) {
-        openActiveRam(ball);
-        ball.wallReboundReady = true;
-        effect = null;
-        return;
-      }
-      ball.vx = dir.x * HOOK_PULL.terrainFlySpeed;
-      ball.vy = dir.y * HOOK_PULL.terrainFlySpeed;
-      ball.facingX = dir.x;
-      ball.facingY = dir.y;
-      ball.allowOverCap = true;
-      ball.frictionMul = 0;
-      return;
-    }
-    if (effect?.kind !== 'hookFly') {
-      return;
-    }
-    const fly = effect;
-    const target = roster.find((other) => other.id === fly.targetId);
-    if (!target || !target.inPlay) {
-      effect = null;
-      return;
-    }
-    const dir = unitVec(target.x - ball.x, target.y - ball.y);
-    if (!dir) {
-      openActiveRam(ball);
-      effect = null;
-      return;
-    }
-    ball.vx = dir.x * HOOK_PULL.flySpeed;
-    ball.vy = dir.y * HOOK_PULL.flySpeed;
-    ball.facingX = dir.x;
-    ball.facingY = dir.y;
-    ball.allowOverCap = true;
-    ball.frictionMul = 0;
-    const dist = Math.hypot(target.x - ball.x, target.y - ball.y);
-    const touch = ball.radius + target.radius;
-    if (dist <= touch + HOOK_PULL.flySpeed / 60 + ARRIVE_PAD) {
-      openActiveRam(ball);
-    } else {
-      ball.suppressCombat = true;
-    }
-  };
-
   const applyDashVel = (ball: BallBody): void => {
     if (effect?.kind !== 'dash') {
       return;
@@ -940,6 +989,8 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
 
   const tick = (ball: BallBody, dt: number, roster: readonly BallBody[]): CollisionHit[] => {
     lastBallId = ball.id;
+    lastBall = ball;
+    lastRoster = roster;
     const step = Math.max(0, dt);
     now += step;
     if (consumeAimBreak(ball)) {
@@ -956,6 +1007,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       }
       aimingSlot = 0;
       effect = null;
+      clearYank(roster);
       cancelBrake();
       clearHookActiveFx(ball.id);
       return [];
@@ -1005,7 +1057,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       }
     }
 
-    applyHookFly(ball, roster, step);
+    applyHookYank(ball, roster, step);
     applyDashVel(ball);
     if (effect?.kind === 'ultBack') {
       effect.remain -= step;
@@ -1038,46 +1090,32 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
         finishUltThrust(ball);
       }
       effect = null;
+      clearYank(roster);
       cancelBrake();
       clearHookActiveFx(ball.id);
       return [];
     }
-    if (effect?.kind === 'terrainFly') {
-      const dist = Math.hypot(effect.x - ball.x, effect.y - ball.y);
-      if (wallHit || dist <= 0.28) {
-        openActiveRam(ball);
-        ball.wallReboundReady = true;
-        effect = null;
-      }
-      syncVisualFx(ball);
-      return [];
-    }
-    if (effect?.kind === 'hookFly') {
-      const fly = effect;
-      const target = roster.find((other) => other.id === fly.targetId);
-      if (!target || !target.inPlay) {
-        effect = null;
+    if (yank) {
+      const target = roster.find((other) => other.id === yank!.targetId);
+      if (!target || !target.inPlay || target.pinLocked || target.pveRole === 'boss') {
+        if (target) {
+          target.hookYankRemain = 0;
+        }
+        yank = null;
         syncVisualFx(ball);
-        return [];
+      } else {
+        const frontDir = unitVec(ball.facingX, ball.facingY) ?? { x: yank.dirX, y: yank.dirY };
+        const landingDist = ball.radius + target.radius + HOOK_PULL.frontGap;
+        const anchorX = ball.x + frontDir.x * landingDist;
+        const anchorY = ball.y + frontDir.y * landingDist;
+        const distToAnchor = Math.hypot(anchorX - target.x, anchorY - target.y);
+        const centerDist = Math.hypot(target.x - ball.x, target.y - ball.y);
+        if (distToAnchor <= 0.24 || centerDist <= landingDist + 0.1) {
+          settleYankedTarget(ball, target, frontDir);
+          yank = null;
+          syncVisualFx(ball);
+        }
       }
-      const dist = Math.hypot(target.x - ball.x, target.y - ball.y);
-      if (dist <= ball.radius + target.radius + ARRIVE_PAD) {
-        openActiveRam(ball);
-        const linkDir = unitVec(target.x - ball.x, target.y - ball.y) ?? { x: ball.facingX, y: ball.facingY };
-        spawnHookBurst({
-          kind: 'hookArrive',
-          ownerId: ball.id,
-          x: (ball.x + target.x) * 0.5,
-          y: (ball.y + target.y) * 0.5,
-          dirX: linkDir.x,
-          dirY: linkDir.y,
-          remain: 0.24,
-          life: 0.24,
-        });
-        effect = null;
-      }
-      syncVisualFx(ball);
-      return [];
     }
     if (isUltEffect(effect) && skillsBlocked(ball)) {
       finishUltThrust(ball);
@@ -1231,6 +1269,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       cds[2] = 0;
       cds[3] = 0;
       effect = null;
+      clearYank(lastRoster);
       cancelBrake();
       if (lastBallId >= 0) {
         clearHookActiveFx(lastBallId);
@@ -1241,9 +1280,32 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       stabLanded[2] = false;
       stabHitCounts.clear();
       now = 0;
+      lastBall = null;
+      lastRoster = [];
+      lastSample = null;
     },
     getAimingSlot: () => aimingSlot,
     getCds: () => [cds[0], cds[1], cds[2], cds[3]],
+    getAimHint: (): AimHint | null => {
+      if (aimingSlot === 0) {
+        return null;
+      }
+      if (aimingSlot === 1 && lastBall && lastBall.inPlay) {
+        const dir = lastSample
+          ? aimDirOf(lastBall, lastSample)
+          : (unitVec(lastBall.facingX, lastBall.facingY) ?? { x: 1, y: 0 });
+        const picked = pickHookPull(lastBall, lastRoster, dir.x, dir.y);
+        if (picked) {
+          return {
+            slot: 1,
+            stage: 2,
+            lockX: picked.target.x,
+            lockY: picked.target.y,
+          };
+        }
+      }
+      return { slot: aimingSlot, stage: 1 };
+    },
     getWindup: () => {
       if (effect?.kind === 'windup') {
         return { slot: effect.slot, remain: effect.remain };

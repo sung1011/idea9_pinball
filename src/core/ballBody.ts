@@ -130,6 +130,8 @@ export type BallBody = {
   /** 钩刺盾冲科技护盾：与药水盾独立，再触发重置不叠加 */
   hookShoveShieldRemain: number;
   hookShoveShieldHp: number;
+  /** 被钩刺【钩矛】收绳拉回中的剩余秒数；>0 时跳过途中球体阻挡与接触反弹，落抵枪尖前归零 */
+  hookYankRemain: number;
   /** 震锤踏岳腾空剩余秒数；>0 时跨越矮柱/镜壁/索桩/囚环边缘且免球体碰撞 */
   airborneRemain: number;
   /** 震锤怒铠战意护盾与【贯甲重击】武装剩余秒数 */
@@ -313,6 +315,7 @@ export function createBallBody(init: {
     potionShieldHp: 0,
     hookShoveShieldRemain: 0,
     hookShoveShieldHp: 0,
+    hookYankRemain: 0,
     airborneRemain: 0,
     quakeShieldRemain: 0,
     quakeShieldHp: 0,
@@ -754,6 +757,7 @@ export function clearKitAuras(ball: BallBody): void {
   ball.waveSlamSourceId = -1;
   ball.hookShoveShieldRemain = 0;
   ball.hookShoveShieldHp = 0;
+  ball.hookYankRemain = 0;
   ball.airborneRemain = 0;
   ball.quakeShieldRemain = 0;
   ball.quakeShieldHp = 0;
@@ -769,6 +773,9 @@ export function clearKitAuras(ball: BallBody): void {
 
 export function tickQuakeAndGaleBuffs(ball: BallBody, dt: number): void {
   const step = Math.max(0, dt);
+  if (ball.hookYankRemain > 0) {
+    ball.hookYankRemain = Math.max(0, ball.hookYankRemain - step);
+  }
   if (ball.airborneRemain > 0) {
     ball.airborneRemain = Math.max(0, ball.airborneRemain - step);
   }

@@ -159,7 +159,14 @@ function settingsActs() {
 
 /** 荣耀大道 12 项骑士技能强化与战斗效果自检。 */
 export function verifyTechTree(): void {
-  assert(HOOK_PULL.cd === 8 && HOOK_PULL.damage === 16 && HOOK_PULL.range === 6, '科技：钩矛基础值');
+  assert(
+    HOOK_PULL.cd === 8 &&
+      HOOK_PULL.damage === 16 &&
+      HOOK_PULL.farDamage === 26 &&
+      HOOK_PULL.range === 10 &&
+      HOOK_PULL.fanDeg === 18,
+    '科技：钩矛基础值与远距神钩参数',
+  );
   assert(HOOK_STAB.damages[0] === 14 && HOOK_STAB.damages[2] === 22, '科技：连刺基础伤');
   assert(HOOK_SHOVE.damage === 22 && HOOK_SHOVE.cd === 10, '科技：盾冲基础值');
   assert(HOOK_BRAKE.popSpeed === 16.5 && HOOK_BRAKE.brakeTime === 0.66, '科技：蓄势基础值 16.5 速 / 0.66s');
@@ -321,16 +328,17 @@ export function verifyTechTree(): void {
   assert(Math.abs((noTech.getCds()[0] ?? 0) - (HOOK_PULL.cd - HOOK_PULL.windup)) < 0.12, '科技：无槽位不扣远距 CD');
 
   const pullTech = createSkillCaster('hook', { techs: allTechs });
-  const [farRed, farBlue] = redBlue(8, 6, 13.2, 6);
+  const [farRed, farBlue] = redBlue(8, 6, 8 + HOOK_PULL.range * 0.86, 6);
   fire(pullTech, farRed, 1, 1, 0, [farRed, farBlue]);
   const originX = farRed.x;
   advance(pullTech, farRed, [farRed, farBlue], HOOK_PULL.windup * 0.5);
-  farRed.x = 12.4;
+  farRed.x = 8 + HOOK_PULL.range * 0.44;
   advance(pullTech, farRed, [farRed, farBlue], HOOK_PULL.windup * 0.5 + 0.03);
   const path = Math.hypot(farBlue.x - originX, farBlue.y - 6);
   const instant = Math.hypot(farBlue.x - farRed.x, farBlue.y - farRed.y);
   assert(path >= HOOK_PULL.range * HOOK_PULL_TECH.farPathRatio, '科技：路径应按投出点算远距');
   assert(instant < HOOK_PULL.range * HOOK_PULL_TECH.farPathRatio, '科技：命中瞬间距离应已近');
+  assert(Math.abs(farBlue.hp - (MAX_HP - HOOK_PULL.farDamage)) < 1e-6, '科技：远距路径钩中应触发 26 远距神钩伤');
   const cdAfter = pullTech.getCds()[0] ?? 0;
   const expectCd = HOOK_PULL.cd - HOOK_PULL.windup - HOOK_PULL.cd * HOOK_PULL_TECH.cdRefundRatio;
   assert(Math.abs(cdAfter - expectCd) < 0.12, '科技：应按完整 CD 的 20% 扣剩余，不是剩余×20%');
@@ -345,7 +353,7 @@ export function verifyTechTree(): void {
   assert(Math.abs((nearTech.getCds()[0] ?? 0) - (HOOK_PULL.cd - HOOK_PULL.windup)) < 0.12, '科技：近距不扣远距 CD');
 
   const invPull = createSkillCaster('hook', { techs: allTechs });
-  const [invRed, invBlue] = redBlue(8, 6, 13.2, 6);
+  const [invRed, invBlue] = redBlue(8, 6, 8 + HOOK_PULL.range * 0.86, 6);
   invBlue.invincibleRemain = 3;
   fire(invPull, invRed, 1, 1, 0, [invRed, invBlue]);
   advance(invPull, invRed, [invRed, invBlue], HOOK_PULL.windup + 0.02);
@@ -353,7 +361,7 @@ export function verifyTechTree(): void {
   assert(Math.abs((invPull.getCds()[0] ?? 0) - HOOK_PULL.missCd) < 0.2, '科技：无敌应按未中');
 
   const shPull = createSkillCaster('hook', { techs: allTechs });
-  const [shRed, shBlue] = redBlue(8, 6, 13.2, 6);
+  const [shRed, shBlue] = redBlue(8, 6, 8 + HOOK_PULL.range * 0.86, 6);
   applyPotionToBall(shBlue, 'shield');
   fire(shPull, shRed, 1, 1, 0, [shRed, shBlue]);
   advance(shPull, shRed, [shRed, shBlue], HOOK_PULL.windup + 0.02);

@@ -3,6 +3,7 @@ import {
   MAP_HEIGHT,
   MAP_WIDTH,
   POLO_BALL_RADIUS,
+  POLO_FIELD_OBSTACLES,
   POLO_GOAL_POSTS,
   POLO_GOAL_Y_MAX,
   POLO_GOAL_Y_MIN,
@@ -129,6 +130,68 @@ function buildPoloPitchUnder(): Container {
     pitch.circle(post.x - 0.05, post.y - 0.05, r * 0.13);
     pitch.fill({ color: 0xfff9db, alpha: 0.92 });
   });
+
+  // 场内障碍：左右禁区外沿「皇家护门盾柱」 + 中场对角「马术折返圆桩」（严格对齐物理半径）
+  for (const obs of POLO_FIELD_OBSTACLES) {
+    const r = obs.radius;
+    // 贴地马蹄踏痕草环与柔和投影
+    pitch.circle(obs.x, obs.y, r * 1.38);
+    pitch.fill({ color: 0x1d3314, alpha: 0.22 });
+    pitch.ellipse(obs.x + 0.12, obs.y + 0.14, r * 1.08, r * 1.04);
+    pitch.fill({ color: 0x14200d, alpha: 0.48 });
+
+    if (obs.kind === 'shield') {
+      const teamColor = obs.side === 'red' ? RED_TEAM : BLUE_TEAM;
+      // 重型锻铁外护圈 + 8 枚钢铆钉
+      pitch.circle(obs.x, obs.y, r);
+      pitch.fill({ color: IRON_MID });
+      pitch.stroke({ color: IRON_DARK, width: 0.07 });
+      for (let i = 0; i < 8; i += 1) {
+        const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        pitch.circle(obs.x + Math.cos(a) * (r * 0.86), obs.y + Math.sin(a) * (r * 0.86), 0.052);
+        pitch.fill({ color: IRON_HI });
+        pitch.stroke({ color: IRON_DARK, width: 0.022 });
+      }
+      // 阵营珐琅盾面与鎏金十字纹章
+      pitch.circle(obs.x - 0.02, obs.y - 0.02, r * 0.72);
+      pitch.fill({ color: teamColor });
+      pitch.stroke({ color: IRON_DARK, width: 0.048 });
+      pitch.moveTo(obs.x - r * 0.56, obs.y - 0.02);
+      pitch.lineTo(obs.x + r * 0.52, obs.y - 0.02);
+      pitch.moveTo(obs.x - 0.02, obs.y - r * 0.56);
+      pitch.lineTo(obs.x - 0.02, obs.y + r * 0.52);
+      pitch.stroke({ color: GOLD, width: 0.14, cap: 'round', alpha: 0.86 });
+      // 中央金盾圆顶与高光
+      pitch.circle(obs.x - 0.02, obs.y - 0.02, r * 0.32);
+      pitch.fill({ color: GOLD_DEEP });
+      pitch.stroke({ color: IRON_DARK, width: 0.042 });
+      pitch.circle(obs.x - 0.04, obs.y - 0.04, r * 0.2);
+      pitch.fill({ color: GOLD });
+      pitch.circle(obs.x - 0.11, obs.y - 0.11, r * 0.09);
+      pitch.fill({ color: 0xfff9db, alpha: 0.9 });
+    } else {
+      // 中场对角折返圆桩：锻铁护箍 + 橡木心柱 + 鎏金中栓
+      pitch.circle(obs.x, obs.y, r);
+      pitch.fill({ color: IRON_MID });
+      pitch.stroke({ color: IRON_DARK, width: 0.06 });
+      for (let i = 0; i < 6; i += 1) {
+        const a = (i / 6) * Math.PI * 2;
+        pitch.circle(obs.x + Math.cos(a) * (r * 0.86), obs.y + Math.sin(a) * (r * 0.86), 0.045);
+        pitch.fill({ color: IRON_HI });
+        pitch.stroke({ color: IRON_DARK, width: 0.02 });
+      }
+      pitch.circle(obs.x - 0.015, obs.y - 0.015, r * 0.72);
+      pitch.fill({ color: 0x9c6a3c });
+      pitch.stroke({ color: 0x4a2f16, width: 0.045 });
+      pitch.circle(obs.x - 0.02, obs.y - 0.02, r * 0.48);
+      pitch.fill({ color: 0xbc8850 });
+      pitch.circle(obs.x - 0.02, obs.y - 0.02, r * 0.24);
+      pitch.fill({ color: GOLD });
+      pitch.stroke({ color: 0x3b2410, width: 0.032 });
+      pitch.circle(obs.x - 0.055, obs.y - 0.055, r * 0.09);
+      pitch.fill({ color: 0xfff9db, alpha: 0.9 });
+    }
+  }
 
   root.addChild(pitch);
   root.eventMode = 'none';

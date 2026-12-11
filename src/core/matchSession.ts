@@ -104,7 +104,7 @@ import {
   createPveTutorialRoster,
   PVE_TUTORIAL_TIME_LIMIT_SEC,
 } from './pveTutorial';
-import type { PveActId, PveSnapshot } from './pveTypes';
+import type { PveActId, PveSnapshot, PveUnitRole } from './pveTypes';
 import type { HealPulse } from './combatFloat';
 import { snapChargeFacing } from './openingCharge';
 import { createPoloField, type PoloBallSnapshot, type PoloGoalBurst } from './poloBall';
@@ -229,6 +229,7 @@ export type KnockoutNotice = {
   victimId: number;
   victimLabel: string;
   victimTeam?: TeamId;
+  victimPveRole?: PveUnitRole;
   x: number;
   y: number;
   sourceId: number;
@@ -237,6 +238,7 @@ export type KnockoutNotice = {
   bountyShutdown: boolean;
   killerStreak: number;
   bountyGain?: number;
+  pitKill?: boolean;
 };
 
 export type BountyFloatNotice = {
@@ -1436,6 +1438,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         (victimEntry?.rank === 1 && preVictimGold >= 135) || preVictimGold >= 180;
     }
 
+    const wasPitExec = pitExecutions.delete(victim.id);
     const bountyShutdown = Boolean(
       source &&
         killerTeam &&
@@ -1455,6 +1458,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         sourceLabel: '',
         bountyShutdown: false,
         killerStreak: 0,
+        pitKill: wasPitExec || undefined,
       });
       pushEvent({
         kind: 'knockout',
@@ -1564,6 +1568,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       sourceTeam: source.team,
       bountyShutdown,
       killerStreak: source.killStreak,
+      pitKill: wasPitExec || undefined,
     });
 
     if (isFourTeamsMode(mode)) {
@@ -1589,7 +1594,6 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     }
 
     if (isArenaBrawlMode(mode)) {
-      const wasPitExec = pitExecutions.delete(victim.id);
       brawl.onKnockoutDrop(koX, koY, victim.id, true);
       if (killerTeam === 'red') {
         redKills += 1;

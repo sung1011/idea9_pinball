@@ -282,7 +282,7 @@ export const POLO_GOAL_LIMIT = 3;
 export const POLO_MATCH_POINT = 2;
 export const POLO_PLAY_SEC = 180;
 export const POLO_BALL_RADIUS = 0.86;
-export const POLO_BALL_FRICTION = 0.48;
+export const POLO_BALL_FRICTION = 0.62;
 export const POLO_BALL_SPEED_CAP = 14.5;
 export const POLO_SPEAR_SHOT_BASE = 11.4;
 export const POLO_SPEAR_SHOT_MAX = 13.8;
@@ -299,4 +299,24 @@ export const POLO_GOAL_POSTS = [
   { x: POLO_POST_X_INSET, y: POLO_GOAL_Y_MAX },
   { x: MAP_WIDTH - POLO_POST_X_INSET, y: POLO_GOAL_Y_MIN },
   { x: MAP_WIDTH - POLO_POST_X_INSET, y: POLO_GOAL_Y_MAX },
+] as const;
+
+export type PoloFieldObstacle = {
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+  readonly kind: 'shield' | 'wing';
+  readonly side?: 'red' | 'blue';
+};
+
+/** 皇家马球场内障碍（方案 A）：左右禁区外沿居中护门盾柱（封堵中场一脚直进） + 中场对角双翼折返圆桩。 */
+export const POLO_SHIELD_POST_RADIUS = 1.05;
+export const POLO_WING_POST_RADIUS = 0.75;
+export const POLO_SHIELD_POST_X_INSET = 9.2;
+
+export const POLO_FIELD_OBSTACLES: readonly PoloFieldObstacle[] = [
+  { x: POLO_SHIELD_POST_X_INSET, y: MAP_HEIGHT / 2, radius: POLO_SHIELD_POST_RADIUS, kind: 'shield', side: 'red' },
+  { x: MAP_WIDTH - POLO_SHIELD_POST_X_INSET, y: MAP_HEIGHT / 2, radius: POLO_SHIELD_POST_RADIUS, kind: 'shield', side: 'blue' },
+  { x: MAP_WIDTH * 0.39, y: 4.8, radius: POLO_WING_POST_RADIUS, kind: 'wing' },
+  { x: MAP_WIDTH * 0.61, y: MAP_HEIGHT - 4.8, radius: POLO_WING_POST_RADIUS, kind: 'wing' },
 ] as const;

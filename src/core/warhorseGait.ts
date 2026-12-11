@@ -85,7 +85,7 @@ export function stepWarhorseGait(ball: BallBody, input: WarhorseGaitInput): void
   if (!ball.inPlay || dt <= 0) {
     return;
   }
-  if (ball.stunRemain > 0 || ball.pinRemain > 0) {
+  if (ball.stunRemain > 0 || ball.pinRemain > 0 || ball.hookYankRemain > 0) {
     resetWarhorseGait(ball);
     return;
   }

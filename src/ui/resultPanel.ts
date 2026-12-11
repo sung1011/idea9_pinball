@@ -1,3 +1,8 @@
+import {
+  formatStatValue,
+  statBarRatio,
+  type CombatTableRow,
+} from '../core/combatStats';
 import { isBounty8Mode, isFourTeamsMode, isLargeMapMode, isPveMode } from '../core/matchMode';
 import type { MatchSnapshot } from '../core/matchSession';
 import type { MetaMatchSettlement } from '../core/metaSave';
@@ -19,7 +24,11 @@ export type ResultPanelOpts = {
 };
 
 export type ResultPanel = {
-  sync: (snap: MatchSnapshot, tech?: ResultTechInfo | null) => void;
+  sync: (
+    snap: MatchSnapshot,
+    tech?: ResultTechInfo | null,
+    statsRows?: readonly CombatTableRow[],
+  ) => void;
 };
 
 function formatElapsed(sec: number): string {
@@ -98,6 +107,19 @@ export function createResultPanel(
   const scores = document.createElement('div');
   scores.className = 'resultPanelScores';
 
+  const statsSection = document.createElement('section');
+  statsSection.className = 'resultStatsSection';
+  statsSection.hidden = true;
+  const statsHead = document.createElement('div');
+  statsHead.className = 'resultStatsHead';
+  statsHead.textContent = '本局数据统计';
+  const statsTableWrap = document.createElement('div');
+  statsTableWrap.className = 'resultStatsTableWrap';
+  const statsTable = document.createElement('table');
+  statsTable.className = 'resultStatsTable';
+  statsTableWrap.appendChild(statsTable);
+  statsSection.append(statsHead, statsTableWrap);
+
   const elapsed = document.createElement('p');
   elapsed.className = 'resultPanelTime';
 
@@ -128,7 +150,7 @@ export function createResultPanel(
   again.textContent = '再来一局';
   actions.appendChild(again);
 
-  card.append(burst, closeBtn, title, reason, rankBox, scores, elapsed, techLine, actions);
+  card.append(burst, closeBtn, title, reason, rankBox, scores, statsSection, elapsed, techLine, actions);
   overlay.appendChild(card);
   host.appendChild(overlay);
 
@@ -181,7 +203,7 @@ export function createResultPanel(
 
       scores.replaceChildren();
       addTextRow('鼠标控马冲锋', '光标牵引战马 · 枪尖正面破敌', true);
-      addTextRow('[1] 钩矛 · [2] 连刺', '越盾飞钩斩后排 · 近身扇面三连刺');
+      addTextRow('[1] 钩矛 · [2] 连刺', '越盾生擒拉至枪前 · 近身扇面三连刺');
       addTextRow('[3] 盾冲 · [4] 蓄势', '猛推破盾撞机关 · 急刹蓄弹破重甲');
       addTextRow('[5] 必杀·三步崩枪', '满 100 能量后撤蓄威 · 一枪贯阵');
       addTextRow('键鼠施法配合', '按 1–5 瞄准 · 左键释放 · 右键取消');
@@ -417,6 +439,107 @@ export function createResultPanel(
     return true;
   };
 
+  const fillStatsTable = (
+    snap: MatchSnapshot,
+    rows: readonly CombatTableRow[] | undefined,
+  ): void => {
+    statsTable.replaceChildren();
+    if (!rows || rows.length === 0 || snap.mode === 'pveTutorial') {
+      statsSection.hidden = true;
+      return;
+    }
+    statsSection.hidden = false;
+    const pveOn = isPveMode(snap.mode);
+    const maxDmg = rows.reduce((m, r) => Math.max(m, r.damage), 0);
+    const maxTaken = rows.reduce((m, r) => Math.max(m, r.damageTaken), 0);
+
+    const thead = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    const headers = [
+      { text: '骑士', cls: 'isRiderCol' },
+      { text: pveOn ? '斩敌/阵亡' : '击破/阵亡', cls: 'isNumCol' },
+      { text: '输出', cls: 'isNumCol' },
+      { text: '承伤', cls: 'isNumCol' },
+      { text: '治疗', cls: 'isNumCol' },
+    ] as const;
+    for (const h of headers) {
+      const th = document.createElement('th');
+      th.scope = 'col';
+      th.className = h.cls;
+      th.textContent = h.text;
+      headRow.appendChild(th);
+    }
+    thead.appendChild(headRow);
+
+    const tbody = document.createElement('tbody');
+    for (const row of rows) {
+      const tr = document.createElement('tr');
+      tr.className = row.isMe ? 'resultStatsRow isMe' : 'resultStatsRow';
+      tr.dataset.unitId = String(row.unitId);
+      tr.dataset.team = row.team ?? '';
+
+      const tdRider = document.createElement('td');
+      tdRider.className = 'resultStatsRiderCell';
+      const dot = document.createElement('i');
+      dot.className = 'resultRankTeamDot';
+      dot.style.background = teamMetaOf(row.team ?? 'red').css;
+      const heroName = heroZh(row.hero);
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'resultStatsRiderName';
+      nameSpan.textContent =
+        row.label.includes(heroName) ? row.label : `${row.label}·${heroName}`;
+      tdRider.append(dot, nameSpan);
+      if (row.isMe) {
+        const meBadge = document.createElement('span');
+        meBadge.className = 'resultStatsBadge isMeBadge';
+        meBadge.textContent = '我';
+        tdRider.appendChild(meBadge);
+      }
+      if (row.isMvp) {
+        const mvpBadge = document.createElement('span');
+        mvpBadge.className = 'resultStatsBadge isMvpBadge';
+        mvpBadge.textContent = 'MVP';
+        tdRider.appendChild(mvpBadge);
+      }
+
+      const tdKd = document.createElement('td');
+      tdKd.className = 'resultStatsNumCell isKd';
+      const killsShown = pveOn ? Math.max(row.kills, snap.pve?.kills ?? 0) : row.kills;
+      const deathsShown = pveOn
+        ? Math.max(row.deaths, snap.pve ? snap.pve.maxLives - snap.pve.livesLeft : 0)
+        : row.deaths;
+      tdKd.textContent = `${killsShown} / ${deathsShown}`;
+
+      const makeBarNumCell = (val: number, maxVal: number, tone: 'dmg' | 'taken'): HTMLTableCellElement => {
+        const td = document.createElement('td');
+        td.className = `resultStatsNumCell is-${tone}`;
+        const num = document.createElement('span');
+        num.className = 'resultStatsNumText';
+        num.textContent = formatStatValue(val);
+        const barTrack = document.createElement('span');
+        barTrack.className = 'resultStatsMiniTrack';
+        const barFill = document.createElement('span');
+        barFill.className = `resultStatsMiniFill is-${tone}`;
+        barFill.style.width = `${(statBarRatio(val, maxVal) * 100).toFixed(1)}%`;
+        barTrack.appendChild(barFill);
+        td.append(num, barTrack);
+        return td;
+      };
+
+      const tdDmg = makeBarNumCell(row.damage, maxDmg, 'dmg');
+      const tdTaken = makeBarNumCell(row.damageTaken, maxTaken, 'taken');
+
+      const tdHeal = document.createElement('td');
+      tdHeal.className = 'resultStatsNumCell isHeal';
+      tdHeal.textContent = formatStatValue(row.heal);
+
+      tr.append(tdRider, tdKd, tdDmg, tdTaken, tdHeal);
+      tbody.appendChild(tr);
+    }
+
+    statsTable.append(thead, tbody);
+  };
+
   const fillTech = (snap: MatchSnapshot, tech: ResultTechInfo | null | undefined): void => {
     if (isPveMode(snap.mode)) {
       rankBox.replaceChildren();
@@ -464,7 +587,7 @@ export function createResultPanel(
   });
 
   return {
-    sync(snap, tech) {
+    sync(snap, tech, statsRows) {
       if (snap.phase !== 'result') {
         dismissed = false;
         lastPhase = snap.phase;
@@ -481,6 +604,7 @@ export function createResultPanel(
       }
       const justOpened = !overlay.classList.contains('isOn');
       fill(snap);
+      fillStatsTable(snap, statsRows);
       fillTech(snap, tech);
       overlay.classList.add('isOn');
       if (justOpened) {

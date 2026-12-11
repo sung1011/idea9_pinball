@@ -9,6 +9,7 @@ import {
   type HealPulse,
 } from './combatFloat';
 import { CONTROL_POINT, MAP_HEIGHT, MAP_WIDTH, MAX_HP } from './constants';
+import { takeHookPullTags } from './hookSkillFx';
 import { takeHookShieldGrants } from './hookShield';
 import { takeShieldAbsorbs } from './hpLoss';
 import { resetMatchFieldFx } from './matchFieldReset';
@@ -97,11 +98,14 @@ export const SKILL_DEMO_SPECS: Readonly<Record<HeroId, Readonly<Record<SkillSlot
       postAimDir: { x: 1, y: 0 },
     },
     1: {
-      caption: '远距投矛命中 · 飞身贴脸追击接枪尖',
-      durationSec: 3.3,
+      caption: '窄束远距狙钩 · 将敌骑生擒猛拽至枪尖前追刺',
+      durationSec: 3.4,
+      spanW: 15.8,
+      spanH: 8.8,
+      releaseAtSec: 0.52,
       casterHoldBeforeRelease: true,
-      caster: { dx: -3.1, dy: 0, vx: 0, vy: 0, facingX: 1, facingY: 0 },
-      dummy1: { dx: 2.1, dy: 0, vx: 0, vy: 0, facingX: -1, facingY: 0, hp: 130, maxHp: 130 },
+      caster: { dx: -4.2, dy: 0, vx: 0, vy: 0, facingX: 1, facingY: 0 },
+      dummy1: { dx: 3.6, dy: 0, vx: 0, vy: 0, facingX: -1, facingY: 0, hp: 130, maxHp: 130 },
     },
     2: {
       caption: '枪尖迅猛三连刺 · 末刺附带硬直眩晕',
@@ -800,6 +804,7 @@ function resetActorBall(
   ball.potionShieldHp = 0;
   ball.hookShoveShieldRemain = 0;
   ball.hookShoveShieldHp = 0;
+  ball.hookYankRemain = 0;
   ball.airborneRemain = 0;
   ball.quakeShieldRemain = 0;
   ball.quakeShieldHp = 0;
@@ -1237,6 +1242,10 @@ export function createSkillDemoRunner(): SkillDemoRunner {
         impactScore += 1;
       }
       prevStatus.set(b.id, { stun: stunNow, silence: silenceNow, pin: pinNow });
+    }
+    for (const pt of takeHookPullTags()) {
+      statusTags.push({ x: pt.x, y: pt.y, text: pt.text, color: pt.color });
+      impactScore += 1;
     }
 
     const floats: CombatFloatEvent[] = [

@@ -245,6 +245,7 @@ export function createPveChapter1Controller(): PveChapter1Controller {
     b.burnRemain = 0;
     b.invincibleRemain = 0;
     b.allowOverCap = false;
+    b.hookYankRemain = 0;
     b.pveShieldIntact = false;
     b.pveMoraleBuff = false;
     b.pveTumbleRemain = 0;
@@ -1329,13 +1330,15 @@ export function createPveChapter1Controller(): PveChapter1Controller {
             }
           }
         } else if (meta.role === 'drummer') {
-          // 战鼓官守在帅旗后方擂鼓
-          const homeDx = b.spawnX - b.x;
-          const homeDy = b.spawnY - b.y;
-          b.vx = b.vx * 0.85 + homeDx * 0.35;
-          b.vy = b.vy * 0.85 + homeDy * 0.35;
+          // 战鼓官守在帅旗后方擂鼓；被钩矛拉拽或受击踉跄期间不强行拉回原位
+          if ((b.pveTumbleRemain ?? 0) <= 0 && b.hookYankRemain <= 0) {
+            const homeDx = b.spawnX - b.x;
+            const homeDy = b.spawnY - b.y;
+            b.vx = b.vx * 0.85 + homeDx * 0.35;
+            b.vy = b.vy * 0.85 + homeDy * 0.35;
+          }
         } else if (meta.role === 'scout') {
-          // 赤羽传令快马：沿外圈山道飞奔向北门烽火台报信
+          // 赤羽传令快马：沿外圈山道飞奔向北门烽火台报信（被钩矛生擒拉回期间打断奔逃）
           const wp = SCOUT_WAYPOINTS[Math.min(SCOUT_WAYPOINTS.length - 1, meta.waypointIdx)];
           const dir = unitOf(wp.x - b.x, wp.y - b.y);
           if (dir.dist <= 2.2) {
@@ -1355,11 +1358,13 @@ export function createPveChapter1Controller(): PveChapter1Controller {
               continue;
             }
           }
-          const runSpd = 3.3;
-          b.vx = b.vx * 0.82 + dir.x * runSpd * 0.18;
-          b.vy = b.vy * 0.82 + dir.y * runSpd * 0.18;
-          b.facingX = dir.x;
-          b.facingY = dir.y;
+          if ((b.pveTumbleRemain ?? 0) <= 0 && b.hookYankRemain <= 0) {
+            const runSpd = 3.3;
+            b.vx = b.vx * 0.82 + dir.x * runSpd * 0.18;
+            b.vy = b.vy * 0.82 + dir.y * runSpd * 0.18;
+            b.facingX = dir.x;
+            b.facingY = dir.y;
+          }
         } else if (meta.role === 'chainGuard') {
           const boss = roster.find((u) => u.id === bossBallId && u.inPlay);
           if (boss) {
@@ -1853,9 +1858,9 @@ export function createPveChapter1Controller(): PveChapter1Controller {
       const objectiveTarget = act === 'act1_flags' ? 3 : act === 'act2_siege' ? 2 : 1;
       const hookTip =
         act === 'act1_flags'
-          ? '冲阵撞飞步卒 · 【钩矛】越阵斩鼓官 · 【盾冲】破重盾'
+          ? '冲阵撞飞步卒 · 【钩矛】越盾勾出鼓官 · 【盾冲】破重盾'
           : act === 'act2_siege'
-            ? '对准火油车放【盾冲 / 蓄势】轰破东门铁锁 · 【钩矛】截快马'
+            ? '对准火油车放【盾冲 / 蓄势】轰破东门铁锁 · 【钩矛】拉回逃骑'
             : '【蓄势】诱撞石柱 或 用【钩矛】一键扯断铁链破防！';
 
       const urgentSnap: PveUrgentState | null =

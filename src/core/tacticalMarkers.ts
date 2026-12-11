@@ -22,6 +22,7 @@ import {
   LEFT_PILLAR,
   PILLAR_HEIGHT,
   PILLAR_WIDTH,
+  POLO_FIELD_OBSTACLES,
   POLO_GOAL_POSTS,
   POLO_POST_RADIUS,
   RIGHT_JOUST_POST,
@@ -359,6 +360,11 @@ function pointHitsObstacle(x: number, y: number): boolean {
   if (royalPoloPostsEnabled()) {
     for (const post of POLO_GOAL_POSTS) {
       if (Math.hypot(x - post.x, y - post.y) <= POLO_POST_RADIUS + 0.08) {
+        return true;
+      }
+    }
+    for (const obs of POLO_FIELD_OBSTACLES) {
+      if (Math.hypot(x - obs.x, y - obs.y) <= obs.radius + 0.08) {
         return true;
       }
     }

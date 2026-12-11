@@ -114,7 +114,7 @@ export function createAimPreview(): AimPreview {
     aimingSlot: number,
     sample: ActionSample,
     windup?: WindupInfo | null,
-    _aimHint?: unknown,
+    aimHint?: AimHint | null,
   ): void => {
     root.clear();
     root.position.set(player.x, player.y);
@@ -783,16 +783,79 @@ export function createAimPreview(): AimPreview {
     const hookWarm = 0xd99b26;
 
     if (slot === 1) {
-      // 1·钩矛：50°×6格扇形 + 70% 远距科技分界弧 + 倒钩箭头
+      // 1·钩矛：18°×10格窄束远距狙击走廊 + 70% 远距神钩分界弧 + 实时锁定准星高亮
       const shape = hookAimShape(1);
+      const locked =
+        aimHint?.slot === 1 &&
+        aimHint.stage === 2 &&
+        aimHint.lockX !== undefined &&
+        aimHint.lockY !== undefined;
       if (shape) {
-        drawCone(root, dir.x, dir.y, shape.halfRad, shape.radius, hookWarm, alpha);
+        const beamFill = locked ? 0xff5a36 : hookWarm;
+        const beamAlpha = locked ? Math.min(0.42, alpha * 1.38) : alpha;
+        drawCone(root, dir.x, dir.y, shape.halfRad, shape.radius, beamFill, beamAlpha);
         const ang = Math.atan2(dir.y, dir.x);
         const farR = shape.radius * 0.7;
         openArc(root, 0, 0, farR, ang - shape.halfRad, ang + shape.halfRad);
-        root.stroke({ color: 0xfff3b0, width: 0.042, alpha: 0.55 });
+        root.stroke({
+          color: locked ? 0xffe066 : 0xfff3b0,
+          width: locked ? 0.062 : 0.045,
+          alpha: locked ? 0.88 : 0.58,
+        });
+        root.moveTo(dir.x * (BALL_RADIUS * 1.15), dir.y * (BALL_RADIUS * 1.15));
+        root.lineTo(dir.x * shape.radius, dir.y * shape.radius);
+        root.stroke({
+          color: locked ? 0xffe066 : hookGold,
+          width: locked ? 0.056 : 0.036,
+          cap: 'round',
+          alpha: locked ? 0.86 : 0.42,
+        });
       }
-      drawAimArrow(root, dir.x, dir.y, hookGold, 2.7);
+      if (locked && aimHint.lockX !== undefined && aimHint.lockY !== undefined) {
+        const lx = aimHint.lockX - player.x;
+        const ly = aimHint.lockY - player.y;
+        const lockDist = Math.hypot(lx, ly);
+        const isFarLock = shape ? lockDist + 1e-6 >= shape.radius * 0.7 : false;
+        const ringCol = isFarLock ? 0xffe066 : 0xff7849;
+        const ringR = BALL_RADIUS * 1.28;
+        root.circle(lx, ly, ringR);
+        root.stroke({ color: ringCol, width: 0.072, alpha: 0.94 });
+        if (isFarLock) {
+          root.circle(lx, ly, ringR * 1.2);
+          root.stroke({ color: 0xff4d36, width: 0.044, alpha: 0.76 });
+        }
+        for (const [tx, ty] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ] as const) {
+          root.moveTo(lx + tx * (ringR * 0.82), ly + ty * (ringR * 0.82));
+          root.lineTo(lx + tx * (ringR * 1.32), ly + ty * (ringR * 1.32));
+        }
+        root.stroke({ color: ringCol, width: 0.058, cap: 'round', alpha: 0.92 });
+
+        // 向内回拉箭头 + 枪尖前生擒落点环（直观传达“将敌骑拉至我方枪尖前”）
+        const landD = BALL_RADIUS * 2.16;
+        if (lockDist > landD + 0.7) {
+          const ux = lx / lockDist;
+          const uy = ly / lockDist;
+          const nx = -uy;
+          const ny = ux;
+          for (const frac of [0.38, 0.66] as const) {
+            const cx = landD * ux + (lockDist - ringR - landD) * frac * ux;
+            const cy = landD * uy + (lockDist - ringR - landD) * frac * uy;
+            root.moveTo(cx + ux * 0.28 + nx * 0.24, cy + uy * 0.28 + ny * 0.24);
+            root.lineTo(cx - ux * 0.1, cy - uy * 0.1);
+            root.lineTo(cx + ux * 0.28 - nx * 0.24, cy + uy * 0.28 - ny * 0.24);
+          }
+          root.stroke({ color: 0xffe066, width: 0.062, cap: 'round', join: 'round', alpha: 0.9 });
+          const landAng = Math.atan2(uy, ux);
+          openArc(root, ux * landD, uy * landD, BALL_RADIUS * 0.62, landAng - 1.2, landAng + 1.2);
+          root.stroke({ color: 0xffe066, width: 0.05, cap: 'round', alpha: 0.78 });
+        }
+      }
+      drawAimArrow(root, dir.x, dir.y, locked ? 0xffe066 : hookGold, locked ? 3.0 : 2.7);
       return;
     }
 

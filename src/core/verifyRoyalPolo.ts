@@ -3,6 +3,7 @@ import {
   MAP_HEIGHT,
   MAP_WIDTH,
   POLO_BALL_RADIUS,
+  POLO_FIELD_OBSTACLES,
   POLO_GOAL_LIMIT,
   POLO_GOAL_POSTS,
   POLO_GOAL_RESET_SEC,
@@ -10,6 +11,7 @@ import {
   POLO_PLAY_SEC,
   POLO_POST_RADIUS,
   POLO_SPEAR_SHOT_BASE,
+  POLO_SPEAR_SHOT_MAX,
   SPEAR_TIP_DIST,
 } from './constants';
 import { isRoyalPoloMode, MATCH_MODE_IDS, MATCH_MODE_LABEL } from './matchMode';
@@ -48,6 +50,12 @@ export function verifyRoyalPolo(): void {
     '皇家马球：先入 3 球、2 球赛点、180s 正赛',
   );
   assert(POLO_BALL_RADIUS === 0.86 && POLO_GOAL_POSTS.length === 4, '皇家马球：战球半径 0.86 与四根球门立柱');
+  assert(
+    POLO_FIELD_OBSTACLES.length === 4 &&
+      POLO_FIELD_OBSTACLES.filter((o) => o.kind === 'shield').length === 2 &&
+      POLO_FIELD_OBSTACLES.filter((o) => o.kind === 'wing').length === 2,
+    '皇家马球：应配置 2 座禁区护门盾柱与 2 根中场对角折返桩',
+  );
 
   // 1. 中场开球、上下墙折线反弹与 2.24 枪尖「重枪抽射」
   const field = createPoloField();
@@ -113,7 +121,23 @@ export function verifyRoyalPolo(): void {
     field.step(0, [], false);
   }
 
-  // 3. 骑手撞球门包铁立柱弹性反弹
+  // 3. 中场正中重炮被护门盾柱拦回（防一脚直进） + 骑手撞球门柱/护门盾柱/折返桩弹性反弹
+  field.reset();
+  field.setStateForTest({ x: MAP_WIDTH / 2, y: MAP_HEIGHT / 2, vx: POLO_SPEAR_SHOT_MAX, vy: 0 });
+  let straightScored = false;
+  for (let i = 0; i < 150; i += 1) {
+    if (field.step(1 / 60, [], true)) {
+      straightScored = true;
+      break;
+    }
+  }
+  const deflected = field.snapshot()!;
+  const rightShield = POLO_FIELD_OBSTACLES.find((o) => o.kind === 'shield' && o.side === 'blue')!;
+  assert(
+    !straightScored && deflected.vx < 0 && deflected.x < rightShield.x,
+    `皇家马球：中场沿中轴满速直抽应被护门盾柱拦截弹回（x=${deflected.x.toFixed(2)}, vx=${deflected.vx.toFixed(2)}）`,
+  );
+
   const prevPoloPosts = royalPoloPostsEnabled();
   try {
     setRoyalPoloPostsEnabled(true);
@@ -127,6 +151,21 @@ export function verifyRoyalPolo(): void {
       team: 'red',
     });
     assert(resolveArenaObstacles(rider) && rider.vx > 4.5, '皇家马球：骑手撞球门铁柱应弹性弹开');
+
+    for (const obs of POLO_FIELD_OBSTACLES) {
+      const testRider = createBallBody({
+        x: obs.x + obs.radius + 0.7,
+        y: obs.y,
+        vx: -5,
+        vy: 0,
+        color: 0xe24a4a,
+        team: 'red',
+      });
+      assert(
+        resolveArenaObstacles(testRider) && testRider.vx > 4.5,
+        `皇家马球：骑手撞${obs.kind === 'shield' ? '护门盾柱' : '折返圆桩'}应弹性弹开`,
+      );
+    }
   } finally {
     setRoyalPoloPostsEnabled(prevPoloPosts);
   }

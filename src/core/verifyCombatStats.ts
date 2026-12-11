@@ -20,6 +20,7 @@ import { createTouchPad } from '../input/touchPad';
 import { createHelpCard } from '../ui/helpCard';
 import { createSettingsPanel } from '../ui/settingsPanel';
 import { createCombatStatsPanel } from '../ui/combatStatsPanel';
+import { createResultPanel } from '../ui/resultPanel';
 import { applyStageVars, clientToHostLocal, computeLandscapeStage, type SafeInsets } from '../ui/stageLayout';
 import { applyUiTheme, sameCssColor, UI_THEME } from '../ui/uiTheme';
 import type { AppVersions } from '../ui/appVersion';
@@ -603,6 +604,67 @@ export function verifyCombatStats(): void {
   const zeroVal = [...board.querySelectorAll('.combatStatsVal')].every((el) => el.textContent === '0');
   assert(zeroVal, '统计：重开后面板应显示 0');
   assert(!panel.isCollapsed(), '统计：重开清零不应额外收起或展开');
+
+  // 结算面板战斗数据统计表格校验（击破/阵亡、输出、承伤、治疗、我方高亮与 MVP 标识）
+  const resultStats = createCombatStats();
+  resultStats.applyHits([
+    hit(blue, red, 185),
+    hit(blue2, red, 95),
+    hit(red, blue, 110),
+    hit(ally, blue2, 60),
+    hit(red, blue, 24, { environment: true, sourceId: -1, sourceLabel: '烈焰熔坑' }),
+  ]);
+  resultStats.applyHeals([
+    { unitId: red.id, amount: 42, x: red.x, y: red.y, sourceId: ally.id },
+  ]);
+  resultStats.applyKnockouts([
+    { victimId: blue.id, sourceId: red.id, victimTeam: 'blue', sourceTeam: 'red' },
+    { victimId: blue2.id, sourceId: red.id, victimTeam: 'blue', sourceTeam: 'red' },
+    { victimId: red.id, sourceId: blue.id, victimTeam: 'red', sourceTeam: 'blue' },
+  ]);
+  const redTotals = resultStats.totalsOf(red.id);
+  assert(
+    redTotals.damage === 280 &&
+      redTotals.damageTaken === 134 &&
+      redTotals.kills === 2 &&
+      redTotals.deaths === 1 &&
+      resultStats.totalsOf(ally.id).heal === 42,
+    '结算统计：输出、承伤（含环境伤害计入承伤但不计入输出）、治疗与击破/阵亡应精确入账',
+  );
+  const tableRows = resultStats.tableSnapshot(roster, red.id);
+  assert(
+    tableRows.length === 4 &&
+      tableRows[0]?.unitId === red.id &&
+      tableRows[0].isMe &&
+      tableRows[0].isMvp,
+    '结算统计：tableSnapshot 应按综合贡献排序并标记本地玩家与全场 MVP',
+  );
+  const resSession = createMatchSession(roster, { mode: 'arenaBrawl', countdownSec: 0 });
+  resSession.debugAddScore('red', 6);
+  const resSnap = resSession.snapshot();
+  const resPanel = createResultPanel(host, () => {});
+  resPanel.sync(resSnap, null, tableRows);
+  const statsSec = host.querySelector<HTMLElement>('.resultStatsSection');
+  const renderedRows = [...host.querySelectorAll<HTMLTableRowElement>('.resultStatsTable tbody tr')];
+  const headerTexts = [...host.querySelectorAll('.resultStatsTable thead th')].map((el) =>
+    (el.textContent ?? '').trim(),
+  );
+  assert(
+    statsSec !== null &&
+      !statsSec.hidden &&
+      headerTexts.join('|') === '骑士|击破/阵亡|输出|承伤|治疗' &&
+      renderedRows.length === 4 &&
+      renderedRows[0]?.classList.contains('isMe') &&
+      (renderedRows[0]?.textContent ?? '').includes('MVP') &&
+      (renderedRows[0]?.textContent ?? '').includes('2 / 1') &&
+      (renderedRows[0]?.textContent ?? '').includes('280') &&
+      (renderedRows[0]?.textContent ?? '').includes('134'),
+    '结算面板应渲染完整 5 列战斗统计数据表格，并准确展示 K/D、输出、承伤、治疗、我方高亮与 MVP 角标',
+  );
+  // 新手引导结算时不显示对战 K/D 表格
+  resPanel.sync({ ...resSnap, mode: 'pveTutorial' }, null, tableRows);
+  assert(statsSec?.hidden === true, '新手引导结算面板应隐藏战斗统计表格');
+
   host.remove();
 }
 

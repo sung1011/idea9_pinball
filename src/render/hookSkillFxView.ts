@@ -75,6 +75,7 @@ function drawHarpoonAndRope(
   alpha: number,
   showChevrons: boolean,
   phase: number,
+  reverseChevrons = false,
 ): void {
   const dx = x1 - x0;
   const dy = y1 - y0;
@@ -116,23 +117,31 @@ function drawHarpoonAndRope(
     g.stroke({ color: ROPE_DARK, width: 0.032, cap: 'round', alpha: 0.9 * alpha });
   }
 
-  // 绳侧三道疾风牵引箭头 >>>（对应 Demo 1·钩矛）
+  // 绳侧三道疾风牵引箭头（reverseChevrons=true 时反向朝施法者收绳 <<<，强化“生擒拉回”视觉）
   if (showChevrons && dist > 1.3) {
     const midStart = dist * 0.28;
+    const span = dist * 0.44;
     for (let i = 0; i < 3; i += 1) {
-      const slide = ((phase * 3.2 + i * 0.33) % 1) * (dist * 0.4);
-      const cd = midStart + slide;
+      const frac = (phase * 3.6 + i * 0.33) % 1;
+      const cd = reverseChevrons ? midStart + (1 - frac) * span : midStart + frac * span;
       const cx = x0 + ux * cd;
       const cy = y0 + uy * cd;
+      const dirSign = reverseChevrons ? -1 : 1;
       for (const side of [-1, 1] as const) {
         const bx = cx + nx * side * 0.26;
         const by = cy + ny * side * 0.26;
-        g.moveTo(bx - ux * 0.16 + nx * side * 0.1, by - uy * 0.16 + ny * side * 0.1);
-        g.lineTo(bx + ux * 0.09, by + uy * 0.09);
-        g.lineTo(bx - ux * 0.16 - nx * side * 0.06, by - uy * 0.16 - ny * side * 0.06);
+        g.moveTo(
+          bx - ux * 0.16 * dirSign + nx * side * 0.1,
+          by - uy * 0.16 * dirSign + ny * side * 0.1,
+        );
+        g.lineTo(bx + ux * 0.1 * dirSign, by + uy * 0.1 * dirSign);
+        g.lineTo(
+          bx - ux * 0.16 * dirSign - nx * side * 0.06,
+          by - uy * 0.16 * dirSign - ny * side * 0.06,
+        );
       }
     }
-    g.stroke({ color: GOLD_HI, width: 0.052, cap: 'round', join: 'round', alpha: 0.92 * alpha });
+    g.stroke({ color: GOLD_HI, width: 0.056, cap: 'round', join: 'round', alpha: 0.94 * alpha });
   }
 
   // 黄金双倒刺钩矛头（嵌在 x1, y1）
@@ -564,8 +573,24 @@ export function createHookSkillFxView(): HookSkillFxView {
       overGfx.fill({ color: 0xffffff, alpha: 0.92 * t });
 
       if (burst.farTech) {
-        overGfx.circle(burst.x, burst.y, 0.55 + prog * 0.85);
-        overGfx.stroke({ color: GOLD_MAIN, width: 0.08, alpha: t * 0.95 });
+        overGfx.circle(burst.x, burst.y, 0.55 + prog * 0.95);
+        overGfx.stroke({ color: GOLD_MAIN, width: 0.09, alpha: t * 0.96 });
+        overGfx.circle(burst.x, burst.y, 0.78 + prog * 1.25);
+        overGfx.stroke({ color: CRIMSON, width: 0.058, alpha: t * 0.82 });
+        const baseA = Math.atan2(burst.dirY, burst.dirX) + Math.PI;
+        for (let s = -1; s <= 1; s += 1) {
+          const sa = baseA + s * 0.62;
+          const sr = 0.42 + prog * 0.78;
+          drawStar(
+            overGfx,
+            burst.x + Math.cos(sa) * sr,
+            burst.y + Math.sin(sa) * sr,
+            0.16 * (0.65 + 0.35 * t),
+            0.072 * (0.65 + 0.35 * t),
+            prog * 3.2 + s,
+            t * 0.95,
+          );
+        }
       }
       return;
     }
@@ -667,7 +692,7 @@ export function createHookSkillFxView(): HookSkillFxView {
       return;
     }
 
-    if (fx.kind === 'hookFly') {
+    if (fx.kind === 'hookYank') {
       const target = byId.get(fx.targetId);
       if (!target || !target.inPlay) {
         return;
@@ -675,9 +700,24 @@ export function createHookSkillFxView(): HookSkillFxView {
       const d = unit(target.x - caster.x, target.y - caster.y);
       const startX = caster.x + d.x * 0.48 - d.y * 0.3;
       const startY = caster.y + d.y * 0.48 + d.x * 0.3;
-      const endX = target.x - d.x * (target.radius * 0.78);
-      const endY = target.y - d.y * (target.radius * 0.78);
-      drawHarpoonAndRope(overGfx, startX, startY, endX, endY, 1, true, clock);
+      const endX = target.x - d.x * (target.radius * 0.72);
+      const endY = target.y - d.y * (target.radius * 0.72);
+
+      // 猎物脚下被硬生生拖曳犁出的双道土痕与束缚金箍
+      const nx = -d.y;
+      const ny = d.x;
+      for (const s of [-0.36, 0.36] as const) {
+        const tx0 = target.x + nx * s;
+        const ty0 = target.y + ny * s;
+        underGfx.moveTo(tx0, ty0);
+        underGfx.lineTo(tx0 + d.x * 0.95, ty0 + d.y * 0.95);
+      }
+      underGfx.stroke({ color: EARTH_DARK, width: 0.12, cap: 'round', alpha: 0.55 });
+      const angToCaster = Math.atan2(-d.y, -d.x);
+      openArc(overGfx, target.x, target.y, target.radius * 1.05, angToCaster + 1.15, angToCaster + Math.PI * 2 - 1.15);
+      overGfx.stroke({ color: GOLD_MAIN, width: 0.075, cap: 'round', alpha: 0.92 });
+
+      drawHarpoonAndRope(overGfx, startX, startY, endX, endY, 1, true, clock, true);
       return;
     }
 

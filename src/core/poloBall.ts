@@ -8,6 +8,7 @@ import {
   POLO_BALL_FRICTION,
   POLO_BALL_RADIUS,
   POLO_BALL_SPEED_CAP,
+  POLO_FIELD_OBSTACLES,
   POLO_GOAL_POSTS,
   POLO_GOAL_RESET_SEC,
   POLO_GOAL_Y_MAX,
@@ -164,6 +165,9 @@ function bouncePoloNormal(polo: BallBody, nx: number, ny: number): boolean {
 function resolvePoloPitchWalls(polo: BallBody): void {
   for (const post of POLO_GOAL_POSTS) {
     resolveRoundPostWall(polo, post, POLO_POST_RADIUS);
+  }
+  for (const obs of POLO_FIELD_OBSTACLES) {
+    resolveRoundPostWall(polo, obs, obs.radius);
   }
 
   const r = polo.radius;

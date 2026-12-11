@@ -12,6 +12,7 @@ import {
   LEFT_PILLAR,
   PILLAR_HEIGHT,
   PILLAR_WIDTH,
+  POLO_FIELD_OBSTACLES,
   POLO_GOAL_POSTS,
   POLO_POST_RADIUS,
   RIGHT_JOUST_POST,
@@ -261,6 +262,11 @@ export function shatterObstaclesAlongFissure(
     for (const p of POLO_GOAL_POSTS) {
       if (distToSegment(p.x, p.y, x0, y0, x1, y1) <= halfWidth + POLO_POST_RADIUS) {
         points.push({ x: p.x, y: p.y });
+      }
+    }
+    for (const obs of POLO_FIELD_OBSTACLES) {
+      if (distToSegment(obs.x, obs.y, x0, y0, x1, y1) <= halfWidth + obs.radius) {
+        points.push({ x: obs.x, y: obs.y });
       }
     }
   }

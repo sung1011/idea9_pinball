@@ -5,13 +5,22 @@ export const HOOK_PULL = {
   slot: 1,
   cd: 8,
   missCd: 4,
-  windup: 0.4,
-  fanDeg: 50,
-  range: 6,
-  flySpeed: 10,
+  windup: 0.22,
+  fanDeg: 18,
+  range: 10,
+  /** 命中敌骑后将其生擒猛拽至自身枪尖前的收绳速度（格/秒） */
+  pullSpeed: 18,
+  /** 最长收绳保护时长（秒），防被矮柱阻隔时无限牵引 */
+  maxPullSec: 0.56,
+  /** 拉抵枪尖前时的黄金落点缓冲间距（超出双方半径之和，直落枪尖与 2·连刺甜区） */
+  frontGap: 0.16,
   damage: 16,
-  terrainMinDist: 2.1,
-  terrainFlySpeed: 10.5,
+  farRatio: 0.7,
+  farDamage: 26,
+  /** 拉抵枪尖前后的踉跄留人时间（秒），不占硬控衰减窗 */
+  arriveHoldSec: 0.35,
+  /** 收绳期间自身稳鞍控速上限（>= 保底速，稳接连招不甩脱猎物） */
+  casterBraceSpeedCap: 4.5,
 } as const;
 
 export const HOOK_STAB = {

@@ -74,16 +74,16 @@ export function verifyHookSkillFx(): void {
     view.sync([red, blue], 0.02);
     assert(gfxInstructions(view.over) > 5, '钩刺特效：空钩应在空中层绘制钩矛与麻绳');
 
-    // 远距命中（距离 5.0 >= 6 * 0.7 = 4.2）
+    // 远距命中（距离 >= HOOK_PULL.range * 0.7）
     caster.reset();
     resetHookSkillFx();
     red.x = 4;
-    blue.x = 9.0;
+    blue.x = 4 + HOOK_PULL.range * 0.85;
     fire(caster, red, 1, [red, blue]);
     caster.tick(red, HOOK_PULL.windup + 0.01, [red, blue]);
     const latch = listHookBursts().find((b) => b.kind === 'hookLatch');
     assert(!!latch && latch.kind === 'hookLatch' && latch.farTech, '钩刺特效：远距命中应触发咬合火花与远距科技金环');
-    assert(getHookActiveFx(red.id)?.kind === 'hookFly', '钩刺特效：勾中飞向目标期间应登记 hookFly');
+    assert(getHookActiveFx(red.id)?.kind === 'hookYank', '钩刺特效：生擒收绳把敌骑拉回期间应登记 hookYank');
     view.sync([red, blue], 0.016);
     assert(
       gfxInstructions(view.over) >= 8 && view.over.getLocalBounds().width > 3.2,

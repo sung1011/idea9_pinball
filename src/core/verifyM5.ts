@@ -16,6 +16,7 @@ import { HOOK_BRAKE, HOOK_PULL, HOOK_SHOVE, HOOK_STAB } from '../heroes/hookKit'
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import { createPlayerControl } from '../input/playerControl';
 import { createMatchSession } from './matchSession';
+import { resetHookSkillFx, takeHookPullTags } from './hookSkillFx';
 import { applyHardCc, createSkillCaster, scaleHardCc } from './skillCaster';
 import { segmentBlocked } from './skillQuery';
 import { createSimpleBot } from './simpleBot';
@@ -148,50 +149,125 @@ export function verifyM5(): void {
   assert(hold.getAimingSlot() === 1, 'M5：瞄准可无限持有');
   assert(holdBlue.hp === MAX_HP && hold.getCds()[0] === 0, 'M5：未释放不应出勾或进 CD');
 
-  const [windRed, windBlue] = redBlue(8, 6, 12, 6);
+  const [windRed, windBlue] = redBlue(8, 6, 12.5, 6);
   const wind = createSkillCaster();
   fire(wind, windRed, 1, 1, 0, [windRed, windBlue]);
-  advance(wind, windRed, [windRed, windBlue], 0.39);
-  assert(windBlue.hp === MAX_HP, 'M5：释放后 0.4s 前摇未结束不应出勾');
-  advance(wind, windRed, [windRed, windBlue], 0.03);
-  assert(Math.abs(windBlue.hp - (MAX_HP - HOOK_PULL.damage)) < 1e-6, 'M5：勾中应造成 8 伤');
-  assert(Math.abs(Math.hypot(windRed.vx, windRed.vy) - HOOK_PULL.flySpeed) < 0.35, 'M5：勾中后应向目标飞 10 速');
+  advance(wind, windRed, [windRed, windBlue], HOOK_PULL.windup - 0.02);
+  assert(windBlue.hp === MAX_HP, 'M5：释放后前摇未结束不应出勾');
+  advance(wind, windRed, [windRed, windBlue], 0.04);
+  assert(Math.abs(windBlue.hp - (MAX_HP - HOOK_PULL.damage)) < 1e-6, 'M5：近中距勾中应造成 16 伤');
+  assert(
+    !wind.isDisplacing() && windBlue.vx < -(HOOK_PULL.pullSpeed - 2.5) && windBlue.hookYankRemain > 0,
+    'M5：勾中后自身不前扑，而应将敌骑高速向自身枪尖前猛拽',
+  );
   let arrivedRam = false;
-  let flyLeft = 0.45;
+  let flyLeft = 0.36;
   while (flyLeft > 1e-9) {
     const dt = Math.min(1 / 60, flyLeft);
     play(wind, windRed, [windRed, windBlue], dt);
     flyLeft -= dt;
-    if (windRed.activeRamRemain > 0) {
+    if (windRed.activeRamRemain > 0 && windBlue.hookYankRemain === 0) {
       arrivedRam = true;
+      break;
     }
   }
-  assert(arrivedRam, 'M5：抵达后应开主动撞窗');
+  assert(
+    arrivedRam &&
+      windRed.x < 9.6 &&
+      windBlue.x < 11.6 &&
+      Math.hypot(windBlue.x - windRed.x, windBlue.y - windRed.y) <= windRed.radius + windBlue.radius + 0.48 &&
+      windBlue.pinRemain > 0.15,
+    'M5：敌骑应被生擒拉抵自身枪尖正前方并短暂踉跄留人，同时为钩刺开启主动撞窗',
+  );
 
   const miss = createSkillCaster();
   const missBall = createBallBody({ x: 8, y: 6, color: 0xe24a4a, team: 'red', facingX: 1 });
   fire(miss, missBall, 1, 1, 0);
-  advance(miss, missBall, [missBall], 0.45);
+  advance(miss, missBall, [missBall], HOOK_PULL.windup + 0.05);
   assert(Math.abs(miss.getCds()[0] - HOOK_PULL.missCd) < 0.1, 'M5：未勾中 CD 应变 4s');
 
-  // 钩矛射向射程内边墙/立柱（未中敌骑）：触发地形抓钩飞掠赶路并开主动撞窗
+  // 钩矛射向近处边墙/立柱（未中敌骑）：不再触发抓墙自飞，统一按空钩返还 4s 短冷却（把突进位移权彻底交给 3·盾冲 / 4·蓄势）
   const terrain = createSkillCaster();
   const terrainBall = createBallBody({ x: 5, y: 6, color: 0xe24a4a, team: 'red', facingX: -1 });
   fire(terrain, terrainBall, 1, -1, 0);
   advance(terrain, terrainBall, [terrainBall], HOOK_PULL.windup + 0.03);
-  assert(terrain.isDisplacing() && terrainBall.vx < -9, 'M5：钩矛射向近墙应触发地形抓钩飞掠');
-  let terrainArrived = false;
-  let terrainLeft = 0.45;
-  while (terrainLeft > 1e-9) {
-    const dt = Math.min(1 / 60, terrainLeft);
-    play(terrain, terrainBall, [terrainBall], dt);
-    terrainLeft -= dt;
-    if (terrainBall.x < 1.6 && terrainBall.activeRamRemain > 0) {
-      terrainArrived = true;
-      break;
-    }
+  assert(
+    !terrain.isDisplacing() &&
+      terrainBall.vx > -5 &&
+      Math.abs(terrain.getCds()[0] - HOOK_PULL.missCd) < 0.12,
+    'M5：钩矛射向近墙不再抓墙自飞，应按未中返还 4s 短冷却',
+  );
+
+  // 18° 窄束远距狙击钩：偏轴 ~30° 敌骑不再误吸，轴线 8.6 格远敌实时锁定高亮、命中爆 26 伤并越过前排阻挡生擒拉至枪尖前，无缝衔接 2·连刺 → 3·盾冲！
+  resetHookSkillFx();
+  const snipe = createSkillCaster();
+  const [snipeRed, farSnipeBlue] = redBlue(8, 6, 16.6, 6);
+  const blockerBlue = createBallBody({
+    x: 12.6,
+    y: 6,
+    color: 0x3d7cf0,
+    label: '前盾',
+    team: 'blue',
+    facingX: -1,
+  });
+  blockerBlue.pveRole = 'shield';
+  blockerBlue.pveHookPriority = -40;
+  blockerBlue.pinLocked = true;
+  blockerBlue.pinRemain = 999;
+  blockerBlue.pinX = blockerBlue.x;
+  blockerBlue.pinY = blockerBlue.y;
+  farSnipeBlue.pveHookPriority = 100;
+  const offAxisBlue = createBallBody({ x: 14, y: 9.5, color: 0x3d7cf0, label: '偏蓝', team: 'blue', facingX: -1 });
+  const snipeRoster = [snipeRed, blockerBlue, offAxisBlue, farSnipeBlue];
+  snipe.handleInput(snipeRed, sample({ skillPress: 1, aimX: 1, aimY: 0 }), snipeRoster);
+  const lockHint = snipe.getAimHint?.() ?? null;
+  assert(
+    lockHint?.slot === 1 && lockHint.stage === 2 && Math.abs((lockHint.lockX ?? 0) - farSnipeBlue.x) < 1e-6,
+    'M5：18° 窄束瞄准压中远敌时应返回 stage=2 实时锁定坐标，且不误锁 30° 偏轴敌',
+  );
+  snipe.handleInput(snipeRed, sample({ aimX: 0, aimY: -1 }), snipeRoster);
+  assert(snipe.getAimHint?.()?.stage === 1, 'M5：窄束移开目标后锁定提示应回退为 stage=1');
+  snipe.handleInput(snipeRed, sample({ skillPress: 1, aimX: 1, aimY: 0 }), snipeRoster);
+  advance(snipe, snipeRed, snipeRoster, HOOK_PULL.windup + 0.02);
+  assert(offAxisBlue.hp === MAX_HP, 'M5：18° 窄扇不应误勾 ~30° 偏轴敌骑');
+  assert(Math.abs(farSnipeBlue.hp - (MAX_HP - HOOK_PULL.farDamage)) < 1e-6, 'M5：≥7 格远距神钩应造成 26 爆发伤害');
+  assert(
+    takeHookPullTags().some((t) => t.text.includes('远距神钩')),
+    'M5：≥7 格远距神钩命中应弹出「★ 远距神钩!」金字提示',
+  );
+  // 推进至收绳拉抵枪尖前瞬间：farSnipeBlue 应穿过中间前排重盾被硬拽至 snipeRed 枪尖正前方并留人，且不占用硬控衰减时间窗
+  let yankLeft = 0.45;
+  while (yankLeft > 1e-9 && farSnipeBlue.hookYankRemain > 0) {
+    const dt = Math.min(1 / 60, yankLeft);
+    play(snipe, snipeRed, snipeRoster, dt);
+    yankLeft -= dt;
   }
-  assert(terrainArrived, 'M5：地形抓钩抵达墙边应开主动撞窗');
+  assert(
+    snipeRed.x < 10.2 &&
+      farSnipeBlue.x < blockerBlue.x - 0.5 &&
+      Math.hypot(farSnipeBlue.x - snipeRed.x, farSnipeBlue.y - snipeRed.y) <=
+        snipeRed.radius + farSnipeBlue.radius + 0.5 &&
+      farSnipeBlue.pinRemain > 0.2 &&
+      farSnipeBlue.lastHardCcAt < 0,
+    'M5：远敌应越过途中阻挡被拉至钩刺枪尖前踉跄留人，且不占硬控衰减窗',
+  );
+  // 紧接 2·连刺 + 3·盾冲 闭环连招：三连刺打满眩晕后，3·盾冲将其反向猛轰飞出！
+  const hpAfterPull = farSnipeBlue.hp;
+  fire(snipe, snipeRed, 2, 1, 0, snipeRoster);
+  advance(snipe, snipeRed, snipeRoster, HOOK_STAB.windup + HOOK_STAB.interval * 2 + 0.04);
+  assert(
+    farSnipeBlue.hp <= hpAfterPull - 45 && farSnipeBlue.stunRemain > 0.25,
+    'M5：1·钩矛把敌拉到嘴边后接 2·连刺应稳稳打满三刺爆发与未衰减硬直眩晕',
+  );
+  blockerBlue.inPlay = false;
+  const xBeforeShove = farSnipeBlue.x;
+  fire(snipe, snipeRed, 3, 1, 0, snipeRoster);
+  advance(snipe, snipeRed, snipeRoster, HOOK_SHOVE.windup + 0.22);
+  assert(
+    farSnipeBlue.x > xBeforeShove + 1.4 && farSnipeBlue.vx > 8,
+    'M5：1拉→2刺后再接 3·盾冲应将面前敌骑强力轰飞（一拉一推完全互补）',
+  );
+  resetHookSkillFx();
 
   assert(
     segmentBlocked(LEFT_PILLAR.x, LEFT_PILLAR.y - 2, LEFT_PILLAR.x, LEFT_PILLAR.y + 2),
@@ -200,7 +276,7 @@ export function verifyM5(): void {
   const [wallRed, wallBlue] = redBlue(LEFT_PILLAR.x, LEFT_PILLAR.y - 2, LEFT_PILLAR.x, LEFT_PILLAR.y + 2);
   const wall = createSkillCaster();
   fire(wall, wallRed, 1, 0, 1, [wallRed, wallBlue]);
-  advance(wall, wallRed, [wallRed, wallBlue], 0.45);
+  advance(wall, wallRed, [wallRed, wallBlue], HOOK_PULL.windup + 0.05);
   assert(wallBlue.hp === MAX_HP, 'M5：墙挡勾索不应命中');
   assert(Math.abs(wall.getCds()[0] - HOOK_PULL.missCd) < 0.1, 'M5：墙挡应按未中短 CD');
 
@@ -208,7 +284,7 @@ export function verifyM5(): void {
   const allyB = createBallBody({ x: 12, y: 6, color: 0xc43d3d, team: 'red', facingX: -1 });
   const ally = createSkillCaster();
   fire(ally, allyA, 1, 1, 0, [allyA, allyB]);
-  advance(ally, allyA, [allyA, allyB], 0.45);
+  advance(ally, allyA, [allyA, allyB], HOOK_PULL.windup + 0.05);
   assert(allyB.hp === MAX_HP, 'M5：不勾友军');
   assert(Math.abs(ally.getCds()[0] - HOOK_PULL.missCd) < 0.1, 'M5：勾友军应按未中');
 
@@ -216,7 +292,7 @@ export function verifyM5(): void {
   const [invRed, invBlue] = redBlue(8, 6, 12, 6);
   invBlue.invincibleRemain = 2;
   fire(inv, invRed, 1, 1, 0, [invRed, invBlue]);
-  advance(inv, invRed, [invRed, invBlue], 0.45);
+  advance(inv, invRed, [invRed, invBlue], HOOK_PULL.windup + 0.05);
   assert(invBlue.hp === MAX_HP, 'M5：无敌目标不受勾伤');
 
   const hookSlide = (
@@ -234,7 +310,10 @@ export function verifyM5(): void {
     advance(caster, red, [red, blue], HOOK_PULL.windup + 0.02);
     if (shouldHit) {
       assert(Math.abs(blue.hp - (MAX_HP - HOOK_PULL.damage)) < 1e-6, `M5：${label} 圈内敌应勾中`);
-      assert(caster.isDisplacing() || red.activeRamRemain > 0, `M5：${label} 勾中后应飞向目标或贴脸`);
+      assert(
+        blue.hookYankRemain > 0 || blue.vx < -12 || red.activeRamRemain > 0,
+        `M5：${label} 勾中后应将目标向自身枪尖前猛拽或已拉抵开撞窗`,
+      );
     } else {
       assert(blue.hp === MAX_HP, `M5：${label} 瞄准外不应误放`);
       assert(caster.getCds()[0] > 3.5 && caster.getCds()[0] <= HOOK_PULL.missCd + 1e-6, `M5：${label} 未中应变短 CD`);
