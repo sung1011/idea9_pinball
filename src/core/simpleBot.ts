@@ -52,6 +52,17 @@ export type SimpleBotTickContext = {
   brawlPits?: readonly { x: number; y: number; radius: number; side: 'north' | 'south' }[];
 };
 
+export type BotBehaviorProfile = {
+  intervalScale?: number;
+  jitterScale?: number;
+  steerLeadRatio?: number;
+  steerWobbleRad?: number;
+  ultCastChance?: number;
+  orbSeekScale?: number;
+  pitAvoidPad?: number;
+  focusLowHp?: boolean;
+};
+
 export type SimpleBot = {
   tick: (
     dt: number,
@@ -67,6 +78,7 @@ export type SimpleBot = {
   getCaster: () => SkillCaster;
   setHero: (ball: BallBody, hero: HeroId) => void;
   setRankTier: (tierIndex: number) => void;
+  setProfile: (profile: BotBehaviorProfile | null) => void;
 };
 
 export type SimpleBotOpts = {
@@ -74,6 +86,7 @@ export type SimpleBotOpts = {
   hookChance?: number;
   hero?: HeroId;
   rankTier?: number;
+  profile?: BotBehaviorProfile | null;
 };
 
 function nextWait(random: () => number, scale = 1): number {
@@ -101,7 +114,11 @@ function nearestAlly(bot: BallBody, roster: readonly BallBody[]): BallBody | nul
 }
 
 /** 战术优先选敌：综合距离 + 残血斩杀倾向 + 连杀金冠/高赏金星加权 */
-function pickPriorityEnemy(bot: BallBody, roster: readonly BallBody[]): BallBody | null {
+function pickPriorityEnemy(
+  bot: BallBody,
+  roster: readonly BallBody[],
+  focusLowHp = true,
+): BallBody | null {
   let best: BallBody | null = null;
   let bestScore = Number.POSITIVE_INFINITY;
   for (const other of roster) {
@@ -110,7 +127,7 @@ function pickPriorityEnemy(bot: BallBody, roster: readonly BallBody[]): BallBody
     }
     const d = Math.hypot(other.x - bot.x, other.y - bot.y);
     const hpRatio = other.maxHp > 0 ? other.hp / other.maxHp : 1;
-    const executeBonus = hpRatio < 0.35 ? 3.2 : hpRatio < 0.6 ? 1.4 : 0;
+    const executeBonus = focusLowHp ? (hpRatio < 0.35 ? 3.2 : hpRatio < 0.6 ? 1.4 : 0) : 0;
     const streakBonus = other.killStreak >= BOUNTY_STREAK_MIN ? 2.6 : 0;
     const starBonus = other.bountyStars > 2 ? (other.bountyStars - 2) * 1.45 : 0;
     const goldBonus = other.bountyGold > 100 ? Math.min(5.2, (other.bountyGold - 100) / 26) : 0;
@@ -489,18 +506,41 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
   const random = opts.random ?? Math.random;
   const hookChance = opts.hookChance ?? 0.35;
   bot.hero = opts.hero ?? bot.hero ?? 'hook';
+  let baseIntervalScale = 1;
+  let baseJitterScale = 1;
   let intervalScale = 1;
   let jitterScale = 1;
+  let steerLeadRatio = 1;
+  let steerWobbleRad = 0;
+  let ultCastChance = 1;
+  let orbSeekScale = 1;
+  let pitAvoidPad = 1.55;
+  let focusLowHp = true;
+  let profileOverride: BotBehaviorProfile | null = opts.profile ?? null;
+  let wobblePhase = random() * Math.PI * 2;
+
+  const syncEffectiveTuning = (): void => {
+    intervalScale = profileOverride?.intervalScale ?? baseIntervalScale;
+    jitterScale = profileOverride?.jitterScale ?? baseJitterScale;
+    steerLeadRatio = profileOverride?.steerLeadRatio ?? 1;
+    steerWobbleRad = profileOverride?.steerWobbleRad ?? 0;
+    ultCastChance = profileOverride?.ultCastChance ?? 1;
+    orbSeekScale = profileOverride?.orbSeekScale ?? 1;
+    pitAvoidPad = profileOverride?.pitAvoidPad ?? 1.55;
+    focusLowHp = profileOverride?.focusLowHp ?? true;
+  };
+
   const applyTier = (tierIndex: number | undefined): void => {
     if (tierIndex === undefined) {
-      intervalScale = 1;
-      jitterScale = 1;
-      return;
+      baseIntervalScale = 1;
+      baseJitterScale = 1;
+    } else {
+      const clamped = Math.max(0, Math.min(ARENA_TIERS.length - 1, Math.floor(tierIndex)));
+      const tier = ARENA_TIERS[clamped];
+      baseIntervalScale = tier.botIntervalScale;
+      baseJitterScale = tier.botJitterScale;
     }
-    const clamped = Math.max(0, Math.min(ARENA_TIERS.length - 1, Math.floor(tierIndex)));
-    const tier = ARENA_TIERS[clamped];
-    intervalScale = tier.botIntervalScale;
-    jitterScale = tier.botJitterScale;
+    syncEffectiveTuning();
   };
   applyTier(opts.rankTier);
   let caster = createSkillCaster(bot.hero);
@@ -525,7 +565,7 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
         return caster.tick(bot, dt, roster);
       }
 
-      const enemy = pickPriorityEnemy(bot, roster);
+      const enemy = pickPriorityEnemy(bot, roster, focusLowHp);
       const ally = nearestAlly(bot, roster);
       const altar = seekMid && ctx?.altar ? ctx.altar : null;
       const approach = pickApproachAim(bot, enemy, seekMid, altar);
@@ -538,8 +578,10 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
       }
       if (enemy && (!seekMid || approach.enemyD < approach.midD || approach.midD < 2.2)) {
         const lead = leadTargetPos(bot, enemy);
-        const toEx = lead.x - bot.x;
-        const toEy = lead.y - bot.y;
+        const tx = enemy.x + (lead.x - enemy.x) * steerLeadRatio;
+        const ty = enemy.y + (lead.y - enemy.y) * steerLeadRatio;
+        const toEx = tx - bot.x;
+        const toEy = ty - bot.y;
         const elen = Math.hypot(toEx, toEy);
         if (elen > 1e-6) {
           aimX = toEx / elen;
@@ -691,18 +733,25 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
           aimY = pdy / plen;
         }
       }
-      if (ctx?.brawlOrbs && ctx.brawlOrbs.length > 0 && bot.ultEnergy < ULT_ENERGY_MAX - 8) {
+      if (
+        ctx?.brawlOrbs &&
+        ctx.brawlOrbs.length > 0 &&
+        orbSeekScale > 0 &&
+        bot.ultEnergy < ULT_ENERGY_MAX - 8
+      ) {
         let bestOrb: { x: number; y: number; kind: 'mega' | 'spark' } | null = null;
         let bestScore = Number.POSITIVE_INFINITY;
+        const megaRange = 11 * orbSeekScale;
+        const sparkRange = 6.2 * orbSeekScale;
         for (const orb of ctx.brawlOrbs) {
           const d = Math.hypot(orb.x - bot.x, orb.y - bot.y);
           const weighted = orb.kind === 'mega' ? d - 2.6 : d;
-          if (d <= (orb.kind === 'mega' ? 11 : 6.2) && weighted < bestScore) {
+          if (d <= (orb.kind === 'mega' ? megaRange : sparkRange) && weighted < bestScore) {
             bestScore = weighted;
             bestOrb = orb;
           }
         }
-        if (bestOrb && (!enemy || approach.enemyD > 3.6 || bestOrb.kind === 'mega')) {
+        if (bestOrb && (!enemy || approach.enemyD > 3.6 || (bestOrb.kind === 'mega' && orbSeekScale >= 0.7))) {
           const odx = bestOrb.x - bot.x;
           const ody = bestOrb.y - bot.y;
           const olen = Math.hypot(odx, ody);
@@ -712,10 +761,10 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
           }
         }
       }
-      if (ctx?.brawlPits && ctx.brawlPits.length > 0) {
+      if (ctx?.brawlPits && ctx.brawlPits.length > 0 && pitAvoidPad > 0) {
         for (const pit of ctx.brawlPits) {
           const d = Math.hypot(bot.x - pit.x, bot.y - pit.y);
-          if (d <= pit.radius + 1.55) {
+          if (d <= pit.radius + pitAvoidPad) {
             const safeY = pit.side === 'north' ? 0.85 : -0.85;
             const nLen = Math.hypot(aimX, safeY) || 1;
             aimX /= nLen;
@@ -723,6 +772,16 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
             break;
           }
         }
+      }
+      if (steerWobbleRad > 0 && dt > 0) {
+        wobblePhase += dt * 1.9;
+        const wOff = Math.sin(wobblePhase) * steerWobbleRad;
+        const cosW = Math.cos(wOff);
+        const sinW = Math.sin(wOff);
+        const rx = aimX * cosW - aimY * sinW;
+        const ry = aimX * sinW + aimY * cosW;
+        aimX = rx;
+        aimY = ry;
       }
       bot.aimX = aimX;
       bot.aimY = aimY;
@@ -794,7 +853,7 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
                               bot.ultEnergy,
                               !!enemy,
                             );
-        if (picked) {
+        if (picked && (picked.skillPress !== 5 || ultCastChance >= 1 || random() < ultCastChance)) {
           sample = picked;
         }
       }
@@ -821,6 +880,10 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
     },
     setRankTier(tierIndex) {
       applyTier(tierIndex);
+    },
+    setProfile(profile) {
+      profileOverride = profile;
+      syncEffectiveTuning();
     },
   };
 }

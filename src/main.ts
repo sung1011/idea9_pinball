@@ -1,9 +1,16 @@
 import { Application, Container } from 'pixi.js';
 import { setLargeArenaEnabled } from './core/arenaBounds';
+import {
+  arenaBrawlBotTuning,
+  pickArenaBrawlRookieEnemyHero,
+  resolveArenaBrawlTier,
+} from './core/arenaBrawl';
 import { consumeAimBreak, skillsBlocked } from './core/ballBody';
+import { MAX_HP } from './core/constants';
 import { convoyBlocksSkillRelease } from './core/hookBrakeConvoy';
 import { takeShieldAbsorbs } from './core/hpLoss';
 import {
+  isArenaBrawlMode,
   isControlPointMode,
   isEightKill,
   isKofDuelMode,
@@ -584,14 +591,50 @@ async function boot(bootLoader: BootLoader): Promise<void> {
 
   const syncBotsRankTier = (): void => {
     const tierIndex = metaStore.currentArena().index;
-    for (const { ai } of botHandles) {
+    const mState = metaStore.getState();
+    const brawlTier = resolveArenaBrawlTier({
+      mode: matchMode,
+      trophies: mState.trophies,
+      wins: mState.wins,
+    });
+    match.setArenaBrawlRookieTier(brawlTier);
+    if (!isPveMode(matchMode)) {
+      player.maxHp = MAX_HP;
+      player.combatDamageScale = 1;
+      player.combatSpeedCapScale = 1;
+    }
+    for (const { ball, ai } of botHandles) {
       ai.setRankTier(tierIndex);
+      if (isPveMode(matchMode)) {
+        ai.setProfile(null);
+        continue;
+      }
+      if (brawlTier !== 'standard') {
+        const role = ball.team === 'red' ? 'ally' : 'enemy';
+        const tuning = arenaBrawlBotTuning(brawlTier, role);
+        ball.maxHp = tuning.maxHp;
+        ball.hp = Math.min(ball.hp, ball.maxHp);
+        ball.combatDamageScale = tuning.damageScale;
+        ball.combatSpeedCapScale = tuning.speedCapScale;
+        ai.setProfile(tuning.behavior);
+      } else {
+        ball.maxHp = MAX_HP;
+        ball.combatDamageScale = 1;
+        ball.combatSpeedCapScale = 1;
+        ai.setProfile(null);
+      }
     }
   };
+  syncBotsRankTier();
 
   const rollOpeningBots = (): void => {
     const kits = pickMatchRosterKits(player.hero);
-    const preset: HeroId[] = [kits.ally, kits.blue1, kits.blue2];
+    const rookieEnemies = isArenaBrawlMode(matchMode) && metaStore.getState().trophies < 150;
+    const preset: HeroId[] = [
+      kits.ally,
+      rookieEnemies ? pickArenaBrawlRookieEnemyHero() : kits.blue1,
+      rookieEnemies ? pickArenaBrawlRookieEnemyHero() : kits.blue2,
+    ];
     botHandles.forEach(({ ball, ai }, idx) => {
       const nextHero = preset[idx] ?? pickRandomHero();
       if (ball.hero !== nextHero) {
@@ -626,6 +669,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
           ball,
           ai: createSimpleBot(ball, { rankTier: metaStore.currentArena().index }),
         }));
+      syncBotsRankTier();
       for (const item of viewHandles) {
         item.view.root.destroy({ children: true });
       }

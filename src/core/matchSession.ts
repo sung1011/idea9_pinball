@@ -80,11 +80,14 @@ import {
 import {
   ARENA_BRAWL_KILL_LIMIT,
   ARENA_BRAWL_MATCH_POINT,
+  ARENA_BRAWL_MEADOW_PLAYER_PIT_WINDOW_SEC,
   ARENA_BRAWL_PIT_PUSH_WINDOW_SEC,
   ARENA_BRAWL_PLAY_SEC,
   ARENA_BRAWL_RESPAWN_MIN_ULT,
   ARENA_BRAWL_RESPAWN_SEC,
+  ARENA_BRAWL_ROOKIE_PLAYER_PIT_WINDOW_SEC,
   createArenaBrawlField,
+  type ArenaBrawlRookieTier,
   type ArenaBrawlSnapshot,
 } from './arenaBrawl';
 import {
@@ -249,6 +252,7 @@ export type MatchConfig = {
   mode?: MatchModeId;
   random?: () => number;
   practice?: boolean;
+  arenaBrawlRookieTier?: ArenaBrawlRookieTier;
   kofRedLineup?: readonly [HeroId, HeroId, HeroId];
   kofBlueLineup?: readonly [HeroId, HeroId, HeroId];
 };
@@ -802,6 +806,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     return isFourTeamsMode(mode) ? FOUR_TEAMS_SCORE_LIMIT : BOUNTY8_SCORE_LIMIT;
   };
   let practice = !!config.practice;
+  let brawlRookieTier: ArenaBrawlRookieTier = config.arenaBrawlRookieTier ?? 'standard';
   let matchId = allocMatchId();
   const rng = config.random ?? Math.random;
   const potions = createPotionField(rng);
@@ -2612,7 +2617,24 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
           clockDt,
           balls,
           true,
-          (v) => latestEnemyMarkWithin(v, ARENA_BRAWL_PIT_PUSH_WINDOW_SEC) !== null,
+          (v) => {
+            if (v.team === 'red' && v.teamSlot === 1 && brawlRookieTier === 'rookie') {
+              const recentHit = latestEnemyMarkWithin(v, ARENA_BRAWL_ROOKIE_PLAYER_PIT_WINDOW_SEC);
+              if (!recentHit) {
+                return false;
+              }
+              return (
+                v.stunRemain > 0 ||
+                v.hookYankRemain > 0 ||
+                v.waveSlamRemain > 0 ||
+                v.hp <= v.maxHp * 0.45
+              );
+            }
+            if (v.team === 'red' && v.teamSlot === 1 && brawlRookieTier === 'meadow') {
+              return latestEnemyMarkWithin(v, ARENA_BRAWL_MEADOW_PLAYER_PIT_WINDOW_SEC) !== null;
+            }
+            return latestEnemyMarkWithin(v, ARENA_BRAWL_PIT_PUSH_WINDOW_SEC) !== null;
+          },
         );
         for (const pe of brawlStep.pitEvents) {
           if (pe.hit.damage > 0 || pe.lethal) {
@@ -2802,6 +2824,9 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     },
     setPractice(next: boolean): void {
       practice = !!next;
+    },
+    setArenaBrawlRookieTier(tier: ArenaBrawlRookieTier): void {
+      brawlRookieTier = tier;
     },
     reset(): void {
       applyReset();

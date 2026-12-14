@@ -172,6 +172,10 @@ export type BallBody = {
   haunchSpring: number;
   /** 大角度掉头旋向锁定（防 ±180° 临界微抖左右摇摆） */
   turnCommitSign: -1 | 0 | 1;
+  /** 玩法/新手梯度输出伤害倍率（默认 1，经 outgoingDamageMul 统一生效） */
+  combatDamageScale: number;
+  /** 玩法/新手梯度极速上限倍率（默认 1，经 speedCapOf 统一生效） */
+  combatSpeedCapScale: number;
   /** 八骑赏金模式头顶实时赏金值（0 表示非赏金模式；赏金模式默认 100 起步，随 Elo 击杀/掉落实时更新） */
   bountyGold: number;
   /** 八骑赏金模式当前实时名次（1..8，0 表示非赏金模式；1 名用于头顶魁首皇冠标识） */
@@ -337,6 +341,8 @@ export function createBallBody(init: {
     turnLean: 0,
     haunchSpring: 0,
     turnCommitSign: 0,
+    combatDamageScale: 1,
+    combatSpeedCapScale: 1,
     bountyGold: init.bountyGold ?? 0,
     bountyRank: init.bountyRank ?? 0,
     bountyStars: init.bountyStars ?? 0,
@@ -344,18 +350,22 @@ export function createBallBody(init: {
 }
 
 export function outgoingDamageMul(source: BallBody): number {
-  return source.potionDamageRemain > 0 ? POTION_DAMAGE_MUL : 1;
+  const potionMul = source.potionDamageRemain > 0 ? POTION_DAMAGE_MUL : 1;
+  const scale = Number.isFinite(source.combatDamageScale) && source.combatDamageScale > 0 ? source.combatDamageScale : 1;
+  return potionMul * scale;
 }
 
 export function speedCapOf(ball: BallBody): number {
-  return ball.potionSpeedRemain > 0 ? POTION_SPEED_CAP : SPEED_CAP;
+  const base = ball.potionSpeedRemain > 0 ? POTION_SPEED_CAP : SPEED_CAP;
+  const scale = Number.isFinite(ball.combatSpeedCapScale) && ball.combatSpeedCapScale > 0 ? ball.combatSpeedCapScale : 1;
+  return base * scale;
 }
 
 export function floorSpeedOf(ball: BallBody): number {
-  if (ball.potionSpeedRemain <= 0) {
-    return FLOOR_SPEED;
-  }
-  return FLOOR_SPEED * (POTION_SPEED_CAP / SPEED_CAP);
+  const cap = speedCapOf(ball);
+  const baseFloor =
+    ball.potionSpeedRemain <= 0 ? FLOOR_SPEED : FLOOR_SPEED * (POTION_SPEED_CAP / SPEED_CAP);
+  return Math.min(baseFloor, cap * 0.65);
 }
 
 export function clearPotionBuffs(ball: BallBody): void {

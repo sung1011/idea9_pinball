@@ -14,6 +14,7 @@ import {
   modeRiderCount,
   type MatchModeId,
 } from '../core/matchMode';
+import { pickArenaBrawlRookieEnemyHero } from '../core/arenaBrawl';
 import { pickMatchRosterKits } from '../core/matchSession';
 import {
   arenaForTrophies,
@@ -346,14 +347,17 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
         : undefined;
       const effectivePlayerHero = redLineup ? redLineup[0] : opts.playerHero;
       const kits = pickMatchRosterKits(effectivePlayerHero);
+      const rookieBrawl = mode === 'arenaBrawl' && opts.playerTrophies < 150;
+      const blue1Hero = rookieBrawl ? pickArenaBrawlRookieEnemyHero() : kits.blue1;
+      const blue2Hero = rookieBrawl ? pickArenaBrawlRookieEnemyHero() : kits.blue2;
       const roster = generateMatchCardRoster({
         mode,
         playerTrophies: opts.playerTrophies,
         playerTitle: opts.playerTitle,
         playerHero: effectivePlayerHero,
         allyHero: kits.ally,
-        blue1Hero: kits.blue1,
-        blue2Hero: kits.blue2,
+        blue1Hero,
+        blue2Hero,
       });
       const blueLineup = kofOn
         ? buildOpponentKofLineup(roster.find((r) => !r.isPlayer)?.hero)

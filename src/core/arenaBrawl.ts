@@ -1,8 +1,10 @@
+import type { HeroId } from '../heroes/heroIds';
 import type { BallBody } from './ballBody';
 import type { CollisionHit } from './collisionDamage';
 import type { HealPulse } from './combatFloat';
-import { MAP_HEIGHT, MAP_WIDTH, POTION_SPEED_CAP, SPEED_CAP } from './constants';
+import { MAP_HEIGHT, MAP_WIDTH, MAX_HP, POTION_SPEED_CAP, SPEED_CAP } from './constants';
 import { applyHpLoss } from './hpLoss';
+import { isArenaBrawlMode, type MatchModeId } from './matchMode';
 import { ULT_ENERGY_MAX } from './ultEnergy';
 
 /** 破阵擂台（2v2 首关街机乱斗）：先夺 6 杀获胜，3 秒极速复活，四边烈焰熔坑地形绝杀 + 战意金球减冷却快充大招 */
@@ -13,6 +15,8 @@ export const ARENA_BRAWL_RESPAWN_SEC = 3;
 export const ARENA_BRAWL_RESPAWN_MIN_ULT = 32;
 
 export const ARENA_BRAWL_PIT_PUSH_WINDOW_SEC = 2.4;
+export const ARENA_BRAWL_ROOKIE_PLAYER_PIT_WINDOW_SEC = 0.85;
+export const ARENA_BRAWL_MEADOW_PLAYER_PIT_WINDOW_SEC = 1.35;
 export const ARENA_BRAWL_MEGA_ULT = 38;
 export const ARENA_BRAWL_MEGA_CD_REFUND = 3.0;
 export const ARENA_BRAWL_MEGA_HEAL = 28;
@@ -22,6 +26,185 @@ export const ARENA_BRAWL_SPARK_ULT = 18;
 export const ARENA_BRAWL_SPARK_CD_REFUND = 1.5;
 export const ARENA_BRAWL_SPARK_HEAL = 14;
 export const ARENA_BRAWL_SPARK_SPEED_SEC = 1.2;
+
+/** 破阵擂台见习阶段敌方英雄池：优先选用直观易读、无反伤折光陷阱的经典骑士，降低新骑上手挫败感 */
+export const ARENA_BRAWL_ROOKIE_ENEMY_HEROES: readonly HeroId[] = [
+  'hook',
+  'ring',
+  'chain',
+  'arc',
+] as const;
+
+export function pickArenaBrawlRookieEnemyHero(random: () => number = Math.random): HeroId {
+  const idx = Math.floor(Math.max(0, Math.min(0.999999, random())) * ARENA_BRAWL_ROOKIE_ENEMY_HEROES.length);
+  return ARENA_BRAWL_ROOKIE_ENEMY_HEROES[idx] ?? 'hook';
+}
+
+export type ArenaBrawlRookieTier = 'rookie' | 'meadow' | 'oak' | 'standard';
+
+export type ArenaBrawlBotBehavior = {
+  intervalScale: number;
+  jitterScale: number;
+  /** 转向速度提前量系数（0=直冲当前位置，1=完整预判提前量） */
+  steerLeadRatio: number;
+  /** 新手对手轻微走位晃动幅度（弧度），避免 60Hz 机器锁头 */
+  steerWobbleRad: number;
+  /** 满怒必杀释放概率（0..1） */
+  ultCastChance: number;
+  /** 战意金球争抢距离倍率（0..1，降低新手敌骑抢夺中央大金球频率） */
+  orbSeekScale: number;
+  /** 烈焰熔坑主动避障边距（格，0=不主动微操绕坑，方便新手练习推坑绝杀） */
+  pitAvoidPad: number;
+  /** 是否开启残血集火（新手敌骑关闭，防止两蓝 2v1 围殴残血新手） */
+  focusLowHp: boolean;
+};
+
+export type ArenaBrawlBotTuning = {
+  maxHp: number;
+  damageScale: number;
+  speedCapScale: number;
+  behavior: ArenaBrawlBotBehavior | null;
+};
+
+/**
+ * 破阵擂台新手平滑成长梯度：
+ * - rookie（0~89 杯或总胜场 < 2，且未达白银）：新手首战保护，敌骑更易读、拼枪友好、少抢金球不围殴，队友稳健助战；
+ * - meadow（90~149 杯且已胜 ≥ 2 场）：见习进阶，敌骑强度温和抬升；
+ * - oak（150~349 杯 · 橡木校场）：平滑过渡至标准 PvP 强度；
+ * - standard（350+ 杯 · 白银及以上，或非破阵擂台模式）：完全对称标准竞技强度。
+ */
+export function resolveArenaBrawlTier(input: {
+  mode: MatchModeId;
+  trophies: number;
+  wins: number;
+}): ArenaBrawlRookieTier {
+  if (!isArenaBrawlMode(input.mode)) {
+    return 'standard';
+  }
+  const cups = Math.max(0, Math.floor(input.trophies));
+  const wins = Math.max(0, Math.floor(input.wins));
+  if (cups >= 350) {
+    return 'standard';
+  }
+  if (cups >= 150) {
+    return 'oak';
+  }
+  if (cups < 90 || wins < 2) {
+    return 'rookie';
+  }
+  return 'meadow';
+}
+
+export function arenaBrawlBotTuning(
+  tier: ArenaBrawlRookieTier,
+  role: 'ally' | 'enemy',
+): ArenaBrawlBotTuning {
+  if (tier === 'standard') {
+    return { maxHp: MAX_HP, damageScale: 1, speedCapScale: 1, behavior: null };
+  }
+  if (role === 'ally') {
+    if (tier === 'rookie') {
+      return {
+        maxHp: 280,
+        damageScale: 0.7,
+        speedCapScale: 0.92,
+        behavior: {
+          intervalScale: 1.75,
+          jitterScale: 1.45,
+          steerLeadRatio: 0.65,
+          steerWobbleRad: 0.06,
+          ultCastChance: 0.55,
+          orbSeekScale: 0.35,
+          pitAvoidPad: 1.55,
+          focusLowHp: false,
+        },
+      };
+    }
+    if (tier === 'meadow') {
+      return {
+        maxHp: 290,
+        damageScale: 0.88,
+        speedCapScale: 0.97,
+        behavior: {
+          intervalScale: 1.32,
+          jitterScale: 1.22,
+          steerLeadRatio: 0.85,
+          steerWobbleRad: 0.02,
+          ultCastChance: 0.85,
+          orbSeekScale: 0.58,
+          pitAvoidPad: 1.55,
+          focusLowHp: true,
+        },
+      };
+    }
+    return {
+      maxHp: MAX_HP,
+      damageScale: 0.96,
+      speedCapScale: 1,
+      behavior: {
+        intervalScale: 1.18,
+        jitterScale: 1.1,
+        steerLeadRatio: 0.94,
+        steerWobbleRad: 0,
+        ultCastChance: 0.95,
+        orbSeekScale: 0.85,
+        pitAvoidPad: 1.55,
+        focusLowHp: true,
+      },
+    };
+  }
+
+  // role === 'enemy'
+  if (tier === 'rookie') {
+    return {
+      maxHp: 235,
+      damageScale: 0.66,
+      speedCapScale: 0.8,
+      behavior: {
+        intervalScale: 2.55,
+        jitterScale: 2.1,
+        steerLeadRatio: 0.1,
+        steerWobbleRad: 0.22,
+        ultCastChance: 0.3,
+        orbSeekScale: 0.28,
+        pitAvoidPad: 0.2,
+        focusLowHp: false,
+      },
+    };
+  }
+  if (tier === 'meadow') {
+    return {
+      maxHp: 245,
+      damageScale: 0.72,
+      speedCapScale: 0.84,
+      behavior: {
+        intervalScale: 2.2,
+        jitterScale: 1.8,
+        steerLeadRatio: 0.25,
+        steerWobbleRad: 0.15,
+        ultCastChance: 0.45,
+        orbSeekScale: 0.42,
+        pitAvoidPad: 0.45,
+        focusLowHp: false,
+      },
+    };
+  }
+  return {
+    maxHp: 275,
+    damageScale: 0.86,
+    speedCapScale: 0.93,
+    behavior: {
+      intervalScale: 1.48,
+      jitterScale: 1.28,
+      steerLeadRatio: 0.65,
+      steerWobbleRad: 0.06,
+      ultCastChance: 0.78,
+      orbSeekScale: 0.78,
+      pitAvoidPad: 1.1,
+      focusLowHp: true,
+    },
+  };
+}
 
 export type BrawlPitSpec = {
   id: number;
@@ -289,9 +472,9 @@ export function createArenaBrawlField(random: () => number = Math.random): Arena
         megaTimer = 6.8;
       }
 
-      // 2) 四边烈焰熔坑地形判定：被敌骑推/钩/击退入坑直接地形秒杀；无敌方受击误触边缘则弹性灼退防误自杀
+      // 2) 四边烈焰熔坑地形判定：仅被敌骑推/钩/击退/控场入坑才触发地形绝杀；自己开加速/冲刺或无受击误触边缘则弹性灼退防误自杀
       for (const ball of balls) {
-        if (!ball.inPlay || ball.hp <= 0 || ball.invincibleRemain > 0) {
+        if (!ball.inPlay || ball.hp <= 0 || ball.invincibleRemain > 0 || ball.airborneRemain > 0) {
           continue;
         }
         for (const pit of ARENA_BRAWL_PITS) {
@@ -302,10 +485,10 @@ export function createArenaBrawlField(random: () => number = Math.random): Arena
           const spd = Math.hypot(ball.vx, ball.vy);
           const forcedIn =
             isPushedByEnemy(ball) ||
-            ball.allowOverCap ||
-            spd >= 9.0 ||
             ball.stunRemain > 0 ||
-            ball.leechTargetId > 0;
+            ball.leechTargetId > 0 ||
+            ball.hookYankRemain > 0 ||
+            ball.waveSlamRemain > 0;
           if (forcedIn) {
             const dealt = applyHpLoss(ball, ball.hp + 999);
             bursts.push({
@@ -335,8 +518,8 @@ export function createArenaBrawlField(random: () => number = Math.random): Arena
             const pushInwardY = pit.side === 'north' ? 1 : -1;
             ball.y = pit.y + pushInwardY * (pit.radius + 0.24);
             ball.vy = pushInwardY * Math.max(6.4, Math.abs(ball.vy));
-            const maxNonLethal = Math.max(0, ball.hp - 15);
-            const singe = maxNonLethal > 0 ? applyHpLoss(ball, Math.min(20, maxNonLethal)) : 0;
+            const maxNonLethal = Math.max(0, ball.hp - 20);
+            const singe = maxNonLethal > 0 ? applyHpLoss(ball, Math.min(12, maxNonLethal)) : 0;
             const hit: CollisionHit = {
               victimId: ball.id,
               sourceId: -1,

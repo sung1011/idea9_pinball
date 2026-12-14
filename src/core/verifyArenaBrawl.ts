@@ -7,6 +7,10 @@ import {
   ARENA_BRAWL_PLAY_SEC,
   ARENA_BRAWL_RESPAWN_MIN_ULT,
   ARENA_BRAWL_RESPAWN_SEC,
+  ARENA_BRAWL_ROOKIE_ENEMY_HEROES,
+  arenaBrawlBotTuning,
+  pickArenaBrawlRookieEnemyHero,
+  resolveArenaBrawlTier,
 } from './arenaBrawl';
 import { applyHpLoss } from './hpLoss';
 import { isArenaBrawlMode, MATCH_MODE_LABEL } from './matchMode';
@@ -206,4 +210,85 @@ export function verifyArenaBrawl(): void {
   } finally {
     host.remove();
   }
+
+  // 4) 新手友好性专项自检：自冲加速擦边不自杀、新手保护梯度、见习敌方英雄池、高血轻擦熔坑不秒杀
+  assert(
+    resolveArenaBrawlTier({ mode: 'arenaBrawl', trophies: 0, wins: 0 }) === 'rookie' &&
+      resolveArenaBrawlTier({ mode: 'arenaBrawl', trophies: 100, wins: 1 }) === 'rookie' &&
+      resolveArenaBrawlTier({ mode: 'arenaBrawl', trophies: 100, wins: 2 }) === 'meadow' &&
+      resolveArenaBrawlTier({ mode: 'arenaBrawl', trophies: 180, wins: 4 }) === 'oak' &&
+      resolveArenaBrawlTier({ mode: 'arenaBrawl', trophies: 350, wins: 0 }) === 'standard' &&
+      resolveArenaBrawlTier({ mode: 'eightKill', trophies: 0, wins: 0 }) === 'standard',
+    '破阵擂台：新手梯度应按 rookie -> meadow -> oak -> standard 平滑递进且不影响其他玩法',
+  );
+  const rookieEnemy = arenaBrawlBotTuning('rookie', 'enemy');
+  const rookieAlly = arenaBrawlBotTuning('rookie', 'ally');
+  const stdEnemy = arenaBrawlBotTuning('standard', 'enemy');
+  assert(
+    rookieEnemy.maxHp < 300 &&
+      rookieEnemy.damageScale < 0.75 &&
+      rookieEnemy.speedCapScale < 0.85 &&
+      rookieEnemy.behavior?.focusLowHp === false &&
+      rookieAlly.maxHp > rookieEnemy.maxHp &&
+      stdEnemy.maxHp === 300 &&
+      stdEnemy.damageScale === 1 &&
+      stdEnemy.behavior === null,
+    '破阵擂台：新手阶段敌骑应温和降压且标准段位完全对称还原',
+  );
+  for (let i = 0; i < 8; i += 1) {
+    const h = pickArenaBrawlRookieEnemyHero(() => i / 8);
+    assert(
+      ARENA_BRAWL_ROOKIE_ENEMY_HEROES.includes(h),
+      `破阵擂台：见习敌方英雄池仅应选出易读骑士，实际 ${h}`,
+    );
+  }
+
+  // 玩家开启自身位移/金球超速（allowOverCap=true, spd>=10）且未被敌骑攻击时擦过熔坑 -> 灼退不自杀
+  const safeBalls = createRosterForMode('arenaBrawl', { player: 'hook' });
+  const rookieSess = createMatchSession(safeBalls, {
+    mode: 'arenaBrawl',
+    countdownSec: 0,
+    arenaBrawlRookieTier: 'rookie',
+  });
+  const rPlayer = safeBalls.find((b) => b.team === 'red' && b.teamSlot === 1)!;
+  const bEnemy = safeBalls.find((b) => b.team === 'blue' && b.teamSlot === 1)!;
+  rPlayer.invincibleRemain = 0;
+  bEnemy.invincibleRemain = 0;
+  rPlayer.x = pit0.x;
+  rPlayer.y = pit0.y;
+  rPlayer.vx = 0;
+  rPlayer.vy = -10.5;
+  rPlayer.allowOverCap = true;
+  rookieSess.tick(0.05, []);
+  assert(
+    rPlayer.inPlay && rPlayer.hp > 0 && rookieSess.snapshot().blueKills === 0,
+    '破阵擂台：玩家自身技能冲刺/金球超速误触熔坑不得触发地形自杀并送敌分',
+  );
+
+  // 新手保护态下，满血玩家被轻擦后未受控场踩到熔坑边缘应触发灼退而非直接满血秒杀
+  rookieSess.tick(0.8, []);
+  rPlayer.hp = rPlayer.maxHp;
+  rPlayer.x = pit0.x;
+  rPlayer.y = pit0.y;
+  rPlayer.vx = 0;
+  rPlayer.vy = -4;
+  rPlayer.stunRemain = 0;
+  applyHpLoss(rPlayer, 18);
+  rookieSess.tick(0.05, [
+    {
+      victimId: rPlayer.id,
+      sourceId: bEnemy.id,
+      victimLabel: rPlayer.label,
+      sourceLabel: bEnemy.label,
+      damage: 18,
+      knockback: 4,
+      relSpeed: 5,
+      threshold: 0,
+      hitKind: 'basic',
+    },
+  ]);
+  assert(
+    rPlayer.inPlay && rPlayer.hp > 0 && rookieSess.snapshot().blueKills === 0,
+    '破阵擂台：新手保护阶段高血玩家未受控场擦到熔坑边缘应灼退保命而非瞬间满血秒杀',
+  );
 }
