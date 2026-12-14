@@ -1,5 +1,11 @@
 [
   {
+    "id": "v0.0.144-compress-large-image-assets",
+    "version": "0.0.144",
+    "date": "2026-12-14",
+    "summary": "全面压缩发布包大图资源并清理冗余源图（发布图片总体积由 3.39 MB 降至 1.93 MB，减重 1.47 MB / -43.2%）：1) 移除未引用的 1024×1024 冗余原图 knightIconSource.jpg（-255.2 KB）；2) 压缩 icon512.png / icon192.png / appleTouchIcon.png 三张 PWA 与桌面应用图标 PNG（419.7 KB → 152.8 KB，-63.6%）；3) 将全部 45 张技能插画图标由冗余 512×512 统一高质量缩放为 256×256 WebP（1465.4 KB → 561.6 KB，-61.7%，依然远超 2× 高分屏显示精度）；4) 将首屏加载主视觉图 bootLoadingBg.webp 优化为 1280×720 WebP（222.6 KB → 147.8 KB，-33.6%），进一步提升首次打开首帧秒开速度"
+  },
+  {
     "id": "v0.0.143-boot-loading-splash-progress",
     "version": "0.0.143",
     "date": "2026-12-14",
