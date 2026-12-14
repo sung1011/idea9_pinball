@@ -27,30 +27,72 @@ function sleep(ms: number): Promise<void> {
   });
 }
 
-function loadOneImage(url: string, timeoutMs = 3500): Promise<void> {
+function withRetryQuery(url: string, attempt: number): string {
+  if (attempt <= 0) {
+    return url;
+  }
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}_r=${attempt}`;
+}
+
+function loadOneImageAttempt(url: string, timeoutMs: number): Promise<boolean> {
   return new Promise((resolve) => {
     let settled = false;
-    const done = (): void => {
+    const finish = (ok: boolean): void => {
       if (settled) {
         return;
       }
       settled = true;
       window.clearTimeout(timer);
-      resolve();
+      resolve(ok);
     };
-    const timer = window.setTimeout(done, timeoutMs);
+    const timer = window.setTimeout(() => finish(false), timeoutMs);
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => {
       if (typeof img.decode === 'function') {
-        img.decode().catch(() => {}).finally(done);
+        img.decode().catch(() => {}).finally(() => finish(true));
       } else {
-        done();
+        finish(true);
       }
     };
-    img.onerror = done;
+    img.onerror = () => finish(false);
     img.src = url;
   });
+}
+
+async function loadOneImage(url: string, timeoutMs = 4500, retries = 1): Promise<void> {
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    const ok = await loadOneImageAttempt(withRetryQuery(url, attempt), timeoutMs);
+    if (ok) {
+      return;
+    }
+    if (attempt < retries) {
+      await sleep(350 * (attempt + 1));
+    }
+  }
+}
+
+/**
+ * 进大厅后低优先级静默预热其余立绘/头像，并发限流为 2，不与当前交互争抢弱网连接。
+ */
+export function prewarmImagesInBackground(urls: readonly string[], concurrency = 2): void {
+  const unique = [...new Set(urls.filter(Boolean))];
+  if (unique.length === 0) {
+    return;
+  }
+  let cursor = 0;
+  const limit = Math.max(1, Math.min(concurrency, unique.length));
+  void Promise.all(
+    Array.from({ length: limit }, async () => {
+      while (cursor < unique.length) {
+        const url = unique[cursor];
+        cursor += 1;
+        await loadOneImage(url, 6000, 1);
+        await sleep(80);
+      }
+    }),
+  );
 }
 
 /**
@@ -130,11 +172,17 @@ export function createBootLoader(customRoot?: HTMLElement | null): BootLoader {
       return;
     }
     let done = 0;
+    let cursor = 0;
+    const limit = Math.min(6, total);
     await Promise.all(
-      unique.map(async (url) => {
-        await loadOneImage(url);
-        done += 1;
-        onOne?.(done, total);
+      Array.from({ length: limit }, async () => {
+        while (cursor < total) {
+          const url = unique[cursor];
+          cursor += 1;
+          await loadOneImage(url);
+          done += 1;
+          onOne?.(done, total);
+        }
       }),
     );
   };

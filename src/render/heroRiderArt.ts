@@ -1,5 +1,6 @@
-import { Assets, Texture } from 'pixi.js';
+import { type Texture } from 'pixi.js';
 import { HERO_IDS, type HeroId } from '../heroes/heroIds';
+import { loadTextureWithRetry, runWithConcurrency } from './assetRetry';
 import { HOOK_RIDER, hookRiderArtUrl } from './hookRiderArt';
 import { DEFAULT_GAIT_TUNING, type HeroGaitTuning } from './hookRiderRun';
 import { HOOK_RIDER_RUN_JOINTS, type HookRiderRunArt } from './hookRiderRunArt';
@@ -423,14 +424,55 @@ export function heroRiderJointLocal(hero: HeroId, tx: number, ty: number): { x: 
 }
 
 /**
- * 获取指定英雄的俯视形象贴图包（全七英雄均采用统一手绘描边 160×256 七层规范）。
- * 当 bespokeHeroArts 尚未加载（如早期单测注入 stub）时返回 null，由 ballView 自动回退至旧版 hookRiderArt。
+ * 获取指定英雄的俯视形象贴图包（全九英雄均采用统一手绘描边 160×256 七层规范）。
+ * 当 bespokeHeroArts 尚未加载（如早期单测注入 stub 或按需懒加载尚未就绪）时返回 null，由 ballView 自动回退。
  */
 export function getHeroRiderPack(hero: HeroId): HeroRiderPack | null {
   if (!bespokeHeroArts) {
     return null;
   }
   return bespokeHeroArts[hero] ?? null;
+}
+
+/**
+ * 返回任意一个已加载完成的专属骑装包（优先钩刺），用于按需加载期间尚未拉完贴图的英雄临时回退显示。
+ */
+export function getFallbackHeroRiderPack(): HeroRiderPack | null {
+  if (!bespokeHeroArts) {
+    return null;
+  }
+  if (bespokeHeroArts.hook) {
+    return bespokeHeroArts.hook;
+  }
+  for (const hero of HERO_IDS) {
+    const pack = bespokeHeroArts[hero];
+    if (pack) {
+      return pack;
+    }
+  }
+  return null;
+}
+
+let clearSpearTex: Texture | null = null;
+let clearSpearInflight: Promise<Texture> | null = null;
+const inflightPacks = new Map<HeroId, Promise<HeroRiderPack | null>>();
+let prewarmActive = false;
+
+async function ensureClearSpearTexture(): Promise<Texture> {
+  if (clearSpearTex) {
+    return clearSpearTex;
+  }
+  if (!clearSpearInflight) {
+    clearSpearInflight = loadTextureWithRetry(hookRiderArtUrl('hero-spear-clear.webp'))
+      .then((tex) => {
+        clearSpearTex = tex;
+        return tex;
+      })
+      .finally(() => {
+        clearSpearInflight = null;
+      });
+  }
+  return clearSpearInflight;
 }
 
 async function loadSingleBespokePack(hero: HeroId, clearSpear: Texture): Promise<HeroRiderPack> {
@@ -448,19 +490,23 @@ async function loadSingleBespokePack(hero: HeroId, clearSpear: Texture): Promise
   const runHlUrl = hookRiderArtUrl(`${pfx}RunLegHl.webp`);
   const runHrUrl = hookRiderArtUrl(`${pfx}RunLegHr.webp`);
 
-  const loaded = await Promise.all([
-    Assets.load<Texture>(staticUrl),
-    Assets.load<Texture>(staticRedUrl),
-    Assets.load<Texture>(runBodyUrl),
-    spec.hasSeparateRedBody ? Assets.load<Texture>(runBodyRedUrl) : Promise.resolve<Texture | null>(null),
-    Assets.load<Texture>(runRiderUrl),
-    Assets.load<Texture>(runRiderRedUrl),
-    Assets.load<Texture>(runTailUrl),
-    Assets.load<Texture>(runFlUrl),
-    Assets.load<Texture>(runFrUrl),
-    Assets.load<Texture>(runHlUrl),
-    Assets.load<Texture>(runHrUrl),
-  ]);
+  const jobs: Array<string | null> = [
+    staticUrl,
+    staticRedUrl,
+    runBodyUrl,
+    spec.hasSeparateRedBody ? runBodyRedUrl : null,
+    runRiderUrl,
+    runRiderRedUrl,
+    runTailUrl,
+    runFlUrl,
+    runFrUrl,
+    runHlUrl,
+    runHrUrl,
+  ];
+
+  const loaded = await runWithConcurrency(jobs, 4, async (url) =>
+    url ? loadTextureWithRetry(url) : Promise.resolve<Texture | null>(null),
+  );
 
   const [staticBody, staticBodyRed, body, optBodyRed, rider, riderRed, tail, fl, fr, hl, hr] = loaded;
   if (!staticBody || !staticBodyRed || !body || !rider || !riderRed || !tail || !fl || !fr || !hl || !hr) {
@@ -478,31 +524,86 @@ async function loadSingleBespokePack(hero: HeroId, clearSpear: Texture): Promise
 
 export type HeroArtProgressCb = (done: number, total: number, hero: HeroId) => void;
 
-export async function loadHeroRiderArts(onProgress?: HeroArtProgressCb): Promise<HeroRiderArtMap | null> {
-  try {
-    const clearSpear = await Assets.load<Texture>(hookRiderArtUrl('hero-spear-clear.webp'));
-    if (!clearSpear) {
-      throw new Error('missing hero-spear-clear.webp');
-    }
-    let done = 0;
-    const total = HERO_IDS.length;
-    const entries = await Promise.all(
-      HERO_IDS.map(async (hero) => {
-        const pack = await loadSingleBespokePack(hero, clearSpear);
-        done += 1;
-        onProgress?.(done, total, hero);
-        return [hero, pack] as const;
-      }),
-    );
-    const map: HeroRiderArtMap = {};
-    for (const [hero, pack] of entries) {
-      map[hero] = pack;
-    }
-    bespokeHeroArts = map;
-    return map;
-  } catch (err) {
-    console.warn('七英雄专属分层骑装加载失败，回退默认战马骑装', err);
-    bespokeHeroArts = null;
-    return null;
+/**
+ * 按需加载单个英雄的专属骑装贴图包（并发去重 + 超时自动重试），成功后自动写入全局映射并即时在场上生效。
+ */
+export async function loadHeroRiderPack(hero: HeroId): Promise<HeroRiderPack | null> {
+  const existing = bespokeHeroArts?.[hero];
+  if (existing) {
+    return existing;
   }
+  const pending = inflightPacks.get(hero);
+  if (pending) {
+    return pending;
+  }
+  const task = (async (): Promise<HeroRiderPack | null> => {
+    try {
+      const clearSpear = await ensureClearSpearTexture();
+      const pack = await loadSingleBespokePack(hero, clearSpear);
+      if (!bespokeHeroArts) {
+        bespokeHeroArts = {};
+      }
+      bespokeHeroArts[hero] = pack;
+      return pack;
+    } catch (err) {
+      console.warn(`骑士 ${hero} 专属分层骑装加载失败，暂回退默认骑装`, err);
+      return null;
+    } finally {
+      inflightPacks.delete(hero);
+    }
+  })();
+  inflightPacks.set(hero, task);
+  return task;
+}
+
+/**
+ * 按需确保指定英雄列表的专属骑装均已拉取（去重、限流 2 英雄并发），适合开局/匹配过渡期间优先补齐阵容贴图。
+ */
+export async function ensureHeroRiderPacks(
+  heroes: readonly HeroId[],
+  onProgress?: HeroArtProgressCb,
+): Promise<HeroRiderArtMap | null> {
+  const unique = [...new Set(heroes)];
+  const total = unique.length;
+  if (total === 0) {
+    return bespokeHeroArts;
+  }
+  let done = 0;
+  await runWithConcurrency(unique, 2, async (hero) => {
+    await loadHeroRiderPack(hero);
+    done += 1;
+    onProgress?.(done, total, hero);
+  });
+  return bespokeHeroArts;
+}
+
+/**
+ * 进大厅后低优先级后台静默预热其余英雄骑装（串行拉取、每英雄间隔 150ms），不与当前交互争抢弱网带宽。
+ */
+export function prewarmRemainingHeroRiderArts(priorityOrder: readonly HeroId[] = HERO_IDS): void {
+  if (prewarmActive) {
+    return;
+  }
+  prewarmActive = true;
+  const order = [...new Set([...priorityOrder, ...HERO_IDS])];
+  void (async () => {
+    try {
+      for (const hero of order) {
+        if (bespokeHeroArts?.[hero]) {
+          continue;
+        }
+        await loadHeroRiderPack(hero);
+        await new Promise<void>((resolve) => {
+          window.setTimeout(resolve, 150);
+        });
+      }
+    } finally {
+      prewarmActive = false;
+    }
+  })();
+}
+
+export async function loadHeroRiderArts(onProgress?: HeroArtProgressCb): Promise<HeroRiderArtMap | null> {
+  await ensureHeroRiderPacks(HERO_IDS, onProgress);
+  return bespokeHeroArts;
 }

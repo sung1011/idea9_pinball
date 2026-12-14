@@ -129,7 +129,17 @@ function makeImg(src: string, className: string, alt = ''): HTMLImageElement {
     img.hidden = true;
     return img;
   }
+  let retries = 0;
   img.onerror = () => {
+    if (retries < 2) {
+      retries += 1;
+      const attempt = retries;
+      const sep = src.includes('?') ? '&' : '?';
+      window.setTimeout(() => {
+        img.src = `${src}${sep}_r=${attempt}`;
+      }, attempt * 700);
+      return;
+    }
     img.hidden = true;
   };
   img.src = src;

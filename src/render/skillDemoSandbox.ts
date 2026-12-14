@@ -8,6 +8,7 @@ import type { SkillSlot } from '../input/actionTypes';
 import type { createAimPreview } from './aimPreview';
 import type { createArenaView } from './arenaView';
 import { createBallView, type BallView } from './ballView';
+import { loadHeroRiderPack } from './heroRiderArt';
 import type { createCombatFeel } from './combatFeel';
 import type { createCombatFloatView } from './combatFloatView';
 import type { createCombatHitFxView } from './combatHitFx';
@@ -108,6 +109,7 @@ export function createSkillDemoSandbox(deps: SkillDemoSandboxDeps): SkillDemoSan
   };
 
   const mount = (canvas: HTMLCanvasElement, hero: HeroId, slot: SkillSlot): void => {
+    void loadHeroRiderPack(hero);
     const sameDemo = active && runner.getHero() === hero && runner.getSlot() === slot;
     targetCanvas = canvas;
     targetCtx = canvas.getContext('2d');

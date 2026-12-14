@@ -1,4 +1,5 @@
-import { Assets, Texture } from 'pixi.js';
+import { type Texture } from 'pixi.js';
+import { loadTextureWithRetry, runWithConcurrency } from './assetRetry';
 import { HOOK_RIDER, hookRiderArtUrl } from './hookRiderArt';
 
 /** 正式四蹄分层：与离线预览同一套 89×256 WebP，锚点与整图身躯相同。 */
@@ -80,17 +81,18 @@ export async function loadHookRiderRunArt(): Promise<HookRiderRunArt | null> {
     hr: hookRiderArtUrl(HOOK_RIDER_RUN_FILES.hr),
   };
   try {
-    const loaded = await Promise.all([
-      Assets.load<Texture>(urls.body),
-      Assets.load<Texture>(urls.bodyRed),
-      Assets.load<Texture>(urls.rider),
-      Assets.load<Texture>(urls.riderRed),
-      Assets.load<Texture>(urls.tail),
-      Assets.load<Texture>(urls.fl),
-      Assets.load<Texture>(urls.fr),
-      Assets.load<Texture>(urls.hl),
-      Assets.load<Texture>(urls.hr),
-    ]);
+    const urlList = [
+      urls.body,
+      urls.bodyRed,
+      urls.rider,
+      urls.riderRed,
+      urls.tail,
+      urls.fl,
+      urls.fr,
+      urls.hl,
+      urls.hr,
+    ];
+    const loaded = await runWithConcurrency(urlList, 4, (u) => loadTextureWithRetry(u));
     if (loaded.some((tex) => !tex)) {
       throw new Error('empty run texture');
     }

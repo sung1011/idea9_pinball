@@ -36,77 +36,11 @@ import {
 } from './core/wallBounce';
 import { stepPhysics } from './core/physicsStep';
 import { createSimpleBot } from './core/simpleBot';
-import { verifyM2 } from './core/verifyM2';
-import { verifyM3 } from './core/verifyM3';
-import { verifyM35 } from './core/verifyM35';
-import { verifyM4 } from './core/verifyM4';
-import { verifyEightKill } from './core/verifyEightKill';
-import { verifyRoyalPolo } from './core/verifyRoyalPolo';
-import { verifyM5 } from './core/verifyM5';
-import { verifyChain } from './core/verifyChain';
-import { verifyArc } from './core/verifyArc';
-import { verifyNail } from './core/verifyNail';
-import { verifyRing } from './core/verifyRing';
-import { verifyWell } from './core/verifyWell';
-import { verifyMatchFieldReset } from './core/verifyMatchFieldReset';
-import { verifyMirror } from './core/verifyMirror';
-import { verifyHeroPick } from './core/verifyHeroPick';
-import { verifyHudLayout } from './core/verifyHudLayout';
-import { verifySkillCd } from './core/verifySkillCd';
-import { verifySkillIcons } from './core/verifySkillIcons';
-import { verifySkillTip } from './core/verifySkillTip';
-import { verifyTouchAim } from './core/verifyTouchAim';
-import { verifyUiTheme } from './core/verifyUiTheme';
-import { verifyCombatFloat } from './core/verifyCombatFloat';
 import { floatsFromHits, floatsFromShield, takeHealFloats } from './core/combatFloat';
 import { createCombatStats } from './core/combatStats';
-import { verifyCombatStats } from './core/verifyCombatStats';
-import { verifySelfMark } from './core/verifySelfMark';
-import { verifyFineTuneRing } from './core/verifyFineTuneRing';
-import { verifyWorldViewLock } from './core/verifyWorldViewLock';
-import { verifyRespawnHud } from './core/verifyRespawnHud';
-import { verifyUlt } from './core/verifyUlt';
-import { verifyRingUlt } from './core/verifyRingUlt';
-import { verifyChainUlt } from './core/verifyChainUlt';
 import { resetMatchFieldFx } from './core/matchFieldReset';
-import { verifyAimStick } from './core/verifyAimStick';
-import { verifyHookRider } from './core/verifyHookRider';
-import { verifyHookRiderRun } from './core/verifyHookRiderRun';
-import { verifyHoofDust } from './core/verifyHoofDust';
 import { createHoofDustView } from './render/hoofDust';
-import { verifyTechTree } from './core/verifyTechTree';
-import { verifyGm } from './core/verifyGm';
-import { verifyHelpCard } from './core/verifyHelpCard';
-import { verifyUpdatePrompt } from './core/verifyUpdatePrompt';
-import { verifyHookBrakeConvoy } from './core/verifyHookBrakeConvoy';
-import { verifyHeroSilhouette } from './core/verifyHeroSilhouette';
-import { verifyHookSkillFx } from './core/verifyHookSkillFx';
-import { verifyRingSkillFx } from './core/verifyRingSkillFx';
-import { verifyChainSkillFx } from './core/verifyChainSkillFx';
-import { verifyNailSkillFx } from './core/verifyNailSkillFx';
-import { verifyArcSkillFx } from './core/verifyArcSkillFx';
-import { verifyWellSkillFx } from './core/verifyWellSkillFx';
-import { verifyMirrorSkillFx } from './core/verifyMirrorSkillFx';
-import { verifyHeroAppearances } from './core/verifyHeroAppearances';
-import { verifyCombatVfx } from './core/verifyCombatVfx';
-import { verifyCombatOverhaul } from './core/verifyCombatOverhaul';
 import { createCombatAudio } from './audio/combatAudio';
-import { verifyMetaRank } from './core/verifyMetaRank';
-import { verifyArenaGround } from './core/verifyArenaGround';
-import { verifyWarhorseGait } from './core/verifyWarhorseGait';
-import { verifyLargeMapModes } from './core/verifyLargeMapModes';
-import { verifyPveChapter1 } from './core/verifyPveChapter1';
-import { verifyPveChapter2 } from './core/verifyPveChapter2';
-import { verifyPveChapter3 } from './core/verifyPveChapter3';
-import { verifyPveChapter4 } from './core/verifyPveChapter4';
-import { verifyPveChapter5 } from './core/verifyPveChapter5';
-import { verifyPveChapter6 } from './core/verifyPveChapter6';
-import { verifyPveTutorial } from './core/verifyPveTutorial';
-import { verifyQuake } from './core/verifyQuake';
-import { verifyGale } from './core/verifyGale';
-import { verifyArenaBrawl } from './core/verifyArenaBrawl';
-import { verifySkillDemos } from './core/verifySkillDemos';
-import { verifyUpdatesACB } from './core/verifyUpdatesACB';
 import { creditUltCombat } from './core/ultEnergy';
 import { HERO_IDS, heroZh, pickRandomHero, type HeroId } from './heroes/heroIds';
 import {
@@ -137,7 +71,12 @@ import { createBallView, type BallView } from './render/ballView';
 import { createBattleCamera } from './render/battleCamera';
 import { createPoloView } from './render/poloView';
 import { createPveStageView } from './render/pveStageView';
-import { loadHeroRiderArts } from './render/heroRiderArt';
+import {
+  ensureHeroRiderPacks,
+  loadHeroRiderArts,
+  loadHeroRiderPack,
+  prewarmRemainingHeroRiderArts,
+} from './render/heroRiderArt';
 import { loadHookRiderArt } from './render/hookRiderArt';
 import { loadHookRiderRunArt } from './render/hookRiderRunArt';
 import { createHookSkillFxView } from './render/hookSkillFxView';
@@ -167,82 +106,36 @@ import { createSettingsPanel } from './ui/settingsPanel';
 import { createUpdatePrompt } from './ui/updatePrompt';
 import { bindLandscapeLock, whenLandscapeLockSettled } from './ui/lockLandscape';
 import { applyStageVars, isStandaloneDisplay, readSafeInsets, readVisibleViewBox } from './ui/stageLayout';
-import { createBootLoader, verifyBootLoader, type BootLoader } from './ui/bootLoader';
+import { createBootLoader, prewarmImagesInBackground, type BootLoader } from './ui/bootLoader';
 import { applyUiTheme } from './ui/uiTheme';
 import './style.css';
 
+function shouldRunBootVerifies(): boolean {
+  if (import.meta.env.DEV) {
+    return true;
+  }
+  try {
+    return new URLSearchParams(window.location.search).get('verify') === '1';
+  } catch {
+    return false;
+  }
+}
+
 async function boot(bootLoader: BootLoader): Promise<void> {
-  bootLoader.setProgress(22, '正在校验骑士战场规则与物理引擎…');
-  await bootLoader.yieldPaint();
+  const runVerifies = shouldRunBootVerifies();
+  let verifyMod: typeof import('./core/runBootVerifies') | null = null;
 
-  verifyBootLoader();
-  verifyM2();
-  verifyM3();
-  verifyM35();
-  verifyM4();
-  verifyEightKill();
-  verifyRoyalPolo();
-  verifyM5();
-  verifyRing();
-  verifyRingUlt();
-  verifyChain();
-  verifyChainUlt();
-  verifyNail();
-  verifyArc();
-  verifyWell();
-  verifyMirror();
-  verifyHeroPick();
-  verifyHudLayout();
-  verifySkillTip();
-  verifySkillCd();
-  verifySkillIcons();
-  verifyTouchAim();
-  verifyUiTheme();
-  verifyCombatFloat();
-  verifyCombatStats();
-  verifySelfMark();
-  verifyFineTuneRing();
-  verifyWorldViewLock();
-  verifyRespawnHud();
-  verifyUlt();
-  verifyAimStick();
-  verifyHookRider();
-  verifyHeroSilhouette();
-  verifyHookSkillFx();
-  verifyRingSkillFx();
-  verifyChainSkillFx();
-  verifyNailSkillFx();
-  verifyArcSkillFx();
-  verifyWellSkillFx();
-  verifyMirrorSkillFx();
-  verifyTechTree();
-  verifyGm();
-  verifyHelpCard();
-  verifyUpdatePrompt();
-  verifyHookBrakeConvoy();
-  verifyMatchFieldReset();
-  verifyHoofDust();
-  verifyCombatVfx();
-  verifyCombatOverhaul();
-  verifyMetaRank();
-  verifyArenaGround();
-  verifyWarhorseGait();
-  verifyLargeMapModes();
-  verifyPveChapter1();
-  verifyPveChapter2();
-  verifyPveChapter3();
-  verifyPveChapter4();
-  verifyPveChapter5();
-  verifyPveChapter6();
-  verifyPveTutorial();
-  verifyQuake();
-  verifyGale();
-  verifyArenaBrawl();
-  verifySkillDemos();
-  verifyUpdatesACB();
-  document.documentElement.dataset.verifyBoot = 'ok';
+  if (runVerifies) {
+    bootLoader.setProgress(22, '正在校验骑士战场规则与物理引擎…');
+    await bootLoader.yieldPaint();
+    verifyMod = await import('./core/runBootVerifies');
+    verifyMod.runCoreBootVerifies();
+    document.documentElement.dataset.verifyBoot = 'ok';
+  } else {
+    document.documentElement.dataset.verifyBoot = 'skipped';
+  }
 
-  bootLoader.setProgress(36, '正在初始化皇家比武渲染舞台…');
+  bootLoader.setProgress(32, '正在初始化皇家比武渲染舞台…');
   await bootLoader.yieldPaint();
 
   const host = document.querySelector<HTMLDivElement>('#app');
@@ -250,6 +143,15 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     throw new Error('未找到 #app');
   }
   applyUiTheme(host);
+
+  const metaStore = createMetaStore();
+  const firstUnlockedHero = (): HeroId => metaStore.unlockedHeroes()[0] ?? 'hook';
+  if (!metaStore.getState().tutorialCompleted) {
+    clearLastHeroId();
+    saveLastModeId('arenaBrawl');
+  }
+  const wantedHero = loadLastHeroId();
+  const startHero = metaStore.isHeroUnlocked(wantedHero) ? wantedHero : firstUnlockedHero();
 
   const app = new Application();
   await app.init({
@@ -261,30 +163,49 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   });
   host.appendChild(app.canvas);
 
-  bootLoader.setProgress(44, '正在装填基础战马骑装贴图…');
-  await loadHookRiderArt();
-  bootLoader.setProgress(50, '正在装填战马奔袭骨骼图层…');
-  await loadHookRiderRunArt();
-  verifyHookRiderRun();
+  if (runVerifies) {
+    bootLoader.setProgress(44, '正在装填基础战马骑装贴图…');
+    await loadHookRiderArt();
+    bootLoader.setProgress(50, '正在装填战马奔袭骨骼图层…');
+    await loadHookRiderRunArt();
+    verifyMod?.runHookRiderRunVerify();
 
-  bootLoader.setProgress(54, `正在集结骑士坐骑与甲胄 (0/${HERO_IDS.length})…`);
-  await loadHeroRiderArts((done, total, hero) => {
-    const pct = 54 + (done / Math.max(1, total)) * 26;
-    bootLoader.setProgress(pct, `正在集结骑士坐骑与甲胄 (${done}/${total}) · ${heroZh(hero)}`);
-  });
-  verifyHeroAppearances();
-  document.documentElement.dataset.verifyHeroAppearances = 'ok';
+    bootLoader.setProgress(54, `正在集结骑士坐骑与甲胄 (0/${HERO_IDS.length})…`);
+    await loadHeroRiderArts((done, total, hero) => {
+      const pct = 54 + (done / Math.max(1, total)) * 26;
+      bootLoader.setProgress(pct, `正在集结骑士坐骑与甲胄 (${done}/${total}) · ${heroZh(hero)}`);
+    });
+    verifyMod?.runHeroAppearancesVerify();
+    document.documentElement.dataset.verifyHeroAppearances = 'ok';
+  } else {
+    bootLoader.setProgress(48, `正在整备首发骑士坐骑 · ${heroZh(startHero)}…`);
+    const primaryPack = await loadHeroRiderPack(startHero);
+    if (!primaryPack) {
+      bootLoader.setProgress(62, '正在装填备用战马骑装贴图…');
+      await loadHookRiderArt();
+      await loadHookRiderRunArt();
+    }
+    bootLoader.setProgress(74, `首发骑士 ${heroZh(startHero)} 披甲就绪`);
+  }
   resetMatchFieldFx();
 
-  const uiAssetUrls = [
-    ...HERO_IDS.map((hero) => heroAvatarUrl(hero)),
-    ...HERO_IDS.map((hero) => heroStandeeUrl(hero)),
-    crownChestIconUrl(),
-    tournamentCrestUrl(),
-  ];
-  bootLoader.setProgress(81, `正在预热皇家立绘与纹章 (0/${uiAssetUrls.length})…`);
-  await bootLoader.preloadImages(uiAssetUrls, (done, total) => {
-    const pct = 81 + (done / Math.max(1, total)) * 13;
+  const initialUiAssetUrls = runVerifies
+    ? [
+        ...HERO_IDS.map((hero) => heroAvatarUrl(hero)),
+        ...HERO_IDS.map((hero) => heroStandeeUrl(hero)),
+        crownChestIconUrl(),
+        tournamentCrestUrl(),
+      ]
+    : [
+        heroStandeeUrl(startHero),
+        heroAvatarUrl(startHero),
+        crownChestIconUrl(),
+        tournamentCrestUrl(),
+      ];
+
+  bootLoader.setProgress(80, `正在预热皇家立绘与纹章 (0/${initialUiAssetUrls.length})…`);
+  await bootLoader.preloadImages(initialUiAssetUrls, (done, total) => {
+    const pct = 80 + (done / Math.max(1, total)) * 14;
     bootLoader.setProgress(pct, `正在预热皇家立绘与纹章 (${done}/${total})…`);
   });
 
@@ -298,7 +219,6 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   world.addChild(poloView.under);
   world.addChild(pveStageView.under);
 
-  const metaStore = createMetaStore();
   const FULL_CAMPAIGN_TECHS: CombatTechSnapshot = {
     pull: true,
     stab: true,
@@ -319,13 +239,6 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   let activeCampaignId: CampaignChapterId | null = null;
   let settledMatchId = '';
   let lastTechReward: ResultTechInfo | null = null;
-  const firstUnlockedHero = (): HeroId => metaStore.unlockedHeroes()[0] ?? 'hook';
-  if (!metaStore.getState().tutorialCompleted) {
-    clearLastHeroId();
-    saveLastModeId('arenaBrawl');
-  }
-  const wantedHero = loadLastHeroId();
-  const startHero = metaStore.isHeroUnlocked(wantedHero) ? wantedHero : firstUnlockedHero();
   let savedPvpHero: HeroId = startHero;
   const rawMode = loadLastModeId();
   let matchMode: MatchModeId = metaStore.isPvpChoiceUnlocked(rawMode) ? rawMode : 'arenaBrawl';
@@ -498,8 +411,10 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   };
 
   applyViewLayout(true);
-  skillDemoSandbox.verifyLiveBlit(host, transform);
-  document.documentElement.dataset.verifySkillDemoBlit = 'ok';
+  if (runVerifies) {
+    skillDemoSandbox.verifyLiveBlit(host, transform);
+    document.documentElement.dataset.verifySkillDemoBlit = 'ok';
+  }
 
   let settleRaf = 0;
   let settleRemaining = 0;
@@ -958,6 +873,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     help.close();
     settings.close();
     // 关卡默认强制指定对应英雄（无视该英雄是否已解锁），并激活满配英雄特质
+    void loadHeroRiderPack(chapter.hero);
     control.setHero(player, chapter.hero);
     applyMatchMode(
       chapter.id === 'ch9_gale'
@@ -989,6 +905,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     meta: metaStore,
     getHero: () => (isPveMode(matchMode) ? savedPvpHero : player.hero),
     onPickHero: (hero) => {
+      void loadHeroRiderPack(hero);
       savedPvpHero = hero;
       applyPlayerHero(hero);
     },
@@ -1023,6 +940,13 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       plan.botHeroes && plan.botHeroes.length > 0
         ? plan.botHeroes
         : [plan.allyHero, plan.blue1Hero, plan.blue2Hero];
+    const matchHeroes: HeroId[] = [
+      player.hero,
+      ...plannedBots,
+      ...(plan.kofRedLineup ?? []),
+      ...(plan.kofBlueLineup ?? []),
+    ];
+    void ensureHeroRiderPacks(matchHeroes);
     if (isKofDuelMode(plan.mode) && plan.kofRedLineup) {
       savedPvpHero = metaStore.isHeroUnlocked(player.hero) ? player.hero : firstUnlockedHero();
       match.setKofLineups(plan.kofRedLineup, plan.kofBlueLineup);
@@ -1048,6 +972,8 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     if (!metaStore.isHeroUnlocked(player.hero)) {
       control.setHero(player, firstUnlockedHero());
     }
+    const kofLineup = metaStore.getKofLineup(player.hero);
+    void ensureHeroRiderPacks([player.hero, ...kofLineup]);
     activeCampaignId = null;
     help.close();
     settings.close();
@@ -1059,7 +985,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       playerHero: player.hero,
       playerTrophies: mState.trophies,
       playerTitle: mState.equippedTitle,
-      kofRedLineup: metaStore.getKofLineup(player.hero),
+      kofRedLineup: kofLineup,
       onReady: (plan) => enterBattleWithPlan(plan),
       onCancel: () => returnToLobby(),
     });
@@ -1521,7 +1447,21 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     }
   });
 
-  void bootLoader.finish();
+  void bootLoader.finish().then(() => {
+    if (runVerifies) {
+      return;
+    }
+    window.setTimeout(() => {
+      const unlocked = metaStore.unlockedHeroes();
+      const restHeroes = HERO_IDS.filter((h) => h !== startHero);
+      prewarmRemainingHeroRiderArts([...unlocked, ...restHeroes]);
+      const restUiUrls = [
+        ...restHeroes.map((hero) => heroAvatarUrl(hero)),
+        ...restHeroes.map((hero) => heroStandeeUrl(hero)),
+      ];
+      prewarmImagesInBackground(restUiUrls, 2);
+    }, 800);
+  });
 }
 
 const initialBootLoader = createBootLoader();

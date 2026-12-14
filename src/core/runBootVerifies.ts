@@ -1,0 +1,147 @@
+import { verifyM2 } from './verifyM2';
+import { verifyM3 } from './verifyM3';
+import { verifyM35 } from './verifyM35';
+import { verifyM4 } from './verifyM4';
+import { verifyEightKill } from './verifyEightKill';
+import { verifyRoyalPolo } from './verifyRoyalPolo';
+import { verifyM5 } from './verifyM5';
+import { verifyChain } from './verifyChain';
+import { verifyArc } from './verifyArc';
+import { verifyNail } from './verifyNail';
+import { verifyRing } from './verifyRing';
+import { verifyWell } from './verifyWell';
+import { verifyMatchFieldReset } from './verifyMatchFieldReset';
+import { verifyMirror } from './verifyMirror';
+import { verifyHeroPick } from './verifyHeroPick';
+import { verifyHudLayout } from './verifyHudLayout';
+import { verifySkillCd } from './verifySkillCd';
+import { verifySkillIcons } from './verifySkillIcons';
+import { verifySkillTip } from './verifySkillTip';
+import { verifyTouchAim } from './verifyTouchAim';
+import { verifyUiTheme } from './verifyUiTheme';
+import { verifyCombatFloat } from './verifyCombatFloat';
+import { verifyCombatStats } from './verifyCombatStats';
+import { verifySelfMark } from './verifySelfMark';
+import { verifyFineTuneRing } from './verifyFineTuneRing';
+import { verifyWorldViewLock } from './verifyWorldViewLock';
+import { verifyRespawnHud } from './verifyRespawnHud';
+import { verifyUlt } from './verifyUlt';
+import { verifyRingUlt } from './verifyRingUlt';
+import { verifyChainUlt } from './verifyChainUlt';
+import { verifyAimStick } from './verifyAimStick';
+import { verifyHookRider } from './verifyHookRider';
+import { verifyHookRiderRun } from './verifyHookRiderRun';
+import { verifyHoofDust } from './verifyHoofDust';
+import { verifyTechTree } from './verifyTechTree';
+import { verifyGm } from './verifyGm';
+import { verifyHelpCard } from './verifyHelpCard';
+import { verifyUpdatePrompt } from './verifyUpdatePrompt';
+import { verifyHookBrakeConvoy } from './verifyHookBrakeConvoy';
+import { verifyHeroSilhouette } from './verifyHeroSilhouette';
+import { verifyHookSkillFx } from './verifyHookSkillFx';
+import { verifyRingSkillFx } from './verifyRingSkillFx';
+import { verifyChainSkillFx } from './verifyChainSkillFx';
+import { verifyNailSkillFx } from './verifyNailSkillFx';
+import { verifyArcSkillFx } from './verifyArcSkillFx';
+import { verifyWellSkillFx } from './verifyWellSkillFx';
+import { verifyMirrorSkillFx } from './verifyMirrorSkillFx';
+import { verifyHeroAppearances } from './verifyHeroAppearances';
+import { verifyCombatVfx } from './verifyCombatVfx';
+import { verifyCombatOverhaul } from './verifyCombatOverhaul';
+import { verifyMetaRank } from './verifyMetaRank';
+import { verifyArenaGround } from './verifyArenaGround';
+import { verifyWarhorseGait } from './verifyWarhorseGait';
+import { verifyLargeMapModes } from './verifyLargeMapModes';
+import { verifyPveChapter1 } from './verifyPveChapter1';
+import { verifyPveChapter2 } from './verifyPveChapter2';
+import { verifyPveChapter3 } from './verifyPveChapter3';
+import { verifyPveChapter4 } from './verifyPveChapter4';
+import { verifyPveChapter5 } from './verifyPveChapter5';
+import { verifyPveChapter6 } from './verifyPveChapter6';
+import { verifyPveTutorial } from './verifyPveTutorial';
+import { verifyQuake } from './verifyQuake';
+import { verifyGale } from './verifyGale';
+import { verifyArenaBrawl } from './verifyArenaBrawl';
+import { verifySkillDemos } from './verifySkillDemos';
+import { verifyUpdatesACB } from './verifyUpdatesACB';
+import { verifyBootLoader } from '../ui/bootLoader';
+
+/**
+ * 独立按需加载的引擎自检套件（仅在 DEV 模式或 URL 带 ?verify=1 时动态导入）。
+ * 生产首屏不下载本 chunk，大幅缩减主包体积并消除 verifySkillIcons 带来的 45 张技能图多余请求。
+ */
+export function runCoreBootVerifies(): void {
+  verifyBootLoader();
+  verifyM2();
+  verifyM3();
+  verifyM35();
+  verifyM4();
+  verifyEightKill();
+  verifyRoyalPolo();
+  verifyM5();
+  verifyRing();
+  verifyRingUlt();
+  verifyChain();
+  verifyChainUlt();
+  verifyNail();
+  verifyArc();
+  verifyWell();
+  verifyMirror();
+  verifyHeroPick();
+  verifyHudLayout();
+  verifySkillTip();
+  verifySkillCd();
+  verifySkillIcons();
+  verifyTouchAim();
+  verifyUiTheme();
+  verifyCombatFloat();
+  verifyCombatStats();
+  verifySelfMark();
+  verifyFineTuneRing();
+  verifyWorldViewLock();
+  verifyRespawnHud();
+  verifyUlt();
+  verifyAimStick();
+  verifyHookRider();
+  verifyHeroSilhouette();
+  verifyHookSkillFx();
+  verifyRingSkillFx();
+  verifyChainSkillFx();
+  verifyNailSkillFx();
+  verifyArcSkillFx();
+  verifyWellSkillFx();
+  verifyMirrorSkillFx();
+  verifyTechTree();
+  verifyGm();
+  verifyHelpCard();
+  verifyUpdatePrompt();
+  verifyHookBrakeConvoy();
+  verifyMatchFieldReset();
+  verifyHoofDust();
+  verifyCombatVfx();
+  verifyCombatOverhaul();
+  verifyMetaRank();
+  verifyArenaGround();
+  verifyWarhorseGait();
+  verifyLargeMapModes();
+  verifyPveChapter1();
+  verifyPveChapter2();
+  verifyPveChapter3();
+  verifyPveChapter4();
+  verifyPveChapter5();
+  verifyPveChapter6();
+  verifyPveTutorial();
+  verifyQuake();
+  verifyGale();
+  verifyArenaBrawl();
+  verifySkillDemos();
+  verifyUpdatesACB();
+}
+
+export function runHookRiderRunVerify(): void {
+  verifyHookRiderRun();
+}
+
+export function runHeroAppearancesVerify(): void {
+  verifyHeroAppearances();
+}

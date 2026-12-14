@@ -1,5 +1,6 @@
-import { Assets, Texture } from 'pixi.js';
+import { type Texture } from 'pixi.js';
 import { SPEAR_TIP_DIST } from '../core/constants';
+import { loadTextureWithRetry } from './assetRetry';
 
 /**
  * 全局共用 A 骑装（原图像素裁切拆枪，未重绘、未拉伸人马）。
@@ -75,13 +76,16 @@ export async function loadHookRiderArt(): Promise<HookRiderArt | null> {
   const bodyRedUrl = hookRiderArtUrl(HOOK_RIDER_BODY_RED_FILE);
   const spearUrl = hookRiderArtUrl(HOOK_RIDER_SPEAR_FILE);
   try {
-    const [body, spear] = await Promise.all([Assets.load<Texture>(bodyUrl), Assets.load<Texture>(spearUrl)]);
+    const [body, spear] = await Promise.all([
+      loadTextureWithRetry(bodyUrl),
+      loadTextureWithRetry(spearUrl),
+    ]);
     if (!body || !spear) {
       throw new Error('empty texture');
     }
     let bodyRed = body;
     try {
-      const loadedRed = await Assets.load<Texture>(bodyRedUrl);
+      const loadedRed = await loadTextureWithRetry(bodyRedUrl);
       if (loadedRed) {
         bodyRed = loadedRed;
       }

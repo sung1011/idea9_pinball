@@ -5,6 +5,7 @@ import { BALL_RADIUS, BOUNTY_STREAK_MIN, SPEAR_TIP_DIST } from '../core/constant
 import { teamMetaOf } from '../core/teamMeta';
 import { getHookRiderArt, HOOK_RIDER, hookRiderBodyTexture, hookRiderRotation } from './hookRiderArt';
 import {
+  getFallbackHeroRiderPack,
   getHeroRiderPack,
   heroRiderSpecJointLocal,
   LEGACY_HOOK_SPEC,
@@ -656,11 +657,15 @@ export function drawSelfMark(g: Graphics, bob = 0): void {
   drawSelfMarkTriangle(g, 0, selfMarkTipY(bob));
 }
 
+function resolveRiderPack(hero: BallBody['hero']): ReturnType<typeof getHeroRiderPack> {
+  return getHeroRiderPack(hero) ?? (!getHookRiderArt() ? getFallbackHeroRiderPack() : null);
+}
+
 function makeHookRiderSprites(
   hero: BallBody['hero'],
   team?: BallBody['team'],
 ): { horse: Sprite; spear: Sprite } | null {
-  const pack = getHeroRiderPack(hero);
+  const pack = resolveRiderPack(hero);
   const art = getHookRiderArt();
   if (!pack && !art) {
     return null;
@@ -802,7 +807,7 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
   const bountyLabel = makeBountyLabel();
   const hpBar = new Graphics();
   const spear = new Graphics();
-  const initPack = getHeroRiderPack(ball.hero);
+  const initPack = resolveRiderPack(ball.hero);
   const initSpec = initPack ? initPack.spec : LEGACY_HOOK_SPEC;
   const rider = makeHookRiderSprites(ball.hero, ball.team);
   const initRunArt = initPack ? initPack.run : getHookRiderRunArt();
@@ -902,7 +907,7 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
       syncBountyLabel(bountyLabel, next);
     }
     if (rider) {
-      const activePack = getHeroRiderPack(next.hero);
+      const activePack = resolveRiderPack(next.hero);
       const activeSpec = activePack ? activePack.spec : LEGACY_HOOK_SPEC;
       const activeRunArt = activePack ? activePack.run : getHookRiderRunArt();
       const fade = next.invincibleRemain > 0 || next.phaseRemain > 0 ? 0.72 : 1;
