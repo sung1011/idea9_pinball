@@ -13,10 +13,12 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/appleTouchIcon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="preload" as="image" href="/bootLoadingBg.webp" fetchpriority="high" />
+    <link rel="preload" as="image" href="/bootCharger.webp" fetchpriority="high" />
     <meta name="theme-color" content="#1D130C" />
     <meta name="screen-orientation" content="landscape-primary" />
     <style id="bootLoaderStyle">
       .bootLoader {
+        --boot-pct: 2%;
         position: fixed;
         inset: 0;
         z-index: 9999;
@@ -24,10 +26,10 @@
         flex-direction: column;
         align-items: center;
         justify-content: space-between;
-        padding: calc(env(safe-area-inset-top, 0px) + clamp(14px, 3.6vh, 34px))
-          calc(env(safe-area-inset-right, 0px) + 16px)
-          calc(env(safe-area-inset-bottom, 0px) + clamp(14px, 4vh, 34px))
-          calc(env(safe-area-inset-left, 0px) + 16px);
+        padding: calc(env(safe-area-inset-top, 0px) + clamp(14px, 3.2vh, 30px))
+          calc(env(safe-area-inset-right, 0px) + clamp(16px, 3vw, 34px))
+          calc(env(safe-area-inset-bottom, 0px) + clamp(14px, 3vh, 28px))
+          calc(env(safe-area-inset-left, 0px) + clamp(16px, 3vw, 34px));
         box-sizing: border-box;
         overflow: hidden;
         background: radial-gradient(circle at 50% 42%, #3a2614 0%, #1d130c 72%, #120b06 100%);
@@ -36,12 +38,12 @@
         -webkit-user-select: none;
         user-select: none;
         opacity: 1;
-        transition: opacity 0.38s ease, transform 0.38s ease;
+        transition: opacity 0.42s ease, transform 0.42s ease;
       }
 
       .bootLoader.isDone {
         opacity: 0;
-        transform: scale(1.02);
+        transform: scale(1.025);
         pointer-events: none;
       }
 
@@ -51,10 +53,10 @@
         width: 100%;
         height: 100%;
         object-fit: cover;
-        object-position: 50% 42%;
+        object-position: 50% 40%;
         opacity: 0;
-        transform: scale(1.03);
-        transition: opacity 0.35s ease, transform 1.2s ease-out;
+        transform: scale(1.04);
+        transition: opacity 0.38s ease, transform 1.8s cubic-bezier(0.22, 1, 0.36, 1);
         pointer-events: none;
       }
 
@@ -63,6 +65,7 @@
         transform: scale(1);
       }
 
+      /* 影院级暗角与柔和景深：中段绝对通透，底部自然托住大号冲锋骑士 */
       .bootLoaderVignette {
         position: absolute;
         inset: 0;
@@ -70,177 +73,630 @@
         background:
           linear-gradient(
             180deg,
-            rgba(22, 13, 7, 0.72) 0%,
-            rgba(22, 13, 7, 0.22) 22%,
-            rgba(22, 13, 7, 0.04) 48%,
-            rgba(20, 12, 6, 0.34) 72%,
-            rgba(16, 9, 5, 0.88) 100%
+            rgba(18, 10, 5, 0.78) 0%,
+            rgba(18, 10, 5, 0.34) 17%,
+            rgba(18, 10, 5, 0.02) 34%,
+            rgba(18, 10, 5, 0.02) 56%,
+            rgba(16, 9, 4, 0.48) 73%,
+            rgba(13, 7, 3, 0.88) 90%,
+            rgba(10, 5, 2, 0.95) 100%
           ),
-          radial-gradient(ellipse at 50% 44%, rgba(255, 214, 120, 0.06) 0%, rgba(15, 9, 4, 0.42) 100%);
+          radial-gradient(ellipse at 50% 44%, rgba(255, 214, 120, 0.06) 0%, rgba(12, 6, 3, 0.44) 100%);
       }
 
+      /* 四角古典鎏金卷草角花 */
+      .bootCorner {
+        position: absolute;
+        width: clamp(36px, 5vw, 62px);
+        height: clamp(36px, 5vw, 62px);
+        z-index: 2;
+        pointer-events: none;
+        opacity: 0.56;
+        filter: drop-shadow(0 2px 4px rgba(10, 5, 2, 0.8));
+      }
+      .bootCorner.isTl { top: calc(env(safe-area-inset-top, 0px) + 12px); left: calc(env(safe-area-inset-left, 0px) + 12px); }
+      .bootCorner.isTr { top: calc(env(safe-area-inset-top, 0px) + 12px); right: calc(env(safe-area-inset-right, 0px) + 12px); transform: scaleX(-1); }
+      .bootCorner.isBl { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); left: calc(env(safe-area-inset-left, 0px) + 12px); transform: scaleY(-1); }
+      .bootCorner.isBr { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); right: calc(env(safe-area-inset-right, 0px) + 12px); transform: scale(-1, -1); }
+
+      /* 飘浮暖金战火余烬微粒 */
+      .bootEmbers {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        pointer-events: none;
+        overflow: hidden;
+      }
+      .bootEmber {
+        position: absolute;
+        bottom: 18%;
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        background: radial-gradient(circle, #fff7cc 0%, #ffbe3b 55%, transparent 100%);
+        box-shadow: 0 0 8px rgba(255, 194, 62, 0.85);
+        opacity: 0;
+        animation: bootEmberFloat var(--dur, 4.4s) ease-in-out var(--delay, 0s) infinite;
+      }
+      .bootEmber:nth-child(1) { left: 16%; --dur: 4.8s; --delay: 0.1s; --dx: 42px; }
+      .bootEmber:nth-child(2) { left: 32%; --dur: 4.1s; --delay: 1.2s; --dx: 55px; width: 3px; height: 3px; }
+      .bootEmber:nth-child(3) { left: 48%; --dur: 5.2s; --delay: 0.6s; --dx: 36px; }
+      .bootEmber:nth-child(4) { left: 64%; --dur: 4.4s; --delay: 1.9s; --dx: 48px; width: 3px; height: 3px; }
+      .bootEmber:nth-child(5) { left: 79%; --dur: 5.0s; --delay: 0.9s; --dx: 32px; }
+
+      @keyframes bootEmberFloat {
+        0% { transform: translate3d(0, 14px, 0) scale(0.6); opacity: 0; }
+        20% { opacity: 0.85; }
+        75% { opacity: 0.45; }
+        100% { transform: translate3d(var(--dx, 40px), -140px, 0) scale(0.2); opacity: 0; }
+      }
+
+      /* ========== 顶部：皇家锻金纹章横幅（无廉价胶囊框） ========== */
       .bootLoaderHeader {
         position: relative;
-        z-index: 2;
+        z-index: 3;
         display: flex;
         flex-direction: column;
         align-items: center;
         gap: 6px;
         text-align: center;
+        width: min(640px, 92vw);
       }
 
-      .bootLoaderCrestRow {
+      .bootCrestBanner {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: clamp(10px, 1.8vw, 18px);
+        width: 100%;
+      }
+
+      .bootWingDecor {
+        flex: 1 1 0;
+        max-width: 150px;
+        height: 18px;
+        opacity: 0.92;
+        filter: drop-shadow(0 2px 4px rgba(10, 5, 2, 0.85));
+      }
+      .bootWingDecor.isRight {
+        transform: scaleX(-1);
+      }
+
+      .bootTitleCenter {
         display: inline-flex;
         align-items: center;
-        gap: 10px;
-        padding: 6px 20px 7px;
-        border-radius: 999px;
-        background: linear-gradient(180deg, rgba(60, 36, 17, 0.84) 0%, rgba(36, 21, 10, 0.9) 100%);
-        border: 1.5px solid rgba(242, 200, 92, 0.78);
-        box-shadow:
-          0 6px 22px rgba(10, 5, 2, 0.56),
-          inset 0 1px 0 rgba(255, 240, 190, 0.38);
+        gap: 11px;
+        position: relative;
+        padding: 2px 6px;
       }
 
       .bootLoaderEmblem {
-        width: 28px;
-        height: 28px;
+        width: clamp(32px, 3.8vw, 44px);
+        height: clamp(32px, 3.8vw, 44px);
         flex: 0 0 auto;
-        filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55));
+        filter: drop-shadow(0 3px 8px rgba(8, 3, 1, 0.88)) drop-shadow(0 0 10px rgba(255, 198, 68, 0.35));
       }
 
       .bootLoaderTitle {
         margin: 0;
-        font-size: clamp(24px, 3.8vw, 38px);
-        line-height: 1.08;
+        font-family: 'Songti SC', 'STSong', 'Noto Serif SC', 'Source Han Serif SC', 'PingFang SC', Georgia, serif;
+        font-size: clamp(28px, 4.4vw, 46px);
+        line-height: 1.05;
         font-weight: 900;
-        letter-spacing: 0.14em;
-        text-indent: 0.14em;
-        background: linear-gradient(180deg, #fffbe6 0%, #f7d469 55%, #d6971c 100%);
+        letter-spacing: 0.16em;
+        text-indent: 0.16em;
+        background: linear-gradient(180deg, #fffdf0 0%, #ffe693 38%, #e8ad30 74%, #b56f14 100%);
         -webkit-background-clip: text;
         background-clip: text;
         color: transparent;
-        filter: drop-shadow(0 2px 3px rgba(24, 12, 4, 0.92));
+        filter: drop-shadow(0 3px 2px rgba(26, 11, 3, 0.96)) drop-shadow(0 6px 14px rgba(10, 4, 1, 0.82));
+      }
+
+      .bootRibbon {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 4px 28px 5px;
+        background: linear-gradient(
+          90deg,
+          transparent 0%,
+          rgba(38, 21, 9, 0.72) 18%,
+          rgba(52, 29, 13, 0.82) 50%,
+          rgba(38, 21, 9, 0.72) 82%,
+          transparent 100%
+        );
+      }
+      .bootRibbon::before,
+      .bootRibbon::after {
+        content: '';
+        position: absolute;
+        left: 10%;
+        right: 10%;
+        height: 1px;
+        background: linear-gradient(
+          90deg,
+          transparent 0%,
+          rgba(232, 184, 78, 0.72) 30%,
+          rgba(255, 232, 150, 0.92) 50%,
+          rgba(232, 184, 78, 0.72) 70%,
+          transparent 100%
+        );
+      }
+      .bootRibbon::before { top: 0; }
+      .bootRibbon::after { bottom: 0; }
+
+      .bootRibbonDot {
+        width: 5px;
+        height: 5px;
+        background: #ffd86b;
+        transform: rotate(45deg);
+        box-shadow: 0 0 6px rgba(255, 212, 92, 0.85);
+        flex: 0 0 auto;
       }
 
       .bootLoaderSub {
-        font-size: clamp(11px, 1.3vw, 13px);
+        font-size: clamp(11px, 1.3vw, 13.5px);
         font-weight: 700;
-        letter-spacing: 0.2em;
-        color: #f4dfae;
-        text-shadow: 0 1px 4px rgba(15, 8, 3, 0.92);
-        opacity: 0.94;
+        letter-spacing: 0.22em;
+        text-indent: 0.22em;
+        color: #f6e1b2;
+        text-shadow: 0 1px 4px rgba(14, 7, 2, 0.95);
       }
 
+      /* ========== 底部核心区：大号冲锋骑士 + 残影轨迹赛道（开放式前景舞台） ========== */
       .bootLoaderPanel {
         position: relative;
-        z-index: 2;
-        width: min(580px, calc(100vw - 32px));
-        padding: 13px 18px 12px;
-        border-radius: 16px;
-        background: linear-gradient(180deg, rgba(64, 40, 20, 0.92) 0%, rgba(36, 22, 11, 0.95) 100%);
-        border: 2px solid #c9963a;
-        box-shadow:
-          0 12px 32px rgba(8, 4, 1, 0.72),
-          inset 0 1px 0 rgba(255, 236, 178, 0.35),
-          inset 0 -2px 0 rgba(22, 12, 5, 0.75);
+        z-index: 3;
+        width: min(860px, calc(100vw - 36px));
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
         box-sizing: border-box;
+      }
+
+      /* 冲锋舞台容器：给大号冲锋骑士充足垂直空间，起点左侧裁切残影避免越界 */
+      .bootChargeStage {
+        position: relative;
+        height: clamp(134px, 21vh, 178px);
+        margin: 0 clamp(24px, 4.2vw, 60px) 2px;
+        clip-path: inset(-44px -80px -26px -14px);
+      }
+
+      /* 赛道起终点水平轨道（紧贴马蹄下方） */
+      .bootChargeLane {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 12px;
+        height: 18px;
+      }
+
+      /* 极轻透古铜赛道虚线 + 四分刻度金钉 */
+      .bootLaneGuide {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 50%;
+        height: 2px;
+        transform: translateY(-50%);
+        background: linear-gradient(
+          90deg,
+          rgba(218, 172, 78, 0.28) 0%,
+          rgba(235, 192, 96, 0.42) 50%,
+          rgba(255, 224, 130, 0.62) 100%
+        );
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.72);
+      }
+
+      .bootLaneTick {
+        position: absolute;
+        top: 50%;
+        width: 6px;
+        height: 6px;
+        margin-left: -3px;
+        margin-top: -3px;
+        transform: rotate(45deg);
+        background: rgba(92, 58, 22, 0.92);
+        border: 1px solid rgba(236, 190, 88, 0.72);
+        box-shadow: 0 0 6px rgba(255, 200, 74, 0.35);
+      }
+      .bootLaneTick.t25 { left: 25%; }
+      .bootLaneTick.t50 { left: 50%; }
+      .bootLaneTick.t75 { left: 75%; }
+
+      /* 起点发令石碑微标 */
+      .bootStartPost {
+        position: absolute;
+        left: -6px;
+        top: 50%;
+        width: 11px;
+        height: 11px;
+        margin-top: -5.5px;
+        transform: rotate(45deg);
+        background: linear-gradient(135deg, #ffe58f 0%, #c88920 65%, #633c0d 100%);
+        border: 1.5px solid #fff3c4;
+        box-shadow: 0 0 10px rgba(255, 204, 78, 0.7);
+      }
+
+      /* 终点凯旋旗标（右端 100% 冲线点） */
+      .bootFinishFlag {
+        position: absolute;
+        right: -12px;
+        bottom: 6px;
+        width: 38px;
+        height: 62px;
+        pointer-events: none;
+        filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.85));
+        transition: transform 0.3s ease, filter 0.3s ease;
+      }
+      .bootLoader.isArrived .bootFinishFlag {
+        transform: scale(1.14) rotate(5deg);
+        filter: drop-shadow(0 0 18px rgba(255, 218, 92, 0.98));
+      }
+
+      /* 进度主体：不再是实心进度条，而是骑士身后留下的「全幅冲锋残影气浪带」 */
+      .bootTrailClip {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        bottom: 10px;
+        overflow: hidden;
+        pointer-events: none;
+      }
+
+      .bootLoaderFill {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        top: 0;
+        width: 2%;
+        transition: width 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      /* 柔和渐隐的赤金冲锋残影气浪体（收束于骑士身后，两端均无硬切边） */
+      .bootAfterglowBand {
+        position: absolute;
+        left: 0;
+        right: clamp(56px, 5.6vw, 78px);
+        bottom: 6px;
+        height: clamp(58px, 9.6vh, 90px);
+        background:
+          linear-gradient(
+            90deg,
+            rgba(182, 54, 18, 0) 0%,
+            rgba(196, 78, 22, 0.16) 24%,
+            rgba(232, 138, 32, 0.36) 62%,
+            rgba(255, 204, 82, 0.58) 84%,
+            rgba(255, 232, 152, 0) 100%
+          );
+        mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.48) 38%, rgba(0, 0, 0, 0.9) 74%, transparent 100%);
+        -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.48) 38%, rgba(0, 0, 0, 0.9) 74%, transparent 100%);
+        filter: blur(5px);
+      }
+
+      /* 顺滑尖锐的多层破风速度丝线（全部从骑士身后向后拖出，右端自然柔隐） */
+      .bootSlipstream {
+        position: absolute;
+        left: 0;
+        right: clamp(64px, 6.2vw, 86px);
+        bottom: 12px;
+        height: clamp(52px, 8.8vh, 82px);
+        overflow: hidden;
+        mask-image: linear-gradient(90deg, transparent 0%, #000 28%, #000 84%, transparent 100%);
+        -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 28%, #000 84%, transparent 100%);
+      }
+      .bootStreak {
+        position: absolute;
+        right: 0;
+        width: 100%;
+        border-radius: 999px;
+        transform-origin: right center;
+      }
+      .bootStreak.s1 {
+        top: 18%;
+        height: 2px;
+        background: linear-gradient(90deg, transparent 0%, rgba(255, 212, 102, 0.18) 35%, rgba(255, 240, 178, 0.85) 84%, transparent 100%);
+        animation: bootStreakPulse 0.65s ease-in-out infinite;
+      }
+      .bootStreak.s2 {
+        top: 44%;
+        height: 2.5px;
+        background: linear-gradient(90deg, transparent 0%, rgba(226, 94, 34, 0.16) 22%, rgba(255, 196, 72, 0.65) 70%, rgba(255, 246, 198, 0.92) 90%, transparent 100%);
+        box-shadow: 0 0 8px rgba(255, 206, 86, 0.6);
+        animation: bootStreakPulse 0.52s ease-in-out 0.16s infinite;
+      }
+      .bootStreak.s3 {
+        top: 68%;
+        height: 2px;
+        background: linear-gradient(90deg, transparent 0%, rgba(212, 118, 28, 0.2) 28%, rgba(255, 218, 108, 0.74) 78%, transparent 100%);
+        animation: bootStreakPulse 0.58s ease-in-out 0.3s infinite;
+      }
+      .bootStreak.s4 {
+        top: 86%;
+        height: 1.5px;
+        background: linear-gradient(90deg, transparent 0%, rgba(242, 166, 52, 0.24) 30%, rgba(255, 226, 130, 0.68) 84%, transparent 100%);
+        animation: bootStreakPulse 0.48s ease-in-out 0.08s infinite;
+      }
+      @keyframes bootStreakPulse {
+        0%, 100% { opacity: 0.68; transform: scaleX(0.96); }
+        50% { opacity: 1; transform: scaleX(1); }
+      }
+
+      /* 贴地马蹄踏尘与炽金冲锋底痕（收束于马蹄下方并柔和淡出） */
+      .bootGroundWake {
+        position: absolute;
+        left: 0;
+        right: clamp(36px, 3.6vw, 52px);
+        bottom: 9px;
+        height: 4px;
+        border-radius: 999px;
+        background: linear-gradient(
+          90deg,
+          rgba(190, 96, 20, 0.08) 0%,
+          rgba(232, 148, 32, 0.62) 52%,
+          rgba(255, 226, 110, 0.94) 88%,
+          rgba(255, 248, 210, 0) 100%
+        );
+        box-shadow: 0 0 12px rgba(255, 198, 64, 0.72);
+      }
+
+      /* ========== 冲锋骑士本体 + 4 层清晰实体骑士残影分身 ========== */
+      .bootLoaderRunner {
+        position: absolute;
+        left: var(--boot-pct, 2%);
+        bottom: 8px;
+        width: 0;
+        height: 0;
+        pointer-events: none;
+        transition: left 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      .bootKnightAnchor {
+        position: absolute;
+        /* 让枪尖恰好指向当前进度点 left，到达 100% 时枪尖直指终点凯旋旗 */
+        right: clamp(-18px, -1.2vw, -10px);
+        bottom: 2px;
+        width: clamp(208px, 21.5vw, 268px);
+        aspect-ratio: 384 / 238;
+      }
+
+      /* 4 层清晰阶梯递减的实体骑士残影（拉开间距、轻羽化，一眼看出冲锋重影！） */
+      .bootKnightGhost {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.34s ease;
+        will-change: transform, opacity;
+      }
+      .bootLoader.hasTrail .bootKnightGhost.g1 {
+        opacity: 0.56;
+        filter: sepia(0.95) saturate(2.9) hue-rotate(-14deg) brightness(1.16) drop-shadow(0 0 8px rgba(255, 192, 58, 0.72));
+        animation: bootGhost1 0.44s ease-in-out infinite;
+      }
+      .bootLoader.hasTrail .bootKnightGhost.g2 {
+        opacity: 0.36;
+        filter: sepia(1) saturate(3.2) hue-rotate(-20deg) brightness(1.08) blur(0.4px) drop-shadow(0 0 10px rgba(236, 134, 30, 0.55));
+        animation: bootGhost2 0.44s ease-in-out 0.07s infinite;
+      }
+      .bootLoader.hasTrail .bootKnightGhost.g3 {
+        opacity: 0.21;
+        filter: sepia(1) saturate(3.4) hue-rotate(-26deg) brightness(0.98) blur(0.9px);
+        animation: bootGhost3 0.44s ease-in-out 0.14s infinite;
+      }
+      .bootLoader.hasTrail .bootKnightGhost.g4 {
+        opacity: 0.11;
+        filter: sepia(1) saturate(3.6) hue-rotate(-30deg) brightness(0.9) blur(1.4px);
+        animation: bootGhost4 0.44s ease-in-out 0.21s infinite;
+      }
+
+      @keyframes bootGhost1 {
+        0%, 100% { transform: translate3d(-34px, 1px, 0) scale(0.985) rotate(-1.6deg); }
+        50% { transform: translate3d(-40px, -6px, 0) scale(0.995) rotate(1.1deg); }
+      }
+      @keyframes bootGhost2 {
+        0%, 100% { transform: translate3d(-72px, 2px, 0) scale(0.96) rotate(-1.8deg); }
+        50% { transform: translate3d(-80px, -4px, 0) scale(0.97) rotate(0.9deg); }
+      }
+      @keyframes bootGhost3 {
+        0%, 100% { transform: translate3d(-112px, 3px, 0) scale(0.93) rotate(-2deg); }
+        50% { transform: translate3d(-122px, -2px, 0) scale(0.94) rotate(0.6deg); }
+      }
+      @keyframes bootGhost4 {
+        0%, 100% { transform: translate3d(-154px, 4px, 0) scale(0.9) rotate(-2.2deg); }
+        50% { transform: translate3d(-164px, 0px, 0) scale(0.91) rotate(0.4deg); }
+      }
+
+      /* 冲锋骑士实体图：大尺寸动态疾驰起伏 + 前倾冲势 + 暖金背光 */
+      .bootKnightSprite {
+        position: relative;
+        z-index: 4;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        filter:
+          drop-shadow(0 7px 12px rgba(8, 3, 1, 0.88))
+          drop-shadow(0 0 16px rgba(255, 208, 88, 0.5));
+        transform-origin: 55% 78%;
+        animation: bootGallop 0.44s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+        will-change: transform;
+      }
+
+      @keyframes bootGallop {
+        0%, 100% { transform: translate3d(0, 1px, 0) rotate(-1.8deg) scaleY(0.985); }
+        42% { transform: translate3d(2px, -8px, 0) rotate(2.1deg) scaleY(1.015); }
+        70% { transform: translate3d(1px, -3px, 0) rotate(0.4deg) scaleY(1); }
+      }
+
+      /* 枪尖破空金芒（精准锚定在骑枪尖端） */
+      .bootLanceFlash {
+        position: absolute;
+        z-index: 5;
+        right: -4px;
+        top: 30%;
+        width: 30px;
+        height: 30px;
+        background:
+          radial-gradient(circle, rgba(255, 253, 226, 0.98) 0%, rgba(255, 214, 92, 0.65) 34%, transparent 72%);
+        filter: blur(0.3px);
+        animation: bootLancePulse 0.44s ease-in-out infinite;
+      }
+      .bootLanceFlash::before,
+      .bootLanceFlash::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        background: linear-gradient(90deg, transparent, #fffbe6 50%, transparent);
+        transform: translate(-50%, -50%);
+      }
+      .bootLanceFlash::before { width: 38px; height: 2px; }
+      .bootLanceFlash::after { width: 2px; height: 24px; background: linear-gradient(180deg, transparent, #fffbe6 50%, transparent); }
+
+      @keyframes bootLancePulse {
+        0%, 100% { transform: translate3d(0, 0, 0) scale(0.86); opacity: 0.78; }
+        45% { transform: translate3d(3px, -6px, 0) scale(1.18); opacity: 1; }
+      }
+
+      /* 马蹄扬尘与火星喷涌粒子 */
+      .bootHoofDust {
+        position: absolute;
+        z-index: 3;
+        left: 10%;
+        bottom: -2px;
+        width: 56%;
+        height: 26px;
+      }
+      .bootDustPuff {
+        position: absolute;
+        right: 8px;
+        bottom: 2px;
+        width: 16px;
+        height: 11px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(255, 226, 150, 0.76) 0%, rgba(196, 140, 72, 0.36) 55%, transparent 100%);
+        animation: bootDustKick 0.56s ease-out infinite;
+      }
+      .bootDustPuff.p2 { width: 20px; height: 13px; right: 26px; animation-delay: 0.18s; }
+      .bootDustPuff.p3 { width: 12px; height: 9px; right: 4px; bottom: 5px; background: radial-gradient(circle, #fff3b0 0%, #ff9d2e 55%, transparent 100%); animation-delay: 0.34s; }
+
+      @keyframes bootDustKick {
+        0% { transform: translate3d(0, 0, 0) scale(0.5); opacity: 0.9; }
+        100% { transform: translate3d(-52px, -14px, 0) scale(1.9); opacity: 0; }
+      }
+
+      /* ========== 底部信息铭牌与贴士（精致锻金细线，无生硬黑箱） ========== */
+      .bootFooterDivider {
+        height: 1px;
+        margin: 0 clamp(14px, 3vw, 44px);
+        background: linear-gradient(
+          90deg,
+          transparent 0%,
+          rgba(218, 168, 66, 0.52) 18%,
+          rgba(255, 226, 132, 0.88) 50%,
+          rgba(218, 168, 66, 0.52) 82%,
+          transparent 100%
+        );
       }
 
       .bootLoaderMeta {
         display: flex;
-        align-items: baseline;
+        align-items: center;
         justify-content: space-between;
-        gap: 12px;
-        margin-bottom: 8px;
+        gap: 14px;
+        margin: 8px clamp(20px, 4vw, 54px) 6px;
+      }
+
+      .bootStageWrap {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      .bootStageSpinner {
+        width: 8px;
+        height: 8px;
+        flex: 0 0 auto;
+        background: linear-gradient(135deg, #fff5c2 0%, #f0b02e 100%);
+        transform: rotate(45deg);
+        box-shadow: 0 0 8px rgba(255, 206, 78, 0.9);
+        animation: bootGemPulse 1.3s ease-in-out infinite;
+      }
+      @keyframes bootGemPulse {
+        0%, 100% { transform: rotate(45deg) scale(0.85); opacity: 0.72; }
+        50% { transform: rotate(225deg) scale(1.12); opacity: 1; }
       }
 
       .bootLoaderStage {
-        font-size: 13px;
+        font-size: clamp(12.5px, 1.35vw, 14px);
         font-weight: 800;
-        color: #fff2cc;
-        text-shadow: 0 1px 2px rgba(18, 10, 4, 0.9);
+        letter-spacing: 0.04em;
+        color: #fff3d2;
+        text-shadow: 0 1px 4px rgba(10, 5, 2, 0.95);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
 
       .bootLoaderPct {
-        font-size: 15px;
+        font-size: clamp(13.5px, 1.5vw, 15.5px);
         font-weight: 900;
         font-variant-numeric: tabular-nums;
-        color: #ffd966;
-        text-shadow: 0 1px 3px rgba(18, 10, 4, 0.95);
+        letter-spacing: 0.05em;
+        color: #ffd866;
+        text-shadow: 0 1px 4px rgba(10, 5, 2, 0.96), 0 0 10px rgba(255, 198, 66, 0.4);
         flex: 0 0 auto;
       }
 
-      .bootLoaderTrack {
-        position: relative;
-        height: 15px;
+      .bootTipBar {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        margin: 0 auto;
+        max-width: min(720px, 92vw);
+        padding: 5px 16px;
         border-radius: 999px;
-        padding: 2px;
-        background: linear-gradient(180deg, #1b1008 0%, #2b1a0d 100%);
-        border: 1px solid rgba(214, 165, 68, 0.55);
-        box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.78);
-        overflow: hidden;
+        background: linear-gradient(90deg, rgba(28, 16, 7, 0.15) 0%, rgba(36, 21, 10, 0.68) 20%, rgba(36, 21, 10, 0.68) 80%, rgba(28, 16, 7, 0.15) 100%);
+        border: 1px solid rgba(218, 170, 70, 0.24);
       }
 
-      .bootLoaderFill {
-        position: relative;
-        height: 100%;
-        width: 2%;
-        min-width: 10px;
-        border-radius: 999px;
-        background: linear-gradient(90deg, #b86a14 0%, #e5a324 45%, #ffe066 85%, #fff6c2 100%);
-        box-shadow:
-          0 0 12px rgba(255, 206, 74, 0.7),
-          inset 0 1px 0 rgba(255, 255, 255, 0.65);
-        transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-        overflow: hidden;
-      }
-
-      .bootLoaderFill::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        background: linear-gradient(
-          110deg,
-          transparent 0%,
-          rgba(255, 255, 255, 0.14) 36%,
-          rgba(255, 255, 255, 0.55) 50%,
-          rgba(255, 255, 255, 0.14) 64%,
-          transparent 100%
-        );
-        transform: translateX(-100%);
-        animation: bootLoaderShimmer 1.4s ease-in-out infinite;
-      }
-
-      @keyframes bootLoaderShimmer {
-        0% {
-          transform: translateX(-120%);
-        }
-        100% {
-          transform: translateX(180%);
-        }
+      .bootTipTag {
+        font-size: 10.5px;
+        font-weight: 900;
+        letter-spacing: 0.1em;
+        padding: 1px 7px;
+        border-radius: 4px;
+        color: #2b1506;
+        background: linear-gradient(180deg, #ffe285 0%, #d49222 100%);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+        flex: 0 0 auto;
       }
 
       .bootLoaderTip {
-        margin-top: 8px;
-        font-size: 12px;
-        line-height: 1.4;
-        color: #dfc99b;
-        text-align: center;
-        text-shadow: 0 1px 2px rgba(15, 8, 3, 0.85);
+        font-size: clamp(11px, 1.2vw, 12.5px);
+        line-height: 1.38;
+        color: #e9d6ad;
+        text-shadow: 0 1px 3px rgba(10, 5, 2, 0.92);
       }
 
       .bootLoaderErr {
         display: none;
-        margin-top: 10px;
-        padding: 8px 12px;
+        margin: 10px auto 0;
+        max-width: min(560px, 90vw);
+        padding: 8px 14px;
         border-radius: 10px;
-        background: rgba(138, 28, 28, 0.86);
-        border: 1px solid rgba(255, 138, 138, 0.72);
-        color: #fff3f3;
+        background: linear-gradient(180deg, rgba(132, 26, 22, 0.92) 0%, rgba(88, 16, 14, 0.95) 100%);
+        border: 1.5px solid rgba(255, 176, 120, 0.72);
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
+        color: #fff4ec;
         font-size: 12px;
         text-align: center;
       }
@@ -249,49 +705,77 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 10px;
+        gap: 12px;
       }
 
       .bootLoaderRetry {
-        border: 1px solid #ffd966;
+        border: 1px solid #ffe488;
         border-radius: 999px;
-        background: linear-gradient(180deg, #f3c84d 0%, #c98a18 100%);
-        color: #2b1708;
+        background: linear-gradient(180deg, #f8d058 0%, #c88616 100%);
+        color: #2b1606;
         font-weight: 900;
         font-size: 12px;
-        padding: 4px 12px;
+        padding: 4px 14px;
         cursor: pointer;
         flex: 0 0 auto;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
       }
 
+      /* 矮横屏手机（如 956×440 / 844×390）自适应精调：大骑士依然气派且绝不遮挡画面中央火花 */
       @media (max-height: 520px) {
         .bootLoader {
-          padding: calc(env(safe-area-inset-top, 0px) + 10px)
+          padding: calc(env(safe-area-inset-top, 0px) + 8px)
             calc(env(safe-area-inset-right, 0px) + 14px)
-            calc(env(safe-area-inset-bottom, 0px) + 10px)
+            calc(env(safe-area-inset-bottom, 0px) + 8px)
             calc(env(safe-area-inset-left, 0px) + 14px);
         }
-        .bootLoaderCrestRow {
-          padding: 4px 14px 5px;
-          gap: 7px;
+        .bootCorner {
+          width: 28px;
+          height: 28px;
+          opacity: 0.44;
+        }
+        .bootLoaderHeader {
+          gap: 3px;
         }
         .bootLoaderEmblem {
-          width: 22px;
-          height: 22px;
+          width: 26px;
+          height: 26px;
         }
         .bootLoaderTitle {
-          font-size: 22px;
+          font-size: 24px;
+        }
+        .bootWingDecor {
+          max-width: 96px;
+          height: 14px;
+        }
+        .bootRibbon {
+          padding: 2px 20px 3px;
         }
         .bootLoaderSub {
-          font-size: 10px;
+          font-size: 10.5px;
+          letter-spacing: 0.16em;
         }
-        .bootLoaderPanel {
-          width: min(500px, calc(100vw - 28px));
-          padding: 9px 14px 8px;
-          border-radius: 12px;
+        .bootChargeStage {
+          height: 102px;
+          margin: 0 28px 0;
+        }
+        .bootKnightAnchor {
+          width: clamp(148px, 18vw, 178px);
+          right: -12px;
+        }
+        .bootAfterglowBand {
+          height: 48px;
+        }
+        .bootSlipstream {
+          height: 44px;
+        }
+        .bootFinishFlag {
+          width: 26px;
+          height: 42px;
+          right: -8px;
         }
         .bootLoaderMeta {
-          margin-bottom: 6px;
+          margin: 5px 28px 4px;
         }
         .bootLoaderStage {
           font-size: 12px;
@@ -299,12 +783,23 @@
         .bootLoaderPct {
           font-size: 13px;
         }
-        .bootLoaderTrack {
-          height: 12px;
+        .bootTipBar {
+          padding: 3px 12px;
         }
         .bootLoaderTip {
-          margin-top: 5px;
           font-size: 11px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .bootKnightSprite,
+        .bootKnightGhost,
+        .bootSlipstream,
+        .bootLanceFlash,
+        .bootDustPuff,
+        .bootEmber,
+        .bootStageSpinner {
+          animation: none !important;
         }
       }
     </style>
@@ -330,39 +825,203 @@
       />
       <div class="bootLoaderVignette" aria-hidden="true"></div>
 
+      <!-- 四角中世纪鎏金角花 -->
+      <svg class="bootCorner isTl" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <path d="M4 46V8C4 5.8 5.8 4 8 4H46" stroke="#E5B64C" stroke-width="2" />
+        <path d="M10 34V12C10 10.9 10.9 10 12 10H34" stroke="#FFE494" stroke-width="1.2" opacity="0.78" />
+        <path d="M4 4L15 15M4 20L10 14M20 4L14 10" stroke="#F5CA62" stroke-width="1.3" />
+        <rect x="7" y="7" width="6" height="6" transform="rotate(45 10 10)" fill="#FFE082" />
+      </svg>
+      <svg class="bootCorner isTr" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <path d="M4 46V8C4 5.8 5.8 4 8 4H46" stroke="#E5B64C" stroke-width="2" />
+        <path d="M10 34V12C10 10.9 10.9 10 12 10H34" stroke="#FFE494" stroke-width="1.2" opacity="0.78" />
+        <path d="M4 4L15 15M4 20L10 14M20 4L14 10" stroke="#F5CA62" stroke-width="1.3" />
+        <rect x="7" y="7" width="6" height="6" transform="rotate(45 10 10)" fill="#FFE082" />
+      </svg>
+      <svg class="bootCorner isBl" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <path d="M4 46V8C4 5.8 5.8 4 8 4H46" stroke="#E5B64C" stroke-width="2" />
+        <path d="M10 34V12C10 10.9 10.9 10 12 10H34" stroke="#FFE494" stroke-width="1.2" opacity="0.78" />
+        <path d="M4 4L15 15M4 20L10 14M20 4L14 10" stroke="#F5CA62" stroke-width="1.3" />
+        <rect x="7" y="7" width="6" height="6" transform="rotate(45 10 10)" fill="#FFE082" />
+      </svg>
+      <svg class="bootCorner isBr" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <path d="M4 46V8C4 5.8 5.8 4 8 4H46" stroke="#E5B64C" stroke-width="2" />
+        <path d="M10 34V12C10 10.9 10.9 10 12 10H34" stroke="#FFE494" stroke-width="1.2" opacity="0.78" />
+        <path d="M4 4L15 15M4 20L10 14M20 4L14 10" stroke="#F5CA62" stroke-width="1.3" />
+        <rect x="7" y="7" width="6" height="6" transform="rotate(45 10 10)" fill="#FFE082" />
+      </svg>
+
+      <!-- 暖金余烬微粒 -->
+      <div class="bootEmbers" aria-hidden="true">
+        <span class="bootEmber"></span>
+        <span class="bootEmber"></span>
+        <span class="bootEmber"></span>
+        <span class="bootEmber"></span>
+        <span class="bootEmber"></span>
+      </div>
+
+      <!-- 顶部：皇家锻金纹章横幅 -->
       <header class="bootLoaderHeader">
-        <div class="bootLoaderCrestRow">
-          <svg class="bootLoaderEmblem" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-            <path
-              d="M18 3L30 7.5V16.8C30 24.4 24.7 30.4 18 33C11.3 30.4 6 24.4 6 16.8V7.5L18 3Z"
-              fill="#7A1F1F"
-              stroke="#F7D469"
-              stroke-width="2.2"
-            />
-            <path
-              d="M10.5 24.5L25.5 9.5M25.5 24.5L10.5 9.5"
-              stroke="#FFF2BD"
-              stroke-width="2.4"
-              stroke-linecap="round"
-            />
-            <circle cx="18" cy="17" r="3" fill="#FFD966" stroke="#3B1E08" stroke-width="1.4" />
+        <div class="bootCrestBanner">
+          <svg class="bootWingDecor" viewBox="0 0 150 18" fill="none" aria-hidden="true">
+            <path d="M148 9H34L18 4L28 9L18 14L34 9" stroke="url(#wingGoldL)" stroke-width="1.8" stroke-linejoin="round" />
+            <path d="M138 5H74M138 13H86" stroke="url(#wingGoldL)" stroke-width="1" opacity="0.65" />
+            <rect x="139" y="5.5" width="7" height="7" transform="rotate(45 142.5 9)" fill="#FFE07D" stroke="#5A330B" stroke-width="1" />
+            <defs>
+              <linearGradient id="wingGoldL" x1="148" y1="9" x2="12" y2="9" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#FFE696" />
+                <stop offset="0.6" stop-color="#D4952A" />
+                <stop offset="1" stop-color="#D4952A" stop-opacity="0" />
+              </linearGradient>
+            </defs>
           </svg>
-          <h1 class="bootLoaderTitle">骑士冲杀</h1>
+
+          <div class="bootTitleCenter">
+            <svg class="bootLoaderEmblem" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+              <!-- 顶冠 -->
+              <path d="M15 9L17.5 4.5L22 7.5L26.5 4.5L29 9H15Z" fill="#FFE07D" stroke="#4D2908" stroke-width="1.3" stroke-linejoin="round" />
+              <!-- 盾体 -->
+              <path
+                d="M22 9.5L35.5 14.2V23.8C35.5 32.1 29.7 38.6 22 41.5C14.3 38.6 8.5 32.1 8.5 23.8V14.2L22 9.5Z"
+                fill="url(#shieldRed)"
+                stroke="url(#shieldGold)"
+                stroke-width="2.4"
+              />
+              <path
+                d="M22 13L32 16.5V23.6C32 30 27.6 35 22 37.4C16.4 35 12 30 12 23.6V16.5L22 13Z"
+                stroke="#FFE79A"
+                stroke-width="1"
+                opacity="0.52"
+              />
+              <!-- 交叉骑枪 -->
+              <path d="M14 31.5L30 15.5M30 31.5L14 15.5" stroke="#FFF4C8" stroke-width="2.5" stroke-linecap="round" />
+              <circle cx="22" cy="23.5" r="3.4" fill="#FFD966" stroke="#3D1C06" stroke-width="1.5" />
+              <defs>
+                <linearGradient id="shieldRed" x1="22" y1="10" x2="22" y2="41" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#A62620" />
+                  <stop offset="1" stop-color="#57110D" />
+                </linearGradient>
+                <linearGradient id="shieldGold" x1="22" y1="9" x2="22" y2="42" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#FFF2B8" />
+                  <stop offset="0.5" stop-color="#E5A934" />
+                  <stop offset="1" stop-color="#9A5D12" />
+                </linearGradient>
+              </defs>
+            </svg>
+            <h1 class="bootLoaderTitle">骑士冲杀</h1>
+          </div>
+
+          <svg class="bootWingDecor isRight" viewBox="0 0 150 18" fill="none" aria-hidden="true">
+            <path d="M148 9H34L18 4L28 9L18 14L34 9" stroke="url(#wingGoldR)" stroke-width="1.8" stroke-linejoin="round" />
+            <path d="M138 5H74M138 13H86" stroke="url(#wingGoldR)" stroke-width="1" opacity="0.65" />
+            <rect x="139" y="5.5" width="7" height="7" transform="rotate(45 142.5 9)" fill="#FFE07D" stroke="#5A330B" stroke-width="1" />
+            <defs>
+              <linearGradient id="wingGoldR" x1="148" y1="9" x2="12" y2="9" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#FFE696" />
+                <stop offset="0.6" stop-color="#D4952A" />
+                <stop offset="1" stop-color="#D4952A" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+          </svg>
         </div>
-        <div class="bootLoaderSub">皇家骑枪冲锋对决 · 正在整备战马与枪阵</div>
+
+        <div class="bootRibbon">
+          <span class="bootRibbonDot" aria-hidden="true"></span>
+          <div class="bootLoaderSub">皇家骑枪冲锋对决 · 策马入阵</div>
+          <span class="bootRibbonDot" aria-hidden="true"></span>
+        </div>
       </header>
 
+      <!-- 底部：大号骑士冲锋残影进度赛道 -->
       <section class="bootLoaderPanel">
+        <div class="bootChargeStage">
+          <!-- 赛道基线、四分刻度与起终点旗标 -->
+          <div class="bootChargeLane" aria-hidden="true">
+            <div class="bootLaneGuide"></div>
+            <span class="bootStartPost"></span>
+            <span class="bootLaneTick t25"></span>
+            <span class="bootLaneTick t50"></span>
+            <span class="bootLaneTick t75"></span>
+            <svg class="bootFinishFlag" viewBox="0 0 36 58" fill="none">
+              <!-- 枪旗杆 -->
+              <line x1="10" y1="6" x2="10" y2="54" stroke="#F4CA64" stroke-width="2.6" stroke-linecap="round" />
+              <path d="M10 2L13 8H7L10 2Z" fill="#FFF2B8" stroke="#6E410E" stroke-width="1" />
+              <!-- 飘扬赤金皇家燕尾战旗 -->
+              <path
+                d="M11 10L34 15.5L27.5 22L34 28.5L11 33V10Z"
+                fill="url(#flagCrimson)"
+                stroke="#FFD86B"
+                stroke-width="1.6"
+                stroke-linejoin="round"
+              />
+              <path d="M15.5 21.5L19 18L22.5 21.5L19 25L15.5 21.5Z" fill="#FFE796" />
+              <!-- 旗座 -->
+              <ellipse cx="10" cy="54" rx="6" ry="2.6" fill="#3B210B" stroke="#D4962A" stroke-width="1.2" />
+              <defs>
+                <linearGradient id="flagCrimson" x1="11" y1="10" x2="34" y2="33" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#C82A22" />
+                  <stop offset="1" stop-color="#7A1510" />
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+
+          <!-- 骑士身后留下的冲锋气浪残影轨迹（严格裁切在起终点之间） -->
+          <div class="bootTrailClip" aria-hidden="true">
+            <div id="bootLoaderFill" class="bootLoaderFill">
+              <div class="bootAfterglowBand"></div>
+              <div class="bootSlipstream">
+                <span class="bootStreak s1"></span>
+                <span class="bootStreak s2"></span>
+                <span class="bootStreak s3"></span>
+                <span class="bootStreak s4"></span>
+              </div>
+              <div class="bootGroundWake"></div>
+            </div>
+          </div>
+
+          <!-- 动态向右冲锋的大号骑士与 4 层清晰实体残影分身 -->
+          <div id="bootLoaderRunner" class="bootLoaderRunner" aria-hidden="true">
+            <div class="bootKnightAnchor">
+              <img class="bootKnightGhost g4" src="/bootCharger.webp" alt="" decoding="async" />
+              <img class="bootKnightGhost g3" src="/bootCharger.webp" alt="" decoding="async" />
+              <img class="bootKnightGhost g2" src="/bootCharger.webp" alt="" decoding="async" />
+              <img class="bootKnightGhost g1" src="/bootCharger.webp" alt="" decoding="async" />
+              <img
+                id="bootChargerSprite"
+                class="bootKnightSprite"
+                src="/bootCharger.webp"
+                alt=""
+                fetchpriority="high"
+                decoding="async"
+              />
+              <span class="bootLanceFlash"></span>
+              <span class="bootHoofDust">
+                <span class="bootDustPuff p1"></span>
+                <span class="bootDustPuff p2"></span>
+                <span class="bootDustPuff p3"></span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bootFooterDivider" aria-hidden="true"></div>
+
         <div class="bootLoaderMeta">
-          <span id="bootLoaderStage" class="bootLoaderStage">正在装载骑士战场引擎…</span>
+          <div class="bootStageWrap">
+            <span class="bootStageSpinner" aria-hidden="true"></span>
+            <span id="bootLoaderStage" class="bootLoaderStage">正在装载骑士战场引擎…</span>
+          </div>
           <span id="bootLoaderPct" class="bootLoaderPct">2%</span>
         </div>
-        <div class="bootLoaderTrack">
-          <div id="bootLoaderFill" class="bootLoaderFill"></div>
+
+        <div class="bootTipBar">
+          <span class="bootTipTag">军典</span>
+          <div id="bootLoaderTip" class="bootLoaderTip">
+            战马冲锋速度越快，枪尖命中伤害越高；电脑端按 1–5 瞄准，左键释放，右键取消。
+          </div>
         </div>
-        <div id="bootLoaderTip" class="bootLoaderTip">
-          提示：战马冲锋速度越快，枪尖命中伤害越高；电脑端按 1–5 瞄准，左键释放，右键取消。
-        </div>
+
         <div id="bootLoaderErr" class="bootLoaderErr">
           <span id="bootLoaderErrText">资源加载出现异常，请重试。</span>
           <button id="bootLoaderRetry" class="bootLoaderRetry" type="button">重新加载</button>
@@ -382,16 +1041,17 @@
           }
         }
         var tips = [
-          '提示：战马冲锋速度越快，枪尖命中伤害越高；身体碰撞只会弹开不会扣血。',
-          '提示：电脑端按数字键 1–5 开启技能瞄准，移动鼠标后点击左键释放，右键取消。',
-          '提示：英雄战役可免解锁满强化试驾对应骑士，通关推进皇冠宝箱且不扣荣耀杯。',
-          '提示：能量攒满 100 点亮第五键必杀技，把握破防或群敌聚拢窗口一击定乾坤。',
+          '战马冲锋速度越快，枪尖命中伤害越高；身体碰撞只会弹开不会扣血。',
+          '电脑端按数字键 1–5 开启技能瞄准，移动鼠标后点击左键释放，右键取消。',
+          '英雄战役可免解锁满强化试驾对应骑士，通关推进皇冠宝箱且不扣荣耀杯。',
+          '能量攒满 100 点亮第五键必杀技，把握破防或群敌聚拢窗口一击定乾坤。',
         ];
         var tipEl = document.getElementById('bootLoaderTip');
         if (tipEl) {
           tipEl.textContent = tips[Math.floor(Math.random() * tips.length)];
         }
         var fillEl = document.getElementById('bootLoaderFill');
+        var runnerEl = document.getElementById('bootLoaderRunner');
         var pctEl = document.getElementById('bootLoaderPct');
         var rootEl = document.getElementById('bootLoader');
         var retryEl = document.getElementById('bootLoaderRetry');
@@ -402,18 +1062,27 @@
         }
         var pct = 2;
         var startedAt = Date.now();
+        var applyPrePct = function (v) {
+          var p = v + '%';
+          if (rootEl) {
+            rootEl.style.setProperty('--boot-pct', p);
+            rootEl.setAttribute('aria-valuenow', String(v));
+            if (v >= 4) rootEl.classList.add('hasTrail');
+          }
+          if (fillEl) fillEl.style.width = p;
+          if (runnerEl) runnerEl.style.left = p;
+          if (pctEl) pctEl.textContent = p;
+          document.documentElement.dataset.bootProgress = String(v);
+        };
+        applyPrePct(pct);
         var timer = window.setInterval(function () {
           if (pct >= 18) {
             return;
           }
           pct = Math.min(18, pct + (pct < 10 ? 2 : 1));
-          if (fillEl) fillEl.style.width = pct + '%';
-          if (pctEl) pctEl.textContent = pct + '%';
-          if (rootEl) rootEl.setAttribute('aria-valuenow', String(pct));
-          document.documentElement.dataset.bootProgress = String(pct);
+          applyPrePct(pct);
         }, 120);
         document.documentElement.dataset.bootLoader = 'loading';
-        document.documentElement.dataset.bootProgress = String(pct);
         window.__ksBootPre = {
           startedAt: startedAt,
           getPct: function () {

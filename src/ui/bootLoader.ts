@@ -112,6 +112,7 @@ export function createBootLoader(customRoot?: HTMLElement | null): BootLoader {
   const stageEl = root?.querySelector<HTMLElement>('#bootLoaderStage, .bootLoaderStage') ?? null;
   const pctEl = root?.querySelector<HTMLElement>('#bootLoaderPct, .bootLoaderPct') ?? null;
   const fillEl = root?.querySelector<HTMLElement>('#bootLoaderFill, .bootLoaderFill') ?? null;
+  const runnerEl = root?.querySelector<HTMLElement>('#bootLoaderRunner, .bootLoaderRunner') ?? null;
   const errEl = root?.querySelector<HTMLElement>('#bootLoaderErr, .bootLoaderErr') ?? null;
   const errTextEl = root?.querySelector<HTMLElement>('#bootLoaderErrText, .bootLoaderErrText') ?? null;
   const isGlobal = customRoot === undefined;
@@ -123,17 +124,24 @@ export function createBootLoader(customRoot?: HTMLElement | null): BootLoader {
   let finished = false;
 
   const paintDom = (pct: number, stageText?: string): void => {
+    const pctStr = `${pct}%`;
     if (fillEl) {
-      fillEl.style.width = `${pct}%`;
+      fillEl.style.width = pctStr;
+    }
+    if (runnerEl) {
+      runnerEl.style.left = pctStr;
     }
     if (pctEl) {
-      pctEl.textContent = `${pct}%`;
+      pctEl.textContent = pctStr;
     }
     if (stageText !== undefined && stageEl) {
       stageEl.textContent = stageText;
     }
     if (root) {
+      root.style.setProperty('--boot-pct', pctStr);
       root.setAttribute('aria-valuenow', String(pct));
+      root.classList.toggle('hasTrail', pct >= 4);
+      root.classList.toggle('isArrived', pct >= 100);
     }
     if (isGlobal) {
       document.documentElement.dataset.bootProgress = String(pct);
@@ -275,7 +283,7 @@ export function verifyBootLoader(): void {
   const mock = document.createElement('div');
   mock.className = 'bootLoader';
   mock.innerHTML =
-    '<span class="bootLoaderStage"></span><span class="bootLoaderPct"></span><div class="bootLoaderFill"></div><div class="bootLoaderErr"><span class="bootLoaderErrText"></span></div>';
+    '<span class="bootLoaderStage"></span><span class="bootLoaderPct"></span><div class="bootLoaderFill"></div><div class="bootLoaderRunner"></div><div class="bootLoaderErr"><span class="bootLoaderErrText"></span></div>';
   document.body.appendChild(mock);
 
   try {
@@ -285,17 +293,25 @@ export function verifyBootLoader(): void {
       loader.progress() === 28 &&
         mock.querySelector('.bootLoaderPct')?.textContent === '28%' &&
         mock.querySelector('.bootLoaderStage')?.textContent === '正在校验规则' &&
-        (mock.querySelector('.bootLoaderFill') as HTMLElement).style.width === '28%',
-      'setProgress 应同步更新百分比、阶段文字与进度条宽度',
+        (mock.querySelector('.bootLoaderFill') as HTMLElement).style.width === '28%' &&
+        (mock.querySelector('.bootLoaderRunner') as HTMLElement).style.left === '28%' &&
+        mock.classList.contains('hasTrail'),
+      'setProgress 应同步更新百分比、阶段文字、冲锋残影宽度与骑士冲锋位置',
     );
 
     // 单调递增保护：传入更低值不应倒退
     loader.setProgress(12, '不应倒退');
     assert(loader.progress() === 28, '加载进度条不得出现倒退');
 
-    // 上限钳制
+    // 上限钳制与冲线态
     loader.setProgress(145, '装填完成');
-    assert(loader.progress() === 100 && mock.getAttribute('aria-valuenow') === '100', '进度上限应钳制在 100%');
+    assert(
+      loader.progress() === 100 &&
+        mock.getAttribute('aria-valuenow') === '100' &&
+        (mock.querySelector('.bootLoaderRunner') as HTMLElement).style.left === '100%' &&
+        mock.classList.contains('isArrived'),
+      '进度上限应钳制在 100% 并触发终点冲线态',
+    );
 
     // 异常提示态
     loader.fail('网络异常');
