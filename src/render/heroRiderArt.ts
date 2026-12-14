@@ -476,14 +476,23 @@ async function loadSingleBespokePack(hero: HeroId, clearSpear: Texture): Promise
   };
 }
 
-export async function loadHeroRiderArts(): Promise<HeroRiderArtMap | null> {
+export type HeroArtProgressCb = (done: number, total: number, hero: HeroId) => void;
+
+export async function loadHeroRiderArts(onProgress?: HeroArtProgressCb): Promise<HeroRiderArtMap | null> {
   try {
     const clearSpear = await Assets.load<Texture>(hookRiderArtUrl('hero-spear-clear.webp'));
     if (!clearSpear) {
       throw new Error('missing hero-spear-clear.webp');
     }
+    let done = 0;
+    const total = HERO_IDS.length;
     const entries = await Promise.all(
-      HERO_IDS.map(async (hero) => [hero, await loadSingleBespokePack(hero, clearSpear)] as const),
+      HERO_IDS.map(async (hero) => {
+        const pack = await loadSingleBespokePack(hero, clearSpear);
+        done += 1;
+        onProgress?.(done, total, hero);
+        return [hero, pack] as const;
+      }),
     );
     const map: HeroRiderArtMap = {};
     for (const [hero, pack] of entries) {

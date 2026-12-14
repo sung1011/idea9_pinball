@@ -1,0 +1,267 @@
+type BootPreHandle = {
+  startedAt: number;
+  getPct: () => number;
+  stop: () => void;
+};
+
+export type BootLoader = {
+  readonly progress: () => number;
+  setProgress: (pct: number, stageText?: string) => void;
+  yieldPaint: () => Promise<void>;
+  preloadImages: (urls: readonly string[], onOne?: (done: number, total: number) => void) => Promise<void>;
+  finish: (opts?: { minShowMs?: number; holdFullMs?: number; fadeMs?: number }) => Promise<void>;
+  fail: (message: string) => void;
+  dispose: () => void;
+};
+
+function clampPct(v: number): number {
+  if (!Number.isFinite(v)) {
+    return 0;
+  }
+  return Math.max(0, Math.min(100, Math.round(v)));
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, Math.max(0, ms));
+  });
+}
+
+function loadOneImage(url: string, timeoutMs = 3500): Promise<void> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (): void => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      window.clearTimeout(timer);
+      resolve();
+    };
+    const timer = window.setTimeout(done, timeoutMs);
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      if (typeof img.decode === 'function') {
+        img.decode().catch(() => {}).finally(done);
+      } else {
+        done();
+      }
+    };
+    img.onerror = done;
+    img.src = url;
+  });
+}
+
+/**
+ * 接管 index.html 内联首屏加载遮罩（#bootLoader），在引擎自检、纹理装填与大厅立绘预热期间
+ * 实时单调推进加载进度条，并在全部资源就绪后执行平滑淡出清理。
+ */
+export function createBootLoader(customRoot?: HTMLElement | null): BootLoader {
+  const pre = (window as unknown as { __ksBootPre?: BootPreHandle }).__ksBootPre;
+  const startedAt = pre?.startedAt ?? Date.now();
+  let currentPct = clampPct(pre?.getPct?.() ?? 0);
+  if (!customRoot && pre) {
+    pre.stop();
+  }
+
+  const root = customRoot !== undefined ? customRoot : document.getElementById('bootLoader');
+  const bgEl = root?.querySelector<HTMLImageElement>('#bootLoaderBg, .bootLoaderBg') ?? null;
+  const stageEl = root?.querySelector<HTMLElement>('#bootLoaderStage, .bootLoaderStage') ?? null;
+  const pctEl = root?.querySelector<HTMLElement>('#bootLoaderPct, .bootLoaderPct') ?? null;
+  const fillEl = root?.querySelector<HTMLElement>('#bootLoaderFill, .bootLoaderFill') ?? null;
+  const errEl = root?.querySelector<HTMLElement>('#bootLoaderErr, .bootLoaderErr') ?? null;
+  const errTextEl = root?.querySelector<HTMLElement>('#bootLoaderErrText, .bootLoaderErrText') ?? null;
+  const isGlobal = customRoot === undefined;
+
+  if (bgEl && bgEl.complete && bgEl.naturalWidth > 0) {
+    bgEl.classList.add('isReady');
+  }
+
+  let finished = false;
+
+  const paintDom = (pct: number, stageText?: string): void => {
+    if (fillEl) {
+      fillEl.style.width = `${pct}%`;
+    }
+    if (pctEl) {
+      pctEl.textContent = `${pct}%`;
+    }
+    if (stageText !== undefined && stageEl) {
+      stageEl.textContent = stageText;
+    }
+    if (root) {
+      root.setAttribute('aria-valuenow', String(pct));
+    }
+    if (isGlobal) {
+      document.documentElement.dataset.bootProgress = String(pct);
+    }
+  };
+
+  paintDom(currentPct);
+
+  const setProgress = (pct: number, stageText?: string): void => {
+    if (finished) {
+      return;
+    }
+    const next = Math.max(currentPct, clampPct(pct));
+    currentPct = next;
+    paintDom(next, stageText);
+  };
+
+  const yieldPaint = (): Promise<void> =>
+    new Promise((resolve) => {
+      if (typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(() => {
+          window.setTimeout(resolve, 0);
+        });
+      } else {
+        window.setTimeout(resolve, 0);
+      }
+    });
+
+  const preloadImages = async (
+    urls: readonly string[],
+    onOne?: (done: number, total: number) => void,
+  ): Promise<void> => {
+    const unique = [...new Set(urls.filter(Boolean))];
+    const total = unique.length;
+    if (total === 0) {
+      return;
+    }
+    let done = 0;
+    await Promise.all(
+      unique.map(async (url) => {
+        await loadOneImage(url);
+        done += 1;
+        onOne?.(done, total);
+      }),
+    );
+  };
+
+  const dispose = (): void => {
+    finished = true;
+    root?.remove();
+    if (isGlobal) {
+      document.getElementById('bootLoaderStyle')?.remove();
+      document.documentElement.dataset.bootLoader = 'done';
+      document.documentElement.dataset.bootProgress = '100';
+    }
+  };
+
+  const finish = async (opts?: { minShowMs?: number; holdFullMs?: number; fadeMs?: number }): Promise<void> => {
+    if (finished) {
+      return;
+    }
+    setProgress(100, '皇家比武场准备就绪，即将入场！');
+    finished = true;
+
+    const minShowMs = opts?.minShowMs ?? 560;
+    const holdFullMs = opts?.holdFullMs ?? 170;
+    const fadeMs = opts?.fadeMs ?? 380;
+
+    // 等待背景加载图就绪（最多等 260ms，绝不阻塞主流程）
+    if (bgEl && !bgEl.complete) {
+      await Promise.race([
+        new Promise<void>((resolve) => {
+          bgEl.addEventListener('load', () => resolve(), { once: true });
+          bgEl.addEventListener('error', () => resolve(), { once: true });
+        }),
+        sleep(260),
+      ]);
+      bgEl.classList.add('isReady');
+    }
+
+    const elapsed = Date.now() - startedAt;
+    const waitMs = Math.max(holdFullMs, minShowMs - elapsed);
+    if (waitMs > 0) {
+      await sleep(waitMs);
+    }
+
+    if (root) {
+      root.classList.add('isDone');
+    }
+    if (isGlobal) {
+      document.documentElement.dataset.bootLoader = 'fading';
+    }
+    if (fadeMs > 0) {
+      await sleep(fadeMs);
+    }
+    dispose();
+  };
+
+  const fail = (message: string): void => {
+    if (errTextEl) {
+      errTextEl.textContent = message;
+    }
+    if (errEl) {
+      errEl.classList.add('isOn');
+    }
+    if (stageEl) {
+      stageEl.textContent = '加载遇到问题';
+    }
+    if (isGlobal) {
+      document.documentElement.dataset.bootLoader = 'error';
+    }
+  };
+
+  return {
+    progress: () => currentPct,
+    setProgress,
+    yieldPaint,
+    preloadImages,
+    finish,
+    fail,
+    dispose,
+  };
+}
+
+/** 轻量自检：验证加载进度单调不回退、边界钳制、阶段文案更新与报错/销毁状态。 */
+export function verifyBootLoader(): void {
+  const assert = (cond: boolean, msg: string): void => {
+    if (!cond) {
+      throw new Error(`[verifyBootLoader] ${msg}`);
+    }
+  };
+
+  const mock = document.createElement('div');
+  mock.className = 'bootLoader';
+  mock.innerHTML =
+    '<span class="bootLoaderStage"></span><span class="bootLoaderPct"></span><div class="bootLoaderFill"></div><div class="bootLoaderErr"><span class="bootLoaderErrText"></span></div>';
+  document.body.appendChild(mock);
+
+  try {
+    const loader = createBootLoader(mock);
+    loader.setProgress(28, '正在校验规则');
+    assert(
+      loader.progress() === 28 &&
+        mock.querySelector('.bootLoaderPct')?.textContent === '28%' &&
+        mock.querySelector('.bootLoaderStage')?.textContent === '正在校验规则' &&
+        (mock.querySelector('.bootLoaderFill') as HTMLElement).style.width === '28%',
+      'setProgress 应同步更新百分比、阶段文字与进度条宽度',
+    );
+
+    // 单调递增保护：传入更低值不应倒退
+    loader.setProgress(12, '不应倒退');
+    assert(loader.progress() === 28, '加载进度条不得出现倒退');
+
+    // 上限钳制
+    loader.setProgress(145, '装填完成');
+    assert(loader.progress() === 100 && mock.getAttribute('aria-valuenow') === '100', '进度上限应钳制在 100%');
+
+    // 异常提示态
+    loader.fail('网络异常');
+    assert(
+      Boolean(mock.querySelector('.bootLoaderErr')?.classList.contains('isOn')) &&
+        mock.querySelector('.bootLoaderErrText')?.textContent === '网络异常',
+      'fail 应展示错误提示条与异常文案',
+    );
+
+    loader.dispose();
+    assert(!document.body.contains(mock), 'dispose 应将加载遮罩从 DOM 清理');
+  } finally {
+    if (document.body.contains(mock)) {
+      mock.remove();
+    }
+  }
+}

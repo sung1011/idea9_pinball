@@ -101,7 +101,13 @@ import { verifyArenaBrawl } from './core/verifyArenaBrawl';
 import { verifySkillDemos } from './core/verifySkillDemos';
 import { verifyUpdatesACB } from './core/verifyUpdatesACB';
 import { creditUltCombat } from './core/ultEnergy';
-import { heroZh, pickRandomHero, type HeroId } from './heroes/heroIds';
+import { HERO_IDS, heroZh, pickRandomHero, type HeroId } from './heroes/heroIds';
+import {
+  crownChestIconUrl,
+  heroAvatarUrl,
+  heroStandeeUrl,
+  tournamentCrestUrl,
+} from './heroes/heroAvatars';
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
 import { takeHookPullTags } from './core/hookSkillFx';
 import { takeHookShieldGrants } from './core/hookShield';
@@ -154,10 +160,15 @@ import { createSettingsPanel } from './ui/settingsPanel';
 import { createUpdatePrompt } from './ui/updatePrompt';
 import { bindLandscapeLock, whenLandscapeLockSettled } from './ui/lockLandscape';
 import { applyStageVars, isStandaloneDisplay, readSafeInsets, readVisibleViewBox } from './ui/stageLayout';
+import { createBootLoader, verifyBootLoader, type BootLoader } from './ui/bootLoader';
 import { applyUiTheme } from './ui/uiTheme';
 import './style.css';
 
-async function boot(): Promise<void> {
+async function boot(bootLoader: BootLoader): Promise<void> {
+  bootLoader.setProgress(22, '正在校验骑士战场规则与物理引擎…');
+  await bootLoader.yieldPaint();
+
+  verifyBootLoader();
   verifyM2();
   verifyM3();
   verifyM35();
@@ -224,6 +235,9 @@ async function boot(): Promise<void> {
   verifyUpdatesACB();
   document.documentElement.dataset.verifyBoot = 'ok';
 
+  bootLoader.setProgress(36, '正在初始化皇家比武渲染舞台…');
+  await bootLoader.yieldPaint();
+
   const host = document.querySelector<HTMLDivElement>('#app');
   if (!host) {
     throw new Error('未找到 #app');
@@ -239,13 +253,35 @@ async function boot(): Promise<void> {
     resolution: Math.min(window.devicePixelRatio || 1, 2),
   });
   host.appendChild(app.canvas);
+
+  bootLoader.setProgress(44, '正在装填基础战马骑装贴图…');
   await loadHookRiderArt();
+  bootLoader.setProgress(50, '正在装填战马奔袭骨骼图层…');
   await loadHookRiderRunArt();
   verifyHookRiderRun();
-  await loadHeroRiderArts();
+
+  bootLoader.setProgress(54, `正在集结骑士坐骑与甲胄 (0/${HERO_IDS.length})…`);
+  await loadHeroRiderArts((done, total, hero) => {
+    const pct = 54 + (done / Math.max(1, total)) * 26;
+    bootLoader.setProgress(pct, `正在集结骑士坐骑与甲胄 (${done}/${total}) · ${heroZh(hero)}`);
+  });
   verifyHeroAppearances();
   document.documentElement.dataset.verifyHeroAppearances = 'ok';
   resetMatchFieldFx();
+
+  const uiAssetUrls = [
+    ...HERO_IDS.map((hero) => heroAvatarUrl(hero)),
+    ...HERO_IDS.map((hero) => heroStandeeUrl(hero)),
+    crownChestIconUrl(),
+    tournamentCrestUrl(),
+  ];
+  bootLoader.setProgress(81, `正在预热皇家立绘与纹章 (0/${uiAssetUrls.length})…`);
+  await bootLoader.preloadImages(uiAssetUrls, (done, total) => {
+    const pct = 81 + (done / Math.max(1, total)) * 13;
+    bootLoader.setProgress(pct, `正在预热皇家立绘与纹章 (${done}/${total})…`);
+  });
+
+  bootLoader.setProgress(96, '正在铺开皇家比武赛场…');
 
   const world = new Container();
   const arena = createArenaView();
@@ -1440,8 +1476,13 @@ async function boot(): Promise<void> {
       });
     }
   });
+
+  void bootLoader.finish();
 }
 
-boot().catch((err: unknown) => {
+const initialBootLoader = createBootLoader();
+boot(initialBootLoader).catch((err: unknown) => {
   console.error(err);
+  const msg = err instanceof Error ? err.message : '未知初始化错误';
+  initialBootLoader.fail(`启动初始化失败：${msg}`);
 });
