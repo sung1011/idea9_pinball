@@ -17,6 +17,11 @@ export function createActionBus() {
   let stickAim = false;
   let stickX = 0;
   let stickY = 0;
+  let skillAimHeld = false;
+  let skillAimActive = false;
+  let skillAimX = 0;
+  let skillAimY = 0;
+  let pendingSkillAimRelease: { x: number; y: number } | null = null;
   let uiMouseSkillHook: (() => void) | null = null;
 
   const pushSkill = (slot: SkillSlot, opts?: { viaUiButton?: boolean; pointerType?: string }): void => {
@@ -73,6 +78,37 @@ export function createActionBus() {
     stickAim = false;
   };
 
+  const holdSkillAim = (dirX?: number, dirY?: number): void => {
+    skillAimHeld = true;
+    if (dirX === undefined || dirY === undefined) {
+      skillAimActive = false;
+      return;
+    }
+    const len = Math.hypot(dirX, dirY);
+    if (len <= POINTER_LIVE) {
+      skillAimActive = false;
+      return;
+    }
+    skillAimX = dirX / len;
+    skillAimY = dirY / len;
+    skillAimActive = true;
+  };
+
+  const releaseSkillAim = (): void => {
+    skillAimHeld = false;
+    skillAimActive = false;
+    pendingSkillAimRelease = null;
+  };
+
+  const commitSkillAimRelease = (): void => {
+    if (skillAimHeld && skillAimActive) {
+      pendingSkillAimRelease = { x: skillAimX, y: skillAimY };
+    }
+    skillAimHeld = false;
+    skillAimActive = false;
+    confirmRelease = true;
+  };
+
   const sample = (playerX: number, playerY: number): ActionSample => {
     let aimX = 0;
     let aimY = 0;
@@ -81,7 +117,22 @@ export function createActionBus() {
     let outPointerY = pointerY;
     let outHasPointer = hasPointer;
 
-    if (stickHeld && stickAim) {
+    if (pendingSkillAimRelease) {
+      aimX = pendingSkillAimRelease.x;
+      aimY = pendingSkillAimRelease.y;
+      hasAim = true;
+      outPointerX = playerX + aimX * 6;
+      outPointerY = playerY + aimY * 6;
+      outHasPointer = true;
+      pendingSkillAimRelease = null;
+    } else if (skillAimHeld && skillAimActive) {
+      aimX = skillAimX;
+      aimY = skillAimY;
+      hasAim = true;
+      outPointerX = playerX + skillAimX * 6;
+      outPointerY = playerY + skillAimY * 6;
+      outHasPointer = true;
+    } else if (stickHeld && stickAim) {
       aimX = stickX;
       aimY = stickY;
       hasAim = true;
@@ -124,6 +175,7 @@ export function createActionBus() {
     confirmRelease = false;
     cancelAim = false;
     releaseStick();
+    releaseSkillAim();
   };
 
   return {
@@ -135,6 +187,9 @@ export function createActionBus() {
     onUiMouseSkillPress,
     holdStick,
     releaseStick,
+    holdSkillAim,
+    releaseSkillAim,
+    commitSkillAimRelease,
     sample,
     reset,
   };

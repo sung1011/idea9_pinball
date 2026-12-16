@@ -156,10 +156,10 @@ function assertCornerHud(
   const clusterBox = localBox(cluster, host);
   const midX = hostW / 2;
   const midY = hostH / 2;
-  assert(hostW - skillBox.right < 24, `${label}：技能应贴视窗右侧`);
-  assert(hostH - skillBox.bottom < 24, `${label}：技能应贴视窗底`);
-  assert(skillBox.left > hostW * 0.28, `${label}：技能应偏右下，不挡中场领地`);
-  assert(skillBox.top > midY, `${label}：技能应留在下半屏`);
+  assert(hostW - skillBox.right < 40, `${label}：技能扇区应贴视窗右下`);
+  assert(hostH - skillBox.bottom < 44, `${label}：技能扇区应留在视窗右下安全区`);
+  assert(skillBox.left > hostW * 0.55, `${label}：技能扇区应紧凑收拢在右下，不挡中场领地`);
+  assert(skillBox.top > midY, `${label}：技能扇区应留在下半屏`);
   assert(clusterBox.top < 24, `${label}：比分胶囊应贴窗顶`);
   assert(Math.abs((clusterBox.left + clusterBox.right) / 2 - midX) < 24, `${label}：比分胶囊应顶中`);
   if (helpFab && settingsFab) {
@@ -371,8 +371,6 @@ export function verifyHudLayout(): void {
   assert(!host.querySelector('.techFab'), 'HUD：顶右不应再有训练按钮');
   assert(helpFab.textContent === '?', 'HUD：说明钮应为 ?');
   const hostTransform = getComputedStyle(host).transform;
-  const skillsDisplay = getComputedStyle(skills).display;
-  const skillsDir = getComputedStyle(skills).flexDirection;
   helpFab.click();
   const helpOpenedByFab = help.isOpen();
   const helpCopy = host.querySelector('.helpCardBody')?.textContent ?? '';
@@ -429,15 +427,43 @@ export function verifyHudLayout(): void {
   assert(!helpCopy.includes('顶右「科」') && !helpCopy.includes('顶右「训」'), 'HUD：说明卡不应再写训练细则');
   assert(!settingsHint.includes('左上可换自己或队友'), 'HUD：常规页提示不应再写左上换队友');
   assert(settingsHint.includes('主大厅') && !settingsHint.includes('常规页「玩法」'), 'HUD：常规页提示应写主大厅切换入口');
-  assert(skillsDisplay === 'flex' && skillsDir === 'row', 'HUD：四键应一行横排');
   assertCornerHud(host, skills, cluster, helpFab, settingsFab, 'HUD：横窗');
+  const skillsBox = localBox(skills, host);
+  assert(
+    skillsBox.right - skillsBox.left <= 260,
+    `HUD：方案 A 扇形轮盘总宽应紧凑收拢在 260px 内（实际 ${(skillsBox.right - skillsBox.left).toFixed(1)}）`,
+  );
   const skillSize = skillBtns[0].getBoundingClientRect();
-  assert(skillSize.width >= 72 && skillSize.width <= 84, `HUD：放大后技能键应达 72–84px（实际 ${skillSize.width}）`);
+  assert(skillSize.width >= 58 && skillSize.width <= 72, `HUD：扇弧常规技能键应达 58–72px（实际 ${skillSize.width}）`);
   assert(Math.abs(skillSize.width - skillSize.height) < 1, 'HUD：技能键应保持圆形');
   const ultSize = (ultBtn as HTMLButtonElement).getBoundingClientRect();
-  assert(ultSize.width >= skillSize.width && ultSize.width <= 88, `HUD：必杀第五键应略大于普通技能键且易按（实际 ${ultSize.width}）`);
+  assert(ultSize.width > skillSize.width && ultSize.width <= 88, `HUD：中心必杀键应大于普通技能键（实际 ${ultSize.width}）`);
+  const allOrderedBtns: HTMLElement[] = [ultBtn as HTMLButtonElement, ...skillBtns];
+  const allBtnBoxes = allOrderedBtns.map((el) => localBox(el, host));
+  for (let i = 0; i < allBtnBoxes.length; i += 1) {
+    const a = allBtnBoxes[i];
+    const ax = (a.left + a.right) / 2;
+    const ay = (a.top + a.bottom) / 2;
+    const ar = (a.right - a.left) / 2;
+    for (let j = i + 1; j < allBtnBoxes.length; j += 1) {
+      const b = allBtnBoxes[j];
+      const bx = (b.left + b.right) / 2;
+      const by = (b.top + b.bottom) / 2;
+      const br = (b.right - b.left) / 2;
+      const edgeGap = Math.hypot(ax - bx, ay - by) - (ar + br);
+      assert(edgeGap >= 8, `HUD：扇形轮盘第 ${i} 与第 ${j} 颗圆形按钮间距应 >= 8px（实际 ${edgeGap.toFixed(1)}）`);
+    }
+  }
+  const ultCenterX = (allBtnBoxes[0].left + allBtnBoxes[0].right) / 2;
+  const ultCenterY = (allBtnBoxes[0].top + allBtnBoxes[0].bottom) / 2;
+  const s1CenterX = (allBtnBoxes[1].left + allBtnBoxes[1].right) / 2;
+  const s3CenterY = (allBtnBoxes[3].top + allBtnBoxes[3].bottom) / 2;
+  const s4CenterY = (allBtnBoxes[4].top + allBtnBoxes[4].bottom) / 2;
+  assert(s1CenterX < ultCenterX - 60, 'HUD：1 技能应位于中心必杀左侧弧位');
+  assert(s3CenterY < ultCenterY - 60 && s4CenterY < ultCenterY - 60, 'HUD：3/4 技能应拱起在中心必杀上方弧位');
+
   const skillLabels = [...skills.querySelectorAll<HTMLElement>('.touchSkillLabel')];
-  assert(skillLabels.length === 5, 'HUD：五个技能键上方都应有常驻技能名');
+  assert(skillLabels.length === 5, 'HUD：五个技能键都应有常驻技能名');
   assert(
     skillLabels.map((el) => el.dataset.slotLabel).join('') === '51234',
     'HUD：常驻技能名顺序应对应必杀与 1–4 技能槽',
@@ -451,28 +477,30 @@ export function verifyHudLayout(): void {
     const expected = [ultName(hero), ...skillNames(hero)];
     assert(
       skillLabels.every((el, idx) => el.textContent === expected[idx]),
-      `HUD：切到 ${hero} 时五个按钮上方应常驻显示对应技能名`,
+      `HUD：切到 ${hero} 时五个按钮应常驻显示对应技能名`,
     );
   }
   pad.sync({ aimingSlot: 0, skillCds: [0, 0, 0, 0], fineTuneOn: false, hero: 'hook', energy: 50 });
   skillBtns[0].classList.add('hasIcon');
   (ultBtn as HTMLButtonElement).classList.add('hasIcon');
-  const allOrderedBtns: HTMLElement[] = [ultBtn as HTMLButtonElement, ...skillBtns];
   const restingLabelBoxes = skillLabels.map((el) => localBox(el, host));
   for (let i = 0; i < skillLabels.length; i += 1) {
     const labelCs = getComputedStyle(skillLabels[i]);
     assert(
       labelCs.display !== 'none' && Number(labelCs.opacity) > 0.9,
-      'HUD：图标加载后按钮上方技能名仍应常驻可见',
+      'HUD：图标加载后内嵌技能名仍应常驻可见',
     );
     const lBox = restingLabelBoxes[i];
-    const bBox = localBox(allOrderedBtns[i], host);
+    const bBox = allBtnBoxes[i];
     const lMid = (lBox.left + lBox.right) / 2;
     const bMid = (bBox.left + bBox.right) / 2;
-    assert(Math.abs(lMid - bMid) < 4, `HUD：第 ${i + 1} 颗按钮上方技能名应水平居中`);
-    assert(lBox.bottom <= bBox.top - 2, `HUD：第 ${i + 1} 颗技能名应位于按钮正上方`);
-    if (i > 0) {
-      assert(!overlaps(restingLabelBoxes[i - 1], lBox), 'HUD：相邻技能名胶囊不应互相重叠');
+    assert(Math.abs(lMid - bMid) < 4, `HUD：第 ${i + 1} 颗按钮内嵌技能名应水平居中`);
+    assert(
+      lBox.top >= bBox.top && lBox.bottom <= bBox.bottom + 2,
+      `HUD：第 ${i + 1} 颗内嵌技能名应贴合在按钮下沿内侧`,
+    );
+    for (let j = i + 1; j < restingLabelBoxes.length; j += 1) {
+      assert(!overlaps(lBox, restingLabelBoxes[j]), 'HUD：各技能内嵌名不应互相重叠');
     }
   }
   const stick = host.querySelector<HTMLElement>('.touchStick');
@@ -481,9 +509,11 @@ export function verifyHudLayout(): void {
   }
   const stickBox = localBox(stick, host);
   const skillsForStick = localBox(skills, host);
+  const stickIdleOpacity = Number(getComputedStyle(stick).opacity);
   assert(stickBox.right - stickBox.left >= 96 && stickBox.right - stickBox.left <= 112, 'HUD：瞄准摇杆外径应约 96–112');
-  assert(stickBox.left < 24, 'HUD：瞄准摇杆应贴视窗左下');
-  assert(host.clientHeight - stickBox.bottom < 24, 'HUD：瞄准摇杆应贴视窗底');
+  assert(stickBox.left >= 24 && stickBox.left <= 64, 'HUD：瞄准摇杆应内收避开左边缘');
+  assert(host.clientHeight - stickBox.bottom >= 48, 'HUD：瞄准摇杆应明显上移，为向下拉动预留充足安全余量');
+  assert(stickIdleOpacity > 0.25 && stickIdleOpacity <= 0.72, `HUD：待机摇杆应视觉淡化（实际 opacity=${stickIdleOpacity}）`);
   assert(stickBox.right < host.clientWidth * 0.45, 'HUD：瞄准摇杆不应伸进中场');
   assert(!overlaps(stickBox, skillsForStick), 'HUD：瞄准摇杆不应叠右下技能');
   assert(stick.getAttribute('data-touch-control') === 'stick', 'HUD：摇杆点击应标 touch-control');
@@ -494,41 +524,30 @@ export function verifyHudLayout(): void {
   });
   assert(!cancelBtn.hidden, 'HUD：瞄准中应显示取消键');
   const cancelBox = localBox(cancelBtn, host);
-  const skill2Box = localBox(skillBtns[1], host);
-  const skill4Box = localBox(skillBtns[3], host);
-  const cancelMid = (cancelBox.left + cancelBox.right) / 2;
-  const skill2Mid = (skill2Box.left + skill2Box.right) / 2;
-  assert(Math.abs(cancelMid - skill2Mid) < 8, 'HUD：取消键应水平居中在当前瞄准技能上');
-  assert(cancelBox.bottom <= skill2Box.top - 4, 'HUD：取消键应在瞄准技能正上方');
-  assert(skill2Box.top - cancelBox.bottom <= 12, 'HUD：取消键与技能键间距约 6–8px');
-  assert(cancelBox.right < skill4Box.right - 4, 'HUD：取消键不应出现在技能行右侧');
-  const aimingLabel2 = skills.querySelector<HTMLElement>('.touchSkillLabel[data-slot-label="2"]');
-  if (!aimingLabel2) {
-    host.remove();
-    throw new Error('HUD：2 技能上方应有常驻技能名');
+  assert(cancelBox.bottom <= skillsBox.top - 4, 'HUD：红圈取消键应位于扇形技能轮盘上方，不遮挡按钮');
+  assert(cancelBox.right <= host.clientWidth + 1, 'HUD：红圈取消键不应溢出右边缘');
+  for (const bBox of allBtnBoxes) {
+    assert(!overlaps(cancelBox, bBox), 'HUD：红圈取消键不应叠任何技能键');
   }
-  const aimingLabel2Box = localBox(aimingLabel2, host);
-  assert(
-    aimingLabel2Box.bottom <= cancelBox.top - 2,
-    'HUD：瞄准中当前技能名应上移至取消键正上方，不被取消键遮挡',
-  );
   const statsBoard = host.querySelector<HTMLElement>('.combatStatsPanel');
   const statsDock = host.querySelector<HTMLButtonElement>('.combatStatsDock');
   if (!statsBoard || !statsDock) {
-    throw new Error('HUD：右下应有统计面板');
+    throw new Error('HUD：右上应有统计面板');
   }
   assert(statsBoard.hidden && !statsDock.hidden, 'HUD：统计面板默认收起');
   assert(statsUi.getTab() === 'damage', 'HUD：统计面板默认伤害页签');
   const skillBox = localBox(skills, host);
   const dockBox = localBox(statsDock, host);
-  assert(dockBox.bottom <= skillBox.top - 2, 'HUD：统计侧边钮应在技能键上方');
+  const gearBox = localBox(settingsFab, host);
+  assert(dockBox.top >= gearBox.bottom + 4, 'HUD：统计侧边钮应位于右上齿轮下方');
+  assert(dockBox.bottom <= skillBox.top - 2, 'HUD：统计侧边钮应在技能扇区上方');
   assert(!overlaps(dockBox, skillBox), 'HUD：统计侧边钮不应叠技能');
   assert(noRotate(statsDock), 'HUD：统计侧边钮无旋转');
   statsUi.expand();
   const statsBox = localBox(statsBoard, host);
-  assert(statsBox.bottom <= skillBox.top - 4, 'HUD：统计面板应在技能键上方');
+  assert(statsBox.top >= gearBox.bottom + 4, 'HUD：展开统计面板应位于右上齿轮下方');
+  assert(statsBox.bottom <= skillBox.top - 4, 'HUD：统计面板应在技能扇区上方');
   assert(statsBox.bottom <= cancelBox.top - 2, 'HUD：统计面板不应挡住取消键');
-  assert(statsBox.bottom <= aimingLabel2Box.top - 2, 'HUD：统计面板不应挡住上移后的瞄准技能名');
   assert(noRotate(statsBoard), 'HUD：统计面板无旋转');
   pad.sync({
     aimingSlot: 0,
@@ -611,8 +630,9 @@ export function verifyHudLayout(): void {
   }
   const shortSize = shortBtns[0].getBoundingClientRect();
   const shortUltSize = shortUlt.getBoundingClientRect();
-  assert(shortSize.width >= 68, `HUD：手机矮横窗技能键应至少 68px 易按尺寸（实际 ${shortSize.width}）`);
-  assert(shortUltSize.width >= 72, `HUD：手机矮横窗必杀键应至少 72px 易按尺寸（实际 ${shortUltSize.width}）`);
+  assert(shortSize.width >= 58, `HUD：手机矮横窗扇弧技能键应至少 58px 易按尺寸（实际 ${shortSize.width}）`);
+  assert(shortUltSize.width >= 72, `HUD：手机矮横窗中心必杀键应至少 72px 易按尺寸（实际 ${shortUltSize.width}）`);
+  assert(shortRow.getBoundingClientRect().width <= 230, 'HUD：手机矮横窗扇形技能总宽应紧凑收拢在右手拇指舒适区内');
   // 验证拇指点在技能键圆边外侧 / 缝隙热区时自动吸附触发最近技能键
   const b2Rect = shortBtns[1].getBoundingClientRect();
   shortRow.dispatchEvent(

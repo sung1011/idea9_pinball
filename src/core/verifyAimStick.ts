@@ -1,5 +1,11 @@
 import { createBallBody } from './ballBody';
-import { AIM_STICK_DEADZONE, AIM_STICK_SIZE_PX, AIM_STICK_SIZE_SHORT_PX, readStickOffset } from '../input/aimStick';
+import {
+  AIM_STICK_DEADZONE,
+  AIM_STICK_FLOAT_BOTTOM_GUARD_PX,
+  AIM_STICK_SIZE_PX,
+  AIM_STICK_SIZE_SHORT_PX,
+  readStickOffset,
+} from '../input/aimStick';
 import { createActionBus } from '../input/actionBus';
 import { bindPcInput } from '../input/pcInput';
 import { createPlayerControl } from '../input/playerControl';
@@ -432,6 +438,48 @@ export function verifyAimStick(): void {
     });
     const noTapRelease = bus.sample(10, 10);
     assert(!noTapRelease.confirmRelease, '摇杆：点在摇杆上不应当成战场点空白释放');
+
+    // 验证左下半屏半浮动热区：在摇杆外落指即吸附并钳制底部安全留白，向下拖动不出界
+    const zone = host.querySelector<HTMLDivElement>('.touchStickZone');
+    if (!zone) {
+      throw new Error('摇杆：应有左下半屏半浮动热区');
+    }
+    const hostRect = host.getBoundingClientRect();
+    fireOn(zone, 'pointerdown', {
+      pointerType: 'touch',
+      pointerId: 49,
+      button: 0,
+      buttons: 1,
+      clientX: hostRect.left + 190,
+      clientY: hostRect.bottom - 18,
+    });
+    assert(stick.classList.contains('isActive'), '摇杆：在半浮动热区落指应进入激活态');
+    const floatedBox = stick.getBoundingClientRect();
+    assert(
+      hostRect.bottom - floatedBox.bottom >= AIM_STICK_FLOAT_BOTTOM_GUARD_PX - 2,
+      `摇杆：半浮动热区贴底落指时应钳制底部留白 >= ${AIM_STICK_FLOAT_BOTTOM_GUARD_PX}px（实际 ${(hostRect.bottom - floatedBox.bottom).toFixed(1)}）`,
+    );
+    fireOn(zone, 'pointermove', {
+      pointerType: 'touch',
+      pointerId: 49,
+      button: 0,
+      buttons: 1,
+      clientX: hostRect.left + 190,
+      clientY: hostRect.bottom - 2,
+    });
+    const floatDown = bus.sample(10, 10);
+    assert(floatDown.hasAim && floatDown.aimY > 0.7, '摇杆：半浮动热区向下拖动应稳定输出向下方向');
+    assert(stick.classList.contains('hasDir'), '摇杆：拖动方向有效时应点亮方向光弧 hasDir');
+    fireOn(zone, 'pointerup', {
+      pointerType: 'touch',
+      pointerId: 49,
+      button: 0,
+      buttons: 0,
+      clientX: hostRect.left + 190,
+      clientY: hostRect.bottom - 2,
+    });
+    assert(!stick.classList.contains('isActive') && !stick.classList.contains('hasDir'), '摇杆：松手应退回淡化待机态');
+    assert(!stick.classList.contains('isFloated'), '摇杆：松手应平滑归位');
   } finally {
     unbind();
     host.remove();
@@ -449,17 +497,18 @@ export function verifyAimStick(): void {
     const skills = box.querySelector<HTMLElement>('.touchSkills');
     if (!stickEl || !skills) {
       box.remove();
-      throw new Error(`${label}：应有摇杆与技能行`);
+      throw new Error(`${label}：应有摇杆与技能扇区`);
     }
     const s = localBox(stickEl, box);
     const k = localBox(skills, box);
+    const idleOpacity = Number(getComputedStyle(stickEl).opacity);
     assert(s.width >= 96 && s.width <= 112, `${label}：摇杆外径应约 96–112（实际 ${s.width}）`);
     assert(Math.abs(s.width - s.height) < 1, `${label}：摇杆应为圆`);
-    assert(s.left + 1 >= safeLeft, `${label}：摇杆应避开左侧安全区`);
-    assert(h - s.bottom + 1 >= safeBottom, `${label}：摇杆应避开底部安全区`);
-    assert(s.left < 24 + safeLeft, `${label}：摇杆应贴左下`);
-    assert(h - s.bottom < 24 + safeBottom, `${label}：摇杆应贴底`);
-    assert(!overlaps(s, k), `${label}：摇杆不应叠到右下技能`);
+    assert(s.left + 1 >= safeLeft + 22, `${label}：摇杆应内收避开左侧边缘与安全区`);
+    assert(s.left <= safeLeft + 60, `${label}：摇杆不应过度右移占用中场`);
+    assert(h - s.bottom >= safeBottom + 48, `${label}：摇杆应上移留足向下操控余量（实际 ${(h - s.bottom).toFixed(1)}）`);
+    assert(idleOpacity > 0.25 && idleOpacity <= 0.72, `${label}：摇杆待机应淡化（实际 opacity=${idleOpacity}）`);
+    assert(!overlaps(s, k), `${label}：摇杆不应叠到右下技能扇区`);
     assert(getComputedStyle(box).transform === 'none' || getComputedStyle(box).transform === 'matrix(1, 0, 0, 1, 0, 0)', `${label}：不对 #app 旋转`);
     box.remove();
   };
@@ -468,4 +517,5 @@ export function verifyAimStick(): void {
   layoutAt(2340, 1080, 0, 0, '摇杆：2340×1080');
   layoutAt(1920, 1080, 44, 21, '摇杆：触屏横屏安全区');
   layoutAt(667, 375, 0, 0, '摇杆：矮横窗');
+  layoutAt(932, 430, 0, 0, '摇杆：手机横屏 932×430');
 }

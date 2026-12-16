@@ -50,18 +50,22 @@ export function createSkillTip(host: HTMLElement, getClearance?: () => HTMLEleme
       const tipLeft = hostRect.left + x - tipW / 2;
       const tipRight = tipLeft + tipW;
       const clearance = getClearance?.() ?? host.querySelector<HTMLElement>('.touchCancel');
-      const obstacles: HTMLElement[] = [...host.querySelectorAll<HTMLElement>('.touchSkillLabel')];
-      if (clearance && !clearance.hidden) {
-        obstacles.push(clearance);
-      }
+      const obstacles: HTMLElement[] = [
+        ...host.querySelectorAll<HTMLElement>('.touchSkillLabel, .touchSkillBtn, .touchUltBtn'),
+      ];
       for (const item of obstacles) {
         if (item.hidden) {
           continue;
         }
         const rect = item.getBoundingClientRect();
         if (rect.width > 0 && rect.height > 0 && tipRight > rect.left && tipLeft < rect.right) {
-          const pad = item === clearance ? 8 : 6;
-          top = Math.min(top, rect.top - hostRect.top - pad);
+          top = Math.min(top, rect.top - hostRect.top - 8);
+        }
+      }
+      if (clearance && !clearance.hidden) {
+        const rect = clearance.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          top = Math.min(top, rect.top - hostRect.top - 8);
         }
       }
       top = Math.max(6, top);

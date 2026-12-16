@@ -1455,31 +1455,60 @@ canvas {
   z-index: 5;
 }
 
+/* 左下半屏半浮动摇杆热区：拇指落在此区域任意处即可吸附唤起摇杆，消除按偏误触 */
+.touchStickZone {
+  display: none;
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: min(36%, 300px);
+  height: min(72%, 310px);
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  z-index: 3;
+}
+
 .touchStick {
   display: none;
   position: absolute;
-  left: calc(var(--hud-safe-left) + var(--hud-pad));
-  bottom: calc(var(--hud-safe-bottom) + var(--hud-pad));
+  left: calc(var(--hud-safe-left) + clamp(28px, 4.8vw, 48px));
+  bottom: calc(var(--hud-safe-bottom) + clamp(54px, 16.5vh, 84px));
   width: 104px;
   height: 104px;
   pointer-events: auto;
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
   z-index: 4;
+  opacity: 0.56;
+  transform: translate(var(--stick-shift-x, 0px), var(--stick-shift-y, 0px));
+  transition: opacity 0.14s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.touchStick.isActive {
+  opacity: 1;
+}
+
+.touchStick.isFloated {
+  transition: opacity 0.12s ease;
 }
 
 @media (pointer: coarse), (any-pointer: coarse), (hover: none) {
-  .touchStick {
+  .touchStick,
+  .touchStickZone {
     display: block;
   }
 }
 
 .touchLayer.isAimStickOn .touchStick,
-.touchStick.isForced {
+.touchLayer.isAimStickOn .touchStickZone,
+.touchStick.isForced,
+.touchStickZone.isForced {
   display: block;
 }
 
-.touchStick.isOff {
+.touchStick.isOff,
+.touchStickZone.isOff {
   display: none !important;
   pointer-events: none;
 }
@@ -1494,43 +1523,168 @@ canvas {
 
 .touchStickBase {
   inset: 0;
-  border: 2.5px solid rgba(139, 90, 43, 0.72);
-  background-color: rgba(243, 230, 200, 0.42);
-  background-image:
-    radial-gradient(circle at 50% 50%, rgba(255, 248, 231, 0.25) 0%, rgba(166, 124, 82, 0.18) 68%, rgba(92, 58, 26, 0.28) 100%),
-    repeating-conic-gradient(from -4deg, rgba(92, 58, 26, 0.2) 0deg 8deg, transparent 8deg 45deg);
-  box-shadow: inset 0 1px 0 rgba(255, 248, 231, 0.48), 0 3px 8px rgba(34, 22, 12, 0.34);
+  border: 1.5px solid rgba(255, 243, 210, 0.44);
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(255, 248, 228, 0.03) 0%,
+    rgba(255, 242, 206, 0.09) 70%,
+    rgba(255, 232, 180, 0.18) 100%
+  );
+  box-shadow:
+    inset 0 0 12px rgba(255, 244, 210, 0.1),
+    0 2px 10px rgba(26, 16, 8, 0.16);
+  overflow: hidden;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+
+.touchStickBase::before {
+  content: '';
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  border: 1px dashed rgba(255, 240, 198, 0.24);
+  pointer-events: none;
+}
+
+.touchStick.isActive .touchStickBase {
+  border-color: rgba(255, 226, 132, 0.78);
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(255, 244, 214, 0.08) 0%,
+    rgba(255, 220, 130, 0.16) 72%,
+    rgba(240, 178, 56, 0.24) 100%
+  );
+  box-shadow:
+    inset 0 0 14px rgba(255, 218, 110, 0.22),
+    0 0 14px rgba(245, 180, 48, 0.24);
+}
+
+.touchStickArc {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  transform: rotate(var(--stick-angle, 0deg));
+  background: conic-gradient(
+    from -34deg,
+    rgba(255, 218, 86, 0.64) 0deg 68deg,
+    transparent 68deg 360deg
+  );
+  -webkit-mask-image: radial-gradient(circle, transparent 28%, rgba(0, 0, 0, 0.92) 100%);
+  mask-image: radial-gradient(circle, transparent 28%, rgba(0, 0, 0, 0.92) 100%);
+  transition: opacity 0.1s ease;
+}
+
+.touchStick.isActive.hasDir .touchStickArc {
+  opacity: 1;
+}
+
+.touchStickTick {
+  position: absolute;
+  border-radius: 2px;
+  background: rgba(255, 242, 204, 0.44);
+  pointer-events: none;
+}
+
+.touchStickTick.isN {
+  width: 2px;
+  height: 7px;
+  left: 50%;
+  top: 5px;
+  transform: translateX(-50%);
+}
+
+.touchStickTick.isS {
+  width: 2px;
+  height: 7px;
+  left: 50%;
+  bottom: 5px;
+  transform: translateX(-50%);
+}
+
+.touchStickTick.isW {
+  width: 7px;
+  height: 2px;
+  left: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.touchStickTick.isE {
+  width: 7px;
+  height: 2px;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 .touchStickHead {
   left: 50%;
   top: 50%;
-  width: 44%;
-  height: 44%;
-  margin: -22% 0 0 -22%;
-  border: 2px solid rgba(92, 58, 26, 0.78);
-  background-color: rgba(247, 237, 214, 0.82);
-  background-image: radial-gradient(circle at 38% 34%, rgba(255, 248, 231, 0.92) 0%, rgba(212, 193, 154, 0.65) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 248, 231, 0.7), 0 2px 5px rgba(34, 22, 12, 0.35);
+  width: 38%;
+  height: 38%;
+  margin: -19% 0 0 -19%;
+  border: 1.5px solid rgba(255, 247, 222, 0.62);
+  background: radial-gradient(
+    circle at 38% 34%,
+    rgba(255, 251, 240, 0.52) 0%,
+    rgba(232, 210, 162, 0.3) 75%,
+    rgba(196, 162, 104, 0.2) 100%
+  );
+  box-shadow: 0 2px 6px rgba(24, 14, 6, 0.2);
   will-change: transform;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
 }
 
+.touchStickHead::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: rgba(255, 248, 224, 0.6);
+}
+
+.touchStick.isActive .touchStickHead {
+  border-color: rgba(255, 238, 172, 0.94);
+  background: radial-gradient(
+    circle at 36% 32%,
+    rgba(255, 252, 238, 0.88) 0%,
+    rgba(244, 206, 118, 0.68) 72%,
+    rgba(205, 148, 44, 0.52) 100%
+  );
+  box-shadow:
+    0 0 12px rgba(255, 205, 76, 0.56),
+    0 3px 8px rgba(24, 14, 6, 0.32);
+}
+
+/* === 方案 A：MOBA 中心必杀（5）+ 同心顺时针四技扇弧（1–4） === */
 .touchSkills {
+  --fan-w: 226px;
+  --fan-h: 204px;
+  --fan-ult: 80px;
+  --fan-btn: 64px;
+  --fan-cx: 152px;
+  --fan-cy: 146px;
+  --fan-r: 112px;
   position: absolute;
   left: auto;
-  right: calc(var(--hud-safe-right) + var(--hud-pad) + 6px);
+  right: calc(var(--hud-safe-right) + clamp(16px, 2.2vw, 28px));
   top: auto;
-  bottom: calc(var(--hud-safe-bottom) + var(--hud-pad) + 4px);
-  display: flex;
-  flex-direction: row;
-  align-items: flex-end;
-  gap: 12px;
+  bottom: calc(var(--hud-safe-bottom) + clamp(18px, 3.2vh, 34px));
+  width: var(--fan-w);
+  height: var(--fan-h);
+  display: block;
   pointer-events: auto;
   touch-action: none;
   transform: none;
 }
 
-/* 外扩 14px 隐形拇指热区垫：手指略偏出圆边或点在两键缝隙时拦截画布误触并由 touchPad 吸附至最近技能键 */
+/* 外扩 14px 隐形拇指热区垫：手指略偏出圆边或点在两键缝隙内时自动吸附触发最近技能键 */
 .touchSkills::before {
   content: '';
   position: absolute;
@@ -1539,13 +1693,13 @@ canvas {
 }
 
 .touchUlt {
-  position: relative;
-  width: clamp(76px, 18.4vmin, 86px);
-  height: clamp(76px, 18.4vmin, 86px);
-  min-width: 76px;
-  min-height: 76px;
-  margin-right: 3px;
-  flex: none;
+  position: absolute;
+  left: var(--fan-cx);
+  top: var(--fan-cy);
+  width: var(--fan-ult);
+  height: var(--fan-ult);
+  transform: translate(-50%, -50%);
+  z-index: 2;
 }
 
 .touchUltRing {
@@ -1558,7 +1712,7 @@ canvas {
   box-sizing: border-box;
   background: conic-gradient(
     from -90deg,
-    #D68924 0 calc(var(--ult-energy, 0) * 1turn),
+    #d68924 0 calc(var(--ult-energy, 0) * 1turn),
     rgba(243, 230, 200, 0.34) 0
   );
   box-shadow: 0 3px 8px rgba(34, 22, 12, 0.45);
@@ -1614,7 +1768,7 @@ canvas {
   border: 2.5px solid var(--wood-frame);
   background: var(--button-idle);
   color: var(--ink);
-  font: 800 14px/1.1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  font: 800 13px/1.1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
   box-shadow: var(--hud-shadow);
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
@@ -1629,7 +1783,15 @@ canvas {
   border-radius: inherit;
   pointer-events: none;
   z-index: 1;
-  box-shadow: inset 0 1.5px 2.5px rgba(255, 248, 231, 0.48), inset 0 0 0 1.5px rgba(47, 36, 26, 0.5);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 248, 226, 0.12) 0%,
+    transparent 34%,
+    transparent 56%,
+    rgba(24, 14, 6, 0.84) 86%,
+    rgba(16, 9, 3, 0.94) 100%
+  );
+  box-shadow: inset 0 1.5px 2.5px rgba(255, 248, 231, 0.46), inset 0 0 0 1.5px rgba(47, 36, 26, 0.5);
 }
 
 .touchUltBtn.isUnavailable {
@@ -1653,7 +1815,7 @@ canvas {
 .touchUltBtn.isAiming {
   background: var(--button-pressed);
   border-color: var(--wood-frame-dark);
-  box-shadow: 0 0 0 2.5px var(--gold-spear-highlight), 0 2px 6px rgba(34, 22, 12, 0.38);
+  box-shadow: 0 0 0 2.5px var(--parchment-highlight), 0 2px 8px rgba(34, 22, 12, 0.42);
 }
 
 .touchUltBtn:active,
@@ -1697,11 +1859,11 @@ canvas {
 
 .touchUltNeed {
   position: absolute;
-  bottom: 4px;
-  padding: 1.5px 6px;
+  bottom: 22px;
+  padding: 1px 6px;
   border-radius: 999px;
-  background: rgba(42, 30, 20, 0.78);
-  font-size: 11.5px;
+  background: rgba(30, 20, 12, 0.82);
+  font-size: 11px;
   font-weight: 800;
   color: var(--parchment-highlight);
   text-shadow: 0 1px 2px var(--outline-ui);
@@ -1715,7 +1877,7 @@ canvas {
   display: none;
   position: absolute;
   left: 50%;
-  bottom: calc(100% + 33px);
+  bottom: calc(100% + 12px);
   z-index: 8;
   padding: 4px 8px;
   border-radius: 8px;
@@ -1733,93 +1895,107 @@ canvas {
 }
 
 .touchSkillSlot {
-  position: relative;
-  display: flex;
-  flex: none;
+  position: absolute;
+  width: var(--fan-btn);
+  height: var(--fan-btn);
+  transform: translate(-50%, -50%);
+  z-index: 2;
 }
 
+/* 同心顺时针四技扇弧：1(190°) → 2(150°) → 3(110°) → 4(70°) */
+.touchSkillSlot[data-slot-wrap='1'] {
+  left: calc(var(--fan-cx) - var(--fan-r) * 0.985);
+  top: calc(var(--fan-cy) + var(--fan-r) * 0.174);
+}
+
+.touchSkillSlot[data-slot-wrap='2'] {
+  left: calc(var(--fan-cx) - var(--fan-r) * 0.866);
+  top: calc(var(--fan-cy) - var(--fan-r) * 0.5);
+}
+
+.touchSkillSlot[data-slot-wrap='3'] {
+  left: calc(var(--fan-cx) - var(--fan-r) * 0.342);
+  top: calc(var(--fan-cy) - var(--fan-r) * 0.94);
+}
+
+.touchSkillSlot[data-slot-wrap='4'] {
+  left: calc(var(--fan-cx) + var(--fan-r) * 0.342);
+  top: calc(var(--fan-cy) - var(--fan-r) * 0.94);
+}
+
+.touchSkillSlot.isAiming::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+  border: 2px solid rgba(255, 224, 118, 0.92);
+  box-shadow: 0 0 14px rgba(255, 200, 56, 0.72);
+}
+
+/* 内嵌底部圆弧技能名：无外挂胶囊遮挡相邻按钮 */
 .touchSkillLabel {
   position: absolute;
   left: 50%;
-  bottom: calc(100% + 5px);
+  bottom: 4px;
   transform: translateX(-50%);
   z-index: 4;
   display: inline-block;
-  max-width: calc(100% + 10px);
+  max-width: calc(100% - 8px);
   box-sizing: border-box;
-  padding: 2px 7px;
-  border-radius: 999px;
-  border: 1px solid rgba(198, 156, 98, 0.56);
-  background: linear-gradient(180deg, rgba(50, 33, 18, 0.9) 0%, rgba(28, 18, 9, 0.92) 100%);
-  color: var(--parchment-highlight);
-  font: 800 12px/1.15 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
-  letter-spacing: 0.03em;
+  padding: 0 3px;
+  color: #fff6dc;
+  font: 800 10.5px/1.1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  letter-spacing: 0.02em;
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  text-shadow: 0 1px 2px rgba(14, 8, 3, 0.92);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 240, 200, 0.18),
-    0 2px 5px rgba(16, 10, 5, 0.48);
+  text-shadow: 0 1px 2px rgba(10, 5, 1, 0.96), 0 0 5px rgba(10, 5, 1, 0.92);
   pointer-events: none;
   user-select: none;
-  transition: border-color 0.14s ease, box-shadow 0.14s ease, color 0.14s ease;
+  transition: color 0.14s ease, opacity 0.14s ease;
 }
 
 .touchUlt > .touchSkillLabel {
-  bottom: calc(100% + 9px);
-  max-width: calc(100% + 12px);
+  bottom: 6px;
+  max-width: calc(100% - 10px);
+  font-size: 11px;
 }
 
 .touchSkillSlot.isCd > .touchSkillLabel,
 .touchUlt.isUnavailable > .touchSkillLabel {
-  color: rgba(243, 230, 200, 0.74);
-  border-color: rgba(138, 114, 84, 0.44);
+  color: rgba(243, 230, 200, 0.78);
 }
 
 .touchUlt.isReady > .touchSkillLabel {
-  color: #fff6cf;
-  border-color: rgba(255, 222, 112, 0.9);
-  box-shadow:
-    0 0 10px rgba(245, 166, 24, 0.42),
-    inset 0 1px 0 rgba(255, 246, 208, 0.28),
-    0 2px 5px rgba(16, 10, 5, 0.5);
+  color: #fff8d4;
+  text-shadow: 0 1px 3px rgba(24, 12, 2, 0.98), 0 0 6px rgba(245, 166, 24, 0.55);
 }
 
 .touchSkillSlot.isAiming > .touchSkillLabel,
 .touchUlt.isAiming > .touchSkillLabel,
 .touchSkillSlot.isTutorialFocus > .touchSkillLabel,
 .touchUlt.isTutorialFocus > .touchSkillLabel {
-  color: #fff7d6;
-  border-color: var(--gold-spear-highlight);
-  box-shadow:
-    0 0 8px rgba(240, 201, 74, 0.46),
-    inset 0 1px 0 rgba(255, 248, 220, 0.26),
-    0 2px 5px rgba(16, 10, 5, 0.5);
-}
-
-.touchSkillSlot.isCancelAbove > .touchSkillLabel,
-.touchUlt.isCancelAbove > .touchSkillLabel {
-  bottom: calc(100% + 48px);
+  color: #fff9db;
 }
 
 .touchSkillBtn {
   position: relative;
+  z-index: 1;
   box-sizing: border-box;
   overflow: hidden;
   display: grid;
   place-items: center;
-  width: clamp(72px, 16.8vmin, 80px);
-  height: clamp(72px, 16.8vmin, 80px);
-  min-width: 72px;
-  min-height: 72px;
+  width: 100%;
+  height: 100%;
   padding: 0;
   border-radius: 50%;
   border: 2.5px solid var(--wood-frame);
   background: var(--button-idle);
   color: var(--ink);
-  font: 800 15px/1.1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  font: 800 14px/1.1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
   box-shadow: var(--hud-shadow);
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
@@ -1851,6 +2027,7 @@ canvas {
   z-index: 1;
   pointer-events: none;
   user-select: none;
+  padding-bottom: 10px;
   text-shadow: 0 1px 0 var(--parchment-highlight);
 }
 
@@ -1879,7 +2056,8 @@ canvas {
   z-index: 3;
   pointer-events: none;
   place-items: center;
-  font: 800 17px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  padding-bottom: 10px;
+  font: 800 15.5px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
   color: var(--parchment-highlight);
   text-shadow: 0 1px 3px var(--outline-ui), 0 0 7px rgba(34, 22, 12, 0.85);
 }
@@ -1888,7 +2066,7 @@ canvas {
   background: var(--button-pressed);
   border-color: var(--wood-frame-dark);
   color: var(--ink);
-  box-shadow: 0 0 0 2.5px var(--gold-spear-highlight), 0 2px 6px rgba(34, 22, 12, 0.36);
+  box-shadow: 0 0 0 2.5px var(--parchment-highlight), 0 2px 6px rgba(34, 22, 12, 0.36);
 }
 
 .touchSkillBtn:active,
@@ -1902,7 +2080,7 @@ canvas {
 
 .touchSkillBtn.isAiming .touchSkillIcon,
 .touchUltBtn.isAiming .touchSkillIcon {
-  filter: brightness(1.25) contrast(1.1) saturate(1.15);
+  filter: brightness(1.22) contrast(1.08) saturate(1.14);
 }
 
 .touchSkillBtn.isCd {
@@ -1919,6 +2097,74 @@ canvas {
 
 .touchSkillBtn.isCd .touchSkillCdTime {
   display: grid;
+}
+
+/* MOBA 按住技能滑拖时的迷你瞄准轮盘 */
+.touchSkillWheel {
+  display: none;
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.touchSkillWheel.isOn {
+  display: block;
+}
+
+.touchSkillWheelRing {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(255, 228, 128, 0.82);
+  background: radial-gradient(circle, rgba(255, 226, 122, 0.08) 0%, rgba(255, 210, 82, 0.16) 100%);
+  box-shadow: 0 0 12px rgba(255, 200, 62, 0.34);
+}
+
+.touchSkillWheelArrow {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  transform: rotate(var(--wheel-angle, 0deg));
+  background: conic-gradient(
+    from -22deg,
+    rgba(255, 226, 114, 0.56) 0deg 44deg,
+    transparent 44deg 360deg
+  );
+  -webkit-mask-image: radial-gradient(circle, transparent 36%, rgba(0, 0, 0, 0.92) 100%);
+  mask-image: radial-gradient(circle, transparent 36%, rgba(0, 0, 0, 0.92) 100%);
+}
+
+.touchSkillWheelKnob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  border: 1.5px solid #fff8dc;
+  background: radial-gradient(circle at 38% 34%, #fff9db 0%, #f5be42 100%);
+  box-shadow: 0 0 10px rgba(255, 210, 74, 0.82);
+  will-change: transform;
+}
+
+.touchSkillWheel.isCancelHot .touchSkillWheelRing {
+  border-color: rgba(255, 134, 134, 0.9);
+  background: radial-gradient(circle, rgba(220, 48, 48, 0.1) 0%, rgba(220, 48, 48, 0.24) 100%);
+  box-shadow: 0 0 12px rgba(235, 64, 64, 0.45);
+}
+
+.touchSkillWheel.isCancelHot .touchSkillWheelArrow {
+  opacity: 0.25;
+}
+
+.touchSkillWheel.isCancelHot .touchSkillWheelKnob {
+  border-color: #ffe2e2;
+  background: radial-gradient(circle at 38% 34%, #ff9c9c 0%, #c82828 100%);
+  box-shadow: 0 0 10px rgba(235, 64, 64, 0.85);
 }
 
 .skillTip {
@@ -1958,31 +2204,55 @@ canvas {
   text-overflow: ellipsis;
 }
 
+/* 右上红圈取消区：同时支持点按取消与 MOBA 滑拖入圈松手取消 */
 .touchCancel {
   position: absolute;
-  left: 0;
-  top: -7px;
-  bottom: auto;
-  z-index: 6;
-  flex: none;
-  min-width: 72px;
-  height: 36px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 2.5px solid var(--team-red);
-  background-color: var(--parchment-base);
-  background-image: linear-gradient(180deg, var(--parchment-highlight) 0%, transparent 60%);
-  color: var(--team-red-shadow);
-  box-shadow: var(--hud-shadow);
+  right: 6px;
+  bottom: calc(100% + 12px);
+  left: auto;
+  top: auto;
+  z-index: 7;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 142, 142, 0.92);
+  background: radial-gradient(circle at 38% 32%, rgba(196, 46, 46, 0.92) 0%, rgba(118, 20, 20, 0.94) 100%);
+  color: #fff2f2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  box-shadow: 0 0 14px rgba(224, 52, 52, 0.45), 0 4px 10px rgba(20, 6, 6, 0.46);
   pointer-events: auto;
   touch-action: none;
   white-space: nowrap;
-  transform: translate(-50%, -100%);
-  font: 800 14px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  font: 800 10px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  transition: transform 0.1s ease, box-shadow 0.12s ease, background 0.12s ease, border-color 0.12s ease;
 }
 
-.touchCancel:active {
-  background: var(--button-pressed);
+.touchCancel[hidden] {
+  display: none;
+}
+
+.touchCancel::before {
+  content: '×';
+  display: block;
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 0.95;
+}
+
+.touchCancel:active,
+.touchCancel.isHot {
+  transform: scale(1.14);
+  border-color: #ffd6d6;
+  background: radial-gradient(circle at 38% 32%, #e63939 0%, #991b1b 100%);
+  box-shadow:
+    0 0 0 3px rgba(255, 150, 150, 0.45),
+    0 0 22px rgba(240, 56, 56, 0.82),
+    0 4px 12px rgba(20, 6, 6, 0.55);
 }
 
 #app.isShortHud,
@@ -2004,63 +2274,57 @@ canvas {
 
 #app.isShortHud .touchSkills,
 .isShortHud .touchSkills {
-  gap: 10px;
-  right: calc(var(--hud-safe-right) + var(--hud-pad) + 4px);
-  bottom: calc(var(--hud-safe-bottom) + var(--hud-pad) + 2px);
+  --fan-w: 214px;
+  --fan-h: 194px;
+  --fan-ult: 76px;
+  --fan-btn: 62px;
+  --fan-cx: 144px;
+  --fan-cy: 138px;
+  --fan-r: 106px;
+  right: calc(var(--hud-safe-right) + clamp(14px, 2vw, 24px));
+  bottom: calc(var(--hud-safe-bottom) + clamp(14px, 3.8vh, 26px));
 }
 
 #app.isShortHud .touchSkillBtn,
 .isShortHud .touchSkillBtn {
-  width: clamp(68px, 18.2vmin, 74px);
-  height: clamp(68px, 18.2vmin, 74px);
-  min-width: 68px;
-  min-height: 68px;
-  font-size: 13.5px;
-}
-
-#app.isShortHud .touchUlt,
-.isShortHud .touchUlt {
-  width: clamp(72px, 19.4vmin, 78px);
-  height: clamp(72px, 19.4vmin, 78px);
-  min-width: 72px;
-  min-height: 72px;
+  font-size: 13px;
 }
 
 #app.isShortHud .touchUltBtn,
 .isShortHud .touchUltBtn {
-  width: 100%;
-  height: 100%;
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 #app.isShortHud .touchStick,
 .isShortHud .touchStick {
+  left: calc(var(--hud-safe-left) + clamp(24px, 4.4vw, 44px));
+  bottom: calc(var(--hud-safe-bottom) + clamp(50px, 15.5vh, 76px));
   width: 100px;
   height: 100px;
 }
 
 #app.isShortHud .touchSkillCdTime,
 .isShortHud .touchSkillCdTime {
-  font-size: 15px;
+  font-size: 14.5px;
 }
 
 #app.isShortHud .touchSkillLabel,
 .isShortHud .touchSkillLabel {
-  bottom: calc(100% + 4px);
-  padding: 1.5px 6px;
-  font-size: 11px;
+  bottom: 4px;
+  font-size: 10px;
 }
 
 #app.isShortHud .touchUlt > .touchSkillLabel,
 .isShortHud .touchUlt > .touchSkillLabel {
-  bottom: calc(100% + 7px);
+  bottom: 5px;
+  font-size: 10.5px;
 }
 
-#app.isShortHud .touchSkillSlot.isCancelAbove > .touchSkillLabel,
-.isShortHud .touchSkillSlot.isCancelAbove > .touchSkillLabel,
-#app.isShortHud .touchUlt.isCancelAbove > .touchSkillLabel,
-.isShortHud .touchUlt.isCancelAbove > .touchSkillLabel {
-  bottom: calc(100% + 46px);
+#app.isShortHud .touchCancel,
+.isShortHud .touchCancel {
+  width: 50px;
+  height: 50px;
+  bottom: calc(100% + 10px);
 }
 
 #app.isShortHud .openingHudNum,
@@ -2068,48 +2332,38 @@ canvas {
   font-size: clamp(56px, 16vmin, 96px);
 }
 
-/* 竖屏窄窗兜底：防止未转横屏时五键超出 375px 窄边 */
+/* 竖屏窄窗兜底：紧凑扇形确保五键不与左摇杆重叠 */
 #app.isPortrait .touchSkills,
 .isPortrait .touchSkills {
-  gap: 6px;
-  right: calc(var(--hud-safe-right) + var(--hud-pad));
+  --fan-w: 184px;
+  --fan-h: 168px;
+  --fan-ult: 66px;
+  --fan-btn: 52px;
+  --fan-cx: 124px;
+  --fan-cy: 120px;
+  --fan-r: 92px;
+  right: calc(var(--hud-safe-right) + 10px);
+  bottom: calc(var(--hud-safe-bottom) + 18px);
 }
 
-#app.isPortrait .touchSkillBtn,
-.isPortrait .touchSkillBtn {
-  width: clamp(50px, 14.5vw, 62px);
-  height: clamp(50px, 14.5vw, 62px);
-  min-width: 50px;
-  min-height: 50px;
-}
-
-#app.isPortrait .touchUlt,
-.isPortrait .touchUlt {
-  width: clamp(54px, 15.8vw, 66px);
-  height: clamp(54px, 15.8vw, 66px);
-  min-width: 54px;
-  min-height: 54px;
-  margin-right: 0;
+#app.isPortrait .touchStick,
+.isPortrait .touchStick {
+  left: calc(var(--hud-safe-left) + 18px);
+  bottom: calc(var(--hud-safe-bottom) + 56px);
+  width: 96px;
+  height: 96px;
 }
 
 #app.isPortrait .touchSkillLabel,
 .isPortrait .touchSkillLabel {
-  bottom: calc(100% + 4px);
-  max-width: calc(100% + 6px);
-  padding: 1px 4px;
-  font-size: 10px;
+  bottom: 3px;
+  font-size: 9.5px;
 }
 
 #app.isPortrait .touchUlt > .touchSkillLabel,
 .isPortrait .touchUlt > .touchSkillLabel {
-  bottom: calc(100% + 7px);
-}
-
-#app.isPortrait .touchSkillSlot.isCancelAbove > .touchSkillLabel,
-.isPortrait .touchSkillSlot.isCancelAbove > .touchSkillLabel,
-#app.isPortrait .touchUlt.isCancelAbove > .touchSkillLabel,
-.isPortrait .touchUlt.isCancelAbove > .touchSkillLabel {
-  bottom: calc(100% + 46px);
+  bottom: 4px;
+  font-size: 10px;
 }
 
 #app.isNarrowHud .matchHudCluster {
@@ -2126,11 +2380,12 @@ canvas {
   font-size: 14px;
 }
 
-
+/* 统计侧边钮与展开面板上移至右上功能钮下方，彻底腾空右下拇指扇形操作区 */
 .combatStats {
   position: absolute;
   right: calc(var(--hud-safe-right, 0px) + var(--hud-pad, 8px));
-  bottom: calc(var(--hud-safe-bottom, 0px) + var(--hud-pad, 8px) + max(var(--combat-stats-skill-clearance, 164px), 160px));
+  top: calc(var(--hud-safe-top, 0px) + var(--hud-pad, 8px) + var(--hud-fab, 28px) + 12px);
+  bottom: auto;
   z-index: 6;
   pointer-events: none;
   transform: none;
@@ -2138,7 +2393,8 @@ canvas {
 
 #app.isShortHud .combatStats,
 .isShortHud .combatStats {
-  bottom: calc(var(--hud-safe-bottom, 0px) + var(--hud-pad, 8px) + 146px);
+  top: calc(var(--hud-safe-top, 0px) + var(--hud-pad, 8px) + var(--hud-fab, 26px) + 10px);
+  bottom: auto;
 }
 
 .combatStatsPanel,
@@ -6711,34 +6967,36 @@ canvas {
 
 .touchKeyBadge {
   position: absolute;
-  left: 50%;
-  top: 2px;
-  transform: translateX(-50%);
+  left: 2px;
+  top: -2px;
+  transform: none;
   z-index: 6;
-  min-width: 16px;
-  height: 14px;
-  padding: 0 4px;
-  border-radius: 4px;
-  background: linear-gradient(180deg, #fff3c4 0%, #dfa944 100%);
-  border: 1px solid #fff9e6;
-  box-shadow:
-    0 1.5px 0 #7a4c10,
-    0 2px 4px rgba(0, 0, 0, 0.72);
-  color: #241203;
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, #4f3117 0%, #26160a 100%);
+  border: 1.2px solid #e6ba64;
+  box-shadow: 0 1.5px 3px rgba(0, 0, 0, 0.72);
+  color: #fff0c2;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 9.5px;
   font-weight: 900;
-  line-height: 12px;
+  line-height: 1;
   text-align: center;
   pointer-events: none;
-  letter-spacing: 0.2px;
 }
 
 .touchKeyBadge.isUltKey {
-  top: 2px;
-  background: linear-gradient(180deg, #ffe89e 0%, #f59e0b 100%);
-  border-color: #fff8db;
-  color: #200d00;
+  left: 4px;
+  top: -4px;
+  width: 19px;
+  height: 19px;
+  background: linear-gradient(180deg, #b86a14 0%, #6d3a08 100%);
+  border-color: #fff1aa;
+  color: #fffbe0;
 }
 
 @media (pointer: coarse) {

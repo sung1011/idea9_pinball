@@ -487,6 +487,61 @@ function verifyAllHeroesSecondClickAndHudAimGuard(): void {
       ctl.getAimingSlot() === 0 && listWellBursts().some((b) => b.kind === 'swapLasso'),
       '二次点击释放：井绳 2 技能【易位】空放再次点击释放应生成甩索视觉反馈',
     );
+
+    // 5) MOBA 按住技能滑拖瞄准 → 松手沿拖动方向瞬发；滑入右上红圈 → 松手取消不进冷却
+    resetMatchFieldFx();
+    bus.reset();
+    bus.clearPointer();
+    const dragCastMe = createBallBody({ x: 10, y: 6.5, color: 0xe24a4a, team: 'red', hero: 'hook', facingX: 1, facingY: 0 });
+    ctl.setHero(dragCastMe, 'hook');
+    pad.sync({ aimingSlot: 0, skillCds: [0, 0, 0, 0], fineTuneOn: false, hero: 'hook', energy: 50 });
+    const dragBtn1 = btnOf(1);
+    const d1Rect = dragBtn1.getBoundingClientRect();
+    const d1x = d1Rect.left + d1Rect.width / 2;
+    const d1y = d1Rect.top + d1Rect.height / 2;
+    const wheelEl = host.querySelector<HTMLElement>('.touchSkillWheel');
+    fireOn(dragBtn1, 'pointerdown', { pointerType: 'touch', pointerId: 71, button: 0, buttons: 1, clientX: d1x, clientY: d1y });
+    ctl.tick(dragCastMe, bus.sample(dragCastMe.x, dragCastMe.y), 1 / 60, [dragCastMe]);
+    pad.sync({ aimingSlot: ctl.getAimingSlot(), skillCds: ctl.getSkillCds(), fineTuneOn: false, hero: 'hook', energy: 50 });
+    assert(ctl.getAimingSlot() === 1, '滑拖施法：按下 1 技能应进入瞄准');
+    fireOn(dragBtn1, 'pointermove', { pointerType: 'touch', pointerId: 71, button: 0, buttons: 1, clientX: d1x, clientY: d1y - 36 });
+    assert(!!wheelEl && wheelEl.classList.contains('isOn'), '滑拖施法：拖出死区应显现迷你瞄准轮盘');
+    const aimingUp = bus.sample(dragCastMe.x, dragCastMe.y);
+    assert(aimingUp.hasAim && aimingUp.aimY < -0.85, '滑拖施法：向上拖动应实时输出 -Y 瞄准方向');
+    fireOn(dragBtn1, 'pointerup', { pointerType: 'touch', pointerId: 71, button: 0, buttons: 0, clientX: d1x, clientY: d1y - 36 });
+    const releaseSample = bus.sample(dragCastMe.x, dragCastMe.y);
+    ctl.tick(dragCastMe, releaseSample, 0, [dragCastMe]);
+    assert(
+      ctl.getAimingSlot() === 0 &&
+        ctl.getSkillCds()[0] > 0 &&
+        ctl.getWindup()?.slot === 1 &&
+        dragCastMe.facingY < -0.85,
+      `滑拖施法：松手应立即沿拖动方向释放技能并进入冷却 (aiming=${ctl.getAimingSlot()}, cd0=${ctl.getSkillCds()[0]}, facingY=${dragCastMe.facingY.toFixed(2)})`,
+    );
+    assert(!wheelEl?.classList.contains('isOn'), '滑拖施法：松手应隐藏迷你轮盘');
+
+    // 滑入右上红圈取消施法
+    ctl.setHero(dragCastMe, 'hook');
+    const dragBtn2 = btnOf(2);
+    const d2Rect = dragBtn2.getBoundingClientRect();
+    const d2x = d2Rect.left + d2Rect.width / 2;
+    const d2y = d2Rect.top + d2Rect.height / 2;
+    pad.sync({ aimingSlot: 0, skillCds: ctl.getSkillCds(), fineTuneOn: false, hero: 'hook', energy: 50 });
+    fireOn(dragBtn2, 'pointerdown', { pointerType: 'touch', pointerId: 72, button: 0, buttons: 1, clientX: d2x, clientY: d2y });
+    ctl.tick(dragCastMe, bus.sample(dragCastMe.x, dragCastMe.y), 1 / 60, [dragCastMe]);
+    pad.sync({ aimingSlot: ctl.getAimingSlot(), skillCds: ctl.getSkillCds(), fineTuneOn: false, hero: 'hook', energy: 50 });
+    assert(ctl.getAimingSlot() === 2 && !cancelBtn.hidden, '滑拖取消：按下 2 技能应弹出右上红圈取消区');
+    const cRect = cancelBtn.getBoundingClientRect();
+    const cxCancel = cRect.left + cRect.width / 2;
+    const cyCancel = cRect.top + cRect.height / 2;
+    fireOn(dragBtn2, 'pointermove', { pointerType: 'touch', pointerId: 72, button: 0, buttons: 1, clientX: cxCancel, clientY: cyCancel });
+    assert(cancelBtn.classList.contains('isHot'), '滑拖取消：手指拖入红圈应高亮 isHot');
+    fireOn(dragBtn2, 'pointerup', { pointerType: 'touch', pointerId: 72, button: 0, buttons: 0, clientX: cxCancel, clientY: cyCancel });
+    ctl.tick(dragCastMe, bus.sample(dragCastMe.x, dragCastMe.y), 1 / 60, [dragCastMe]);
+    assert(
+      ctl.getAimingSlot() === 0 && ctl.getSkillCds()[1] === 0,
+      '滑拖取消：拖入红圈松手应取消施法且不进入冷却',
+    );
   } finally {
     resetMatchFieldFx();
     unbind();
