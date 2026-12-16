@@ -761,19 +761,108 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       leftWidget = backBtn;
     }
 
-    // 顶部中轴：主大厅展示当前英雄黑金悬浮铭牌；二级页展示三大功能分页切换胶囊条
+    // 顶部中轴：主大厅展示暖羊皮皇家出战铭牌（点击直达骑士名册换骑；已解锁 >= 2 人时左右附轻巧快切箭标）；二级页展示三大功能分页切换胶囊条
     let centerWidget: HTMLElement;
     if (activeTab === 'play') {
-      const heroPill = el('div', 'lobbyHeroHeaderPill');
-      heroPill.append(
+      const unlockedOrdered = allHeroesRankOrder().filter((id) => opts.meta.isHeroUnlocked(id));
+      const hasNewHero = unlockedOrdered.some((id) => id !== showHero && opts.meta.isHeroNew(id));
+      const canQuickCycle = pvpUnlocked && unlockedOrdered.length >= 2;
+
+      const headerWrap = el('div', 'lobbyHeroHeaderWrap');
+      headerWrap.dataset.unlockedCount = String(unlockedOrdered.length);
+      headerWrap.dataset.totalCount = String(HERO_IDS.length);
+
+      const cycleUnlockedHero = (dir: -1 | 1): void => {
+        if (unlockedOrdered.length < 2) {
+          return;
+        }
+        const curIdx = unlockedOrdered.indexOf(showHero);
+        const safeIdx = curIdx >= 0 ? curIdx : 0;
+        const nextIdx = (safeIdx + dir + unlockedOrdered.length) % unlockedOrdered.length;
+        modeDrawerOpen = false;
+        bountyDrawerOpen = false;
+        tryPickBattleHero(unlockedOrdered[nextIdx], dir);
+      };
+
+      const prevBtn = el(
+        'button',
+        canQuickCycle ? 'lobbyHeroQuickArrow isPrev' : 'lobbyHeroQuickArrow isPrev isDisabled',
+      );
+      prevBtn.type = 'button';
+      prevBtn.dataset.lobbyAction = 'prev-hero';
+      prevBtn.disabled = !canQuickCycle;
+      prevBtn.setAttribute('aria-label', canQuickCycle ? '切换上一位已解锁骑士' : '解锁更多骑士后可快捷切换');
+      prevBtn.title = canQuickCycle ? '切换上一位已解锁骑士' : '初始仅解锁 1 位骑士，解锁更多骑士后即可快捷切换';
+      prevBtn.innerHTML =
+        '<svg width="10" height="14" viewBox="0 0 10 14" fill="none" aria-hidden="true"><path d="M7.8 2L2.6 7L7.8 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      prevBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (!canQuickCycle) {
+          return;
+        }
+        cycleUnlockedHero(-1);
+      });
+      headerWrap.appendChild(prevBtn);
+
+      const heroPill = el('button', 'lobbyHeroHeaderPill');
+      heroPill.type = 'button';
+      heroPill.dataset.lobbyAction = 'open-knights-roster';
+      heroPill.dataset.isNew = hasNewHero ? '1' : '0';
+      heroPill.title = '点击前往「骑士名册」切换出战骑士或查看技能演示';
+
+      const nameRow = el('span', 'lobbyHeroPillText');
+      nameRow.append(
         el('strong', 'lobbyScrollHeroName', heroZh(showHero)),
+        el('span', 'lobbyHeroPillDot', '·'),
         el(
           'span',
           'lobbyScrollMountTag',
-          pvpUnlocked ? `${HERO_ROLE_BRIEF[showHero]} · 出战中` : `${HERO_ROLE_BRIEF[showHero]} · 待解锁`,
+          pvpUnlocked ? HERO_ROLE_BRIEF[showHero] : `${HERO_ROLE_BRIEF[showHero]} · 待解锁`,
         ),
       );
-      centerWidget = heroPill;
+
+      const switchChip = el('span', 'lobbyHeroSwitchChip');
+      switchChip.append(
+        el('span', 'lobbyHeroSwitchArrows', '⇄'),
+        el('span', 'lobbyHeroSwitchLabel', '换骑'),
+        el('span', 'lobbyHeroSwitchCount', `${unlockedOrdered.length}/${HERO_IDS.length}`),
+      );
+      if (hasNewHero) {
+        switchChip.appendChild(makeNewBadge('isPillChipBadge'));
+      }
+
+      heroPill.append(nameRow, switchChip);
+      heroPill.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        modeDrawerOpen = false;
+        bountyDrawerOpen = false;
+        switchNavTab('knights');
+      });
+      headerWrap.appendChild(heroPill);
+
+      const nextBtn = el(
+        'button',
+        canQuickCycle ? 'lobbyHeroQuickArrow isNext' : 'lobbyHeroQuickArrow isNext isDisabled',
+      );
+      nextBtn.type = 'button';
+      nextBtn.dataset.lobbyAction = 'next-hero';
+      nextBtn.disabled = !canQuickCycle;
+      nextBtn.setAttribute('aria-label', canQuickCycle ? '切换下一位已解锁骑士' : '解锁更多骑士后可快捷切换');
+      nextBtn.title = canQuickCycle ? '切换下一位已解锁骑士' : '初始仅解锁 1 位骑士，解锁更多骑士后即可快捷切换';
+      nextBtn.innerHTML =
+        '<svg width="10" height="14" viewBox="0 0 10 14" fill="none" aria-hidden="true"><path d="M2.2 2L7.4 7L2.2 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      nextBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (!canQuickCycle) {
+          return;
+        }
+        cycleUnlockedHero(1);
+      });
+      headerWrap.appendChild(nextBtn);
+
+      centerWidget = headerWrap;
     } else {
       const claimCount = opts.meta.claimableMilestones().length;
       const subNav = el('nav', 'lobbySubNavPill');
@@ -956,74 +1045,9 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       pvpUnlocked && opts.meta.isHeroUnlocked(equippedHero) ? equippedHero : (unlockedList[0] ?? 'hook');
 
     const grid = el('div', 'lobbyPlayStage lobbyPlayStageA');
-
-    // ========== 左中：3×3 九骑轻透方阵（全英雄头像一键直选，直观展示解锁进度与 New） ==========
-    const ordered = allHeroesRankOrder();
     const switchingNow = activeHeroSwitch !== null && activeHeroSwitch.hero === showHero;
 
-    const leftHeroTray = el(
-      'aside',
-      switchingNow ? 'lobbyHeroGridTrayA isHeroSwitching' : 'lobbyHeroGridTrayA',
-    );
-    leftHeroTray.setAttribute('aria-label', '选择出战骑士');
-
-    const gridHead = el('div', 'lobbyHeroGridHeadA');
-    gridHead.append(
-      el('span', 'lobbyHeroGridTitleA', '出战骑士'),
-      el('span', 'lobbyHeroGridCountA', `${unlockedList.length}/${ordered.length}`),
-    );
-
-    const heroGrid = el('div', 'lobbyHeroGridA');
-    for (const id of ordered) {
-      const unlocked = opts.meta.isHeroUnlocked(id);
-      const isEquipped = pvpUnlocked && id === showHero;
-      const heroIsNew = unlocked && !isEquipped && opts.meta.isHeroNew(id);
-      const ch = campaignChapterForHero(id);
-
-      const cellBtn = el('button', 'lobbyAvatarOrb isGridCellA');
-      cellBtn.type = 'button';
-      cellBtn.dataset.lobbyHero = id;
-      cellBtn.dataset.heroUnlocked = unlocked ? '1' : '0';
-      cellBtn.dataset.isNew = heroIsNew ? '1' : '0';
-      cellBtn.classList.toggle('isEquipped', isEquipped);
-      cellBtn.classList.toggle('isLocked', !unlocked);
-      cellBtn.setAttribute(
-        'aria-label',
-        `${heroZh(id)}${isEquipped ? '（当前出战）' : unlocked ? '' : '（未解锁）'}`,
-      );
-      cellBtn.setAttribute('aria-pressed', isEquipped ? 'true' : 'false');
-      cellBtn.title = isEquipped
-        ? `【${heroZh(id)}】${HERO_ROLE_BRIEF[id]} · 当前出战`
-        : unlocked
-          ? `点击切换【${heroZh(id)}】（${HERO_ROLE_BRIEF[id]}）出战`
-          : ch.available
-            ? `【${heroZh(id)}】未解锁 · 通关英雄战役${ch.chapterNum}「${ch.title}」解锁`
-            : `【${heroZh(id)}】未解锁 · 英雄战役${ch.chapterNum}试炼筹备中`;
-
-      const frame = el('span', 'lobbyHeroCellFrameA');
-      frame.appendChild(makeImg(heroAvatarUrl(id), 'lobbyAvatarImg', heroZh(id)));
-      cellBtn.appendChild(frame);
-
-      if (!unlocked) {
-        const lockSpan = el('span', 'lobbyHeroCellLockA');
-        lockSpan.setAttribute('aria-hidden', 'true');
-        lockSpan.innerHTML = padlockSvg(11);
-        cellBtn.appendChild(lockSpan);
-      } else if (heroIsNew) {
-        cellBtn.appendChild(makeNewBadge('isOrbBadge'));
-      }
-
-      cellBtn.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        modeDrawerOpen = false;
-        bountyDrawerOpen = false;
-        tryPickBattleHero(id);
-      });
-      heroGrid.appendChild(cellBtn);
-    }
-    leftHeroTray.append(gridHead, heroGrid);
-
-    // ========== 中轴主角：露天皇家校场石台 + 大立绘（无左右箭头遮挡）+ 5 技能徽章 ==========
+    // ========== 中轴主角：露天皇家校场石台 + 大立绘（点击直达骑士名册换骑）+ 5 技能徽章 ==========
     const centerCol = el('section', 'lobbyLeftShowcase lobbyCenterStageA');
     if (switchingNow && activeHeroSwitch) {
       centerCol.classList.add('isHeroSwitching');
@@ -1036,11 +1060,24 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     stonePedestal.setAttribute('aria-hidden', 'true');
     stonePedestal.appendChild(el('span', 'lobbyStonePedestalInnerA'));
 
-    const standeeWrap = el('div', pvpUnlocked ? 'lobbyStandeeWrap isOpenStageA' : 'lobbyStandeeWrap isOpenStageA isPreviewLocked');
+    const standeeWrap = el(
+      'button',
+      pvpUnlocked ? 'lobbyStandeeWrap isOpenStageA' : 'lobbyStandeeWrap isOpenStageA isPreviewLocked',
+    );
+    standeeWrap.type = 'button';
+    standeeWrap.dataset.lobbyAction = 'standee-open-knights';
+    standeeWrap.setAttribute('aria-label', `${heroZh(showHero)}与坐骑，点击前往骑士名册切换出战骑士`);
+    standeeWrap.title = '点击前往「骑士名册」切换出战骑士或查看技能演示';
     const standeeAura = el('span', 'lobbyStandeeAura');
     standeeAura.setAttribute('aria-hidden', 'true');
     const standeeImg = makeImg(heroStandeeUrl(showHero), 'lobbyStandeeImg isLargeA', `${heroZh(showHero)}与坐骑`);
     standeeWrap.append(standeeAura, standeeImg);
+    standeeWrap.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      modeDrawerOpen = false;
+      bountyDrawerOpen = false;
+      switchNavTab('knights');
+    });
 
     pedestalStage.append(stonePedestal, standeeWrap);
 
@@ -1452,18 +1489,21 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const navDock = el('nav', 'lobbyNavDockA');
     navDock.setAttribute('aria-label', '主大厅功能入口');
 
-    // 1) 骑士名册
+    // 1) 骑士名册（展示当前出战头像 + 解锁数/New 提醒，直达全骑士换骑与技能演示）
     const knightsNew = opts.meta.isLobbyTabNew('knights');
     const knightsBtn = el('button', 'lobbyDockCardA');
     knightsBtn.type = 'button';
     knightsBtn.dataset.lobbyNav = 'knights';
     knightsBtn.dataset.isNew = knightsNew ? '1' : '0';
+    knightsBtn.title = `骑士名册 · 已解锁 ${unlockedList.length}/${HERO_IDS.length}，点击切换出战骑士或查看技能`;
     knightsBtn.append(
       makeImg(heroAvatarUrl(showHero), 'lobbyDockAvatarThumb', heroZh(showHero)),
       el('span', 'lobbyTabLabel', '骑士名册'),
     );
     if (knightsNew) {
       knightsBtn.appendChild(makeNewBadge('isTabBadge'));
+    } else {
+      knightsBtn.appendChild(el('span', 'lobbyDockSubPill isCount', `${unlockedList.length}/${HERO_IDS.length}`));
     }
     knightsBtn.addEventListener('click', (ev) => {
       ev.preventDefault();
@@ -1810,14 +1850,14 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     }
 
     bottomRightCol.append(modeSelectorWrap, startFrame);
-    grid.append(leftHeroTray, centerCol, bottomLeftDock, bottomRightCol);
+    grid.append(centerCol, bottomLeftDock, bottomRightCol);
     stageBody.appendChild(grid);
   };
 
   /**
    * 骑士名册：
-   * 1) 展示每位骑士的背景流派介绍与荣耀大道解锁来源（钩刺初始直接解锁，其余骑士通过荣耀大道解锁）；
-   * 2) 展示该骑士全部 5 项技能说明；
+   * 1) 承担全部骑士的出战切换（已解锁置顶排序，点击「出战此骑士」自动返回主大厅播放入场动效）与解锁来源展示；
+   * 2) 展示每位骑士的背景流派介绍与全部 5 项技能说明及实时靶场演示；
    * 3) 展示技能对应的「荣耀大道强化」，点击直接跳转到荣耀大道对应节点并弹出悬浮说明窗。
    */
   const renderKnightsTab = (): void => {
@@ -1831,43 +1871,73 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       el('div', 'armoryColTitle', `骑士名册 (${opts.meta.unlockedHeroes().length}/${HERO_IDS.length})`),
     );
     const list = el('div', 'armoryRosterList');
-    for (const id of allHeroesRankOrder()) {
+    const allOrdered = allHeroesRankOrder();
+    const unlockedOrdered = allOrdered.filter((id) => opts.meta.isHeroUnlocked(id));
+    const lockedOrdered = allOrdered.filter((id) => !opts.meta.isHeroUnlocked(id));
+    // 已解锁骑士置顶（当前出战排在首位），方便英雄扩至 20+ 时一秒直选
+    const sortedUnlocked =
+      pvpUnlocked && unlockedOrdered.includes(curHero)
+        ? [curHero, ...unlockedOrdered.filter((id) => id !== curHero)]
+        : unlockedOrdered;
+
+    const appendRosterRow = (id: HeroId): void => {
       const unlocked = opts.meta.isHeroUnlocked(id);
       const heroIsNew = unlocked && opts.meta.isHeroNew(id);
       const ch = campaignChapterForHero(id);
 
-      const row = el('button', 'lobbyRosterItem');
-      row.type = 'button';
+      const isRowEquipped = unlocked && pvpUnlocked && id === curHero;
+      const row = el('div', 'lobbyRosterItem');
+      row.setAttribute('role', 'button');
+      row.tabIndex = 0;
       row.dataset.knightHero = id;
       row.dataset.isNew = heroIsNew ? '1' : '0';
       row.classList.toggle('isSelected', inspectHero === id);
+      row.classList.toggle('isEquipped', isRowEquipped);
       row.classList.toggle('isLocked', !unlocked);
 
       const avatarWrap = el('span', 'armoryAvatarWrap');
       avatarWrap.appendChild(makeImg(heroAvatarUrl(id), 'armoryAvatarImg', heroZh(id)));
+      if (heroIsNew) {
+        avatarWrap.appendChild(makeNewBadge('isAvatarCorner'));
+      }
       const meta = el('span', 'armoryHeroMeta');
       meta.append(
         el('strong', 'armoryHeroName', heroZh(id)),
         el(
           'span',
           'armoryHeroSub',
-          unlocked && pvpUnlocked && id === curHero
+          isRowEquipped
             ? '当前出战'
             : unlocked
               ? id === 'hook'
-                ? '已解锁 · 初始骑士'
-                : `已解锁 · ${ch.chapterNum}`
+                ? '初始骑士'
+                : `${ch.chapterNum}解锁`
               : ch.available
                 ? `战役${ch.chapterNum}解锁`
                 : `${ch.chapterNum}筹备中`,
         ),
       );
       row.append(avatarWrap, meta);
-      if (heroIsNew) {
-        row.appendChild(makeNewBadge('isInline'));
+
+      if (isRowEquipped) {
+        row.appendChild(el('span', 'armoryRowEquippedTag', '出战中'));
+      } else if (unlocked && pvpUnlocked) {
+        const rowEquipBtn = el('button', 'armoryRowEquipBtn', '出战');
+        rowEquipBtn.type = 'button';
+        rowEquipBtn.dataset.knightRowEquip = id;
+        rowEquipBtn.title = `一键出战【${heroZh(id)}】并返回主大厅`;
+        rowEquipBtn.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          opts.skillDemo?.unmount();
+          activeTab = 'play';
+          tryPickBattleHero(id);
+          showToast(`已切换出战骑士：${heroZh(id)}`);
+        });
+        row.appendChild(rowEquipBtn);
       }
-      row.addEventListener('click', (ev) => {
-        ev.preventDefault();
+
+      const selectRow = (): void => {
         if (unlocked) {
           opts.meta.markHeroSeen(id);
         }
@@ -1876,8 +1946,30 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
           inspectSkillSlot = DEFAULT_ROSTER_SKILL_SLOT;
         }
         render();
+      };
+      row.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        selectRow();
+      });
+      row.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          selectRow();
+        }
       });
       list.appendChild(row);
+    };
+
+    for (const id of sortedUnlocked) {
+      appendRosterRow(id);
+    }
+    if (sortedUnlocked.length > 0 && lockedOrdered.length > 0) {
+      list.appendChild(
+        el('div', 'armoryRosterGroupDivider', `未解锁骑士 (${lockedOrdered.length})`),
+      );
+    }
+    for (const id of lockedOrdered) {
+      appendRosterRow(id);
     }
     rosterCol.appendChild(list);
 
@@ -1909,19 +2001,22 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
 
     const actBox = el('div', 'armoryHeroAct');
     if (heroUnlocked) {
+      const isCur = curHero === inspectHero;
       const btn = el(
         'button',
-        curHero === inspectHero ? 'armoryBtn isEquipped' : 'armoryBtn isPrimary',
-        curHero === inspectHero ? '已出战' : '设为出战',
+        isCur ? 'armoryBtn isEquipped' : 'armoryBtn isPrimary',
+        isCur ? '当前出战' : '出战此骑士',
       );
       btn.type = 'button';
-      btn.disabled = curHero === inspectHero;
+      btn.dataset.knightAction = 'equip';
+      btn.disabled = isCur;
       btn.addEventListener('click', (ev) => {
         ev.preventDefault();
-        opts.meta.markHeroSeen(inspectHero);
-        opts.onPickHero(inspectHero);
-        showToast(`已切换出战骑士：${heroZh(inspectHero)}`);
-        render();
+        const target = inspectHero;
+        opts.skillDemo?.unmount();
+        activeTab = 'play';
+        tryPickBattleHero(target);
+        showToast(`已切换出战骑士：${heroZh(target)}`);
       });
       actBox.appendChild(btn);
     } else {
