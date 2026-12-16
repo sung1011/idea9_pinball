@@ -64,6 +64,7 @@ import { verifyGale } from './verifyGale';
 import { verifyArenaBrawl } from './verifyArenaBrawl';
 import { verifySkillDemos } from './verifySkillDemos';
 import { verifyUpdatesACB } from './verifyUpdatesACB';
+import { verifyCombatAudio } from './verifyCombatAudio';
 import { verifyBootLoader } from '../ui/bootLoader';
 
 /**
@@ -136,6 +137,7 @@ export function runCoreBootVerifies(): void {
   verifyArenaBrawl();
   verifySkillDemos();
   verifyUpdatesACB();
+  verifyCombatAudio();
 }
 
 export function runHookRiderRunVerify(): void {

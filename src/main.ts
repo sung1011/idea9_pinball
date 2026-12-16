@@ -5,7 +5,7 @@ import {
   pickArenaBrawlRookieEnemyHero,
   resolveArenaBrawlTier,
 } from './core/arenaBrawl';
-import { consumeAimBreak, skillsBlocked } from './core/ballBody';
+import { consumeAimBreak, skillsBlocked, type BallBody } from './core/ballBody';
 import { MAX_HP } from './core/constants';
 import { convoyBlocksSkillRelease } from './core/hookBrakeConvoy';
 import { takeShieldAbsorbs } from './core/hpLoss';
@@ -763,6 +763,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     onReload: hardReload,
     onReturnLobby: () => returnToLobby(),
     canReturnLobby: () => true,
+    audio: combatAudio,
     getHero: () => player.hero,
     getMode: () => matchMode,
     getUnlockedHeroes: () => metaStore.unlockedHeroes(),
@@ -1069,10 +1070,37 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   });
 
   const prevStatus = new Map<number, { stun: boolean; silence: boolean; pin: boolean; ultFull: boolean }>();
+  const prevSkillCds = new Map<number, [number, number, number, number]>();
+  let audioMatchId = '';
+  let prevPlayerInPlay = true;
+  let prevRedGoals = 0;
+  let prevBlueGoals = 0;
+  let prevMidpoint: string = 'none';
+
+  const trackUnitSkillAudio = (ball: BallBody, cds: readonly [number, number, number, number]): void => {
+    const prev = prevSkillCds.get(ball.id);
+    if (prev && ball.inPlay) {
+      for (let i = 0; i < 4; i += 1) {
+        if (prev[i] <= 0.08 && cds[i] > 0.25) {
+          combatAudio.playSkillCast(ball.hero, (i + 1) as 1 | 2 | 3 | 4, { x: ball.x, y: ball.y }, ball.id === player.id);
+        }
+      }
+    }
+    prevSkillCds.set(ball.id, [cds[0], cds[1], cds[2], cds[3]]);
+  };
 
   app.ticker.add((ticker) => {
     const rawDt = ticker.deltaMS / 1000;
     if (appScene !== 'battle') {
+      combatAudio.syncBattleState({
+        inBattle: false,
+        phase: 'countdown',
+        timeLeft: 0,
+        suddenDeath: false,
+      });
+      combatAudio.tickWarhorseFoley({ dt: rawDt, active: false, speed: 0 });
+      prevSkillCds.clear();
+      audioMatchId = '';
       liveWorldTransform = transform;
       poloView.under.visible = false;
       poloView.over.visible = false;
@@ -1189,7 +1217,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       if (step.wallHitIds.includes(player.id)) {
         const pSpd = Math.hypot(player.vx, player.vy);
         if (pSpd > 3.2) {
-          combatAudio.playWallBounce(pSpd > 6.5);
+          combatAudio.playWallBounce(pSpd > 6.5, { x: player.x, y: player.y });
           combatFeel.onWallBounce(pSpd > 6.5 ? 0.09 : 0.05);
         }
       }
@@ -1210,6 +1238,9 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       const potionHeals = match.takePotionHeals();
       const knockouts = match.takeKnockouts();
       const bountyFloats = match.takeBountyFloats();
+      const shieldAbsorbs = takeShieldAbsorbs();
+      const shieldGrants = takeHookShieldGrants();
+      const hookPullTags = takeHookPullTags();
       combatStats.applyHits(frameHits);
       combatStats.applyHits(extraHits);
       combatStats.applyHeals(step.heals);
@@ -1228,8 +1259,13 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       }
       combatFeel.onCombatFrame(allHits, knockouts, balls);
       combatFeel.trackSpearReady(balls);
-      combatAudio.playHits(allHits, balls);
-      combatAudio.playKnockouts(knockouts);
+      combatAudio.playHits(allHits, balls, player.id);
+      combatAudio.playKnockouts(knockouts, player.id, { x: player.x, y: player.y });
+
+      trackUnitSkillAudio(player, control.getSkillCds());
+      for (const { ball, ai } of botHandles) {
+        trackUnitSkillAudio(ball, ai.getCds());
+      }
 
       for (const ball of balls) {
         const prev = prevStatus.get(ball.id) ?? { stun: false, silence: false, pin: false, ultFull: false };
@@ -1237,30 +1273,70 @@ async function boot(bootLoader: BootLoader): Promise<void> {
         const silenceNow = ball.inPlay && ball.silenceRemain > 0.05;
         const pinNow = ball.inPlay && ball.pinRemain > 0.05;
         const ultFullNow = ball.ultEnergy >= 99.5;
+        const isMe = ball.id === player.id;
         if (stunNow && !prev.stun) {
           combatFloats.spawnTag(ball.x, ball.y, '眩晕', 0xffd166);
+          combatAudio.playCc('stun', { x: ball.x, y: ball.y }, isMe);
         } else if (silenceNow && !prev.silence) {
           combatFloats.spawnTag(ball.x, ball.y, '沉默', 0xc084fc);
+          combatAudio.playCc('silence', { x: ball.x, y: ball.y }, isMe);
         } else if (pinNow && !prev.pin && !ball.pinLocked) {
           combatFloats.spawnTag(ball.x, ball.y, '定身', 0xf59e0b);
+          combatAudio.playCc('pin', { x: ball.x, y: ball.y }, isMe);
+        }
+        if (isMe && ultFullNow && !prev.ultFull && ball.inPlay) {
+          combatAudio.playUltReady();
         }
         if (prev.ultFull && ball.ultEnergy < 1 && ball.inPlay) {
-          combatAudio.playUltCast();
+          combatAudio.playUltCast(ball.hero, { x: ball.x, y: ball.y }, isMe);
         }
         prevStatus.set(ball.id, { stun: stunNow, silence: silenceNow, pin: pinNow, ultFull: ultFullNow });
+      }
+
+      if (shieldAbsorbs.length > 0) {
+        const s0 = shieldAbsorbs[0];
+        combatAudio.playShield('absorb', { x: s0.x, y: s0.y }, s0.unitId === player.id);
+      }
+      if (shieldGrants.length > 0) {
+        const g0 = shieldGrants[0];
+        combatAudio.playShield('gain', { x: g0.x, y: g0.y }, g0.unitId === player.id);
+      }
+      if (potionHeals.length > 0) {
+        const p0 = potionHeals[0];
+        combatAudio.playPickup('potion', { x: p0.x, y: p0.y }, p0.unitId === player.id);
+      } else if (step.heals.length > 0) {
+        const h0 = step.heals[0];
+        combatAudio.playHeal({ x: h0.x, y: h0.y }, h0.unitId === player.id);
       }
 
       combatFloats.spawn([
         ...floatsFromHits(allHits, balls),
         ...takeHealFloats([...step.heals, ...potionHeals]),
-        ...floatsFromShield([...takeShieldAbsorbs(), ...takeHookShieldGrants()]),
+        ...floatsFromShield([...shieldAbsorbs, ...shieldGrants]),
       ]);
       for (const bf of bountyFloats) {
         combatFloats.spawnTag(bf.x, bf.y, bf.text, bf.color, bf.scaleMul ?? 1.22, 1.38);
+        if (bf.text.includes('金球') || bf.text.includes('战意')) {
+          const isMega = bf.text.includes('大金球') || bf.text.includes('满') || bf.text.includes('40');
+          const nearPlayer = Math.hypot(bf.x - player.x, bf.y - player.y) < 3.2;
+          combatAudio.playPickup(isMega ? 'megaOrb' : 'orb', { x: bf.x, y: bf.y }, nearPlayer);
+        } else if (bf.text.includes('灼')) {
+          const nearPlayer = Math.hypot(bf.x - player.x, bf.y - player.y) < 3.2;
+          combatAudio.playLavaSinge({ x: bf.x, y: bf.y }, nearPlayer);
+        }
       }
-      for (const pt of takeHookPullTags()) {
+      for (const pt of hookPullTags) {
         combatFloats.spawnTag(pt.x, pt.y, pt.text, pt.color, pt.scaleMul ?? 1.32, 1.35);
+        combatAudio.playHookFarPull({ x: pt.x, y: pt.y }, true);
       }
+      combatAudio.tickWarhorseFoley({
+        dt,
+        active: player.inPlay && (snap.phase === 'playing' || snap.phase === 'overtime') && !settings.isOpen(),
+        speed: Math.hypot(player.vx, player.vy),
+        airborne: player.airborneRemain > 0.05,
+        braking: control.isBraking(),
+        wallRebound: player.wallReboundReady && player.fineTuneRemain > 0.05,
+      });
       hoofDust.sync(
         isPveMode(matchMode) ? balls.filter((b) => !b.pveRole || b.pveRole === 'scout') : balls,
         dt,
@@ -1270,6 +1346,42 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     combatHitFx.tick(rawDt);
     combatFloats.tick(rawDt);
     const next = match.snapshot();
+    if (next.matchId !== audioMatchId) {
+      audioMatchId = next.matchId;
+      prevSkillCds.clear();
+      prevPlayerInPlay = player.inPlay;
+      prevRedGoals = next.redGoals ?? 0;
+      prevBlueGoals = next.blueGoals ?? 0;
+      prevMidpoint = next.midpoint;
+    } else {
+      const rg = next.redGoals ?? 0;
+      const bg = next.blueGoals ?? 0;
+      if (rg > prevRedGoals) {
+        combatAudio.playModeEvent('goal', true);
+      } else if (bg > prevBlueGoals) {
+        combatAudio.playModeEvent('goal', false);
+      }
+      prevRedGoals = rg;
+      prevBlueGoals = bg;
+      if (next.midpoint !== prevMidpoint && next.midpoint !== 'none') {
+        combatAudio.playModeEvent('midpoint', next.midpoint === 'red');
+      }
+      prevMidpoint = next.midpoint;
+      if (!prevPlayerInPlay && player.inPlay && (next.phase === 'playing' || next.phase === 'overtime')) {
+        combatAudio.playModeEvent('respawn', true);
+      }
+      prevPlayerInPlay = player.inPlay;
+    }
+    combatAudio.syncBattleState({
+      inBattle: true,
+      phase: next.phase,
+      timeLeft: next.timeLeft,
+      suddenDeath: next.suddenDeath,
+      paused: settings.isOpen(),
+      winner: next.winner,
+      playerWon: next.winner === 'red' || Boolean(next.pve?.cleared),
+      matchId: next.matchId,
+    });
     knockoutSpectacle.tick(balls, next.respawns, rawDt);
     const camSnap = battleCamera.step({
       mode: next.mode,

@@ -1,9 +1,16 @@
+import type { AudioPrefs } from '../audio/audioPrefs';
 import type { MatchModeId } from '../core/matchMode';
 import type { HeroId } from '../heroes/heroIds';
 import { kitSettingsHint } from '../heroes/kitLabels';
 import { APP_VERSION, CHANGE_LOG, type AppVersions } from './appVersion';
 
 export type SettingsTab = 'general' | 'version' | 'gm';
+
+export type SettingsAudioAdapter = {
+  getPrefs: () => AudioPrefs;
+  setPrefs: (patch: Partial<AudioPrefs>) => AudioPrefs;
+  unlock?: () => void;
+};
 
 export type SettingsPanel = {
   open: () => void;
@@ -23,6 +30,8 @@ export type SettingsActions = {
   onReturnLobby?: () => void;
   /** 是否允许当前显示返回皇家比武主大厅按钮（例如初始号必修引导完成前隐藏）。 */
   canReturnLobby?: () => boolean;
+  /** 战斗音效与战鼓/马蹄氛围偏好控制（可选）。 */
+  audio?: SettingsAudioAdapter;
   /** 仅 GM 页段位杯数增减（可选）。 */
   onGrantTrophies?: (delta: number) => boolean;
   /** 仅 GM 页金币增减（可选）。 */
@@ -177,6 +186,66 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
       actions.onOpenHelp?.();
     });
     body.appendChild(helpBtn);
+
+    if (actions.audio) {
+      const audioApi = actions.audio;
+      const card = el('div', 'settingsAudioCard');
+      const buildRow = (
+        key: 'sfx' | 'ambience',
+        label: string,
+        enabledKey: 'sfxEnabled' | 'ambienceEnabled',
+        volumeKey: 'sfxVolume' | 'ambienceVolume',
+      ): void => {
+        const cur = audioApi.getPrefs();
+        const row = el('div', 'settingsAudioRow');
+        const nameEl = el('span', 'settingsAudioLabel', label);
+        const toggle = el('button', 'settingsAudioToggle', cur[enabledKey] ? '开' : '关');
+        toggle.type = 'button';
+        toggle.dataset.audioToggle = key;
+        toggle.classList.toggle('isOn', cur[enabledKey]);
+        toggle.setAttribute('aria-pressed', cur[enabledKey] ? 'true' : 'false');
+
+        const slider = document.createElement('input');
+        slider.type = 'range';
+        slider.min = '0';
+        slider.max = '100';
+        slider.step = '5';
+        slider.className = 'settingsAudioRange';
+        slider.dataset.audioRange = key;
+        slider.value = String(Math.round(cur[volumeKey] * 100));
+        slider.setAttribute('aria-label', `${label}音量`);
+        slider.disabled = !cur[enabledKey];
+
+        const pct = el('span', 'settingsAudioPct', `${slider.value}%`);
+
+        toggle.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          audioApi.unlock?.();
+          const now = audioApi.getPrefs();
+          const next = audioApi.setPrefs({ [enabledKey]: !now[enabledKey] });
+          const on = next[enabledKey];
+          toggle.textContent = on ? '开' : '关';
+          toggle.classList.toggle('isOn', on);
+          toggle.setAttribute('aria-pressed', on ? 'true' : 'false');
+          slider.disabled = !on;
+        });
+
+        slider.addEventListener('input', () => {
+          audioApi.unlock?.();
+          const val = Number(slider.value) / 100;
+          audioApi.setPrefs({ [volumeKey]: val });
+          pct.textContent = `${slider.value}%`;
+        });
+
+        row.append(nameEl, toggle, slider, pct);
+        card.appendChild(row);
+      };
+
+      buildRow('sfx', '战斗音效', 'sfxEnabled', 'sfxVolume');
+      buildRow('ambience', '战鼓与马蹄', 'ambienceEnabled', 'ambienceVolume');
+      body.appendChild(card);
+    }
+
     addHint(body, kitSettingsHint(currentHero));
     addHint(body, '点地 / 鼠标只纠偏方向，不加油门。瞄准中触屏点空白即瞄向并释放，滑动只改朝向。右键 / Esc 取消瞄准。');
     addHint(
