@@ -1553,6 +1553,20 @@ export function verifyMetaRank(): void {
             `主页面所有角落/侧边 UI 均应落在比武场地内部而非贴浏览器窗口外缘 (${winW}×${winH})`,
           );
         }
+        // 打开每日悬赏弹框时，层级应高于顶栏且不与左上角段位头像框重叠遮挡
+        stageHost.querySelector<HTMLButtonElement>('[data-lobby-action="toggle-bounties"]')?.click();
+        const bountyPop = stageHost.querySelector<HTMLElement>('.lobbyBountyPopover');
+        const dockEl = stageHost.querySelector<HTMLElement>('.lobbyBottomLeftDockA');
+        const beamEl = stageHost.querySelector<HTMLElement>('.lobbyTopBeam');
+        assert(
+          !!bountyPop &&
+            !bountyPop.hidden &&
+            !!dockEl?.classList.contains('isBountyOpen') &&
+            Number(getComputedStyle(dockEl).zIndex || 0) > Number(getComputedStyle(beamEl!).zIndex || 0) &&
+            bountyPop.getBoundingClientRect().top >= topPlaque.bottom - 1,
+          `每日悬赏弹框应位于左上角段位头像框下方且层级高于顶栏 (${winW}×${winH})`,
+        );
+        stageHost.querySelector<HTMLButtonElement>('[data-lobby-action="toggle-bounties"]')?.click();
         return {
           st,
           relTopLeftX: topPlaque.left - st.x,

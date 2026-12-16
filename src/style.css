@@ -8872,6 +8872,10 @@ canvas {
   z-index: 16;
 }
 
+.lobbyBottomLeftDockA.isBountyOpen {
+  z-index: 48;
+}
+
 .lobbyBattleChestRack.lobbyChestTrayA {
   display: flex;
   flex-direction: column;
@@ -9508,17 +9512,20 @@ canvas {
 .lobbyBountyPopover {
   position: absolute;
   left: 0;
-  bottom: calc(100% + 8px);
-  width: 332px;
-  padding: 8px 10px 10px;
-  border-radius: 15px;
+  bottom: calc(100% + 4px);
+  width: 348px;
+  max-height: 218px;
+  display: flex;
+  flex-direction: column;
+  padding: 5px 9px 6px;
+  border-radius: 14px;
   border: 2.5px solid #24150B;
   background: linear-gradient(180deg, #FBF1DA 0%, #EAD4A8 100%);
   box-shadow:
     inset 0 2px 0 #FFFDF4,
     0 14px 28px rgba(8, 12, 4, 0.62);
   box-sizing: border-box;
-  z-index: 46;
+  z-index: 48;
 }
 
 .lobbyBountyPopover[hidden] {
@@ -9526,45 +9533,57 @@ canvas {
 }
 
 .lobbyBountyHead {
+  flex: 0 0 auto;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 6px;
+  gap: 6px;
+  margin-bottom: 4px;
 }
 
 .lobbyBountyTitleCol {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
 }
 
 .lobbyBountyTitle {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 900;
+  line-height: 1.15;
   color: #2A190C;
+  white-space: nowrap;
 }
 
 .lobbyBountySub {
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
+  line-height: 1.15;
   color: #6B4D2B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .lobbyBountyList {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 3px;
 }
 
 .lobbyBountyRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 6px 8px;
-  border-radius: 10px;
-  border: 1.6px solid rgba(92, 58, 26, 0.35);
+  gap: 7px;
+  padding: 2.5px 7px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(92, 58, 26, 0.35);
   background: rgba(255, 250, 238, 0.72);
 }
 
@@ -9583,7 +9602,7 @@ canvas {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 1.5px;
 }
 
 .lobbyBountyRowHead {
@@ -9594,28 +9613,33 @@ canvas {
 }
 
 .lobbyBountyQuestName {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 900;
+  line-height: 1.15;
   color: #28180C;
 }
 
 .lobbyBountyProgNum {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 900;
+  line-height: 1.15;
   color: #5C3D1C;
   font-variant-numeric: tabular-nums;
 }
 
 .lobbyBountyQuestDesc {
   margin: 0;
-  font-size: 10px;
-  line-height: 1.25;
+  font-size: 9.5px;
+  line-height: 1.18;
   color: #4D361E;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .lobbyBountyProgTrack {
   width: 100%;
-  height: 5px;
+  height: 4px;
   border-radius: 999px;
   background: rgba(92, 58, 26, 0.18);
   overflow: hidden;

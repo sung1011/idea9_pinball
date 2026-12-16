@@ -1206,7 +1206,10 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     centerCol.append(pedestalStage, skillBarRow);
 
     // ========== 左下军需与导航坞：双层宝箱匣（上眉栏 3 皇冠虚影变实体 + 下排 4 槽胜场宝箱） + 下排三大功能卡 ==========
-    const bottomLeftDock = el('aside', 'lobbyBottomLeftDockA');
+    const bottomLeftDock = el(
+      'aside',
+      bountyDrawerOpen ? 'lobbyBottomLeftDockA isBountyOpen' : 'lobbyBottomLeftDockA',
+    );
 
     const chestTray = el('div', 'lobbyBattleChestRack lobbyChestTrayA');
     chestTray.setAttribute('aria-label', '皇冠与胜场宝箱匣');
