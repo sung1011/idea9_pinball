@@ -160,6 +160,11 @@ export function stepWarhorseGait(ball: BallBody, input: WarhorseGaitInput): void
 
   const completingPivot = validAim && ball.haunchSpring > 0.26 && absDelta > WARHORSE_GAIT.chargeConeRad;
 
+  const gm = ball.gearMods;
+  const turnGearMul = 1 + (gm?.turnRatePct ?? 0);
+  const accelGearScale = gm?.accelScale ?? 1;
+  const haunchRateMul = 1 + (gm?.haunchRateBonus ?? 0);
+
   if (!validAim) {
     // 【松缰缓行】松开方向输入时不再自动补油门，战马按自然步幅平缓收速（远柔和于旧版冰壶急降）
     if (speed <= cap) {
@@ -171,15 +176,32 @@ export function stepWarhorseGait(ball: BallBody, input: WarhorseGaitInput): void
   } else if (absDelta <= WARHORSE_GAIT.chargeConeRad) {
     // 【阶段一：策马直道渐进冲锋】越冲越快，同时满速下角速度收紧至 46°/s，体现重骑冲锋惯性
     const baseTurnRad =
-      (WARHORSE_GAIT.chargeTurnLowDeg + (WARHORSE_GAIT.chargeTurnHighDeg - WARHORSE_GAIT.chargeTurnLowDeg) * u) * DEG;
+      (WARHORSE_GAIT.chargeTurnLowDeg + (WARHORSE_GAIT.chargeTurnHighDeg - WARHORSE_GAIT.chargeTurnLowDeg) * u) *
+      DEG *
+      turnGearMul;
     const turnRate = fineTuneOn ? Math.max(baseTurnRad, STRONG_STEER_RAD_PER_SEC) : baseTurnRad;
     maxTurnStep = Math.min(absDelta, turnRate * dt);
 
-    if (speed < cap) {
-      const strideCurve = WARHORSE_GAIT.accelBase + WARHORSE_GAIT.accelMidSurge * Math.sin(Math.PI * Math.pow(u, 0.82));
+    if (gm && ball.haunchSpring >= 0.42) {
+      if (gm.reboundCritSec > 0) {
+        ball.gearReboundCritRemain = Math.max(ball.gearReboundCritRemain ?? 0, gm.reboundCritSec);
+      }
+      if (gm.haunchLaunchBurst > 0 && speed < cap + gm.haunchLaunchBurst) {
+        nextSpeed = Math.min(cap + gm.haunchLaunchBurst, speed + gm.haunchLaunchBurst);
+        if (nextSpeed > cap) {
+          ball.allowOverCap = true;
+        }
+        ball.haunchSpring = 0.2;
+      }
+    }
+
+    if (nextSpeed < cap) {
+      const strideCurve =
+        (WARHORSE_GAIT.accelBase + WARHORSE_GAIT.accelMidSurge * Math.sin(Math.PI * Math.pow(u, 0.82))) *
+        accelGearScale;
       const springBoost = ball.haunchSpring > 0 ? ball.haunchSpring * WARHORSE_GAIT.haunchLaunchAccel : 0;
       const alignKeep = Math.max(0.78, Math.cos(absDelta * 1.25));
-      nextSpeed = Math.min(cap, speed + (strideCurve + springBoost) * alignKeep * dt);
+      nextSpeed = Math.min(cap, nextSpeed + (strideCurve + springBoost) * alignKeep * dt);
     }
     ball.haunchSpring = Math.max(0, ball.haunchSpring - dt * 2.8);
     ball.reiningIntensity = Math.max(0, ball.reiningIntensity - dt * 6.0);
@@ -188,7 +210,8 @@ export function stepWarhorseGait(ball: BallBody, input: WarhorseGaitInput): void
     const severity =
       (absDelta - WARHORSE_GAIT.chargeConeRad) / (WARHORSE_GAIT.uTurnThresholdRad - WARHORSE_GAIT.chargeConeRad);
     const bankDeg =
-      WARHORSE_GAIT.bankTurnLowDeg + (WARHORSE_GAIT.bankTurnHighDeg - WARHORSE_GAIT.bankTurnLowDeg) * u;
+      (WARHORSE_GAIT.bankTurnLowDeg + (WARHORSE_GAIT.bankTurnHighDeg - WARHORSE_GAIT.bankTurnLowDeg) * u) *
+      turnGearMul;
     const turnRate = bankDeg * DEG * (fineTuneOn ? 1.18 : 1);
     maxTurnStep = Math.min(absDelta, turnRate * dt);
 
@@ -204,7 +227,7 @@ export function stepWarhorseGait(ball: BallBody, input: WarhorseGaitInput): void
         ball.reiningIntensity = Math.max(0, ball.reiningIntensity - dt * 5.0);
       }
     }
-    ball.haunchSpring = Math.min(0.45, ball.haunchSpring + severity * 0.55 * dt);
+    ball.haunchSpring = Math.min(0.45, ball.haunchSpring + severity * 0.55 * haunchRateMul * dt);
   } else {
     // 【阶段三：勒马缓冲掉头】约 0.55s 四蹄犁地滑步卸力 + 收步回旋（总计约 1.35–1.45s 完成 180° 掉头）
     const uTurnT = clamp01(
@@ -216,7 +239,7 @@ export function stepWarhorseGait(ball: BallBody, input: WarhorseGaitInput): void
         WARHORSE_GAIT.brakeDecelMin + (WARHORSE_GAIT.brakeDecelMax - WARHORSE_GAIT.brakeDecelMin) * uTurnT;
       nextSpeed = Math.max(floor, speed - decel * dt);
       ball.reiningIntensity = clamp01(ball.reiningIntensity + dt * 7.5);
-      ball.haunchSpring = Math.min(0.75, ball.haunchSpring + dt * 1.9);
+      ball.haunchSpring = Math.min(0.85, ball.haunchSpring + dt * 1.9 * haunchRateMul);
     } else {
       ball.reiningIntensity = clamp01(Math.max(ball.reiningIntensity, 0.48));
       ball.haunchSpring = Math.min(0.75, ball.haunchSpring + dt * 1.4);

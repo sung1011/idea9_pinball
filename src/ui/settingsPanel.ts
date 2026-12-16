@@ -38,6 +38,8 @@ export type SettingsActions = {
   onGrantGold?: (delta: number) => boolean;
   /** 仅 GM 页一键完成当前槽位宝箱解锁倒计时（可选）。 */
   onInstantChests?: () => boolean;
+  /** 仅 GM 页赐予多品质战具与重铸火漆（可选）。 */
+  onGrantGearPack?: () => boolean;
   /** 仅 GM 页解锁所有英雄（可选）。 */
   onUnlockAllHeroes?: () => boolean;
   /** 仅 GM 页解锁全部 PvP 模式（可选）。 */
@@ -401,6 +403,23 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
       });
       chestRow.appendChild(chestBtn);
       body.appendChild(chestRow);
+    }
+
+    if (actions.onGrantGearPack) {
+      const gearRow = el('div', 'settingsGmGrant');
+      const gearBtn = el('button', 'settingsGmBtn', '赐予战具与火漆');
+      gearBtn.type = 'button';
+      gearBtn.setAttribute('data-touch-control', '');
+      gearBtn.setAttribute('data-gm-grant', 'gear-pack');
+      gearBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (actions.onGrantGearPack?.()) {
+          spawnGmFloat(gearRow, '战具与火漆已赐予');
+        }
+      });
+      gearRow.appendChild(gearBtn);
+      body.appendChild(gearRow);
     }
 
     if (actions.onUnlockAllHeroes) {

@@ -3,12 +3,21 @@ import {
   statBarRatio,
   type CombatTableRow,
 } from '../core/combatStats';
+import {
+  GEAR_RARITY_META,
+  GEAR_SLOT_META,
+  GEAR_TEMPLATES,
+  formatGearSubStat,
+  type OwnedGearItem,
+  type PendingLootDraft,
+} from '../core/knightGear';
 import { isBounty8Mode, isFourTeamsMode, isLargeMapMode, isPveMode } from '../core/matchMode';
 import type { MatchSnapshot } from '../core/matchSession';
-import type { MetaMatchSettlement } from '../core/metaSave';
+import type { MetaMatchSettlement, MetaStore } from '../core/metaSave';
 import { CROWN_CHEST_TARGET, pvpChoiceLabel } from '../core/rankSystem';
 import { teamMetaOf } from '../core/teamMeta';
-import { heroZh } from '../heroes/heroIds';
+import { heroZh, type HeroId } from '../heroes/heroIds';
+import { gearItemSvg, waxSealSvg } from './gearIcons';
 
 export type ResultTechInfo = {
   practice?: boolean;
@@ -17,10 +26,14 @@ export type ResultTechInfo = {
   balance?: number;
   note?: string;
   rank?: MetaMatchSettlement | null;
+  lootDraft?: PendingLootDraft | null;
 };
 
 export type ResultPanelOpts = {
   onReturnLobby?: () => void;
+  meta?: MetaStore;
+  getHero?: () => HeroId;
+  onLootChanged?: () => void;
 };
 
 export type ResultPanel = {
@@ -104,6 +117,11 @@ export function createResultPanel(
   const rankBox = document.createElement('div');
   rankBox.className = 'resultRankBox';
 
+  const lootBox = document.createElement('section');
+  lootBox.className = 'resultLootBox';
+  lootBox.hidden = true;
+  lootBox.setAttribute('aria-label', '皇家火漆战利品翻牌');
+
   const scores = document.createElement('div');
   scores.className = 'resultPanelScores';
 
@@ -129,6 +147,19 @@ export function createResultPanel(
   const actions = document.createElement('div');
   actions.className = opts.onReturnLobby ? 'resultPanelActions isDual' : 'resultPanelActions';
 
+  let lastLootKey = '';
+  let claimedDraftId = '';
+  let claimedItem: OwnedGearItem | null = null;
+  let claimedMeta = '';
+  let claimedEquipped = false;
+
+  const ensureClaimedBeforeExit = (): void => {
+    if (opts.meta?.getState().pendingLootDraft) {
+      opts.meta.autoClaimPendingLoot();
+      opts.onLootChanged?.();
+    }
+  };
+
   let lobbyBtn: HTMLButtonElement | null = null;
   if (opts.onReturnLobby) {
     lobbyBtn = document.createElement('button');
@@ -139,6 +170,7 @@ export function createResultPanel(
     lobbyBtn.addEventListener('click', (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
+      ensureClaimedBeforeExit();
       opts.onReturnLobby?.();
     });
     actions.appendChild(lobbyBtn);
@@ -150,7 +182,7 @@ export function createResultPanel(
   again.textContent = '再来一局';
   actions.appendChild(again);
 
-  card.append(burst, closeBtn, title, reason, rankBox, scores, statsSection, elapsed, techLine, actions);
+  card.append(burst, closeBtn, title, reason, rankBox, lootBox, scores, statsSection, elapsed, techLine, actions);
   overlay.appendChild(card);
   host.appendChild(overlay);
 
@@ -162,6 +194,7 @@ export function createResultPanel(
   };
 
   const close = (): void => {
+    ensureClaimedBeforeExit();
     dismissed = true;
     hide();
   };
@@ -573,6 +606,231 @@ export function createResultPanel(
     techLine.textContent = tech?.note ?? '';
   };
 
+  const fillLoot = (snap: MatchSnapshot, tech: ResultTechInfo | null | undefined): void => {
+    if (snap.mode === 'pveTutorial' || snap.practice || tech?.practice || !opts.meta) {
+      if (!lootBox.hidden) {
+        lootBox.hidden = true;
+        lootBox.replaceChildren();
+        lastLootKey = '';
+      }
+      return;
+    }
+    const metaStore = opts.meta;
+    const liveDraft = metaStore.getState().pendingLootDraft;
+    const sourceDraft = liveDraft ?? tech?.rank?.lootDraft ?? tech?.lootDraft ?? null;
+    const matchDraft =
+      sourceDraft && (!snap.matchId || !sourceDraft.matchId || sourceDraft.matchId === snap.matchId)
+        ? sourceDraft
+        : null;
+
+    const showClaimed = Boolean(!liveDraft && claimedItem && (!matchDraft || claimedDraftId === matchDraft.id));
+    if (!liveDraft && !showClaimed) {
+      if (!lootBox.hidden) {
+        lootBox.hidden = true;
+        lootBox.replaceChildren();
+        lastLootKey = '';
+      }
+      return;
+    }
+
+    const activeHero = opts.getHero?.() ?? 'hook';
+    const renderKey = liveDraft
+      ? `draft:${liveDraft.id}:${liveDraft.revealed ? 1 : 0}:${activeHero}`
+      : `claimed:${claimedDraftId}:${claimedItem?.uid ?? ''}:${claimedEquipped ? 1 : 0}:${activeHero}`;
+    if (renderKey === lastLootKey) {
+      return;
+    }
+    lastLootKey = renderKey;
+    lootBox.hidden = false;
+    lootBox.replaceChildren();
+
+    if (showClaimed && claimedItem) {
+      const item = claimedItem;
+      const tpl = GEAR_TEMPLATES[item.templateId];
+      const rm = GEAR_RARITY_META[item.rarity];
+      const sm = GEAR_SLOT_META[item.slot];
+      const head = document.createElement('div');
+      head.className = 'resultLootHead';
+      const titleEl = document.createElement('strong');
+      titleEl.className = 'resultLootTitle';
+      titleEl.textContent = '★ 战利品已收编入铁匠铺';
+      const bonusEl = document.createElement('span');
+      bonusEl.className = 'resultLootBonus';
+      bonusEl.textContent = claimedMeta;
+      head.append(titleEl, bonusEl);
+
+      const claimedRow = document.createElement('div');
+      claimedRow.className = `resultLootClaimedCard isRarity-${item.rarity}`;
+      claimedRow.dataset.lootClaimedUid = item.uid;
+      const iconBox = document.createElement('span');
+      iconBox.className = 'resultLootClaimedIcon';
+      iconBox.innerHTML = gearItemSvg(item.templateId, item.rarity, 34);
+      const info = document.createElement('div');
+      info.className = 'resultLootClaimedInfo';
+      const nameRow = document.createElement('div');
+      nameRow.className = 'resultLootCardNameRow';
+      const rTag = document.createElement('span');
+      rTag.className = `gearRarityBadge isRarity-${item.rarity}`;
+      rTag.textContent = rm.label;
+      const nameStrong = document.createElement('strong');
+      nameStrong.textContent = `${tpl.name} · ${sm.label}`;
+      nameRow.append(rTag, nameStrong);
+      const desc = document.createElement('p');
+      desc.className = 'resultLootCardDesc';
+      desc.textContent = tpl.describe(item.rarity);
+      info.append(nameRow, desc);
+      if (item.subStats.length > 0) {
+        const subRow = document.createElement('div');
+        subRow.className = 'resultLootSubRow';
+        for (const s of item.subStats) {
+          const sp = document.createElement('span');
+          sp.className = 'resultLootSubTag';
+          sp.textContent = formatGearSubStat(s);
+          subRow.appendChild(sp);
+        }
+        info.appendChild(subRow);
+      }
+
+      const eqBtn = document.createElement('button');
+      eqBtn.type = 'button';
+      eqBtn.className = claimedEquipped ? 'resultLootEquipBtn isDone' : 'resultLootEquipBtn';
+      eqBtn.dataset.lootAction = 'equip-claimed';
+      eqBtn.disabled = claimedEquipped;
+      eqBtn.textContent = claimedEquipped ? `已装备·${heroZh(activeHero)}` : `立即装备给${heroZh(activeHero)}`;
+      eqBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const res = metaStore.equipGear(activeHero, item.uid);
+        if (res.ok) {
+          claimedEquipped = true;
+          lastLootKey = '';
+          opts.onLootChanged?.();
+          fillLoot(snap, tech);
+        }
+      });
+
+      claimedRow.append(iconBox, info, eqBtn);
+      lootBox.append(head, claimedRow);
+      return;
+    }
+
+    if (!liveDraft) {
+      return;
+    }
+
+    const head = document.createElement('div');
+    head.className = 'resultLootHead';
+    const titleEl = document.createElement('strong');
+    titleEl.className = 'resultLootTitle';
+    titleEl.textContent = liveDraft.headline;
+    const bonusEl = document.createElement('span');
+    bonusEl.className = 'resultLootBonus';
+    bonusEl.textContent = `+${liveDraft.bonusGold} 金币 · +${liveDraft.bonusWax} 火漆`;
+    head.append(titleEl, bonusEl);
+
+    const sub = document.createElement('p');
+    sub.className = 'resultLootSub';
+    sub.textContent = liveDraft.subtitle;
+
+    const grid = document.createElement('div');
+    grid.className = `resultLootCards isCount-${liveDraft.candidates.length}`;
+
+    for (let i = 0; i < liveDraft.candidates.length; i += 1) {
+      const cand = liveDraft.candidates[i]!;
+      const tpl = GEAR_TEMPLATES[cand.templateId];
+      const rm = GEAR_RARITY_META[cand.rarity];
+      const sm = GEAR_SLOT_META[cand.slot];
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.lootCardIndex = String(i);
+      btn.dataset.lootUid = cand.uid;
+      btn.dataset.lootRevealed = liveDraft.revealed ? '1' : '0';
+
+      if (!liveDraft.revealed) {
+        btn.className = 'resultLootCard isSealed';
+        const seal = document.createElement('span');
+        seal.className = 'resultLootWaxSeal';
+        seal.innerHTML = waxSealSvg(34);
+        const cap = document.createElement('strong');
+        cap.className = 'resultLootSealLabel';
+        cap.textContent = liveDraft.pickCount === 1 ? '启封战利品' : `皇家火漆 #${i + 1}`;
+        const hint = document.createElement('span');
+        hint.className = 'resultLootSealHint';
+        hint.textContent = '点击翻牌';
+        btn.append(seal, cap, hint);
+        btn.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          metaStore.revealPendingLoot();
+          lastLootKey = '';
+          opts.onLootChanged?.();
+          fillLoot(snap, tech);
+        });
+      } else {
+        btn.className = `resultLootCard isOpen isRarity-${cand.rarity}`;
+        const topRow = document.createElement('div');
+        topRow.className = 'resultLootCardTop';
+        const rTag = document.createElement('span');
+        rTag.className = `gearRarityBadge isRarity-${cand.rarity}`;
+        rTag.textContent = rm.label;
+        const slotTag = document.createElement('span');
+        slotTag.className = 'resultLootSlotTag';
+        slotTag.textContent = sm.label;
+        topRow.append(rTag, slotTag);
+
+        const iconWrap = document.createElement('span');
+        iconWrap.className = 'resultLootCardIcon';
+        iconWrap.innerHTML = gearItemSvg(cand.templateId, cand.rarity, 34);
+
+        const nameEl = document.createElement('strong');
+        nameEl.className = 'resultLootCardName';
+        nameEl.textContent = tpl.name;
+
+        const descEl = document.createElement('span');
+        descEl.className = 'resultLootCardDesc';
+        descEl.textContent = tpl.describe(cand.rarity);
+
+        btn.append(topRow, iconWrap, nameEl, descEl);
+
+        if (cand.subStats.length > 0) {
+          const subRow = document.createElement('div');
+          subRow.className = 'resultLootSubRow';
+          for (const s of cand.subStats) {
+            const sp = document.createElement('span');
+            sp.className = 'resultLootSubTag';
+            sp.textContent = formatGearSubStat(s);
+            subRow.appendChild(sp);
+          }
+          btn.appendChild(subRow);
+        }
+
+        const pickCta = document.createElement('span');
+        pickCta.className = 'resultLootPickCta';
+        pickCta.textContent = liveDraft.pickCount === 1 ? '收下此战具' : '选择此件';
+        btn.appendChild(pickCta);
+
+        btn.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const res = metaStore.claimPendingLoot(cand.uid);
+          if (res.ok && res.item) {
+            claimedDraftId = liveDraft.id;
+            claimedItem = res.item;
+            claimedMeta = `+${res.goldGranted} 金币 · +${res.waxGranted} 火漆`;
+            claimedEquipped = false;
+            lastLootKey = '';
+            opts.onLootChanged?.();
+            fillLoot(snap, tech);
+          }
+        });
+      }
+      grid.appendChild(btn);
+    }
+
+    lootBox.append(head, sub, grid);
+  };
+
   closeBtn.addEventListener('click', (ev) => {
     ev.preventDefault();
     ev.stopPropagation();
@@ -581,6 +839,7 @@ export function createResultPanel(
   again.addEventListener('click', (ev) => {
     ev.preventDefault();
     ev.stopPropagation();
+    ensureClaimedBeforeExit();
     onRestart();
   });
   overlay.addEventListener('pointerdown', (ev) => {
@@ -601,11 +860,21 @@ export function createResultPanel(
       if (snap.phase !== 'result') {
         dismissed = false;
         lastPhase = snap.phase;
+        lastLootKey = '';
+        claimedDraftId = '';
+        claimedItem = null;
+        claimedMeta = '';
+        claimedEquipped = false;
         hide();
         return;
       }
       if (lastPhase !== 'result') {
         dismissed = false;
+        lastLootKey = '';
+        claimedDraftId = '';
+        claimedItem = null;
+        claimedMeta = '';
+        claimedEquipped = false;
       }
       lastPhase = 'result';
       if (dismissed) {
@@ -616,6 +885,7 @@ export function createResultPanel(
       fill(snap);
       fillStatsTable(snap, statsRows);
       fillTech(snap, tech);
+      fillLoot(snap, tech);
       overlay.classList.add('isOn');
       if (justOpened) {
         restartBurst();

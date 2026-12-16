@@ -75,6 +75,27 @@ import {
   type HookTechId,
   type TechBranch,
 } from './techIds';
+import {
+  GEAR_RARITY_META,
+  GEAR_SLOTS,
+  GEAR_TEMPLATES,
+  compileGearModifiers,
+  createPostBattleLootDraft,
+  gearScoreOf,
+  isGearSlot,
+  reforgeGearItem,
+  rollBattleChestGear,
+  rollCrownChestGear,
+  rollGearItem,
+  sanitizeOwnedGearItem,
+  temperGearItem,
+  type GearCombatModifiers,
+  type GearSlot,
+  type HeroGearLoadout,
+  type LootDraftSource,
+  type OwnedGearItem,
+  type PendingLootDraft,
+} from './knightGear';
 import type { TechStorage } from './techSave';
 
 export const META_SAVE_KEY = 'ks.metaSave';
@@ -105,6 +126,8 @@ export type OpenBattleChestResult = {
   goldGranted: number;
   goldAfter: number;
   chestName?: string;
+  gearGranted?: OwnedGearItem;
+  waxGranted?: number;
 };
 
 export type PveChapterRecord = {
@@ -117,6 +140,7 @@ export type PveChapterRecord = {
 export type PveRunSettlement = PveChapterRecord & {
   newlyUnlockedHero?: HeroId;
   newlyUnlockedPvp?: boolean;
+  lootDraft?: PendingLootDraft | null;
 };
 
 export type MatchHistoryItem = {
@@ -130,7 +154,7 @@ export type MatchHistoryItem = {
   at: number;
 };
 
-export type NewableLobbyTabId = 'play' | 'campaign' | 'knights';
+export type NewableLobbyTabId = 'play' | 'campaign' | 'knights' | 'forge';
 
 export type MetaState = {
   version: number;
@@ -168,11 +192,45 @@ export type MetaState = {
   kofLineup: readonly [HeroId, HeroId, HeroId];
   tutorialCompleted: boolean;
   tutorialSeen: boolean;
+  /** 骑士战具军械库 */
+  gearInventory: readonly OwnedGearItem[];
+  /** 按英雄独立记忆的 3 槽战具穿戴（枪锋 / 马具 / 圣徽） */
+  equippedGear: Readonly<Partial<Record<HeroId, HeroGearLoadout>>>;
+  /** 重铸火漆：用于铁匠铺副词条重铸、锁条洗练与淬火升品 */
+  reforgeWax: number;
+  /** 战后翻牌连续未出鎏金及以上品质的幸运保底计数 */
+  gearPityCounter: number;
+  /** 待翻开/领取的战后火漆战利品翻牌 */
+  pendingLootDraft: PendingLootDraft | null;
 };
 
 export type MetaActionResult = {
   ok: boolean;
   message: string;
+};
+
+export type GearCraftResult = {
+  ok: boolean;
+  message: string;
+  item?: OwnedGearItem;
+  goldSpent: number;
+  waxSpent: number;
+};
+
+export type GearSalvageResult = {
+  ok: boolean;
+  message: string;
+  count: number;
+  goldGained: number;
+  waxGained: number;
+};
+
+export type ClaimLootDraftResult = {
+  ok: boolean;
+  message: string;
+  item?: OwnedGearItem;
+  goldGranted: number;
+  waxGranted: number;
 };
 
 export type RecordMatchInput = {
@@ -184,6 +242,9 @@ export type RecordMatchInput = {
   placement?: number;
   practice: boolean;
   scoreText: string;
+  /** 是否达成高光战勋（MVP / 连破 / 马球双响等），触发三选一暴击翻牌 */
+  highFeat?: boolean;
+  featReason?: string;
   nowMs?: number;
 };
 
@@ -212,6 +273,7 @@ export type MetaMatchSettlement = {
   grantedChest?: BattleChest | null;
   chestSlotIndex?: number;
   chestSlotsFull?: boolean;
+  lootDraft?: PendingLootDraft | null;
   note: string;
 };
 
@@ -222,6 +284,8 @@ export type OpenChestResult = {
   goldAfter: number;
   voucherGranted: number;
   bonusTitle?: string;
+  gearGranted?: OwnedGearItem;
+  waxGranted?: number;
 };
 
 export type HeroStyleMode = 'a' | 'b' | 'mixed';
@@ -282,6 +346,24 @@ export type MetaStore = {
   recordMatch: (input: RecordMatchInput) => MetaMatchSettlement;
   recordPveRun: (input: RecordPveInput) => PveRunSettlement;
   completeTutorial: () => MetaActionResult;
+  /** 骑士战具三件套与皇家铁匠铺 */
+  getHeroGear: (hero: HeroId) => Record<GearSlot, OwnedGearItem | null>;
+  getHeroGearList: (hero: HeroId) => OwnedGearItem[];
+  getHeroGearMods: (hero: HeroId) => GearCombatModifiers;
+  unseenGearCount: () => number;
+  markAllGearSeen: () => void;
+  isGearEquippedByAny: (uid: string) => HeroId[];
+  equipGear: (hero: HeroId, uid: string) => MetaActionResult;
+  unequipGear: (hero: HeroId, slot: GearSlot) => MetaActionResult;
+  toggleGearSubLock: (uid: string, subIndex: number) => MetaActionResult;
+  reforgeGear: (uid: string, rng?: () => number) => GearCraftResult;
+  temperGear: (uid: string, rng?: () => number) => GearCraftResult;
+  salvageGear: (uid: string) => GearSalvageResult;
+  salvageRedundantGear: () => GearSalvageResult;
+  revealPendingLoot: () => PendingLootDraft | null;
+  claimPendingLoot: (uid: string, equipToHero?: HeroId) => ClaimLootDraftResult;
+  autoClaimPendingLoot: () => ClaimLootDraftResult;
+  gmGrantGearPack: () => MetaActionResult;
   gmAdjustTrophies: (delta: number) => MetaActionResult;
   gmAdjustGold: (delta: number) => MetaActionResult;
   gmInstantReadyChests: (nowMs?: number) => MetaActionResult;
@@ -326,6 +408,11 @@ type RawMetaSave = {
   kofLineup?: unknown;
   tutorialCompleted?: unknown;
   tutorialSeen?: unknown;
+  gearInventory?: unknown;
+  equippedGear?: unknown;
+  reforgeWax?: unknown;
+  gearPityCounter?: unknown;
+  pendingLootDraft?: unknown;
 };
 
 function emptyChestSlots(): (BattleChest | null)[] {
@@ -367,6 +454,11 @@ function defaultMetaState(): MetaState {
     kofLineup: normalizeKofLineup(undefined, ['hook'], 'hook'),
     tutorialCompleted: false,
     tutorialSeen: false,
+    gearInventory: [],
+    equippedGear: {},
+    reforgeWax: 3,
+    gearPityCounter: 0,
+    pendingLootDraft: null,
   };
 }
 
@@ -640,7 +732,7 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
     }
   }
 
-  const validTabs: readonly NewableLobbyTabId[] = ['play', 'campaign', 'knights'];
+  const validTabs: readonly NewableLobbyTabId[] = ['play', 'campaign', 'knights', 'forge'];
   const seenTabSet = new Set<NewableLobbyTabId>();
   if (Array.isArray(raw.seenLobbyTabs)) {
     for (const t of raw.seenLobbyTabs) {
@@ -702,6 +794,71 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
     }
   }
 
+  const gearInventory: OwnedGearItem[] = [];
+  const seenGearUid = new Set<string>();
+  if (Array.isArray(raw.gearInventory)) {
+    for (const entry of raw.gearInventory) {
+      const clean = sanitizeOwnedGearItem(entry);
+      if (clean && !seenGearUid.has(clean.uid)) {
+        seenGearUid.add(clean.uid);
+        gearInventory.push(clean);
+      }
+    }
+  }
+  const gearByUid = new Map<string, OwnedGearItem>(gearInventory.map((g) => [g.uid, g]));
+  const equippedGear: Partial<Record<HeroId, HeroGearLoadout>> = {};
+  if (raw.equippedGear && typeof raw.equippedGear === 'object') {
+    for (const [heroKey, rawLoadout] of Object.entries(raw.equippedGear as Record<string, unknown>)) {
+      if (!isHeroId(heroKey) || !rawLoadout || typeof rawLoadout !== 'object') {
+        continue;
+      }
+      const loadout: HeroGearLoadout = {};
+      for (const [slotKey, uidVal] of Object.entries(rawLoadout as Record<string, unknown>)) {
+        if (!isGearSlot(slotKey) || typeof uidVal !== 'string') {
+          continue;
+        }
+        const item = gearByUid.get(uidVal);
+        if (item && item.slot === slotKey) {
+          loadout[slotKey] = item.uid;
+        }
+      }
+      if (Object.keys(loadout).length > 0) {
+        equippedGear[heroKey] = loadout;
+      }
+    }
+  }
+
+  let pendingLootDraft: PendingLootDraft | null = null;
+  if (raw.pendingLootDraft && typeof raw.pendingLootDraft === 'object') {
+    const d = raw.pendingLootDraft as Record<string, unknown>;
+    const rawCands = Array.isArray(d.candidates) ? d.candidates : [];
+    const cands = rawCands.map((c) => sanitizeOwnedGearItem(c)).filter((c): c is OwnedGearItem => c !== null);
+    if (cands.length > 0 && typeof d.id === 'string' && !d.claimedUid) {
+      const pickCount: 1 | 2 | 3 = cands.length >= 3 ? 3 : cands.length === 2 ? 2 : 1;
+      const src =
+        d.source === 'pvp_loss' ||
+        d.source === 'pvp_win' ||
+        d.source === 'pvp_feat' ||
+        d.source === 'pve_clear' ||
+        d.source === 'pve_s'
+          ? (d.source as LootDraftSource)
+          : 'pvp_win';
+      pendingLootDraft = {
+        id: d.id,
+        matchId: typeof d.matchId === 'string' ? d.matchId : '',
+        source: src,
+        headline: typeof d.headline === 'string' ? d.headline : '皇家火漆战利品',
+        subtitle: typeof d.subtitle === 'string' ? d.subtitle : '翻开火漆卡挑走 1 件战具',
+        pickCount,
+        bonusWax: nonNegInt(d.bonusWax, 1),
+        bonusGold: nonNegInt(d.bonusGold, 10),
+        featReason: typeof d.featReason === 'string' ? d.featReason : undefined,
+        candidates: cands,
+        revealed: Boolean(d.revealed),
+      };
+    }
+  }
+
   return {
     version: META_SAVE_VERSION,
     trophies,
@@ -740,6 +897,11 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
     ),
     tutorialCompleted,
     tutorialSeen: tutorialCompleted || raw.tutorialSeen === true,
+    gearInventory,
+    equippedGear,
+    reforgeWax: nonNegInt(raw.reforgeWax, 3),
+    gearPityCounter: nonNegInt(raw.gearPityCounter, 0),
+    pendingLootDraft,
   };
 }
 
@@ -951,7 +1113,58 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     if (tab === 'campaign') {
       return CAMPAIGN_CHAPTERS.some((c) => isChapterNew(c.id));
     }
+    if (tab === 'forge') {
+      return state.gearInventory.some((g) => Boolean(g.isNew));
+    }
     return HERO_IDS.some((h) => isHeroNew(h));
+  };
+
+  const gearByUid = (uid: string | undefined): OwnedGearItem | null => {
+    if (!uid) {
+      return null;
+    }
+    return state.gearInventory.find((g) => g.uid === uid) ?? null;
+  };
+
+  const getHeroGear = (hero: HeroId): Record<GearSlot, OwnedGearItem | null> => {
+    const loadout = state.equippedGear[hero];
+    return {
+      lance: gearByUid(loadout?.lance),
+      saddle: gearByUid(loadout?.saddle),
+      crest: gearByUid(loadout?.crest),
+    };
+  };
+
+  const getHeroGearList = (hero: HeroId): OwnedGearItem[] => {
+    const rec = getHeroGear(hero);
+    const out: OwnedGearItem[] = [];
+    for (const slot of GEAR_SLOTS) {
+      if (rec[slot]) {
+        out.push(rec[slot]!);
+      }
+    }
+    return out;
+  };
+
+  const getHeroGearMods = (hero: HeroId): GearCombatModifiers =>
+    compileGearModifiers(getHeroGearList(hero), arenaForTrophies(state.trophies).index);
+
+  const isGearEquippedByAny = (uid: string): HeroId[] => {
+    const owners: HeroId[] = [];
+    for (const h of HERO_IDS) {
+      const loadout = state.equippedGear[h];
+      if (loadout && (loadout.lance === uid || loadout.saddle === uid || loadout.crest === uid)) {
+        owners.push(h);
+      }
+    }
+    return owners;
+  };
+
+  const pickBestCandidateFromDraft = (draft: PendingLootDraft): OwnedGearItem | null => {
+    if (draft.candidates.length === 0) {
+      return null;
+    }
+    return [...draft.candidates].sort((a, b) => gearScoreOf(b) - gearScoreOf(a))[0] ?? draft.candidates[0] ?? null;
   };
 
   const unlockedPvpChoices = (): PvpUnlockChoice[] =>
@@ -1170,11 +1383,17 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       const nextSlots = [...state.chestSlots];
       nextSlots[slotIndex] = null;
       const nextGold = state.gold + st.chest.goldReward;
+      const drop = rollBattleChestGear(st.chest.arenaIndex, nowMs);
+      const nextInventory = [drop.item, ...state.gearInventory];
+      const nextWax = state.reforgeWax + drop.waxGranted;
       const ok = persist({
         ...state,
         gold: nextGold,
         chestSlots: nextSlots,
         chestsOpened: state.chestsOpened + 1,
+        gearInventory: nextInventory,
+        reforgeWax: nextWax,
+        seenLobbyTabs: state.seenLobbyTabs.filter((t) => t !== 'forge'),
       });
       if (!ok) {
         return {
@@ -1184,12 +1403,16 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
           goldAfter: state.gold,
         };
       }
+      const rLabel = GEAR_RARITY_META[drop.item.rarity].label;
+      const gName = GEAR_TEMPLATES[drop.item.templateId].name;
       return {
         ok: true,
-        message: `开启「${st.chest.chestName}」！获得 ${st.chest.goldReward} 金币（当前 ${nextGold} 金币）`,
+        message: `开启「${st.chest.chestName}」！获得 ${st.chest.goldReward} 金币 · 重铸火漆 +${drop.waxGranted} · [${rLabel}]${gName}`,
         goldGranted: st.chest.goldReward,
         goldAfter: nextGold,
         chestName: st.chest.chestName,
+        gearGranted: drop.item,
+        waxGranted: drop.waxGranted,
       };
     },
     dailyBounties(nowMs = Date.now()) {
@@ -1283,9 +1506,11 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         idx === questIdx ? { ...item, claimed: true } : item,
       );
       const nextGold = state.gold + tpl.goldReward;
+      const waxGranted = 1;
       const ok = persist({
         ...state,
         gold: nextGold,
+        reforgeWax: state.reforgeWax + waxGranted,
         chestSlots: nextSlots,
         dailyBounties: {
           dateKey: curDaily.dateKey,
@@ -1306,10 +1531,10 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       const mins = Math.max(1, Math.round(tpl.chestSpeedupSec / 60));
       const message =
         targetSlot !== null && chestBecameReady
-          ? `领取「${tpl.title}」：+${tpl.goldReward} 金币 · 「${targetChestName}」加速完成，可立即开启！`
+          ? `领取「${tpl.title}」：+${tpl.goldReward} 金币 · 火漆 +1 · 「${targetChestName}」加速完成，可立即开启！`
           : targetSlot !== null
-            ? `领取「${tpl.title}」：+${tpl.goldReward} 金币 · 「${targetChestName}」解锁加速 ${mins} 分钟！`
-            : `领取「${tpl.title}」：+${tpl.goldReward} 金币（当前暂无待解锁宝箱）`;
+            ? `领取「${tpl.title}」：+${tpl.goldReward} 金币 · 火漆 +1 · 「${targetChestName}」解锁加速 ${mins} 分钟！`
+            : `领取「${tpl.title}」：+${tpl.goldReward} 金币 · 重铸火漆 +1（当前暂无待解锁宝箱）`;
       return {
         ok: true,
         message,
@@ -1567,6 +1792,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       const nextGold = state.gold + goldGranted;
       const lockedTitle = CHEST_BONUS_TITLES.find((t) => !state.titles.includes(t));
       const nextTitles = lockedTitle ? [...state.titles, lockedTitle] : state.titles;
+      const drop = rollCrownChestGear(arenaIdx);
       const ok = persist({
         ...state,
         gold: nextGold,
@@ -1574,6 +1800,9 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         chestsOpened: state.chestsOpened + 1,
         doubleVoucherCount: state.doubleVoucherCount + 1,
         titles: nextTitles,
+        gearInventory: [drop.item, ...state.gearInventory],
+        reforgeWax: state.reforgeWax + drop.waxGranted,
+        seenLobbyTabs: state.seenLobbyTabs.filter((t) => t !== 'forge'),
       });
       if (!ok) {
         return {
@@ -1584,15 +1813,19 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
           voucherGranted: 0,
         };
       }
+      const rLabel = GEAR_RARITY_META[drop.item.rarity].label;
+      const gName = GEAR_TEMPLATES[drop.item.templateId].name;
       return {
         ok: true,
         message: lockedTitle
-          ? `皇冠宝箱满 ${CROWN_CHEST_TARGET}/${CROWN_CHEST_TARGET} 自动开启！获得 ${goldGranted} 金币 · 双倍奖杯券 ×1 · 称号「${lockedTitle}」`
-          : `皇冠宝箱满 ${CROWN_CHEST_TARGET}/${CROWN_CHEST_TARGET} 自动开启！获得 ${goldGranted} 金币 · 双倍奖杯券 ×1`,
+          ? `皇冠宝箱开启！+${goldGranted} 金币 · 火漆 +${drop.waxGranted} · [${rLabel}]${gName} · 称号「${lockedTitle}」`
+          : `皇冠宝箱开启！+${goldGranted} 金币 · 火漆 +${drop.waxGranted} · [${rLabel}]${gName}`,
         goldGranted,
         goldAfter: nextGold,
         voucherGranted: 1,
         bonusTitle: lockedTitle,
+        gearGranted: drop.item,
+        waxGranted: drop.waxGranted,
       };
     },
     recordMatch(input) {
@@ -1737,6 +1970,30 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         scoreText: input.scoreText,
         nowMs,
       });
+      // 若上一局残留未领的翻牌，先静默收编最高品，确保战利品永不丢失
+      let carryingInventory = [...state.gearInventory];
+      let carryingWax = state.reforgeWax;
+      if (state.pendingLootDraft && !state.pendingLootDraft.claimedUid) {
+        const autoItem = pickBestCandidateFromDraft(state.pendingLootDraft);
+        if (autoItem) {
+          carryingInventory = [autoItem, ...carryingInventory];
+          carryingWax += state.pendingLootDraft.bonusWax;
+        }
+      }
+      const draftSource: LootDraftSource =
+        input.highFeat && outcome === 'win'
+          ? 'pvp_feat'
+          : outcome === 'win'
+            ? 'pvp_win'
+            : 'pvp_loss';
+      const { draft: lootDraft, nextPity } = createPostBattleLootDraft({
+        matchId: input.matchId,
+        arenaIndex: trophy.arenaBefore.index,
+        source: draftSource,
+        pityCounter: state.gearPityCounter,
+        featReason: input.featReason,
+        nowMs,
+      });
       const nextState: MetaState = {
         ...state,
         trophies: trophy.after,
@@ -1756,6 +2013,10 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         history: [historyItem, ...state.history].slice(0, 10),
         lastSettledMatchId: input.matchId,
         dailyBounties: bountyAdvance.next,
+        gearInventory: carryingInventory,
+        reforgeWax: carryingWax,
+        gearPityCounter: nextPity,
+        pendingLootDraft: lootDraft,
       };
       const ok = persist(nextState);
       const nextClaimable = claimableMilestones().length;
@@ -1806,6 +2067,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         grantedChest,
         chestSlotIndex,
         chestSlotsFull: chestSlotsFull || undefined,
+        lootDraft,
         note: parts.join(' · '),
       };
     },
@@ -1867,6 +2129,24 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         cleared: input.cleared,
         nowMs: input.nowMs,
       });
+      let carryingInventory = [...state.gearInventory];
+      let carryingWax = state.reforgeWax;
+      if (state.pendingLootDraft && !state.pendingLootDraft.claimedUid) {
+        const autoItem = pickBestCandidateFromDraft(state.pendingLootDraft);
+        if (autoItem) {
+          carryingInventory = [autoItem, ...carryingInventory];
+          carryingWax += state.pendingLootDraft.bonusWax;
+        }
+      }
+      const pveArenaTier = Math.max(arenaForTrophies(state.trophies).index, Math.min(4, Math.floor(chIdx / 2)));
+      const { draft: pveLootDraft, nextPity } = createPostBattleLootDraft({
+        matchId: input.matchId,
+        arenaIndex: pveArenaTier,
+        source: input.grade === 'S' ? 'pve_s' : 'pve_clear',
+        pityCounter: state.gearPityCounter,
+        featReason: input.grade === 'S' ? `${chapter.chapterNum} S 级战功` : undefined,
+        nowMs: input.nowMs ?? Date.now(),
+      });
       persist({
         ...state,
         unlockedHeroes: nextUnlockedHeroes,
@@ -1877,11 +2157,16 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         pveRecords: nextPveRecords,
         dailyBounties: pveBountyAdvance.next,
         kofLineup: normalizeKofLineup(state.kofLineup, nextUnlockedHeroes, chapter.hero),
+        gearInventory: carryingInventory,
+        reforgeWax: carryingWax,
+        gearPityCounter: nextPity,
+        pendingLootDraft: pveLootDraft,
       });
       return {
         ...nextRec,
         newlyUnlockedHero: !wasHeroUnlocked ? chapter.hero : undefined,
         newlyUnlockedPvp: !wasPvpUnlocked && nextHeroSet.size > 0,
+        lootDraft: pveLootDraft,
       };
     },
     completeTutorial() {
@@ -1895,6 +2180,380 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       });
       return ok
         ? { ok: true, message: '已完成新手实战引导' }
+        : { ok: false, message: statusMessage || '保存失败' };
+    },
+    getHeroGear,
+    getHeroGearList,
+    getHeroGearMods,
+    unseenGearCount: () => state.gearInventory.filter((g) => Boolean(g.isNew)).length,
+    markAllGearSeen() {
+      if (!state.gearInventory.some((g) => g.isNew) && state.seenLobbyTabs.includes('forge')) {
+        return;
+      }
+      persist({
+        ...state,
+        gearInventory: state.gearInventory.map((g) => (g.isNew ? { ...g, isNew: false } : g)),
+        seenLobbyTabs: state.seenLobbyTabs.includes('forge')
+          ? state.seenLobbyTabs
+          : [...state.seenLobbyTabs, 'forge'],
+      });
+    },
+    isGearEquippedByAny,
+    equipGear(hero, uid) {
+      if (!isHeroId(hero)) {
+        return { ok: false, message: '未知骑士' };
+      }
+      const item = gearByUid(uid);
+      if (!item) {
+        return { ok: false, message: '未找到该战具' };
+      }
+      const prevLoadout = state.equippedGear[hero] ?? {};
+      const nextLoadout: HeroGearLoadout = { ...prevLoadout, [item.slot]: item.uid };
+      const nextEquipped = { ...state.equippedGear, [hero]: nextLoadout };
+      const nextInventory = item.isNew
+        ? state.gearInventory.map((g) => (g.uid === item.uid ? { ...g, isNew: false } : g))
+        : state.gearInventory;
+      const ok = persist({
+        ...state,
+        equippedGear: nextEquipped,
+        gearInventory: nextInventory,
+      });
+      const tpl = GEAR_TEMPLATES[item.templateId];
+      return ok
+        ? { ok: true, message: `${heroZh(hero)}已装备 [${GEAR_RARITY_META[item.rarity].label}]${tpl.name}` }
+        : { ok: false, message: statusMessage || '保存失败' };
+    },
+    unequipGear(hero, slot) {
+      if (!isHeroId(hero) || !isGearSlot(slot)) {
+        return { ok: false, message: '无效部位' };
+      }
+      const prevLoadout = state.equippedGear[hero];
+      if (!prevLoadout || !prevLoadout[slot]) {
+        return { ok: false, message: '该部位当前未装备战具' };
+      }
+      const nextLoadout: HeroGearLoadout = { ...prevLoadout };
+      delete nextLoadout[slot];
+      const nextEquipped = { ...state.equippedGear, [hero]: nextLoadout };
+      const ok = persist({ ...state, equippedGear: nextEquipped });
+      return ok
+        ? { ok: true, message: `已卸下${heroZh(hero)}的${slot === 'lance' ? '枪锋' : slot === 'saddle' ? '马具' : '圣徽'}` }
+        : { ok: false, message: statusMessage || '保存失败' };
+    },
+    toggleGearSubLock(uid, subIndex) {
+      const item = gearByUid(uid);
+      if (!item) {
+        return { ok: false, message: '未找到该战具' };
+      }
+      if (GEAR_RARITY_META[item.rarity].subCount < 2) {
+        return { ok: false, message: '仅「鎏金 / 皇家传奇」双词条战具支持锁条重铸' };
+      }
+      if (!Number.isInteger(subIndex) || subIndex < 0 || subIndex >= item.subStats.length) {
+        return { ok: false, message: '无效词条序号' };
+      }
+      const nextLock = item.lockedSubIndex === subIndex ? undefined : subIndex;
+      const nextInventory = state.gearInventory.map((g) =>
+        g.uid === uid ? { ...g, lockedSubIndex: nextLock, isNew: false } : g,
+      );
+      const ok = persist({ ...state, gearInventory: nextInventory });
+      return ok
+        ? { ok: true, message: nextLock === undefined ? '已解除副词条锁定' : '已锁定该条副词条（下次重铸将保留）' }
+        : { ok: false, message: statusMessage || '保存失败' };
+    },
+    reforgeGear(uid, rng = Math.random) {
+      const item = gearByUid(uid);
+      if (!item) {
+        return { ok: false, message: '未找到该战具', goldSpent: 0, waxSpent: 0 };
+      }
+      const rm = GEAR_RARITY_META[item.rarity];
+      if (rm.subCount <= 0) {
+        return {
+          ok: false,
+          message: '生铁品质暂无副词条，请先「淬火升品」至精钢以上再重铸',
+          goldSpent: 0,
+          waxSpent: 0,
+        };
+      }
+      const hasLock =
+        rm.subCount >= 2 &&
+        item.lockedSubIndex !== undefined &&
+        item.lockedSubIndex >= 0 &&
+        item.lockedSubIndex < item.subStats.length;
+      const goldCost = rm.reforgeGold + (hasLock ? rm.lockExtraGold : 0);
+      const waxCost = rm.reforgeWax + (hasLock ? rm.lockExtraWax : 0);
+      if (state.gold < goldCost) {
+        return {
+          ok: false,
+          message: `金币不足（重铸需 ${goldCost} 金币，当前 ${state.gold} 金币）`,
+          goldSpent: 0,
+          waxSpent: 0,
+        };
+      }
+      if (state.reforgeWax < waxCost) {
+        return {
+          ok: false,
+          message: `重铸火漆不足（需 ${waxCost} 枚，当前 ${state.reforgeWax} 枚 · 熔炼战具/开箱/每日悬赏可得）`,
+          goldSpent: 0,
+          waxSpent: 0,
+        };
+      }
+      const forged = reforgeGearItem(item, hasLock ? item.lockedSubIndex : undefined, rng);
+      const nextInventory = state.gearInventory.map((g) => (g.uid === uid ? forged : g));
+      const ok = persist({
+        ...state,
+        gold: state.gold - goldCost,
+        reforgeWax: state.reforgeWax - waxCost,
+        gearInventory: nextInventory,
+      });
+      return ok
+        ? {
+            ok: true,
+            message: hasLock
+              ? `锁条重铸成功！保留锁定词条并重锻其余词条（-${goldCost} 金币 · -${waxCost} 火漆）`
+              : `副词条重铸成功！（-${goldCost} 金币 · -${waxCost} 火漆）`,
+            item: forged,
+            goldSpent: goldCost,
+            waxSpent: waxCost,
+          }
+        : { ok: false, message: statusMessage || '保存失败', goldSpent: 0, waxSpent: 0 };
+    },
+    temperGear(uid, rng = Math.random) {
+      const item = gearByUid(uid);
+      if (!item) {
+        return { ok: false, message: '未找到该战具', goldSpent: 0, waxSpent: 0 };
+      }
+      const rm = GEAR_RARITY_META[item.rarity];
+      if (!rm.temperNext) {
+        return { ok: false, message: '已达最高「皇家传奇」品质，无需继续升品', goldSpent: 0, waxSpent: 0 };
+      }
+      if (state.gold < rm.temperGold) {
+        return {
+          ok: false,
+          message: `金币不足（淬火升品需 ${rm.temperGold} 金币，当前 ${state.gold} 金币）`,
+          goldSpent: 0,
+          waxSpent: 0,
+        };
+      }
+      if (state.reforgeWax < rm.temperWax) {
+        return {
+          ok: false,
+          message: `重铸火漆不足（淬火升品需 ${rm.temperWax} 枚，当前 ${state.reforgeWax} 枚）`,
+          goldSpent: 0,
+          waxSpent: 0,
+        };
+      }
+      const tempered = temperGearItem(item, rng);
+      if (!tempered) {
+        return { ok: false, message: '无法继续升品', goldSpent: 0, waxSpent: 0 };
+      }
+      const nextInventory = state.gearInventory.map((g) => (g.uid === uid ? tempered : g));
+      const ok = persist({
+        ...state,
+        gold: state.gold - rm.temperGold,
+        reforgeWax: state.reforgeWax - rm.temperWax,
+        gearInventory: nextInventory,
+      });
+      const nextLabel = GEAR_RARITY_META[tempered.rarity].label;
+      const gName = GEAR_TEMPLATES[tempered.templateId].name;
+      return ok
+        ? {
+            ok: true,
+            message: `淬火成功！「${gName}」晋升为【${nextLabel}】品质！`,
+            item: tempered,
+            goldSpent: rm.temperGold,
+            waxSpent: rm.temperWax,
+          }
+        : { ok: false, message: statusMessage || '保存失败', goldSpent: 0, waxSpent: 0 };
+    },
+    salvageGear(uid) {
+      const item = gearByUid(uid);
+      if (!item) {
+        return { ok: false, message: '未找到该战具', count: 0, goldGained: 0, waxGained: 0 };
+      }
+      const owners = isGearEquippedByAny(uid);
+      if (owners.length > 0) {
+        return {
+          ok: false,
+          message: `该战具正由 ${owners.map((h) => heroZh(h)).join('、')} 装备中，请先卸下再熔炼`,
+          count: 0,
+          goldGained: 0,
+          waxGained: 0,
+        };
+      }
+      const rm = GEAR_RARITY_META[item.rarity];
+      const nextInventory = state.gearInventory.filter((g) => g.uid !== uid);
+      const ok = persist({
+        ...state,
+        gold: state.gold + rm.salvageGold,
+        reforgeWax: state.reforgeWax + rm.salvageWax,
+        gearInventory: nextInventory,
+      });
+      return ok
+        ? {
+            ok: true,
+            message: `熔炼完成！获得 +${rm.salvageGold} 金币 · 重铸火漆 +${rm.salvageWax}`,
+            count: 1,
+            goldGained: rm.salvageGold,
+            waxGained: rm.salvageWax,
+          }
+        : { ok: false, message: statusMessage || '保存失败', count: 0, goldGained: 0, waxGained: 0 };
+    },
+    salvageRedundantGear() {
+      // 保留所有已装备件 + 每种模板评分最高的 1 件（且不自动熔炼皇家传奇），一键熔炼其余冗余件
+      const keepUids = new Set<string>();
+      for (const h of HERO_IDS) {
+        const l = state.equippedGear[h];
+        if (l?.lance) keepUids.add(l.lance);
+        if (l?.saddle) keepUids.add(l.saddle);
+        if (l?.crest) keepUids.add(l.crest);
+      }
+      const bestByTemplate = new Map<string, OwnedGearItem>();
+      for (const item of state.gearInventory) {
+        if (item.rarity === 'royal') {
+          keepUids.add(item.uid);
+        }
+        const prev = bestByTemplate.get(item.templateId);
+        if (!prev || gearScoreOf(item) > gearScoreOf(prev)) {
+          bestByTemplate.set(item.templateId, item);
+        }
+      }
+      for (const best of bestByTemplate.values()) {
+        keepUids.add(best.uid);
+      }
+      const toMelt = state.gearInventory.filter((g) => !keepUids.has(g.uid));
+      if (toMelt.length === 0) {
+        return {
+          ok: false,
+          message: '暂无可安全熔炼的冗余低品战具（已保护已装备件、传奇件与各款最佳件）',
+          count: 0,
+          goldGained: 0,
+          waxGained: 0,
+        };
+      }
+      let goldGained = 0;
+      let waxGained = 0;
+      for (const item of toMelt) {
+        const rm = GEAR_RARITY_META[item.rarity];
+        goldGained += rm.salvageGold;
+        waxGained += rm.salvageWax;
+      }
+      const nextInventory = state.gearInventory.filter((g) => keepUids.has(g.uid));
+      const ok = persist({
+        ...state,
+        gold: state.gold + goldGained,
+        reforgeWax: state.reforgeWax + waxGained,
+        gearInventory: nextInventory,
+      });
+      return ok
+        ? {
+            ok: true,
+            message: `一键熔炼 ${toMelt.length} 件冗余战具：获得 +${goldGained} 金币 · 重铸火漆 +${waxGained}`,
+            count: toMelt.length,
+            goldGained,
+            waxGained,
+          }
+        : { ok: false, message: statusMessage || '保存失败', count: 0, goldGained: 0, waxGained: 0 };
+    },
+    revealPendingLoot() {
+      if (!state.pendingLootDraft) {
+        return null;
+      }
+      if (state.pendingLootDraft.revealed) {
+        return state.pendingLootDraft;
+      }
+      const nextDraft: PendingLootDraft = { ...state.pendingLootDraft, revealed: true };
+      persist({ ...state, pendingLootDraft: nextDraft });
+      return nextDraft;
+    },
+    claimPendingLoot(uid, equipToHero) {
+      const draft = state.pendingLootDraft;
+      if (!draft || draft.claimedUid) {
+        return { ok: false, message: '当前暂无待领战利品', goldGranted: 0, waxGranted: 0 };
+      }
+      const picked = draft.candidates.find((c) => c.uid === uid) ?? pickBestCandidateFromDraft(draft);
+      if (!picked) {
+        return { ok: false, message: '战利品卡无效', goldGranted: 0, waxGranted: 0 };
+      }
+      const itemToStore: OwnedGearItem = equipToHero ? { ...picked, isNew: false } : { ...picked, isNew: true };
+      const nextInventory = [itemToStore, ...state.gearInventory];
+      const nextEquipped = { ...state.equippedGear };
+      if (equipToHero && isHeroId(equipToHero)) {
+        nextEquipped[equipToHero] = { ...(nextEquipped[equipToHero] ?? {}), [itemToStore.slot]: itemToStore.uid };
+      }
+      const ok = persist({
+        ...state,
+        gold: state.gold + draft.bonusGold,
+        reforgeWax: state.reforgeWax + draft.bonusWax,
+        gearInventory: nextInventory,
+        equippedGear: nextEquipped,
+        pendingLootDraft: null,
+        seenLobbyTabs: equipToHero
+          ? state.seenLobbyTabs
+          : state.seenLobbyTabs.filter((t) => t !== 'forge'),
+      });
+      const rLabel = GEAR_RARITY_META[itemToStore.rarity].label;
+      const gName = GEAR_TEMPLATES[itemToStore.templateId].name;
+      return ok
+        ? {
+            ok: true,
+            message: equipToHero
+              ? `已收编并装备 [${rLabel}]${gName}（+${draft.bonusGold} 金币 · +${draft.bonusWax} 火漆）`
+              : `已将 [${rLabel}]${gName} 收入铁匠铺（+${draft.bonusGold} 金币 · +${draft.bonusWax} 火漆）`,
+            item: itemToStore,
+            goldGranted: draft.bonusGold,
+            waxGranted: draft.bonusWax,
+          }
+        : { ok: false, message: statusMessage || '保存失败', goldGranted: 0, waxGranted: 0 };
+    },
+    autoClaimPendingLoot() {
+      const draft = state.pendingLootDraft;
+      if (!draft || draft.claimedUid) {
+        return { ok: false, message: '无待领战利品', goldGranted: 0, waxGranted: 0 };
+      }
+      const best = pickBestCandidateFromDraft(draft);
+      if (!best) {
+        return { ok: false, message: '无战利品可领', goldGranted: 0, waxGranted: 0 };
+      }
+      const itemToStore: OwnedGearItem = { ...best, isNew: true };
+      const ok = persist({
+        ...state,
+        gold: state.gold + draft.bonusGold,
+        reforgeWax: state.reforgeWax + draft.bonusWax,
+        gearInventory: [itemToStore, ...state.gearInventory],
+        pendingLootDraft: null,
+        seenLobbyTabs: state.seenLobbyTabs.filter((t) => t !== 'forge'),
+      });
+      return ok
+        ? {
+            ok: true,
+            message: `已自动收编 [${GEAR_RARITY_META[itemToStore.rarity].label}]${GEAR_TEMPLATES[itemToStore.templateId].name}`,
+            item: itemToStore,
+            goldGranted: draft.bonusGold,
+            waxGranted: draft.bonusWax,
+          }
+        : { ok: false, message: '保存失败', goldGranted: 0, waxGranted: 0 };
+    },
+    gmGrantGearPack() {
+      const now = Date.now();
+      const pack: OwnedGearItem[] = [
+        rollGearItem({ templateId: 'lance_rebound', rarity: 'royal', nowMs: now + 1, isNew: true }),
+        rollGearItem({ templateId: 'lance_siege', rarity: 'gilded', nowMs: now + 2, isNew: true }),
+        rollGearItem({ templateId: 'lance_rapier', rarity: 'steel', nowMs: now + 3, isNew: true }),
+        rollGearItem({ templateId: 'saddle_ricochet', rarity: 'royal', nowMs: now + 4, isNew: true }),
+        rollGearItem({ templateId: 'saddle_spur', rarity: 'gilded', nowMs: now + 5, isNew: true }),
+        rollGearItem({ templateId: 'saddle_bastion', rarity: 'iron', nowMs: now + 6, isNew: true }),
+        rollGearItem({ templateId: 'crest_warlord', rarity: 'royal', nowMs: now + 7, isNew: true }),
+        rollGearItem({ templateId: 'crest_aegis', rarity: 'gilded', nowMs: now + 8, isNew: true }),
+        rollGearItem({ templateId: 'crest_chalice', rarity: 'steel', nowMs: now + 9, isNew: true }),
+      ];
+      const ok = persist({
+        ...state,
+        gold: state.gold + 800,
+        reforgeWax: state.reforgeWax + 30,
+        gearInventory: [...pack, ...state.gearInventory],
+        seenLobbyTabs: state.seenLobbyTabs.filter((t) => t !== 'forge'),
+      });
+      return ok
+        ? { ok: true, message: `已赐予 9 件多品质战具（含 3 件皇家传奇）、+800 金币与 +30 重铸火漆！` }
         : { ok: false, message: statusMessage || '保存失败' };
     },
     gmAdjustTrophies(delta) {
@@ -2014,11 +2673,25 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         }
       }
       const allArmoryTechs = ROAD_ENHANCEMENT_DEFS.filter((d) => d.source === 'armory').map((d) => d.id);
+      const now = Date.now();
+      const ensuredGear =
+        state.gearInventory.length > 0
+          ? state.gearInventory
+          : [
+              rollGearItem({ templateId: 'lance_rebound', rarity: 'royal', nowMs: now + 1, isNew: true }),
+              rollGearItem({ templateId: 'saddle_ricochet', rarity: 'royal', nowMs: now + 2, isNew: true }),
+              rollGearItem({ templateId: 'crest_warlord', rarity: 'royal', nowMs: now + 3, isNew: true }),
+              rollGearItem({ templateId: 'lance_siege', rarity: 'gilded', nowMs: now + 4, isNew: true }),
+              rollGearItem({ templateId: 'saddle_spur', rarity: 'gilded', nowMs: now + 5, isNew: true }),
+              rollGearItem({ templateId: 'crest_aegis', rarity: 'gilded', nowMs: now + 6, isNew: true }),
+            ];
       const ok = persist({
         ...state,
         trophies: maxCups,
         bestTrophies: Math.max(state.bestTrophies, maxCups),
         gold: Math.max(state.gold, 5000),
+        reforgeWax: Math.max(state.reforgeWax, 35),
+        gearInventory: ensuredGear,
         unlockedHeroes: [...HERO_IDS],
         kofLineup: normalizeKofLineup(state.kofLineup, HERO_IDS, state.unlockedHeroes[0] ?? 'hook'),
         claimedIds: allIds,
@@ -2028,7 +2701,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         equippedTitle: '传奇王座',
         playedPvpModes: [...MATCH_MODE_IDS],
         seenLobbyTabs: state.seenLobbyTabs.filter(
-          (t) => t !== 'play' && t !== 'knights' && (wasPve || t !== 'campaign'),
+          (t) => t !== 'play' && t !== 'knights' && t !== 'forge' && (wasPve || t !== 'campaign'),
         ),
         tutorialCompleted: true,
         tutorialSeen: true,

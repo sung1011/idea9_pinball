@@ -24,6 +24,13 @@ import {
   type LobbyModeChoice,
   type MatchCardParticipant,
 } from '../core/rankSystem';
+import {
+  GEAR_RARITY_META,
+  GEAR_SLOT_META,
+  GEAR_TEMPLATES,
+  generateBotGearLoadout,
+  type OwnedGearItem,
+} from '../core/knightGear';
 import { FOUR_TEAM_IDS, teamMetaOf, type TeamId } from '../core/teamMeta';
 
 export type MatchPlan = {
@@ -33,6 +40,8 @@ export type MatchPlan = {
   blue2Hero: HeroId;
   botHeroes: HeroId[];
   roster: MatchCardParticipant[];
+  playerGear?: readonly OwnedGearItem[];
+  botGearList?: readonly (readonly OwnedGearItem[])[];
   kofRedLineup?: readonly [HeroId, HeroId, HeroId];
   kofBlueLineup?: readonly [HeroId, HeroId, HeroId];
 };
@@ -49,6 +58,7 @@ export type StartMatchmakingOpts = {
   playerHero: HeroId;
   playerTrophies: number;
   playerTitle: string;
+  playerGear?: readonly OwnedGearItem[];
   kofRedLineup?: readonly [HeroId, HeroId, HeroId];
   onReady: (plan: MatchPlan) => void;
   onCancel?: () => void;
@@ -210,7 +220,11 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
     card.append(seal, title, sub, briefLine, slots, counter, cancelBtn);
   };
 
-  const makeTeamRow = (p: MatchCardParticipant, extraTag?: string): HTMLElement => {
+  const makeTeamRow = (
+    p: MatchCardParticipant,
+    extraTag?: string,
+    gear?: readonly OwnedGearItem[],
+  ): HTMLElement => {
     const row = el('div', p.isPlayer ? 'mmKnightRow isSelf' : 'mmKnightRow');
     const portrait = makePortrait(p.hero, p.team);
     const info = el('div', 'mmKnightInfo');
@@ -218,6 +232,18 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
       ? `${heroZh(p.hero)} · ${p.trophies}杯 · ${extraTag}`
       : `${p.title} · ${heroZh(p.hero)} · ${p.trophies}杯`;
     info.append(el('strong', 'mmKnightName', p.name), el('span', 'mmKnightMeta', metaStr));
+    if (gear && gear.length > 0) {
+      const pips = el('div', 'mmGearPips');
+      for (const item of gear) {
+        const tpl = GEAR_TEMPLATES[item.templateId];
+        const sm = GEAR_SLOT_META[item.slot];
+        const rm = GEAR_RARITY_META[item.rarity];
+        const pip = el('span', `mmGearPip isRarity-${item.rarity}`, `${sm.short}·${tpl.name.slice(0, 2)}`);
+        pip.title = `[${rm.label}] ${tpl.name}（${sm.label}）`;
+        pips.appendChild(pip);
+      }
+      info.appendChild(pips);
+    }
     row.append(portrait, info);
     return row;
   };
@@ -227,6 +253,17 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
     overlay.dataset.mmStage = 'versus';
     card.className = 'mmPanel isVersus';
     card.replaceChildren();
+
+    const gearByParticipant = new Map<MatchCardParticipant, readonly OwnedGearItem[]>();
+    let botCursor = 0;
+    for (const p of plan.roster) {
+      if (p.isPlayer) {
+        gearByParticipant.set(p, plan.playerGear ?? []);
+      } else {
+        gearByParticipant.set(p, plan.botGearList?.[botCursor] ?? []);
+        botCursor += 1;
+      }
+    }
 
     const header = el('div', 'mmVersusHead');
     header.append(
@@ -247,7 +284,7 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
         badge.style.color = '#fff8ea';
         col.appendChild(badge);
         for (const p of plan.roster.filter((item) => item.team === team)) {
-          col.appendChild(makeTeamRow(p));
+          col.appendChild(makeTeamRow(p, undefined, gearByParticipant.get(p)));
         }
         grid.appendChild(col);
       }
@@ -259,7 +296,7 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
     if (isBounty8Mode(plan.mode)) {
       const grid = el('div', 'mmVersusGrid isBounty8');
       for (const p of plan.roster) {
-        grid.appendChild(makeTeamRow(p, '赏金 100'));
+        grid.appendChild(makeTeamRow(p, '赏金 100', gearByParticipant.get(p)));
       }
       const hint = el('p', 'mmVersusHint', '八门猎场即将开闸 · 点击任意处立刻进场');
       card.append(header, grid, hint);
@@ -277,7 +314,7 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
         const col = el('div', team === 'red' ? 'mmTeamCol isRed' : 'mmTeamCol isBlue');
         col.appendChild(el('div', team === 'red' ? 'mmTeamBadge isRed' : 'mmTeamBadge isBlue', badgeText));
         if (p) {
-          col.appendChild(makeTeamRow(p, '三骑车轮'));
+          col.appendChild(makeTeamRow(p, '三骑车轮', gearByParticipant.get(p)));
         }
         const strip = el('div', 'mmKofLineupRow');
         lineup.forEach((hero, idx) => {
@@ -310,7 +347,7 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
     const redCol = el('div', 'mmTeamCol isRed');
     redCol.appendChild(el('div', 'mmTeamBadge isRed', '红方阵营'));
     for (const p of plan.roster.filter((item) => item.team === 'red')) {
-      redCol.appendChild(makeTeamRow(p));
+      redCol.appendChild(makeTeamRow(p, undefined, gearByParticipant.get(p)));
     }
 
     const vsMid = el('div', 'mmVsBadge', 'VS');
@@ -318,7 +355,7 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
     const blueCol = el('div', 'mmTeamCol isBlue');
     blueCol.appendChild(el('div', 'mmTeamBadge isBlue', '蓝方阵营'));
     for (const p of plan.roster.filter((item) => item.team === 'blue')) {
-      blueCol.appendChild(makeTeamRow(p));
+      blueCol.appendChild(makeTeamRow(p, undefined, gearByParticipant.get(p)));
     }
 
     grid.append(redCol, vsMid, blueCol);
@@ -368,7 +405,9 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
           opp.hero = blueLineup[0];
         }
       }
+      const arena = arenaForTrophies(opts.playerTrophies);
       const botHeroes = roster.filter((r) => !r.isPlayer).map((r) => r.hero);
+      const botGearList = botHeroes.map((hero) => generateBotGearLoadout(hero, arena.index));
       readyPlan = {
         mode,
         allyHero: botHeroes[0] ?? kits.ally,
@@ -376,11 +415,12 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
         blue2Hero: botHeroes[2] ?? kits.blue2,
         botHeroes,
         roster,
+        playerGear: opts.playerGear ?? [],
+        botGearList,
         kofRedLineup: redLineup,
         kofBlueLineup: blueLineup,
       };
 
-      const arena = arenaForTrophies(opts.playerTrophies);
       const modeLabel = opts.modeChoice === 'random' ? '随机轮换' : MATCH_MODE_LABEL[mode];
       const queueMs = opts.queueMs ?? 1150;
       const versusMs = opts.versusMs ?? 1550;

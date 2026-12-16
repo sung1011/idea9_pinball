@@ -54,9 +54,22 @@ import {
   KNIGHT_ROSTER_SKILL_ORDER,
   SKILL_DEMO_SPECS,
 } from '../core/skillDemoScripts';
+import {
+  GEAR_RARITY_META,
+  GEAR_TEMPLATES,
+  type OwnedGearItem,
+} from '../core/knightGear';
+import { forgeAnvilSvg, gearItemSvg, waxSealSvg } from './gearIcons';
+import {
+  renderChestDropModal,
+  renderForgeTab,
+  renderPlayGearRack,
+  type ChestDropModalData,
+  type ForgeTabState,
+} from './lobbyForgeTab';
 import type { LobbySkillDemoBridge } from '../render/skillDemoSandbox';
 
-export type LobbyTabId = 'play' | 'campaign' | 'knights' | 'road';
+export type LobbyTabId = 'play' | 'campaign' | 'knights' | 'forge' | 'road';
 
 export type LobbyView = {
   show: (tab?: LobbyTabId) => void;
@@ -407,6 +420,13 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
   let crownBurstTimer = 0;
   let goldPulseActive = false;
   let goldPulseTimer = 0;
+  const forgeState: ForgeTabState = {
+    filterSlot: 'all',
+    selectedUid: null,
+    hero: opts.getHero(),
+    flashCraftUid: null,
+  };
+  let chestDropModal: ChestDropModalData | null = null;
 
   const clearHeroSwitchAnim = (): void => {
     activeHeroSwitch = null;
@@ -435,6 +455,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
   const fieldBox = el('div', 'lobbyFieldBox');
   const topBeam = el('header', 'lobbyTopBeam');
   const stageBody = el('main', 'lobbyStageBody');
+  const chestModalHost = el('div', 'lobbyChestModalHost');
 
   const crownBurstEl = el('div', 'lobbyCrownAutoBurst');
   crownBurstEl.setAttribute('aria-live', 'polite');
@@ -443,13 +464,15 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
   const toastEl = el('div', 'lobbyToast');
   toastEl.setAttribute('aria-live', 'polite');
 
-  fieldBox.append(topBeam, stageBody, crownBurstEl, toastEl);
+  fieldBox.append(topBeam, stageBody, chestModalHost, crownBurstEl, toastEl);
   root.appendChild(fieldBox);
   host.appendChild(root);
 
   const playCrownAutoBurstAnim = (info: {
     totalGold: number;
     totalVouchers: number;
+    totalWax: number;
+    gearsGranted: readonly OwnedGearItem[];
     titlesUnlocked: readonly string[];
   }): void => {
     if (crownBurstTimer) {
@@ -459,6 +482,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     crownBurstEl.replaceChildren();
     crownBurstEl.dataset.goldGranted = String(info.totalGold);
     crownBurstEl.dataset.vouchersGranted = String(info.totalVouchers);
+    crownBurstEl.dataset.waxGranted = String(info.totalWax);
+    crownBurstEl.dataset.gearCount = String(info.gearsGranted.length);
 
     const backdrop = el('span', 'crownAutoBackdropGlow');
     const sunburst = el('span', 'crownAutoSunburst');
@@ -490,14 +515,39 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const bigCoin = el('span', 'crownAutoBigCoin');
     bigCoin.innerHTML = goldCoinSvg(26);
     rewardRow.append(bigCoin, el('strong', 'crownAutoGoldText', `金币 +${info.totalGold}`));
+    if (info.totalWax > 0) {
+      const waxTag = el('span', 'crownAutoWaxTag');
+      waxTag.innerHTML = `${waxSealSvg(16)}<span>火漆 +${info.totalWax}</span>`;
+      rewardRow.appendChild(waxTag);
+    }
 
-    const bonusText =
-      info.titlesUnlocked.length > 0
-        ? `双倍奖杯券 +${info.totalVouchers} · 新称号「${info.titlesUnlocked.join(' / ')}」`
-        : `双倍奖杯券 +${info.totalVouchers} · 金币已直接入账`;
-    const subLine = el('span', 'crownAutoBonusSub', bonusText);
+    const topGear = info.gearsGranted[info.gearsGranted.length - 1];
+    const bonusParts: string[] = [`双倍奖杯券 +${info.totalVouchers}`];
+    if (info.titlesUnlocked.length > 0) {
+      bonusParts.push(`新称号「${info.titlesUnlocked.join(' / ')}」`);
+    } else if (topGear) {
+      bonusParts.push('战具已入铁匠铺军械库');
+    } else {
+      bonusParts.push('金币已直接入账');
+    }
+    const subLine = el('span', 'crownAutoBonusSub', bonusParts.join(' · '));
 
-    stageCard.append(ribbon, chestWrap, rewardRow, subLine);
+    stageCard.append(ribbon, chestWrap, rewardRow);
+    if (topGear) {
+      const tpl = GEAR_TEMPLATES[topGear.templateId];
+      const rm = GEAR_RARITY_META[topGear.rarity];
+      const gearStrip = el('div', `crownAutoGearStrip isRarity-${topGear.rarity}`);
+      const gIcon = el('span', 'crownAutoGearIcon');
+      gIcon.innerHTML = gearItemSvg(topGear.templateId, topGear.rarity, 28);
+      const gText = el('span', 'crownAutoGearText');
+      gText.append(
+        el('span', `gearRarityBadge isMini isRarity-${topGear.rarity}`, rm.label),
+        el('strong', '', tpl.name),
+      );
+      gearStrip.append(gIcon, gText);
+      stageCard.appendChild(gearStrip);
+    }
+    stageCard.appendChild(subLine);
     crownBurstEl.append(backdrop, sunburst, coinsField, stageCard);
 
     crownBurstEl.classList.remove('isPlaying');
@@ -506,18 +556,20 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     crownBurstTimer = window.setTimeout(() => {
       crownBurstEl.classList.remove('isPlaying');
       crownBurstTimer = 0;
-    }, 2650);
+    }, 2850);
   };
 
-  /** 出战斗返回大厅时自动判定皇冠宝箱是否满 3 次：满则无需点击直接发大量金币并播放开箱动画。 */
+  /** 出战斗返回大厅时自动判定皇冠宝箱是否满 3 次：满则无需点击直接发大量金币+火漆+高品战具并播放开箱动画。 */
   const drainAndAnimateAutoCrownChest = (): boolean => {
     if (opts.meta.getState().crownProgress < CROWN_CHEST_TARGET) {
       return false;
     }
     let totalGold = 0;
     let totalVouchers = 0;
+    let totalWax = 0;
     let openedCount = 0;
     const titlesUnlocked: string[] = [];
+    const gearsGranted: OwnedGearItem[] = [];
     while (opts.meta.getState().crownProgress >= CROWN_CHEST_TARGET) {
       const got = opts.meta.openCrownChest();
       if (!got.ok) {
@@ -526,8 +578,12 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       openedCount += 1;
       totalGold += got.goldGranted;
       totalVouchers += got.voucherGranted;
+      totalWax += got.waxGranted ?? 0;
       if (got.bonusTitle) {
         titlesUnlocked.push(got.bonusTitle);
+      }
+      if (got.gearGranted) {
+        gearsGranted.push(got.gearGranted);
       }
     }
     if (openedCount <= 0) {
@@ -545,7 +601,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     }, 1600);
     opts.onChanged?.();
     render();
-    playCrownAutoBurstAnim({ totalGold, totalVouchers, titlesUnlocked });
+    playCrownAutoBurstAnim({ totalGold, totalVouchers, totalWax, gearsGranted, titlesUnlocked });
     return true;
   };
 
@@ -604,10 +660,19 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
   });
 
   const onWindowKeyDown = (ev: KeyboardEvent): void => {
-    if (!visible || ev.key !== 'Escape' || activeTab === 'play') {
+    if (!visible || ev.key !== 'Escape') {
       return;
     }
     if (document.querySelector('.settingsOverlay.isOn, .helpOverlay.isOn')) {
+      return;
+    }
+    if (chestDropModal !== null) {
+      ev.preventDefault();
+      chestDropModal = null;
+      render();
+      return;
+    }
+    if (activeTab === 'play') {
       return;
     }
     ev.preventDefault();
@@ -646,6 +711,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     openSkillSlot = null;
     modeDrawerOpen = false;
     bountyDrawerOpen = false;
+    chestDropModal = null;
     activeTab = 'road';
     focusedRoadMilestoneId = milestoneId;
     openRoadMilestoneId = milestoneId;
@@ -657,6 +723,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     openSkillSlot = null;
     modeDrawerOpen = false;
     bountyDrawerOpen = false;
+    chestDropModal = null;
     openRoadMilestoneId = null;
     focusedRoadMilestoneId = null;
     selectedChapterId = chapterId;
@@ -668,6 +735,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     openSkillSlot = null;
     modeDrawerOpen = false;
     bountyDrawerOpen = false;
+    chestDropModal = null;
+    forgeState.flashCraftUid = null;
     if (nextTab !== 'road') {
       openRoadMilestoneId = null;
       focusedRoadMilestoneId = null;
@@ -676,10 +745,15 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     activeTab = nextTab;
     if (nextTab === 'knights') {
       inspectHero = opts.getHero();
+    } else if (nextTab === 'forge') {
+      const unlocked = opts.meta.unlockedHeroes();
+      const curHero = opts.getHero();
+      forgeState.hero = unlocked.includes(curHero) ? curHero : (unlocked[0] ?? 'hook');
+      opts.meta.markAllGearSeen();
     } else if (nextTab === 'campaign' && prevTab !== 'campaign') {
       selectedChapterId = pickFrontierCampaignChapter();
     }
-    if (nextTab === 'play' || nextTab === 'campaign' || nextTab === 'knights') {
+    if (nextTab === 'play' || nextTab === 'campaign' || nextTab === 'knights' || nextTab === 'forge') {
       opts.meta.markLobbyTabSeen(nextTab);
     }
     render();
@@ -888,10 +962,12 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       centerWidget = headerWrap;
     } else {
       const claimCount = opts.meta.claimableMilestones().length;
+      const unseenGear = opts.meta.unseenGearCount();
       const subNav = el('nav', 'lobbySubNavPill');
       subNav.setAttribute('aria-label', '大厅分页');
       const items: readonly { id: LobbyTabId; label: string; badge?: number }[] = [
         { id: 'knights', label: '骑士名册' },
+        { id: 'forge', label: '铁匠铺', badge: unseenGear },
         { id: 'campaign', label: '英雄战役' },
         { id: 'road', label: '荣耀大道', badge: claimCount },
       ];
@@ -902,7 +978,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         tabBtn.classList.toggle('isOn', activeTab === item.id);
         const tabIsNew =
           activeTab !== item.id &&
-          (item.id === 'campaign' || item.id === 'knights') &&
+          (item.id === 'campaign' || item.id === 'knights' || item.id === 'forge') &&
           opts.meta.isLobbyTabNew(item.id);
         tabBtn.dataset.isNew = tabIsNew ? '1' : '0';
         tabBtn.appendChild(el('span', 'lobbyTabLabel', item.label));
@@ -932,7 +1008,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     );
     goldBtn.type = 'button';
     goldBtn.dataset.lobbyAction = 'open-road-gold';
-    goldBtn.title = '金币余额（PvP 获胜宝箱与皇冠宝箱产出 · 用于解锁荣耀大道节点）';
+    goldBtn.title = '金币余额（PvP 获胜宝箱、战后翻牌与皇冠宝箱产出 · 用于荣耀大道解锁与铁匠铺重铸升品）';
     const coinIcon = el('span', 'lobbyGoldCoinIcon');
     coinIcon.innerHTML = goldCoinSvg(20);
     goldBtn.append(coinIcon, el('strong', 'lobbyGoldNum', String(state.gold)));
@@ -941,6 +1017,19 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       switchNavTab('road');
     });
     rightControls.appendChild(goldBtn);
+
+    const waxBtn = el('button', 'lobbyWaxPlaque isWaxPillA');
+    waxBtn.type = 'button';
+    waxBtn.dataset.lobbyAction = 'open-forge-wax';
+    waxBtn.title = `重铸火漆 ${state.reforgeWax}（开启宝箱、每日悬赏与战后翻牌产出 · 点击前往皇家铁匠铺重铸词条与淬火升品）`;
+    const waxIcon = el('span', 'lobbyWaxIcon');
+    waxIcon.innerHTML = waxSealSvg(17);
+    waxBtn.append(waxIcon, el('strong', 'lobbyWaxNum', String(state.reforgeWax)));
+    waxBtn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      switchNavTab('forge');
+    });
+    rightControls.appendChild(waxBtn);
 
     const tutIsNew = opts.meta.isTutorialNew();
     const tutWrap = el('div', 'lobbyTutorialWrap');
@@ -1401,6 +1490,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       const rewardTags = el('div', 'lobbyBountyRewards');
       rewardTags.append(
         el('span', 'lobbyBountyRewardTag isGold', `+${q.goldReward} 金币`),
+        el('span', 'lobbyBountyRewardTag isWax', '+1 火漆'),
         el('span', 'lobbyBountyRewardTag isSpeed', `⏳ 宝箱 -${Math.round(q.chestSpeedupSec / 60)}分`),
       );
       mainCol.append(titleLine, descLine, progTrack, rewardTags);
@@ -1444,6 +1534,23 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     bountyPop.appendChild(bountyListEl);
     chestTray.appendChild(bountyPop);
 
+    const openChestWithModal = (slotIdx: number, fallbackName: string): void => {
+      const opened = opts.meta.openBattleChest(slotIdx);
+      showToast(opened.message);
+      if (opened.ok) {
+        if (opened.gearGranted) {
+          chestDropModal = {
+            chestName: opened.chestName ?? fallbackName,
+            goldGranted: opened.goldGranted,
+            waxGranted: opened.waxGranted ?? 1,
+            gear: opened.gearGranted,
+          };
+        }
+        opts.onChanged?.();
+        render();
+      }
+    };
+
     const chestSlotsRow = el('div', 'lobbyChestSlotsRowA');
     const anyUnlocking = opts.meta.hasUnlockingBattleChest();
     for (let slotIdx = 0; slotIdx < CHEST_SLOT_COUNT; slotIdx += 1) {
@@ -1458,10 +1565,10 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
           el('span', 'miniChestPlusA', '+'),
           el('span', 'miniChestSubA', '空位'),
         );
-        slotBtn.title = '空宝箱位 · PvP 获胜后掉落当前段位计时宝箱';
+        slotBtn.title = '空宝箱位 · PvP 获胜后掉落当前段位计时宝箱（开出金币、火漆与骑士战具）';
         slotBtn.addEventListener('click', (ev) => {
           ev.preventDefault();
-          showToast('PvP 对战获胜即可获得段位宝箱，计时开启后获得金币用于解锁荣耀大道节点！');
+          showToast('PvP 对战获胜即可获得段位宝箱，计时开启后产出金币、重铸火漆与骑士战具！');
         });
       } else if (st.state === 'sealed') {
         const mins = Math.max(1, Math.round(st.chest.durationSec / 60));
@@ -1469,7 +1576,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         iconSpan.innerHTML = battleChestSvg(st.chest.arenaIndex, false);
         const srName = el('span', 'lobbySrOnly', st.chest.chestName);
         slotBtn.append(iconSpan, el('span', 'miniChestSubA', `${mins}分`), srName);
-        slotBtn.title = `${st.chest.chestName}（解锁需 ${mins} 分钟 · 开启可得 ${st.chest.goldReward} 金币，${anyUnlocking ? '等待当前宝箱解锁' : '点击开始解锁'}）`;
+        slotBtn.title = `${st.chest.chestName}（解锁需 ${mins} 分钟 · 开启可得 ${st.chest.goldReward} 金币、火漆与战具，${anyUnlocking ? '等待当前宝箱解锁' : '点击开始解锁'}）`;
         slotBtn.addEventListener('click', (ev) => {
           ev.preventDefault();
           const got = opts.meta.startChestUnlock(slotIdx);
@@ -1489,36 +1596,26 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         progFill.style.width = `${Math.max(4, Math.round(st.progress * 100))}%`;
         progTrack.appendChild(progFill);
         slotBtn.append(iconSpan, timerEl, progTrack);
-        slotBtn.title = `${st.chest.chestName}解锁中 · 开启可得 ${st.chest.goldReward} 金币`;
+        slotBtn.title = `${st.chest.chestName}解锁中 · 开启可得 ${st.chest.goldReward} 金币、火漆与战具`;
         slotBtn.addEventListener('click', (ev) => {
           ev.preventDefault();
           const cur = opts.meta.chestSlotStatus(slotIdx);
           if (cur.state === 'ready') {
-            const opened = opts.meta.openBattleChest(slotIdx);
-            showToast(opened.message);
-            if (opened.ok) {
-              opts.onChanged?.();
-              render();
-            }
+            openChestWithModal(slotIdx, st.chest!.chestName);
             return;
           }
           showToast(
-            `「${st.chest!.chestName}」解锁剩余 ${formatChestCountdown(cur.remainSec)}，完成后开启可得 ${st.chest!.goldReward} 金币`,
+            `「${st.chest!.chestName}」解锁剩余 ${formatChestCountdown(cur.remainSec)}，完成后开启可得 ${st.chest!.goldReward} 金币、火漆与战具`,
           );
         });
       } else {
         const iconSpan = el('span', 'battleChestSvgWrap');
         iconSpan.innerHTML = battleChestSvg(st.chest.arenaIndex, false);
         slotBtn.append(iconSpan, el('strong', 'miniChestSubA isReadyText', '开启!'));
-        slotBtn.title = `点击开启「${st.chest.chestName}」领取 ${st.chest.goldReward} 金币`;
+        slotBtn.title = `点击开启「${st.chest.chestName}」领取 ${st.chest.goldReward} 金币、火漆与骑士战具`;
         slotBtn.addEventListener('click', (ev) => {
           ev.preventDefault();
-          const got = opts.meta.openBattleChest(slotIdx);
-          showToast(got.message);
-          if (got.ok) {
-            opts.onChanged?.();
-            render();
-          }
+          openChestWithModal(slotIdx, st.chest!.chestName);
         });
       }
       chestSlotsRow.appendChild(slotBtn);
@@ -1549,7 +1646,30 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       switchNavTab('knights');
     });
 
-    // 2) 英雄战役
+    // 2) 皇家铁匠铺（骑士战具三件套装配、副词条重铸与淬火升品）
+    const unseenGear = opts.meta.unseenGearCount();
+    const forgeIsNew = opts.meta.isLobbyTabNew('forge');
+    const forgeBtn = el('button', 'lobbyDockCardA isForgeDockA');
+    forgeBtn.type = 'button';
+    forgeBtn.dataset.lobbyNav = 'forge';
+    forgeBtn.dataset.isNew = unseenGear > 0 || forgeIsNew ? '1' : '0';
+    forgeBtn.title = `皇家铁匠铺 · 已藏战具 ${state.gearInventory.length} 件，火漆 ${state.reforgeWax}，点击装配/重铸/升品`;
+    const forgeIcon = el('span', 'lobbyDockSvgWrap');
+    forgeIcon.innerHTML = forgeAnvilSvg(18);
+    forgeBtn.append(forgeIcon, el('span', 'lobbyTabLabel', '铁匠铺'));
+    if (unseenGear > 0) {
+      forgeBtn.appendChild(el('span', 'lobbyGoldOrbBadge isDockOrb', String(unseenGear)));
+    } else if (forgeIsNew) {
+      forgeBtn.appendChild(makeNewBadge('isTabBadge'));
+    } else if (state.gearInventory.length > 0) {
+      forgeBtn.appendChild(el('span', 'lobbyDockSubPill isCount', `${state.gearInventory.length}件`));
+    }
+    forgeBtn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      switchNavTab('forge');
+    });
+
+    // 3) 英雄战役
     const pveUnlocked = opts.meta.isPveUnlocked();
     const nextQuickChapter = !pveUnlocked
       ? CAMPAIGN_CHAPTERS[0]
@@ -1593,7 +1713,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       jumpToCampaignChapter(nextQuickChapter.id);
     });
 
-    // 3) 荣耀大道
+    // 4) 荣耀大道
     const claimCount = opts.meta.claimableMilestones().length;
     const roadBtn = el('button', 'lobbyDockCardA');
     roadBtn.type = 'button';
@@ -1609,7 +1729,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       switchNavTab('road');
     });
 
-    navDock.append(knightsBtn, campaignBtn, roadBtn);
+    navDock.append(knightsBtn, forgeBtn, campaignBtn, roadBtn);
     bottomLeftDock.append(chestTray, navDock);
 
     // ========== 右下黄金出战区：单张「当前玩法切换卡（点击展开 7 玩法抽屉）」+ 巨型鎏金【开始对战】 ==========
@@ -1889,7 +2009,17 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     }
 
     bottomRightCol.append(modeSelectorWrap, startFrame);
-    grid.append(centerCol, bottomLeftDock, bottomRightCol);
+    const gearRack = renderPlayGearRack({
+      meta: opts.meta,
+      hero: showHero,
+      onOpenForge: (slot) => {
+        forgeState.hero = showHero;
+        forgeState.filterSlot = slot;
+        forgeState.selectedUid = opts.meta.getHeroGear(showHero)[slot]?.uid ?? null;
+        switchNavTab('forge');
+      },
+    });
+    grid.append(centerCol, gearRack, bottomLeftDock, bottomRightCol);
     stageBody.appendChild(grid);
   };
 
@@ -3252,6 +3382,27 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     stageBody.appendChild(board);
   };
 
+  const renderForgeBoard = (): void => {
+    const board = el('div', 'lobbyOakBoard');
+    const sheet = el('div', 'lobbyParchmentInner isForge');
+    renderForgeTab({
+      body: sheet,
+      meta: opts.meta,
+      forgeState,
+      showToast,
+      onChanged: () => opts.onChanged?.(),
+      onRerender: () => render(),
+      onSwitchHero: (nextHero) => {
+        if (opts.meta.isHeroUnlocked(nextHero)) {
+          opts.onPickHero(nextHero);
+        }
+      },
+    });
+    board.appendChild(sheet);
+    attachBoardCloseBtn(board);
+    stageBody.appendChild(board);
+  };
+
   const render = (): void => {
     const prevRoadScroller = stageBody.querySelector<HTMLElement>('.roadScroller');
     if (prevRoadScroller) {
@@ -3269,8 +3420,41 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       renderCampaignTab();
     } else if (activeTab === 'knights') {
       renderKnightsTab();
+    } else if (activeTab === 'forge') {
+      renderForgeBoard();
     } else {
       renderRoadTab();
+    }
+    chestModalHost.replaceChildren();
+    if (chestDropModal) {
+      const activeHero = opts.getHero();
+      const modalData = chestDropModal;
+      chestModalHost.appendChild(
+        renderChestDropModal({
+          data: modalData,
+          hero: activeHero,
+          onEquipNow: () => {
+            const res = opts.meta.equipGear(activeHero, modalData.gear.uid);
+            showToast(res.message);
+            if (res.ok) {
+              modalData.equippedToHero = activeHero;
+              opts.onChanged?.();
+              render();
+            }
+          },
+          onGoForge: () => {
+            forgeState.hero = activeHero;
+            forgeState.filterSlot = modalData.gear.slot;
+            forgeState.selectedUid = modalData.gear.uid;
+            chestDropModal = null;
+            switchNavTab('forge');
+          },
+          onClose: () => {
+            chestDropModal = null;
+            render();
+          },
+        }),
+      );
     }
     if (toastMsg) {
       toastEl.textContent = toastMsg;
@@ -3326,12 +3510,18 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       clearHeroSwitchAnim();
       openSkillSlot = null;
       modeDrawerOpen = false;
+      chestDropModal = null;
       inspectModeChoice = null;
       openRoadMilestoneId = null;
       focusedRoadMilestoneId = null;
       inspectHero = opts.getHero();
+      forgeState.hero = opts.getHero();
+      forgeState.flashCraftUid = null;
       inspectSkillSlot = DEFAULT_ROSTER_SKILL_SLOT;
-      if (activeTab === 'play' || activeTab === 'campaign' || activeTab === 'knights') {
+      if (activeTab === 'forge') {
+        opts.meta.markAllGearSeen();
+      }
+      if (activeTab === 'play' || activeTab === 'campaign' || activeTab === 'knights' || activeTab === 'forge') {
         opts.meta.markLobbyTabSeen(activeTab);
       }
       visible = true;
@@ -3346,6 +3536,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       crownBurstEl.classList.remove('isPlaying');
       openSkillSlot = null;
       modeDrawerOpen = false;
+      chestDropModal = null;
+      chestModalHost.replaceChildren();
       inspectModeChoice = null;
       openRoadMilestoneId = null;
       focusedRoadMilestoneId = null;
@@ -3358,6 +3550,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       clearHeroSwitchAnim();
       openSkillSlot = null;
       modeDrawerOpen = false;
+      chestDropModal = null;
+      forgeState.flashCraftUid = null;
       inspectModeChoice = null;
       if (tab !== 'road') {
         openRoadMilestoneId = null;
@@ -3365,6 +3559,11 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       }
       if (tab === 'knights' && activeTab !== 'knights') {
         inspectSkillSlot = DEFAULT_ROSTER_SKILL_SLOT;
+      }
+      if (tab === 'forge') {
+        forgeState.hero = opts.getHero();
+        opts.meta.markAllGearSeen();
+        opts.meta.markLobbyTabSeen('forge');
       }
       if (tab === 'campaign' && activeTab !== 'campaign') {
         selectedChapterId = pickFrontierCampaignChapter();

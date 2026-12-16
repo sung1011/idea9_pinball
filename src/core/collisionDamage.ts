@@ -2,6 +2,7 @@ import { applyArcOnCollision, consumeBladeVenom } from './arcCombat';
 import { outgoingDamageMul, type BallBody } from './ballBody';
 import { applyHpLoss } from './hpLoss';
 import { applyNailReflect, applyPinRamBonus } from './nailCombat';
+import { gainUltEnergy } from './ultEnergy';
 import { QUAKE_ROAR } from '../heroes/quakeKit';
 import {
   ACTIVE_RAM_DAMAGE_CAP,
@@ -166,15 +167,36 @@ function hitVictim(
   if (spearReach && !canReachSpearStrike(source, victim)) {
     return null;
   }
+  const srcGear = source.gearMods;
+  const vicGear = victim.gearMods;
   const crushOn = source.quakeCrushRemain > 0;
-  const pen = crushOn ? (source.quakeCrushPenRatio || QUAKE_ROAR.crushPenetrateRatio) : 0;
+  const victimBreakerTarget =
+    victim.shieldRemain > 0 ||
+    victim.armorRemain > 0 ||
+    victim.refractRemain > 0 ||
+    victim.potionShieldHp > 0 ||
+    victim.hookShoveShieldHp > 0 ||
+    victim.quakeShieldHp > 0 ||
+    victim.hp <= victim.maxHp * 0.45;
+  const gearPen = victimBreakerTarget ? (srcGear?.breakerPenRatio ?? 0) : 0;
+  const pen = Math.max(crushOn ? (source.quakeCrushPenRatio || QUAKE_ROAR.crushPenetrateRatio) : 0, gearPen);
   const rawShieldMul = victim.shieldRemain > 0 ? victim.shieldMul : 1;
   const rawArmorMul = victim.armorRemain > 0 ? victim.armorMul : 1;
   const shieldMul = 1 - (1 - rawShieldMul) * (1 - pen);
   const armorMul = 1 - (1 - rawArmorMul) * (1 - pen);
-  const activeRam = source.activeRamRemain > 0;
+  const reboundCrit = (source.gearReboundCritRemain ?? 0) > 0;
+  const activeRam = source.activeRamRemain > 0 || reboundCrit;
+  const fullGallop = source.gallopCharge >= 0.78;
+  const gearDmgMul = srcGear
+    ? 1 +
+      srcGear.spearDmgPct +
+      (fullGallop ? srcGear.fullGallopDmgPct : 0) +
+      (reboundCrit ? srcGear.reboundCritDmgPct : 0) +
+      (victimBreakerTarget ? srcGear.breakerDmgPct : 0) +
+      ((source.gearUltBuffRemain ?? 0) > 0 ? srcGear.postUltDmgPct : 0)
+    : 1;
   const base =
-    collisionDamage(effectiveSpeed, activeRam) * joustDmgMul +
+    collisionDamage(effectiveSpeed, activeRam) * joustDmgMul * gearDmgMul +
     (crushOn ? QUAKE_ROAR.crushBonusDamage : 0);
   const incoming = base * shieldMul * armorMul * outgoingDamageMul(source);
   if (incoming <= 0) {
@@ -189,6 +211,9 @@ function hitVictim(
   if (damage <= 0 && absorbed <= 0) {
     return null;
   }
+  if (reboundCrit) {
+    source.gearReboundCritRemain = 0;
+  }
   if (crushOn) {
     const leftCharges = (source.quakeCrushCharges ?? 1) - 1;
     if (leftCharges > 0) {
@@ -199,13 +224,17 @@ function hitVictim(
       source.quakeCrushPenRatio = 0;
     }
   }
-  source.spearCdRemain = SPEAR_TIP_CD;
+  source.spearCdRemain = Math.max(0.75, SPEAR_TIP_CD + (srcGear?.spearCdDelta ?? 0));
+  if (srcGear && srcGear.fineTuneUltGain > 0 && source.fineTuneRemain > 0) {
+    gainUltEnergy(source, srcGear.fineTuneUltGain);
+  }
   const venom = consumeBladeVenom(source, victim);
   const total = damage + venom;
   if (victim.armorRemain > 0) {
     victim.armorBroken = true;
   }
-  const kb = Math.min(KNOCKBACK_FEEL_CAP, knockbackSpeed(relSpeed) * joustKbMul);
+  const kbResist = vicGear?.kbResistPct ?? 0;
+  const kb = Math.min(KNOCKBACK_FEEL_CAP, knockbackSpeed(relSpeed) * joustKbMul * (1 - kbResist));
   victim.vx += knockNx * kb;
   victim.vy += knockNy * kb;
   return {
@@ -308,8 +337,14 @@ export function applyCollisionCombat(
   let aJoust: JoustResult | undefined;
   let bJoust: JoustResult | undefined;
   if (canSpearStrike(a, b) && canSpearStrike(b, a)) {
-    const powerA = netA + (a.activeRamRemain > 0 ? JOUST_RAM_POWER_BONUS : 0);
-    const powerB = netB + (b.activeRamRemain > 0 ? JOUST_RAM_POWER_BONUS : 0);
+    const powerA =
+      netA +
+      (a.activeRamRemain > 0 ? JOUST_RAM_POWER_BONUS : 0) +
+      (a.gallopCharge >= 0.78 ? (a.gearMods?.joustPowerBonus ?? 0) : 0);
+    const powerB =
+      netB +
+      (b.activeRamRemain > 0 ? JOUST_RAM_POWER_BONUS : 0) +
+      (b.gallopCharge >= 0.78 ? (b.gearMods?.joustPowerBonus ?? 0) : 0);
     if (powerA - powerB >= JOUST_WIN_MARGIN) {
       bDmgMul = JOUST_LOSER_DAMAGE_MUL;
       bVictimKbMul = 1.3;

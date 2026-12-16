@@ -66,6 +66,7 @@ import { verifySkillDemos } from './verifySkillDemos';
 import { verifyUpdatesACB } from './verifyUpdatesACB';
 import { verifyCombatAudio } from './verifyCombatAudio';
 import { verifyHeroPlaystyles } from './verifyHeroPlaystyles';
+import { verifyKnightGear } from './verifyKnightGear';
 import { verifyBootLoader } from '../ui/bootLoader';
 
 /**
@@ -140,6 +141,7 @@ export function runCoreBootVerifies(): void {
   verifyUpdatesACB();
   verifyCombatAudio();
   verifyHeroPlaystyles();
+  verifyKnightGear();
 }
 
 export function runHookRiderRunVerify(): void {

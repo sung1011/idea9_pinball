@@ -61,6 +61,16 @@ import {
   type TechBranch,
 } from './core/techIds';
 import { createMetaStore } from './core/metaSave';
+import {
+  compileGearModifiers,
+  generateBotGearLoadout,
+  type OwnedGearItem,
+} from './core/knightGear';
+import {
+  attachGearModsToBall,
+  processGearCombatFrame,
+  triggerGearOnUltCast,
+} from './core/gearCombat';
 import type { LobbyModeChoice } from './core/rankSystem';
 import { createLobbyView } from './ui/lobbyView';
 import { createMatchmakingOverlay, type MatchPlan } from './ui/matchmakingOverlay';
@@ -634,11 +644,51 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   matchHud.sync(match.snapshot(), balls, player.id);
   arena.syncStalls(match.snapshot().stalls);
 
+  let activeBotGearList: readonly (readonly OwnedGearItem[])[] = [];
+
+  const applyBattleGearLoadouts = (): void => {
+    const arenaIndex = metaStore.currentArena().index;
+    if (isTutorialMode(matchMode)) {
+      attachGearModsToBall(player, undefined, { resetHp: true, applyStartUlt: false });
+    } else {
+      attachGearModsToBall(player, metaStore.getHeroGearMods(player.hero), {
+        resetHp: true,
+        applyStartUlt: true,
+      });
+    }
+    botHandles.forEach(({ ball }, idx) => {
+      if (isPveMode(matchMode) || ball.pveRole) {
+        ball.gearMods = undefined;
+        ball.gearReboundCritRemain = 0;
+        ball.gearUltBuffRemain = 0;
+        ball.gearAegisUsed = false;
+        return;
+      }
+      const plannedGear = activeBotGearList[idx];
+      const gearItems =
+        plannedGear !== undefined ? plannedGear : generateBotGearLoadout(ball.hero, arenaIndex);
+      if (gearItems.length === 0) {
+        ball.gearMods = undefined;
+        ball.gearReboundCritRemain = 0;
+        ball.gearUltBuffRemain = 0;
+        ball.gearAegisUsed = false;
+        return;
+      }
+      attachGearModsToBall(ball, compileGearModifiers(gearItems, arenaIndex), {
+        resetHp: true,
+        applyStartUlt: true,
+      });
+    });
+  };
+
   const restart = (keepBotKits = false): void => {
     techsFrozen = false;
     combatTechs = EMPTY_COMBAT_TECHS;
     settledMatchId = '';
     lastTechReward = null;
+    if (!keepBotKits) {
+      activeBotGearList = [];
+    }
     if (isPveMode(matchMode)) {
       const designatedHero = isTutorialMode(matchMode)
         ? 'hook'
@@ -656,6 +706,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     if (!keepBotKits && !isPveMode(matchMode)) {
       rollOpeningBots();
     }
+    applyBattleGearLoadouts();
     resetMatchFieldFx();
     combatHitFx.clear();
     knockoutSpectacle.clear();
@@ -672,6 +723,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     match.reset();
     if (isKofDuelMode(matchMode) && control.getCaster().getHero() !== player.hero) {
       control.setHero(player, player.hero);
+      applyBattleGearLoadouts();
     }
     poloView.sync(match.snapshot().poloBall ?? null, match.snapshot().poloBurst ?? null);
     pveStageView.sync(match.snapshot().pve ?? null, balls, 0);
@@ -706,6 +758,9 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     },
     {
       onReturnLobby: () => returnToLobby(),
+      meta: metaStore,
+      getHero: () => (isPveMode(matchMode) ? savedPvpHero : player.hero),
+      onLootChanged: () => lobbySync(),
     },
   );
   resultPanel.sync(match.snapshot());
@@ -797,6 +852,11 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     },
     onInstantChests: () => {
       const res = metaStore.gmInstantReadyChests();
+      lobbySync();
+      return res.ok;
+    },
+    onGrantGearPack: () => {
+      const res = metaStore.gmGrantGearPack();
       lobbySync();
       return res.ok;
     },
@@ -935,6 +995,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     }
     activeCampaignId = null;
     practice = false;
+    activeBotGearList = plan.botGearList ?? [];
     if (!metaStore.isHeroUnlocked(player.hero)) {
       control.setHero(player, firstUnlockedHero());
     }
@@ -987,6 +1048,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       playerHero: player.hero,
       playerTrophies: mState.trophies,
       playerTitle: mState.equippedTitle,
+      playerGear: metaStore.getHeroGearList(player.hero),
       kofRedLineup: kofLineup,
       onReady: (plan) => enterBattleWithPlan(plan),
       onCancel: () => returnToLobby(),
@@ -1229,7 +1291,11 @@ async function boot(bootLoader: BootLoader): Promise<void> {
         const keepUlt = player.ultEnergy;
         const keepInv = player.invincibleRemain;
         control.setHero(player, player.hero);
-        player.hp = keepHp;
+        attachGearModsToBall(player, metaStore.getHeroGearMods(player.hero), {
+          resetHp: false,
+          applyStartUlt: false,
+        });
+        player.hp = Math.min(player.maxHp, keepHp);
         player.ultEnergy = keepUlt;
         player.invincibleRemain = keepInv;
         bus.reset();
@@ -1242,11 +1308,13 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       const shieldAbsorbs = takeShieldAbsorbs();
       const shieldGrants = takeHookShieldGrants();
       const hookPullTags = takeHookPullTags();
+      const allHits = [...frameHits, ...extraHits];
+      const gearFrame = processGearCombatFrame(balls, allHits, knockouts);
       combatStats.applyHits(frameHits);
       combatStats.applyHits(extraHits);
       combatStats.applyHeals(step.heals);
+      combatStats.applyHeals(gearFrame.heals);
       combatStats.applyKnockouts(knockouts);
-      const allHits = [...frameHits, ...extraHits];
       creditUltCombat(balls, allHits, step.heals);
       combatHitFx.spawnFromHits(allHits, balls);
       combatHitFx.spawnKnockouts(knockouts);
@@ -1257,6 +1325,9 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       );
       for (const st of streakTags) {
         combatFloats.spawnTag(st.x, st.y, st.text, st.color, st.scaleMul, 1.32);
+      }
+      for (const gt of gearFrame.tags) {
+        combatFloats.spawnTag(gt.x, gt.y, gt.text, gt.color, gt.scaleMul ?? 1.14, 1.28);
       }
       combatFeel.onCombatFrame(allHits, knockouts, balls);
       combatFeel.trackSpearReady(balls);
@@ -1290,6 +1361,10 @@ async function boot(bootLoader: BootLoader): Promise<void> {
         }
         if (prev.ultFull && ball.ultEnergy < 1 && ball.inPlay) {
           combatAudio.playUltCast(ball.hero, { x: ball.x, y: ball.y }, isMe);
+          const ultTag = triggerGearOnUltCast(ball);
+          if (ultTag) {
+            combatFloats.spawnTag(ultTag.x, ultTag.y, ultTag.text, ultTag.color, ultTag.scaleMul ?? 1.15, 1.25);
+          }
         }
         prevStatus.set(ball.id, { stun: stunNow, silence: silenceNow, pin: pinNow, ultFull: ultFullNow });
       }
@@ -1312,7 +1387,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
 
       combatFloats.spawn([
         ...floatsFromHits(allHits, balls),
-        ...takeHealFloats([...step.heals, ...potionHeals]),
+        ...takeHealFloats([...step.heals, ...potionHeals, ...gearFrame.heals]),
         ...floatsFromShield([...shieldAbsorbs, ...shieldGrants]),
       ]);
       for (const bf of bountyFloats) {
@@ -1449,6 +1524,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
         lastTechReward = {
           practice: false,
           rank: null,
+          lootDraft: pveRec.lootDraft ?? null,
           note: pveCleared ? clearParts.join(' · ') : '闯关未竟，重整旗鼓再战敌营（不扣排位荣耀杯）',
         };
         settledMatchId = next.matchId;
@@ -1465,6 +1541,24 @@ async function boot(bootLoader: BootLoader): Promise<void> {
             ? (next.kofDuel?.redLineup[0] ?? savedPvpHero)
             : savedPvpHero
           : player.hero;
+        const rows = combatStats.tableSnapshot(
+          balls.filter((b) => !b.pveRole),
+          player.id,
+        );
+        const selfRow = rows.find((r) => r.isMe);
+        const prevStreak = metaStore.getState().winStreak;
+        let featReason = '';
+        if (selfRow && selfRow.kills >= 3) {
+          featReason = `单局 ${selfRow.kills} 破`;
+        } else if (next.mode === 'royalPolo' && (next.redGoals ?? 0) >= 2) {
+          featReason = '马球梅开二度';
+        } else if (isLargeMapMode(next.mode) && next.playerRank === 1) {
+          featReason = '大地图夺魁';
+        } else if (next.winner === 'red' && prevStreak >= 2) {
+          featReason = `${prevStreak + 1} 连胜战勋`;
+        } else if (next.winner === 'red' && selfRow?.isMvp) {
+          featReason = '全场战功 MVP';
+        }
         const rank = metaStore.recordMatch({
           matchId: next.matchId,
           mode: next.mode,
@@ -1474,10 +1568,13 @@ async function boot(bootLoader: BootLoader): Promise<void> {
           placement: next.playerRank,
           practice: next.practice,
           scoreText,
+          highFeat: Boolean(featReason),
+          featReason: featReason || undefined,
         });
         lastTechReward = {
           practice: next.practice,
           rank,
+          lootDraft: rank.lootDraft ?? null,
         };
         if (rank.settled || rank.duplicate || rank.practice) {
           settledMatchId = next.matchId;

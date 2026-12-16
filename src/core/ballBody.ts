@@ -254,6 +254,14 @@ export type BallBody = {
   quakeCrushPenRatio?: number;
   /** 定向槽位冷却返还队列（[slot1, slot2, slot3, slot4]，由施放器消费） */
   pendingSlotCdRefunds?: [number, number, number, number];
+  /** 骑士战具三件套实时战斗修正（未装备/单测为 undefined，零侵入原始公式） */
+  gearMods?: import('./knightGear').GearCombatModifiers;
+  /** 回马银枪：撞墙折返或急刹回弹后触发的主动撞破限武装剩余秒数 */
+  gearReboundCritRemain?: number;
+  /** 余震共鸣石：释放必杀后的枪尖增伤武装剩余秒数 */
+  gearUltBuffRemain?: number;
+  /** 不屈荆棘章：当前生命周期是否已触发应急护盾 */
+  gearAegisUsed?: boolean;
 };
 
 export function createBallBody(init: {
@@ -397,7 +405,8 @@ export function speedCapOf(ball: BallBody): number {
 export function floorSpeedOf(ball: BallBody): number {
   const cap = speedCapOf(ball);
   const baseFloor =
-    ball.potionSpeedRemain <= 0 ? FLOOR_SPEED : FLOOR_SPEED * (POTION_SPEED_CAP / SPEED_CAP);
+    (ball.potionSpeedRemain <= 0 ? FLOOR_SPEED : FLOOR_SPEED * (POTION_SPEED_CAP / SPEED_CAP)) +
+    (ball.gearMods?.floorSpeedBonus ?? 0);
   return Math.min(baseFloor, cap * 0.65);
 }
 
@@ -446,7 +455,7 @@ export function tickSpearCd(ball: BallBody, dt: number): void {
 }
 
 export function openFineTune(ball: BallBody): void {
-  ball.fineTuneRemain = FINE_TUNE_WINDOW;
+  ball.fineTuneRemain = Math.max(ball.fineTuneRemain, FINE_TUNE_WINDOW + (ball.gearMods?.fineTuneBonus ?? 0));
 }
 
 export function tickFineTune(ball: BallBody, dt: number): void {
@@ -579,7 +588,8 @@ export function consumeAimBreak(ball: BallBody): boolean {
 }
 
 export function applySilence(ball: BallBody, duration: number): void {
-  ball.silenceRemain = Math.max(ball.silenceRemain, duration);
+  const ccResist = ball.gearMods?.ccResistPct ?? 0;
+  ball.silenceRemain = Math.max(ball.silenceRemain, duration * (1 - ccResist));
   ball.aimBreak = true;
 }
 
@@ -833,6 +843,9 @@ export function clearKitAuras(ball: BallBody): void {
   ball.hookBrakeConvoyIds = [];
   ball.hookBrakeConvoyLeaderId = 0;
   ball.hookBrakeConvoyFollowDist = 0;
+  ball.gearReboundCritRemain = 0;
+  ball.gearUltBuffRemain = 0;
+  ball.gearAegisUsed = false;
   resetWarhorseGait(ball);
 }
 
@@ -861,6 +874,12 @@ export function tickQuakeAndGaleBuffs(ball: BallBody, dt: number): void {
   }
   if (ball.galeStreamRemain > 0) {
     ball.galeStreamRemain = Math.max(0, ball.galeStreamRemain - step);
+  }
+  if (ball.gearReboundCritRemain && ball.gearReboundCritRemain > 0) {
+    ball.gearReboundCritRemain = Math.max(0, ball.gearReboundCritRemain - step);
+  }
+  if (ball.gearUltBuffRemain && ball.gearUltBuffRemain > 0) {
+    ball.gearUltBuffRemain = Math.max(0, ball.gearUltBuffRemain - step);
   }
   if (ball.vulnRemain && ball.vulnRemain > 0) {
     ball.vulnRemain = Math.max(0, ball.vulnRemain - step);

@@ -733,6 +733,9 @@ function resetBall(ball: BallBody, openingInvincible: number, roster: readonly B
   clearKitAuras(ball);
   clearPotionBuffs(ball);
   clearUltEnergy(ball);
+  if (ball.gearMods && ball.gearMods.startUlt > 0) {
+    ball.ultEnergy = Math.max(ball.ultEnergy, ball.gearMods.startUlt);
+  }
   if (isLargeMapMode(mode)) {
     const c = arenaCenter();
     const face = facingTowardPoint(ball.x, ball.y, c.x, c.y);
@@ -1440,6 +1443,9 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       });
     } else if (isArenaBrawlMode(mode)) {
       ball.ultEnergy = Math.max(ball.ultEnergy, ARENA_BRAWL_RESPAWN_MIN_ULT);
+    }
+    if (ball.gearMods && ball.gearMods.startUlt > 0) {
+      ball.ultEnergy = Math.max(ball.ultEnergy, ball.gearMods.startUlt);
     }
     grantInvincible(ball, SPAWN_INVINCIBLE_SEC);
     if (isLargeMapMode(mode)) {

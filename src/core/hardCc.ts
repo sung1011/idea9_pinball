@@ -9,7 +9,8 @@ export function scaleHardCc(duration: number, lastAt: number, now: number): numb
 }
 
 export function applyHardCc(target: BallBody, duration: number, now: number): number {
-  const scaled = scaleHardCc(duration, target.lastHardCcAt, now);
+  const ccResist = target.gearMods?.ccResistPct ?? 0;
+  const scaled = scaleHardCc(duration * (1 - ccResist), target.lastHardCcAt, now);
   target.stunRemain = Math.max(target.stunRemain, scaled);
   target.lastHardCcAt = now;
   return scaled;
