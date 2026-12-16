@@ -55,6 +55,9 @@ export type PhysicsExtras = {
 };
 
 function isPveTramplePair(a: BallBody, b: BallBody): boolean {
+  if (a.passThroughEnemies || b.passThroughEnemies) {
+    return true;
+  }
   if (
     a.pveRole === 'oathKnight' ||
     a.pveRole === 'martyr' ||
@@ -324,6 +327,8 @@ export function stepPhysics(
         contact.relVy,
         contact.netForwardA,
         contact.netForwardB,
+        false,
+        live,
       ),
     );
   }
@@ -340,7 +345,7 @@ export function stepPhysics(
       if (seen.has(key)) {
         continue;
       }
-      const reachHits = applySpearReachCombat(live[a], live[b]);
+      const reachHits = applySpearReachCombat(live[a], live[b], live);
       if (reachHits.length > 0) {
         hits.push(...reachHits);
       }
@@ -351,21 +356,41 @@ export function stepPhysics(
     if (ball.waveSlamRemain > 0) {
       if (wallHits.has(ball.id) || trapRimHitIds.has(ball.id)) {
         const srcId = ball.waveSlamSourceId;
+        const slamDmg = ball.waveSlamDamage && ball.waveSlamDamage > 0 ? ball.waveSlamDamage : RING_WAVE.wallSlamDamage;
+        const slamStun = ball.waveSlamStun ?? 0;
+        const cdSlot = ball.waveSlamCdSlot;
+        const cdRefund = ball.waveSlamCdRefund ?? 0;
         ball.waveSlamRemain = 0;
         ball.waveSlamSourceId = -1;
+        ball.waveSlamDamage = 0;
+        ball.waveSlamStun = 0;
+        ball.waveSlamCdSlot = undefined;
+        ball.waveSlamCdRefund = 0;
         const src = balls.find((b) => b.id === srcId);
         if (src) {
-          const slam = applySkillDamage(ball, src, RING_WAVE.wallSlamDamage, {
+          const slam = applySkillDamage(ball, src, slamDmg, {
             allowOfflineSource: true,
           });
           if (slam) {
             hits.push(slam);
+          }
+          if (slamStun > 0 && ball.invincibleRemain <= 0) {
+            ball.stunRemain = Math.max(ball.stunRemain, slamStun);
+          }
+          if (cdSlot && cdRefund > 0) {
+            const q = src.pendingSlotCdRefunds ?? [0, 0, 0, 0];
+            q[cdSlot - 1] += cdRefund;
+            src.pendingSlotCdRefunds = q;
           }
         }
       } else {
         ball.waveSlamRemain = Math.max(0, ball.waveSlamRemain - stepDt);
         if (ball.waveSlamRemain <= 0) {
           ball.waveSlamSourceId = -1;
+          ball.waveSlamDamage = 0;
+          ball.waveSlamStun = 0;
+          ball.waveSlamCdSlot = undefined;
+          ball.waveSlamCdRefund = 0;
         }
       }
     }
@@ -422,8 +447,12 @@ export function stepPhysics(
     });
     if (hadArmorBurst && (armorBrokeNow || ball.armorRemain <= 0)) {
       ball.armorBurstArmed = false;
+      const burstR = ball.armorBurstRadiusOverride && ball.armorBurstRadiusOverride > 0
+        ? ball.armorBurstRadiusOverride
+        : NAIL_ARMOR.burstRadius;
+      ball.armorBurstRadiusOverride = 0;
       if (ball.inPlay) {
-        for (const { target } of pickEnemiesAround(ball, live, ball.x, ball.y, NAIL_ARMOR.burstRadius)) {
+        for (const { target } of pickEnemiesAround(ball, live, ball.x, ball.y, burstR)) {
           const ironHit = applySkillDamage(target, ball, NAIL_ARMOR.burstDamage);
           if (ironHit) {
             hits.push(ironHit);
@@ -449,19 +478,47 @@ export function stepPhysics(
     tickGraze(ball, stepDt);
     tickEchoMark(ball, stepDt);
     tickRefract(ball, stepDt, (item) => {
+      const novaDmg =
+        item.refractNovaDamage && item.refractNovaDamage > 0
+          ? item.refractNovaDamage
+          : MIRROR_REFRACT.endSplashDamage;
+      const boostSpd =
+        item.refractEndBoostSpeed && item.refractEndBoostSpeed > 0
+          ? item.refractEndBoostSpeed
+          : MIRROR_REFRACT.endBoostSpeed;
+      const boostAllies = Boolean(item.refractEndBoostAlly);
+      item.refractLedgerMul = 1;
+      item.refractNovaDamage = 0;
+      item.refractEndBoostSpeed = 0;
+      item.refractEndBoostAlly = false;
       for (const { target } of pickEnemiesAround(item, live, item.x, item.y, MIRROR_REFRACT.endSplashRadius)) {
-        const prismHit = applySkillDamage(target, item, MIRROR_REFRACT.endSplashDamage);
+        const prismHit = applySkillDamage(target, item, novaDmg);
         if (prismHit) {
           hits.push(prismHit);
         }
       }
-      item.gallopCharge = Math.max(item.gallopCharge, 0.55);
-      const curSpd = Math.hypot(item.vx, item.vy);
-      if (curSpd > 0.1 && curSpd < MIRROR_REFRACT.endBoostSpeed) {
-        const dir = unitVec(item.vx, item.vy) ?? unitVec(item.facingX, item.facingY);
-        if (dir) {
-          item.vx = dir.x * MIRROR_REFRACT.endBoostSpeed;
-          item.vy = dir.y * MIRROR_REFRACT.endBoostSpeed;
+      const boostUnit = (u: BallBody): void => {
+        u.gallopCharge = Math.max(u.gallopCharge, 0.55);
+        const curSpd = Math.hypot(u.vx, u.vy);
+        if (curSpd > 0.1 && curSpd < boostSpd) {
+          const dir = unitVec(u.vx, u.vy) ?? unitVec(u.facingX, u.facingY);
+          if (dir) {
+            u.vx = dir.x * boostSpd;
+            u.vy = dir.y * boostSpd;
+            if (boostSpd > 8) {
+              u.allowOverCap = true;
+            }
+          }
+        }
+      };
+      boostUnit(item);
+      if (boostAllies) {
+        for (const other of live) {
+          if (other.id !== item.id && other.team && item.team && other.team === item.team) {
+            if (Math.hypot(other.x - item.x, other.y - item.y) <= 4.2 + other.radius) {
+              boostUnit(other);
+            }
+          }
         }
       }
       spawnMirrorBurst({

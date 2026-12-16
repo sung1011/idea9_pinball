@@ -33,20 +33,23 @@ export function applyHpLoss(victim: BallBody, incoming: number, opts: HpLossOpts
     return 0;
   }
   const before = victim.hp;
-  const wouldLose = Math.min(before, incoming);
-  let applied = incoming;
+  const vulnMul = victim.vulnRemain && victim.vulnRemain > 0 ? (victim.vulnMul ?? 1.2) : 1;
+  const scaledIncoming = incoming * vulnMul;
+  const wouldLose = Math.min(before, scaledIncoming);
+  let applied = scaledIncoming;
   if (!opts.skipRefract && victim.refractRemain > 0) {
     const pen = Math.max(0, Math.min(1, opts.penetrateRefractRatio ?? 0));
     const reduction = 0.5 * (1 - pen);
-    applied = incoming * (1 - reduction);
+    applied = scaledIncoming * (1 - reduction);
   }
   if (opts.shatterCredit != null && opts.shatterCredit > 0) {
     victim.mirrorLedger += opts.shatterCredit;
   } else if (victim.refractRemain > 0) {
     const mitigated = wouldLose - Math.min(before, applied);
     if (mitigated > 0) {
-      victim.mirrorLedger += mitigated;
-      spawnMirrorRefractAbsorb(victim.id, victim.x, victim.y, mitigated);
+      const ledgerCredit = mitigated * (victim.refractLedgerMul ?? 1);
+      victim.mirrorLedger += ledgerCredit;
+      spawnMirrorRefractAbsorb(victim.id, victim.x, victim.y, ledgerCredit);
     }
   }
   const absorbed = absorbWithShieldLayers(victim, applied);

@@ -31,6 +31,7 @@ import { applySkillDamage } from './skillHits';
 import { distToSegment, pickEnemiesAround, pickFanEnemiesWithRadius, unitVec } from './skillQuery';
 import { setFacingFrom } from './skillStub';
 import { raycastTerrainGrapple } from './tacticalMarkers';
+import { resolveTechBranch } from './techIds';
 import { flashEnemyTrapBlock, isInEnemyTrap } from './trapZones';
 import { canSpendUlt, spendUltEnergy } from './ultEnergy';
 
@@ -109,28 +110,34 @@ export function createQuakeCaster(
     aimY: number,
     roster: readonly BallBody[],
   ): CollisionHit[] => {
+    const swingBranch = resolveTechBranch(getTechs?.(), 'quakeSwing');
     const dir = unitVec(aimX, aimY) ?? { x: 1, y: 0 };
-    const halfRad = (QUAKE_SWING.fanDeg * Math.PI) / 360;
+    const halfRad = swingBranch === 'b' ? Math.PI : (QUAKE_SWING.fanDeg * Math.PI) / 360;
     const curSpeed = Math.hypot(ball.vx, ball.vy);
-    const momentumBonus = Math.min(QUAKE_SWING.maxMomentumBonus, curSpeed * QUAKE_SWING.speedScale);
+    const maxMom = swingBranch === 'a' ? QUAKE_SWING.maxMomentumBonus * 2 : QUAKE_SWING.maxMomentumBonus;
+    const speedScale = swingBranch === 'a' ? QUAKE_SWING.speedScale * 1.65 : QUAKE_SWING.speedScale;
+    const momentumBonus = Math.min(maxMom, curSpeed * speedScale);
     const crushOn = ball.quakeCrushRemain > 0;
     const totalDamage =
       QUAKE_SWING.baseDamage + momentumBonus + (crushOn ? QUAKE_ROAR.crushBonusDamage : 0);
-    const pen = crushOn ? QUAKE_ROAR.crushPenetrateRatio : 0;
+    const pen = crushOn ? (ball.quakeCrushPenRatio || QUAKE_ROAR.crushPenetrateRatio) : 0;
 
     tryWavePoloBall(ball, dir.x, dir.y, halfRad, QUAKE_SWING.range);
 
     const hits: CollisionHit[] = [];
-    const targets = pickFanEnemiesWithRadius(
-      ball,
-      roster,
-      dir.x,
-      dir.y,
-      halfRad,
-      QUAKE_SWING.range,
-      ball.radius,
-      false,
-    );
+    const targets =
+      swingBranch === 'b'
+        ? pickEnemiesAround(ball, roster, ball.x, ball.y, QUAKE_SWING.range)
+        : pickFanEnemiesWithRadius(
+            ball,
+            roster,
+            dir.x,
+            dir.y,
+            halfRad,
+            QUAKE_SWING.range,
+            ball.radius,
+            false,
+          );
     for (const { target } of targets) {
       const dmg = applySkillDamage(
         target,
@@ -145,12 +152,27 @@ export function createQuakeCaster(
       target.vx = pushDir.x * QUAKE_SWING.knockback;
       target.vy = pushDir.y * QUAKE_SWING.knockback;
       target.allowOverCap = true;
+      if (swingBranch === 'a') {
+        target.waveSlamRemain = Math.max(target.waveSlamRemain, 0.5);
+        target.waveSlamSourceId = ball.id;
+        target.waveSlamDamage = 16;
+      }
     }
     if (crushOn && hits.length > 0) {
-      ball.quakeCrushRemain = 0;
+      const left = (ball.quakeCrushCharges ?? 1) - 1;
+      if (left > 0) {
+        ball.quakeCrushCharges = left;
+      } else {
+        ball.quakeCrushRemain = 0;
+        ball.quakeCrushCharges = 0;
+        ball.quakeCrushPenRatio = 0;
+      }
+    }
+    if (swingBranch === 'b' && hits.length > 0) {
+      ball.hp = Math.min(ball.maxHp, ball.hp + 14);
+      cds[0] = Math.max(0, cds[0] - 1.5);
     }
 
-    // 无敌命中但锤击墙壁/矮柱时：借重锤反作用力向后猛弹至 7.5 速并开启主动撞窗口（零废招兜底）
     if (targets.length === 0) {
       const terrainHit = raycastTerrainGrapple(
         ball.x,
@@ -197,14 +219,30 @@ export function createQuakeCaster(
     aimY: number,
     roster: readonly BallBody[],
   ): CollisionHit[] => {
+    const fisBranch = resolveTechBranch(getTechs?.(), 'quakeFissure');
     const dir = unitVec(aimX, aimY) ?? { x: 1, y: 0 };
+    const len = fisBranch === 'a' ? 8.2 : QUAKE_FISSURE.length;
     const x0 = ball.x + dir.x * 0.7;
     const y0 = ball.y + dir.y * 0.7;
-    const x1 = ball.x + dir.x * QUAKE_FISSURE.length;
-    const y1 = ball.y + dir.y * QUAKE_FISSURE.length;
+    const x1 = ball.x + dir.x * len;
+    const y1 = ball.y + dir.y * len;
 
-    spawnQuakeFissure(ball, x0, y0, x1, y1);
-    tryWavePoloBall(ball, dir.x, dir.y, 0.35, QUAKE_FISSURE.length);
+    const { points } = shatterObstaclesAlongFissure(ball, x0, y0, x1, y1, QUAKE_FISSURE.halfWidth);
+    const hadObstacle = points.length > 0;
+    if (fisBranch === 'b' && !hadObstacle) {
+      const w = arenaWidth();
+      const h = arenaHeight();
+      points.push({
+        x: Math.max(0.8, Math.min(w - 0.8, x1)),
+        y: Math.max(0.8, Math.min(h - 0.8, y1)),
+      });
+    }
+
+    spawnQuakeFissure(ball, x0, y0, x1, y1, {
+      duration: fisBranch === 'b' && hadObstacle ? 4.5 : QUAKE_FISSURE.groundDuration,
+      allyBoostSpeed: fisBranch === 'a' ? 8.4 : undefined,
+    });
+    tryWavePoloBall(ball, dir.x, dir.y, 0.35, len);
 
     const hits: CollisionHit[] = [];
     for (const foe of roster) {
@@ -221,8 +259,6 @@ export function createQuakeCaster(
       }
     }
 
-    // 震碎敌方路障或借矮柱/边墙触发大范围余震（每名敌人最多承受一次本次余震）
-    const { points } = shatterObstaclesAlongFissure(ball, x0, y0, x1, y1, QUAKE_FISSURE.halfWidth);
     if (points.length > 0) {
       const aftershockHitIds = new Set<number>();
       for (const pt of points) {
@@ -244,17 +280,26 @@ export function createQuakeCaster(
           if (extra) {
             hits.push(extra);
           }
+          if (fisBranch === 'b' && hadObstacle) {
+            applyHardCc(target, 0.65, now);
+          }
         }
       }
+    }
+
+    if (fisBranch === 'a' && hits.length > 0) {
+      ball.spearCdRemain = 0;
     }
     return hits;
   };
 
   const beginLeap = (ball: BallBody, aimX: number, aimY: number): void => {
+    const leapBranch = resolveTechBranch(getTechs?.(), 'quakeLeap');
     const dir = unitVec(aimX, aimY) ?? { x: 1, y: 0 };
-    const speed = QUAKE_LEAP.leapDist / QUAKE_LEAP.leapTime;
-    const endX = ball.x + dir.x * QUAKE_LEAP.leapDist;
-    const endY = ball.y + dir.y * QUAKE_LEAP.leapDist;
+    const dist = leapBranch === 'b' ? QUAKE_LEAP_TECH.bLeapDist : QUAKE_LEAP.leapDist;
+    const speed = dist / QUAKE_LEAP.leapTime;
+    const endX = ball.x + dir.x * dist;
+    const endY = ball.y + dir.y * dist;
     const crossed = segmentCrossesAnyObstacle(ball.x, ball.y, endX, endY);
 
     ball.airborneRemain = QUAKE_LEAP.leapTime + 0.02;
@@ -289,9 +334,10 @@ export function createQuakeCaster(
     ball.vy = leap.dirY * QUAKE_LEAP.landSpeed;
     openActiveRam(ball);
 
-    const leapBoost = !!getTechs?.().quakeLeap;
-    const radius = QUAKE_LEAP.landRadius + (leapBoost ? QUAKE_LEAP_TECH.extraLandRadius : 0);
-    const dmgVal = QUAKE_LEAP.landDamage + (leapBoost ? QUAKE_LEAP_TECH.bonusLandDamage : 0);
+    const leapBranch = resolveTechBranch(getTechs?.(), 'quakeLeap');
+    const radius = QUAKE_LEAP.landRadius + (leapBranch === 'a' ? QUAKE_LEAP_TECH.extraLandRadius : 0);
+    const dmgVal = QUAKE_LEAP.landDamage + (leapBranch === 'a' ? QUAKE_LEAP_TECH.bonusLandDamage : 0);
+    const stunSec = leapBranch === 'b' ? QUAKE_LEAP_TECH.bLandStun : QUAKE_LEAP.landStun;
     const crossedNow =
       leap.crossedObstacle || segmentCrossesAnyObstacle(leap.startX, leap.startY, ball.x, ball.y);
 
@@ -303,11 +349,17 @@ export function createQuakeCaster(
       if (dmg) {
         hits.push(dmg);
       }
-      applyHardCc(target, QUAKE_LEAP.landStun, now);
+      applyHardCc(target, stunSec, now);
     }
 
-    if (leapBoost && (crossedNow || hitEnemy)) {
+    if (leapBranch === 'a' && (crossedNow || hitEnemy)) {
       cds[2] = Math.max(0, cds[2] - QUAKE_LEAP.cd * QUAKE_LEAP_TECH.cdRefundRatio);
+    }
+    if (leapBranch === 'b') {
+      spawnQuakeRubble(ball, ball.x, ball.y, {
+        radius: QUAKE_LEAP_TECH.bRubbleRadius,
+        duration: QUAKE_LEAP_TECH.bRubbleDuration,
+      });
     }
 
     spawnQuakeBurst({
@@ -323,17 +375,26 @@ export function createQuakeCaster(
   };
 
   const resolveRoar = (ball: BallBody, aimX: number, aimY: number, roster: readonly BallBody[]): CollisionHit[] => {
+    const roarBranch = resolveTechBranch(getTechs?.(), 'quakeRoar');
     const dir = unitVec(aimX, aimY) ?? unitVec(ball.vx, ball.vy) ?? { x: ball.facingX, y: ball.facingY };
-    grantQuakeRoarShield(ball, QUAKE_ROAR.shieldHp, QUAKE_ROAR.shieldSec);
+    const shieldHp = roarBranch === 'b' ? 55 : QUAKE_ROAR.shieldHp;
+    const shieldSec = roarBranch === 'b' ? 3.8 : QUAKE_ROAR.shieldSec;
+    grantQuakeRoarShield(ball, shieldHp, shieldSec);
     ball.quakeCrushRemain = QUAKE_ROAR.crushWindowSec;
+    ball.quakeCrushCharges = roarBranch === 'a' ? 2 : 1;
+    ball.quakeCrushPenRatio = roarBranch === 'a' ? 0.75 : QUAKE_ROAR.crushPenetrateRatio;
+    if (roarBranch === 'a') {
+      cds[0] = Math.max(0, cds[0] - 3.0);
+    }
     ball.vx = dir.x * QUAKE_ROAR.chargeSpeed;
     ball.vy = dir.y * QUAKE_ROAR.chargeSpeed;
     ball.facingX = dir.x;
     ball.facingY = dir.y;
     openActiveRam(ball);
 
+    const roarR = roarBranch === 'b' ? 3.6 : QUAKE_ROAR.roarRadius;
     const hits: CollisionHit[] = [];
-    for (const { target } of pickEnemiesAround(ball, roster, ball.x, ball.y, QUAKE_ROAR.roarRadius)) {
+    for (const { target } of pickEnemiesAround(ball, roster, ball.x, ball.y, roarR)) {
       const dmg = applySkillDamage(target, ball, QUAKE_ROAR.roarDamage);
       if (dmg) {
         hits.push(dmg);
@@ -341,6 +402,21 @@ export function createQuakeCaster(
       const pDir = unitVec(target.x - ball.x, target.y - ball.y) ?? dir;
       target.vx += pDir.x * QUAKE_ROAR.roarPush;
       target.vy += pDir.y * QUAKE_ROAR.roarPush;
+      if (roarBranch === 'b') {
+        applyHardCc(target, 0.55, now);
+      }
+    }
+    if (roarBranch === 'b') {
+      for (const ally of roster) {
+        if (!ally.inPlay || ally.id === ball.id) {
+          continue;
+        }
+        if (ally.team && ball.team && ally.team === ball.team) {
+          if (Math.hypot(ally.x - ball.x, ally.y - ball.y) <= 4.0 + ally.radius) {
+            grantQuakeRoarShield(ally, 25, 3.0);
+          }
+        }
+      }
     }
 
     spawnQuakeBurst({
@@ -348,7 +424,7 @@ export function createQuakeCaster(
       ownerId: ball.id,
       x: ball.x,
       y: ball.y,
-      radius: QUAKE_ROAR.roarRadius,
+      radius: roarR,
       remain: 0.42,
       life: 0.42,
     });

@@ -167,7 +167,7 @@ function hitVictim(
     return null;
   }
   const crushOn = source.quakeCrushRemain > 0;
-  const pen = crushOn ? QUAKE_ROAR.crushPenetrateRatio : 0;
+  const pen = crushOn ? (source.quakeCrushPenRatio || QUAKE_ROAR.crushPenetrateRatio) : 0;
   const rawShieldMul = victim.shieldRemain > 0 ? victim.shieldMul : 1;
   const rawArmorMul = victim.armorRemain > 0 ? victim.armorMul : 1;
   const shieldMul = 1 - (1 - rawShieldMul) * (1 - pen);
@@ -190,7 +190,14 @@ function hitVictim(
     return null;
   }
   if (crushOn) {
-    source.quakeCrushRemain = 0;
+    const leftCharges = (source.quakeCrushCharges ?? 1) - 1;
+    if (leftCharges > 0) {
+      source.quakeCrushCharges = leftCharges;
+    } else {
+      source.quakeCrushRemain = 0;
+      source.quakeCrushCharges = 0;
+      source.quakeCrushPenRatio = 0;
+    }
   }
   source.spearCdRemain = SPEAR_TIP_CD;
   const venom = consumeBladeVenom(source, victim);
@@ -275,6 +282,7 @@ export function applyCollisionCombat(
   preNetForwardA?: number,
   preNetForwardB?: number,
   spearReach = false,
+  roster?: readonly BallBody[],
 ): CollisionHit[] {
   if (relSpeed <= EPS) {
     return [];
@@ -348,7 +356,7 @@ export function applyCollisionCombat(
       hits.push(reflect);
     }
   }
-  hits.push(...applyArcOnCollision(a, b, Boolean(hitB), Boolean(hitA)));
+  hits.push(...applyArcOnCollision(a, b, Boolean(hitB), Boolean(hitA), roster));
   return hits;
 }
 
@@ -366,7 +374,11 @@ function canReachSpearStrike(source: BallBody, victim: BallBody): boolean {
  * 独立枪尖先手穿刺：当两球身体尚未相撞（圆心距 2.0..3.44）但高速冲刺方的枪刃前段已扎入敌方身体圆时，
  * 直接结算中距长枪穿刺/掠刺，消除高速掠身“枪尖已穿身却不掉血”的盲区。
  */
-export function applySpearReachCombat(a: BallBody, b: BallBody): CollisionHit[] {
+export function applySpearReachCombat(
+  a: BallBody,
+  b: BallBody,
+  roster?: readonly BallBody[],
+): CollisionHit[] {
   if (a.phaseRemain > 0 || b.phaseRemain > 0 || a.hookYankRemain > 0 || b.hookYankRemain > 0) {
     return [];
   }
@@ -393,7 +405,7 @@ export function applySpearReachCombat(a: BallBody, b: BallBody): CollisionHit[] 
   if (relSpeed <= EPS) {
     return [];
   }
-  return applyCollisionCombat(a, b, nx, ny, relSpeed, relVx, relVy, undefined, undefined, true);
+  return applyCollisionCombat(a, b, nx, ny, relSpeed, relVx, relVy, undefined, undefined, true, roster);
 }
 
 /** 锁点公式自检：启动时跑一遍，验证非对称冲刺、散步降伤、主动撞破限与拼枪压制。 */

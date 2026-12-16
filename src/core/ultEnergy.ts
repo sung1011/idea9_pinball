@@ -27,6 +27,14 @@ export function spendUltEnergy(ball: BallBody, cost = ULT_ENERGY_MAX): boolean {
   return true;
 }
 
+/** 技能流派直接返还/回复必杀能量（无视常规每秒回复上限，仍受满值封顶）。 */
+export function gainUltEnergy(ball: BallBody, amount: number): void {
+  if (!ball.inPlay || amount <= 0) {
+    return;
+  }
+  ball.ultEnergy = Math.min(ULT_ENERGY_MAX, ball.ultEnergy + amount);
+}
+
 /** 在场才回复；死亡暂停、能量保留。战斗加成 1/10 且每秒最多 +2，总回复封顶 4/s。 */
 export function tickUltEnergy(ball: BallBody, dt: number): void {
   const step = Math.max(0, dt);

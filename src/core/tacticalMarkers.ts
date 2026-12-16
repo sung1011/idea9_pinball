@@ -9,6 +9,7 @@ import {
   applyBurn,
   applyEchoMark,
   applyHealHot,
+  applyPin,
   openActiveRam,
   type BallBody,
   type TeamId,
@@ -37,6 +38,7 @@ import { spawnNailBurst } from './nailSkillFx';
 import { listStakes } from './ropeStakes';
 import { applySkillDamage } from './skillHits';
 import { distToSegment } from './skillQuery';
+import type { TechBranch } from './techIds';
 import {
   arenaPillarsEnabled,
   bounceAlongInwardNormal,
@@ -55,6 +57,8 @@ export type ChainTotem = {
   radius: number;
   remain: number;
   duration: number;
+  branch?: TechBranch;
+  firePulseCd?: number;
 };
 
 export type NailAnchorHazard = {
@@ -65,6 +69,7 @@ export type NailAnchorHazard = {
   radius: number;
   remain: number;
   duration: number;
+  branch?: TechBranch;
 };
 
 export type ArcBeacon = {
@@ -75,6 +80,8 @@ export type ArcBeacon = {
   radius: number;
   remain: number;
   duration: number;
+  branch?: TechBranch;
+  pulseCd?: number;
 };
 
 const chainTotems = new Map<number, ChainTotem>();
@@ -97,16 +104,25 @@ function isFriendly(ownerId: number, ownerTeam: TeamId | undefined, ball: Pick<B
   return !!ownerTeam && !!ball.team && ownerTeam === ball.team;
 }
 
-export function placeChainTotem(owner: Pick<BallBody, 'id' | 'team'>, x: number, y: number): ChainTotem {
+export function placeChainTotem(
+  owner: Pick<BallBody, 'id' | 'team'>,
+  x: number,
+  y: number,
+  branch?: TechBranch,
+): ChainTotem {
   const pos = clampArenaPos(x, y, 1.15);
+  const radius = CHAIN_HEAL.totemRadius + (branch === 'a' ? 0.8 : 0);
+  const duration = CHAIN_HEAL.totemDuration + (branch === 'a' ? 2.0 : 0);
   const totem: ChainTotem = {
     ownerId: owner.id,
     ownerTeam: owner.team,
     x: pos.x,
     y: pos.y,
-    radius: CHAIN_HEAL.totemRadius,
-    remain: CHAIN_HEAL.totemDuration,
-    duration: CHAIN_HEAL.totemDuration,
+    radius,
+    remain: duration,
+    duration,
+    branch,
+    firePulseCd: branch === 'b' ? 0.05 : undefined,
   };
   chainTotems.set(owner.id, totem);
   return totem;
@@ -120,16 +136,24 @@ export function listChainTotems(): ChainTotem[] {
   return [...chainTotems.values()].filter((t) => t.remain > TIME_EPS);
 }
 
-export function placeNailAnchor(owner: Pick<BallBody, 'id' | 'team'>, x: number, y: number): NailAnchorHazard {
+export function placeNailAnchor(
+  owner: Pick<BallBody, 'id' | 'team'>,
+  x: number,
+  y: number,
+  branch?: TechBranch,
+): NailAnchorHazard {
   const pos = clampArenaPos(x, y, 1.1);
+  const radius = NAIL_PIN.hazardRadius + (branch === 'a' ? 0.35 : 0);
+  const duration = branch === 'a' ? Math.max(NAIL_PIN.hazardDuration, 7.0) : NAIL_PIN.hazardDuration;
   const anchor: NailAnchorHazard = {
     ownerId: owner.id,
     ownerTeam: owner.team,
     x: pos.x,
     y: pos.y,
-    radius: NAIL_PIN.hazardRadius,
-    remain: NAIL_PIN.hazardDuration,
-    duration: NAIL_PIN.hazardDuration,
+    radius,
+    remain: duration,
+    duration,
+    branch,
   };
   nailAnchors.set(owner.id, anchor);
   return anchor;
@@ -143,16 +167,24 @@ export function listNailAnchors(): NailAnchorHazard[] {
   return [...nailAnchors.values()].filter((a) => a.remain > TIME_EPS);
 }
 
-export function placeArcBeacon(owner: Pick<BallBody, 'id' | 'team'>, x: number, y: number): ArcBeacon {
+export function placeArcBeacon(
+  owner: Pick<BallBody, 'id' | 'team'>,
+  x: number,
+  y: number,
+  branch?: TechBranch,
+): ArcBeacon {
   const pos = clampArenaPos(x, y, 1.15);
+  const radius = ARC_MARK.beaconRadius + (branch === 'b' ? 1.0 : 0);
   const beacon: ArcBeacon = {
     ownerId: owner.id,
     ownerTeam: owner.team,
     x: pos.x,
     y: pos.y,
-    radius: ARC_MARK.beaconRadius,
+    radius,
     remain: ARC_MARK.beaconDuration,
     duration: ARC_MARK.beaconDuration,
+    branch,
+    pulseCd: 0,
   };
   arcBeacons.set(owner.id, beacon);
   return beacon;
@@ -207,7 +239,8 @@ export function resolveAllNailAnchors(
       if (ball.invincibleRemain <= 0) {
         const owner = riders.find((r) => r.id === anchor.ownerId);
         if (owner) {
-          const hit = applySkillDamage(ball, owner, NAIL_PIN.hazardDamage, { allowOfflineSource: true });
+          const dmgAmt = anchor.branch === 'a' ? 22 : NAIL_PIN.hazardDamage;
+          const hit = applySkillDamage(ball, owner, dmgAmt, { allowOfflineSource: true });
           if (hit && outHits) {
             outHits.push(hit);
           }
@@ -215,6 +248,9 @@ export function resolveAllNailAnchors(
         ball.vx *= NAIL_PIN.hazardSlowMul;
         ball.vy *= NAIL_PIN.hazardSlowMul;
         ball.gallopCharge = 0;
+        if (anchor.branch === 'a') {
+          applyPin(ball, 0.5, anchor.ownerTeam);
+        }
         const nx = dist > EPS ? dx / dist : 1;
         const ny = dist > EPS ? dy / dist : 0;
         spawnNailBurst({
@@ -257,11 +293,20 @@ export function tickTacticalMarkers(balls: readonly BallBody[], dt: number): Col
       chainTotems.delete(ownerId);
       continue;
     }
+    const owner = balls.find((b) => b.id === ownerId);
+    let nearestEnemy: BallBody | null = null;
+    let nearestDist = Number.POSITIVE_INFINITY;
     for (const ball of balls) {
       if (!ball.inPlay) {
         continue;
       }
       const dist = Math.hypot(ball.x - totem.x, ball.y - totem.y);
+      if (totem.branch === 'b' && !isFriendly(totem.ownerId, totem.ownerTeam, ball) && ball.invincibleRemain <= 0) {
+        if (dist <= totem.radius + 1.4 && dist < nearestDist) {
+          nearestDist = dist;
+          nearestEnemy = ball;
+        }
+      }
       if (dist > totem.radius + ball.radius * 0.25) {
         continue;
       }
@@ -270,6 +315,16 @@ export function tickTacticalMarkers(balls: readonly BallBody[], dt: number): Col
         ball.gallopCharge = Math.max(ball.gallopCharge, 0.45);
       } else if (ball.invincibleRemain <= 0) {
         applyBurn(ball, Math.max(ball.burnDps, CHAIN_HEAL.totemBurnDps), 0.35, totem.ownerId);
+      }
+    }
+    if (totem.branch === 'b') {
+      totem.firePulseCd = Math.max(0, (totem.firePulseCd ?? 0) - step);
+      if (totem.firePulseCd <= TIME_EPS && nearestEnemy && owner) {
+        totem.firePulseCd = 1.2;
+        const dmg = applySkillDamage(nearestEnemy, owner, 12, { allowOfflineSource: true });
+        if (dmg) {
+          hits.push(dmg);
+        }
       }
     }
   }
@@ -287,6 +342,12 @@ export function tickTacticalMarkers(balls: readonly BallBody[], dt: number): Col
       arcBeacons.delete(ownerId);
       continue;
     }
+    if (beacon.pulseCd && beacon.pulseCd > 0) {
+      beacon.pulseCd = Math.max(0, beacon.pulseCd - step);
+      if (beacon.pulseCd > TIME_EPS) {
+        continue;
+      }
+    }
     const owner = balls.find((b) => b.id === ownerId);
     for (const ball of balls) {
       if (!ball.inPlay || ball.invincibleRemain > 0 || isFriendly(ownerId, beacon.ownerTeam, ball)) {
@@ -301,6 +362,10 @@ export function tickTacticalMarkers(balls: readonly BallBody[], dt: number): Col
           }
         }
         applyEchoMark(ball, ARC_MARK.duration, ownerId);
+        if (beacon.branch === 'b') {
+          ball.echoMarkSplashRadius = 2.6;
+          ball.echoMarkSplashDamage = 18;
+        }
         spawnArcBurst({
           kind: 'markCast',
           ownerId,
@@ -311,7 +376,11 @@ export function tickTacticalMarkers(balls: readonly BallBody[], dt: number): Col
           remain: 0.38,
           life: 0.38,
         });
-        arcBeacons.delete(ownerId);
+        if (beacon.branch === 'b') {
+          beacon.pulseCd = 1.5;
+        } else {
+          arcBeacons.delete(ownerId);
+        }
         break;
       }
     }

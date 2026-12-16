@@ -212,6 +212,10 @@ function cloneState(state: TechSaveState): TechSaveState {
 
 function snapshotOf(state: TechSaveState): CombatTechSnapshot {
   const lit = new Set(state.litTechs);
+  const slots: Partial<Record<HookTechId, 'a' | 'b'>> = {};
+  for (const id of lit) {
+    slots[id] = 'a';
+  }
   return {
     pull: lit.has('hookPull'),
     stab: lit.has('hookStab'),
@@ -223,6 +227,9 @@ function snapshotOf(state: TechSaveState): CombatTechSnapshot {
     arcStep: lit.has('arcStep'),
     wellBlast: lit.has('wellBlast'),
     mirrorReflect: lit.has('mirrorReflect'),
+    quakeLeap: lit.has('quakeLeap'),
+    galeBlade: lit.has('galeBlade'),
+    slots,
   };
 }
 

@@ -8,6 +8,7 @@ import {
   launchGaleCyclone,
   placeGaleSlipstream,
   spawnGaleBurst,
+  spawnMiniGaleCyclone,
   startGaleStormUlt,
 } from './galeFields';
 import { convoyBlocksSkillRelease } from './hookBrakeConvoy';
@@ -26,6 +27,7 @@ import type { SkillCaster, SkillCds, WindupInfo } from './skillCaster';
 import { applySkillDamage } from './skillHits';
 import { distToSegment, pickEnemiesAround, unitVec } from './skillQuery';
 import { setFacingFrom } from './skillStub';
+import { resolveTechBranch } from './techIds';
 import { flashEnemyTrapBlock, isInEnemyTrap } from './trapZones';
 import { canSpendUlt, spendUltEnergy } from './ultEnergy';
 
@@ -34,6 +36,12 @@ const TIME_EPS = 1e-7;
 type Effect =
   | { kind: 'windup'; slot: SkillSlot; remain: number; aimX: number; aimY: number }
   | { kind: 'evadeDash'; dirX: number; dirY: number; remain: number };
+
+type SwallowEcho = {
+  x: number;
+  y: number;
+  remain: number;
+};
 
 function emptyCds(): SkillCds {
   return [0, 0, 0, 0];
@@ -68,13 +76,14 @@ function nearestEnemyOf(ball: BallBody, roster: readonly BallBody[]): BallBody |
   return best;
 }
 
-/** 风镰施放器：1 旋镰 / 2 风轨 / 3 燕返 / 4 龙卷 / 5 暴风骑阵。 */
+/** 风镰施放器：1 旋镰 / 2 风轨 / 3 燕返 / 4 龙卷 / 5 暴风骑阵（全 4 槽支持双刀流/龙卷控场流二选一）。 */
 export function createGaleCaster(
   getTechs?: () => import('./techIds').CombatTechSnapshot,
 ): SkillCaster {
   let aimingSlot: SkillSlot | 0 = 0;
   const cds = emptyCds();
   let effect: Effect | null = null;
+  let swallowEcho: SwallowEcho | null = null;
   let pendingHits: CollisionHit[] = [];
 
   const startCd = (slot: SkillSlot): void => {
@@ -97,6 +106,42 @@ export function createGaleCaster(
   const blockedByTrap = (ball: BallBody, slot: SkillSlot): boolean =>
     galeIsDisplace(slot) && isInEnemyTrap(ball);
 
+  const fireWindBoltLine = (
+    ball: BallBody,
+    startX: number,
+    startY: number,
+    boltDir: { x: number; y: number },
+    roster: readonly BallBody[],
+    hits: CollisionHit[],
+    alreadyHitIds: Set<number>,
+  ): void => {
+    const endX = startX + boltDir.x * GALE_SWALLOW.windBoltRange;
+    const endY = startY + boltDir.y * GALE_SWALLOW.windBoltRange;
+    for (const enemy of roster) {
+      if (!enemy.inPlay || enemy.id === ball.id || (enemy.team && ball.team && enemy.team === ball.team)) {
+        continue;
+      }
+      if (distToSegment(enemy.x, enemy.y, startX, startY, endX, endY) <= GALE_SWALLOW.windBoltHalfWidth + enemy.radius) {
+        const dmgVal = alreadyHitIds.has(enemy.id) ? Math.round(GALE_SWALLOW.windBoltDamage * 0.65) : GALE_SWALLOW.windBoltDamage;
+        alreadyHitIds.add(enemy.id);
+        const dmg = applySkillDamage(enemy, ball, dmgVal);
+        if (dmg) {
+          hits.push(dmg);
+        }
+      }
+    }
+    spawnGaleBurst({
+      kind: 'windBolt',
+      ownerId: ball.id,
+      x0: startX,
+      y0: startY,
+      x1: endX,
+      y1: endY,
+      remain: 0.34,
+      life: 0.34,
+    });
+  };
+
   const resolveSwallow = (
     ball: BallBody,
     aimX: number,
@@ -104,11 +149,18 @@ export function createGaleCaster(
     roster: readonly BallBody[],
   ): CollisionHit[] => {
     const dir = unitVec(aimX, aimY) ?? { x: 1, y: 0 };
+    const swallowBranch = resolveTechBranch(getTechs?.(), 'galeSwallow');
     const activeBlade = getGaleBoomerang(ball.id);
+    const startX = ball.x;
+    const startY = ball.y;
     const hits: CollisionHit[] = [];
 
+    if (swallowBranch === 'b') {
+      // 龙卷控场流（起风留涡）：起跳原位卷起 2.2s 小型龙卷
+      spawnMiniGaleCyclone(ball, startX, startY, -dir.x, -dir.y);
+    }
+
     if (activeBlade) {
-      // 模式 A：场上有飞行中的旋镰 -> 顺风瞬跃至刀位挥出环斩并开主动撞窗
       const w = arenaWidth();
       const h = arenaHeight();
       ball.x = Math.max(ball.radius, Math.min(w - ball.radius, activeBlade.x));
@@ -126,6 +178,11 @@ export function createGaleCaster(
           hits.push(dmg);
         }
       }
+      if (swallowBranch === 'a') {
+        // 双刀流（残影二段斩）：重置枪尖并 0.32s 后触发二次风影环斩
+        ball.spearCdRemain = 0;
+        swallowEcho = { x: ball.x, y: ball.y, remain: 0.32 };
+      }
       spawnGaleBurst({
         kind: 'swallowRing',
         ownerId: ball.id,
@@ -138,41 +195,24 @@ export function createGaleCaster(
       return hits;
     }
 
-    // 模式 B：场上无旋镰 -> 朝瞄准方向灵巧滑步 3.4 格，并从原位朝最近敌人（无敌则朝瞄准方向）射出一道破风刃
-    const startX = ball.x;
-    const startY = ball.y;
     const foe = nearestEnemyOf(ball, roster);
     const boltDir =
       foe && Math.hypot(foe.x - startX, foe.y - startY) <= GALE_SWALLOW.windBoltRange + 1.5
         ? (unitVec(foe.x - startX, foe.y - startY) ?? dir)
         : dir;
-    const endX = startX + boltDir.x * GALE_SWALLOW.windBoltRange;
-    const endY = startY + boltDir.y * GALE_SWALLOW.windBoltRange;
-
     tryWavePoloBall(ball, boltDir.x, boltDir.y, 0.38, GALE_SWALLOW.windBoltRange);
 
-    for (const enemy of roster) {
-      if (!enemy.inPlay || enemy.id === ball.id || (enemy.team && ball.team && enemy.team === ball.team)) {
-        continue;
-      }
-      if (distToSegment(enemy.x, enemy.y, startX, startY, endX, endY) <= GALE_SWALLOW.windBoltHalfWidth + enemy.radius) {
-        const dmg = applySkillDamage(enemy, ball, GALE_SWALLOW.windBoltDamage);
-        if (dmg) {
-          hits.push(dmg);
-        }
-      }
+    const hitIds = new Set<number>();
+    if (swallowBranch === 'a') {
+      // 双刀流（无镰交叉双风刃）：左右错角 ±11° 齐射两道破风刃
+      const rad = (11 * Math.PI) / 180;
+      const c = Math.cos(rad);
+      const s = Math.sin(rad);
+      fireWindBoltLine(ball, startX, startY, { x: boltDir.x * c - boltDir.y * s, y: boltDir.x * s + boltDir.y * c }, roster, hits, hitIds);
+      fireWindBoltLine(ball, startX, startY, { x: boltDir.x * c + boltDir.y * s, y: -boltDir.x * s + boltDir.y * c }, roster, hits, hitIds);
+    } else {
+      fireWindBoltLine(ball, startX, startY, boltDir, roster, hits, hitIds);
     }
-
-    spawnGaleBurst({
-      kind: 'windBolt',
-      ownerId: ball.id,
-      x0: startX,
-      y0: startY,
-      x1: endX,
-      y1: endY,
-      remain: 0.34,
-      life: 0.34,
-    });
 
     const dashTime = GALE_SWALLOW.evadeDist / GALE_SWALLOW.evadeSpeed;
     ball.allowOverCap = true;
@@ -198,17 +238,18 @@ export function createGaleCaster(
       startGaleStormUlt(ball);
       return;
     }
+    const techs = getTechs?.();
     if (slot === 1) {
-      const bladeTech = !!getTechs?.().galeBlade;
-      launchGaleBoomerang(ball, aimX, aimY, bladeTech, () => {
+      const bladeBranch = resolveTechBranch(techs, 'galeBlade');
+      launchGaleBoomerang(ball, aimX, aimY, bladeBranch, () => {
         cds[0] = Math.max(0, cds[0] - GALE_BOOMERANG.cd * GALE_BOOMERANG.catchCdRefundRatio);
       });
     } else if (slot === 2) {
-      placeGaleSlipstream(ball, aimX, aimY);
+      placeGaleSlipstream(ball, aimX, aimY, resolveTechBranch(techs, 'galeStream'));
     } else if (slot === 3) {
       pendingHits.push(...resolveSwallow(ball, aimX, aimY, roster));
     } else if (slot === 4) {
-      launchGaleCyclone(ball, aimX, aimY);
+      launchGaleCyclone(ball, aimX, aimY, resolveTechBranch(techs, 'galeCyclone'));
     }
   };
 
@@ -304,8 +345,31 @@ export function createGaleCaster(
       if (!ball.inPlay) {
         aimingSlot = 0;
         effect = null;
+        swallowEcho = null;
         ball.frictionMul = 1;
         return out;
+      }
+      if (swallowEcho) {
+        swallowEcho.remain -= step;
+        if (swallowEcho.remain <= TIME_EPS) {
+          const echo = swallowEcho;
+          swallowEcho = null;
+          for (const { target } of pickEnemiesAround(ball, roster, echo.x, echo.y, GALE_SWALLOW.blinkSlashRadius)) {
+            const dmg = applySkillDamage(target, ball, 18);
+            if (dmg) {
+              out.push(dmg);
+            }
+          }
+          spawnGaleBurst({
+            kind: 'swallowRing',
+            ownerId: ball.id,
+            x: echo.x,
+            y: echo.y,
+            radius: GALE_SWALLOW.blinkSlashRadius,
+            remain: 0.34,
+            life: 0.34,
+          });
+        }
       }
       if (effect?.kind === 'windup') {
         if (skillsBlocked(ball)) {
@@ -352,6 +416,7 @@ export function createGaleCaster(
       cds[2] = 0;
       cds[3] = 0;
       effect = null;
+      swallowEcho = null;
       pendingHits = [];
     },
 

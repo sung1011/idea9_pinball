@@ -26,10 +26,12 @@ import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import { applyChainEqualize, takeChainEqualizeHits } from './chainEqualize';
 import { clearChainActiveFx, setChainActiveFx, spawnChainBurst } from './chainSkillFx';
 import { convoyBlocksSkillRelease } from './hookBrakeConvoy';
+import { CHAIN_SHIELD_TECH } from './hookTech';
 import { tryHookPoloBall } from './poloBall';
 import { applySkillDamage } from './skillHits';
 import { canSpendUlt, spendUltEnergy } from './ultEnergy';
 import {
+  pickEnemiesAround,
   pickEnemiesInRange,
   pickFanAllyOrEnemyConeBody,
   pickNearestAllyOrEnemy,
@@ -39,6 +41,7 @@ import {
 import type { SkillCaster, SkillCds, WindupInfo } from './skillCaster';
 import { setFacingFrom } from './skillStub';
 import { clearChainTotem, placeChainTotem, raycastTerrainGrapple } from './tacticalMarkers';
+import { resolveTechBranch } from './techIds';
 import { flashEnemyTrapBlock, isInEnemyTrap } from './trapZones';
 import { resolveArenaObstacles } from './wallBounce';
 
@@ -181,13 +184,36 @@ export function createChainCaster(
     ball: BallBody,
     roster: readonly BallBody[],
     aimDir?: { x: number; y: number } | null,
-  ): CollisionHit | null => {
+  ): CollisionHit[] => {
+    const shieldBranch = resolveTechBranch(getTechs?.(), 'chainShield');
     const bound = roster.find((item) => item.id === leechTargetId && item.inPlay);
     clearLeech(ball, roster);
     if (!bound) {
-      return null;
+      return [];
     }
-    const hit = applySkillDamage(bound, ball, CHAIN_SHIELD.burstDamage);
+    const hits: CollisionHit[] = [];
+    if (shieldBranch === 'b') {
+      for (const { target } of pickEnemiesAround(
+        ball,
+        roster,
+        bound.x,
+        bound.y,
+        CHAIN_SHIELD_TECH.detonateRadius,
+      )) {
+        const hit = applySkillDamage(target, ball, CHAIN_SHIELD_TECH.detonateDamage);
+        if (hit) {
+          hits.push(hit);
+        }
+        if (target.invincibleRemain <= 0) {
+          target.stunRemain = Math.max(target.stunRemain, CHAIN_SHIELD_TECH.detonateStun);
+        }
+      }
+    } else {
+      const hit = applySkillDamage(bound, ball, CHAIN_SHIELD.burstDamage);
+      if (hit) {
+        hits.push(hit);
+      }
+    }
     const launchDir =
       aimDir ?? unitVec(ball.x - bound.x, ball.y - bound.y) ?? unitVec(ball.facingX, ball.facingY);
     if (launchDir) {
@@ -210,10 +236,11 @@ export function createChainCaster(
       remain: 0.36,
       life: 0.36,
     });
-    return hit;
+    return hits;
   };
 
   const resolveHeal = (ball: BallBody, aimX: number, aimY: number, roster: readonly BallBody[]): void => {
+    const healBranch = resolveTechBranch(getTechs?.(), 'chainHeal');
     const dir = unitVec(aimX, aimY) ?? { x: ball.facingX, y: ball.facingY };
     const picked = pickFanAllyOrEnemyConeBody(
       ball,
@@ -224,11 +251,11 @@ export function createChainCaster(
       CHAIN_HEAL.range,
     );
     if (!picked) {
-      // 前方无单位：在空地锚定「圣链信标」（自身/友军靠近回血提速，敌骑靠近灼烧）
       const totem = placeChainTotem(
         ball,
         ball.x + dir.x * CHAIN_HEAL.totemDist,
         ball.y + dir.y * CHAIN_HEAL.totemDist,
+        healBranch ?? undefined,
       );
       cds[0] = Math.min(cds[0], CHAIN_HEAL.totemCd);
       spawnChainBurst({
@@ -247,11 +274,19 @@ export function createChainCaster(
     const ally = sameTeam(ball, picked.target);
     if (ally) {
       applyHealHot(picked.target, CHAIN_HEAL.allyDps, CHAIN_HEAL.duration, ball.id);
+      if (healBranch === 'a') {
+        applyHealHot(ball, CHAIN_HEAL.allyDps, CHAIN_HEAL.duration, ball.id);
+      }
       boostForward(picked.target, CHAIN_HEAL.allyBoostSpeed);
       boostForward(ball, CHAIN_HEAL.allyBoostSpeed);
     } else {
-      applyBurn(picked.target, CHAIN_HEAL.dps, CHAIN_HEAL.duration, ball.id);
-      applyHealHot(ball, CHAIN_HEAL.dps * CHAIN_HEAL.selfLeechMul, CHAIN_HEAL.duration, ball.id);
+      const burnDps = healBranch === 'b' ? 22 : CHAIN_HEAL.dps;
+      applyBurn(picked.target, burnDps, CHAIN_HEAL.duration, ball.id);
+      if (healBranch === 'b') {
+        picked.target.vx *= 0.75;
+        picked.target.vy *= 0.75;
+      }
+      applyHealHot(ball, burnDps * CHAIN_HEAL.selfLeechMul, CHAIN_HEAL.duration, ball.id);
     }
     spawnChainBurst({
       kind: 'healChainCast',
@@ -267,8 +302,8 @@ export function createChainCaster(
   };
 
   const startLeech = (ball: BallBody, target: BallBody): void => {
-    const shieldBoost = !!getTechs?.().chainShield;
-    const dur = CHAIN_SHIELD.duration + (shieldBoost ? 0.8 : 0);
+    const shieldBranch = resolveTechBranch(getTechs?.(), 'chainShield');
+    const dur = CHAIN_SHIELD.duration + (shieldBranch === 'a' ? CHAIN_SHIELD_TECH.extraDurationSec : 0);
     const off = bindOffset(ball, target);
     leechRemain = dur;
     leechElapsed = 0;
@@ -278,7 +313,12 @@ export function createChainCaster(
     ball.leechRemain = leechRemain;
     ball.leechTargetId = target.id;
     target.leechRemain = leechRemain;
-    applyHealHot(ball, CHAIN_SHIELD.dps + (shieldBoost ? 4 : 0), dur, ball.id);
+    applyHealHot(
+      ball,
+      CHAIN_SHIELD.dps + (shieldBranch === 'a' ? CHAIN_SHIELD_TECH.extraDpsHeal : 0),
+      dur,
+      ball.id,
+    );
     applyShield(ball, CHAIN_SHIELD.shieldMul, dur);
     ball.suppressCombat = true;
     stickTo(ball, target, leechOffX, leechOffY);
@@ -300,9 +340,12 @@ export function createChainCaster(
       startLeech(ball, picked.target);
       return;
     }
-    // 5 格内无敌骑：开启「圣盾急行」（自身获得短时减伤盾与前冲提速并开启主动撞窗，短冷却）
-    const shieldBoost = !!getTechs?.().chainShield;
-    applyShield(ball, CHAIN_SHIELD.shieldMul, CHAIN_SHIELD.soloShieldSec + (shieldBoost ? 0.8 : 0));
+    const shieldBranch = resolveTechBranch(getTechs?.(), 'chainShield');
+    applyShield(
+      ball,
+      CHAIN_SHIELD.shieldMul,
+      CHAIN_SHIELD.soloShieldSec + (shieldBranch === 'a' ? CHAIN_SHIELD_TECH.extraDurationSec : 0),
+    );
     const dir = unitVec(ball.facingX, ball.facingY) ?? { x: 1, y: 0 };
     const spd = Math.max(Math.hypot(ball.vx, ball.vy), CHAIN_SHIELD.soloSurgeSpeed);
     ball.vx = dir.x * spd;
@@ -320,6 +363,36 @@ export function createChainCaster(
     });
   };
 
+  const grantAllyTowBlessing = (ball: BallBody, ally: BallBody): void => {
+    const towBranch = resolveTechBranch(getTechs?.(), 'chainTow');
+    const sec = CHAIN_TOW.allyShieldSec + (towBranch === 'a' ? 1.2 : 0);
+    applyShield(ally, CHAIN_TOW.allyShieldMul, sec);
+    applyShield(ball, CHAIN_TOW.allyShieldMul, sec);
+    if (towBranch === 'a') {
+      ally.hp = Math.min(ally.maxHp, ally.hp + 16);
+      ball.hp = Math.min(ball.maxHp, ball.hp + 16);
+    }
+  };
+
+  const finishGrappleArrive = (ball: BallBody, roster: readonly BallBody[]): CollisionHit[] => {
+    const towBranch = resolveTechBranch(getTechs?.(), 'chainTow');
+    openActiveRam(ball);
+    ball.wallReboundReady = true;
+    effect = null;
+    const hits: CollisionHit[] = [];
+    if (towBranch === 'a') {
+      applyShield(ball, CHAIN_TOW.allyShieldMul, 1.5);
+    } else if (towBranch === 'b') {
+      for (const { target } of pickEnemiesAround(ball, roster, ball.x, ball.y, 2.8)) {
+        const hit = applySkillDamage(target, ball, 18);
+        if (hit) {
+          hits.push(hit);
+        }
+      }
+    }
+    return hits;
+  };
+
   const pullAlly = (ball: BallBody, ally: BallBody): void => {
     const startX = ally.x;
     const startY = ally.y;
@@ -330,8 +403,7 @@ export function createChainCaster(
     ally.x += dir.x * CHAIN_TOW.pullDist;
     ally.y += dir.y * CHAIN_TOW.pullDist;
     resolveArenaObstacles(ally);
-    applyShield(ally, CHAIN_TOW.allyShieldMul, CHAIN_TOW.allyShieldSec);
-    applyShield(ball, CHAIN_TOW.allyShieldMul, CHAIN_TOW.allyShieldSec);
+    grantAllyTowBlessing(ball, ally);
     spawnChainBurst({
       kind: 'towPullAlly',
       ownerId: ball.id,
@@ -347,11 +419,16 @@ export function createChainCaster(
   };
 
   const yankEnemy = (ball: BallBody, enemy: BallBody): CollisionHit | null => {
+    const towBranch = resolveTechBranch(getTechs?.(), 'chainTow');
     const toSelf = unitVec(ball.x - enemy.x, ball.y - enemy.y);
     if (!toSelf) {
       return null;
     }
-    const hit = applySkillDamage(enemy, ball, CHAIN_TOW.damage);
+    const dmgAmt = CHAIN_TOW.damage + (towBranch === 'b' ? 10 : 0);
+    const hit = applySkillDamage(enemy, ball, dmgAmt);
+    if (towBranch === 'b') {
+      applySilence(enemy, 1.2);
+    }
     const gap = Math.hypot(enemy.x - ball.x, enemy.y - ball.y);
     const minKeep = ball.radius + enemy.radius + 0.12;
     const pullStep = Math.max(0, Math.min(CHAIN_TOW.enemyPullDist, gap - minKeep));
@@ -379,7 +456,13 @@ export function createChainCaster(
     return hit;
   };
 
-  const pickTowTarget = (ball: BallBody, aimX: number, aimY: number, roster: readonly BallBody[]) => {
+  const pickTowTarget = (
+    ball: BallBody,
+    aimX: number,
+    aimY: number,
+    roster: readonly BallBody[],
+    range: number,
+  ) => {
     const dir = unitVec(aimX, aimY) ?? { x: ball.facingX, y: ball.facingY };
     return (
       pickFanAllyOrEnemyConeBody(
@@ -388,8 +471,8 @@ export function createChainCaster(
         dir.x,
         dir.y,
         (CHAIN_TOW.aimFanDeg * Math.PI) / 360,
-        CHAIN_TOW.range,
-      ) ?? pickNearestAllyOrEnemy(ball, roster, CHAIN_TOW.range)
+        range,
+      ) ?? pickNearestAllyOrEnemy(ball, roster, range)
     );
   };
 
@@ -399,14 +482,16 @@ export function createChainCaster(
     aimY: number,
     roster: readonly BallBody[],
   ): { ok: boolean; hits: CollisionHit[] } => {
+    const towBranch = resolveTechBranch(getTechs?.(), 'chainTow');
+    const range = CHAIN_TOW.range + (towBranch === 'b' ? 1.8 : 0);
     const dir = unitVec(aimX, aimY) ?? { x: ball.facingX, y: ball.facingY };
-    const picked = pickTowTarget(ball, dir.x, dir.y, roster);
+    const picked = pickTowTarget(ball, dir.x, dir.y, roster, range);
     if (!picked) {
-      if (tryHookPoloBall(ball, dir.x, dir.y, CHAIN_TOW.range)) {
+      if (tryHookPoloBall(ball, dir.x, dir.y, range)) {
         cds[2] = CHAIN_TOW.grappleCd;
         return { ok: true, hits: [] };
       }
-      const grapple = raycastTerrainGrapple(ball.x, ball.y, dir.x, dir.y, CHAIN_TOW.range, 2.1);
+      const grapple = raycastTerrainGrapple(ball.x, ball.y, dir.x, dir.y, range, 2.1);
       if (grapple) {
         cds[2] = CHAIN_TOW.grappleCd;
         effect = { kind: 'grappleFly', x: grapple.x, y: grapple.y, remain: 0.72 };
@@ -429,8 +514,8 @@ export function createChainCaster(
         ownerId: ball.id,
         x0: ball.x,
         y0: ball.y,
-        x1: ball.x + dir.x * (CHAIN_TOW.range * 0.62),
-        y1: ball.y + dir.y * (CHAIN_TOW.range * 0.62),
+        x1: ball.x + dir.x * (range * 0.62),
+        y1: ball.y + dir.y * (range * 0.62),
         dirX: dir.x,
         dirY: dir.y,
         remain: 0.24,
@@ -450,8 +535,7 @@ export function createChainCaster(
     const gap = Math.hypot(picked.target.x - ball.x, picked.target.y - ball.y);
     const touch = ball.radius + picked.target.radius;
     if (gap <= touch + ARRIVE_PAD) {
-      applyShield(picked.target, CHAIN_TOW.allyShieldMul, CHAIN_TOW.allyShieldSec);
-      applyShield(ball, CHAIN_TOW.allyShieldMul, CHAIN_TOW.allyShieldSec);
+      grantAllyTowBlessing(ball, picked.target);
       spawnChainBurst({
         kind: 'towArrive',
         ownerId: ball.id,
@@ -473,9 +557,12 @@ export function createChainCaster(
   };
 
   const resolveScramble = (ball: BallBody, roster: readonly BallBody[]): CollisionHit[] => {
+    const scramBranch = resolveTechBranch(getTechs?.(), 'chainScramble');
+    const range = scramBranch === 'b' ? 5.8 : CHAIN_SCRAMBLE.range;
     const victims: Array<{ x: number; y: number }> = [];
     const hits: CollisionHit[] = [];
-    for (const picked of pickEnemiesInRange(ball, roster, CHAIN_SCRAMBLE.range)) {
+    const pickedEnemies = pickEnemiesInRange(ball, roster, range);
+    for (const picked of pickedEnemies) {
       const dmg = applySkillDamage(picked.target, ball, CHAIN_SCRAMBLE.damage);
       if (dmg) {
         hits.push(dmg);
@@ -485,7 +572,33 @@ export function createChainCaster(
       picked.target.activeRamRemain = 0;
       picked.target.vx *= CHAIN_SCRAMBLE.slowMul;
       picked.target.vy *= CHAIN_SCRAMBLE.slowMul;
+      if (scramBranch === 'b') {
+        picked.target.vulnRemain = Math.max(picked.target.vulnRemain ?? 0, 2.5);
+        picked.target.vulnMul = Math.max(picked.target.vulnMul ?? 1, 1.2);
+      }
       victims.push({ x: picked.target.x, y: picked.target.y });
+    }
+    if (scramBranch === 'a') {
+      for (const other of roster) {
+        if (!other.inPlay) {
+          continue;
+        }
+        const isSelfOrAlly = other.id === ball.id || sameTeam(ball, other);
+        if (!isSelfOrAlly) {
+          continue;
+        }
+        if (Math.hypot(other.x - ball.x, other.y - ball.y) <= 5.0 + other.radius) {
+          other.hp = Math.min(other.maxHp, other.hp + 18);
+          other.burnRemain = 0;
+          other.burnDps = 0;
+          boostForward(other, 7.6);
+        }
+      }
+    } else if (scramBranch === 'b' && pickedEnemies.length > 0) {
+      const refund = 1.5 * pickedEnemies.length;
+      for (let i = 0; i < cds.length; i += 1) {
+        cds[i] = Math.max(0, cds[i] - refund);
+      }
     }
     ball.gallopCharge = Math.max(ball.gallopCharge, 0.55);
     spawnChainBurst({
@@ -493,7 +606,7 @@ export function createChainCaster(
       ownerId: ball.id,
       x: ball.x,
       y: ball.y,
-      radius: CHAIN_SCRAMBLE.range,
+      radius: range,
       victims,
       remain: 0.46,
       life: 0.46,
@@ -615,10 +728,7 @@ export function createChainCaster(
         !(effect && effect.kind === 'windup')
       ) {
         const aimDir = sample.hasAim ? unitVec(sample.aimX, sample.aimY) : null;
-        const burstHit = detonateLeech(ball, roster, aimDir);
-        if (burstHit) {
-          pendingHits.push(burstHit);
-        }
+        pendingHits.push(...detonateLeech(ball, roster, aimDir));
         return;
       } else if (sample.skillPress === 5) {
         if (canSpendUlt(ball, CHAIN_ULT.energyCost) && !(effect && effect.kind === 'windup')) {
@@ -633,16 +743,13 @@ export function createChainCaster(
     }
   };
 
-  const applyAllyFly = (ball: BallBody, roster: readonly BallBody[], step: number): void => {
+  const applyAllyFly = (ball: BallBody, roster: readonly BallBody[], step: number): CollisionHit[] => {
     if (effect?.kind === 'grappleFly') {
       effect.remain -= step;
       const dist = Math.hypot(effect.x - ball.x, effect.y - ball.y);
       const dir = unitVec(effect.x - ball.x, effect.y - ball.y);
       if (!dir || dist <= ARRIVE_PAD + CHAIN_TOW.flySpeed / 60 || effect.remain <= TIME_EPS) {
-        openActiveRam(ball);
-        ball.wallReboundReady = true;
-        effect = null;
-        return;
+        return finishGrappleArrive(ball, roster);
       }
       ball.vx = dir.x * CHAIN_TOW.flySpeed;
       ball.vy = dir.y * CHAIN_TOW.flySpeed;
@@ -650,23 +757,23 @@ export function createChainCaster(
       ball.facingY = dir.y;
       ball.allowOverCap = true;
       ball.frictionMul = 0;
-      return;
+      return [];
     }
     if (effect?.kind !== 'allyFly') {
-      return;
+      return [];
     }
     const fly = effect;
     const target = roster.find((other) => other.id === fly.targetId);
     if (!target || !target.inPlay) {
       effect = null;
       clearChainActiveFx(ball.id);
-      return;
+      return [];
     }
     const dir = unitVec(target.x - ball.x, target.y - ball.y);
     if (!dir) {
       effect = null;
       clearChainActiveFx(ball.id);
-      return;
+      return [];
     }
     ball.vx = dir.x * CHAIN_TOW.flySpeed;
     ball.vy = dir.y * CHAIN_TOW.flySpeed;
@@ -674,6 +781,7 @@ export function createChainCaster(
     ball.facingY = dir.y;
     ball.allowOverCap = true;
     ball.frictionMul = 0;
+    return [];
   };
 
   const tickLeech = (ball: BallBody, dt: number, roster: readonly BallBody[]): CollisionHit[] => {
@@ -700,10 +808,7 @@ export function createChainCaster(
     ball.frictionMul = 0;
     ball.suppressCombat = true;
     if (leechRemain <= TIME_EPS) {
-      const burstHit = detonateLeech(ball, roster);
-      if (burstHit) {
-        hits.push(burstHit);
-      }
+      hits.push(...detonateLeech(ball, roster));
     }
     return hits;
   };
@@ -752,7 +857,7 @@ export function createChainCaster(
       }
     }
 
-    applyAllyFly(ball, roster, step);
+    hits.push(...applyAllyFly(ball, roster, step));
     hits.push(...tickLeech(ball, step, roster));
     return hits;
   };
@@ -780,9 +885,7 @@ export function createChainCaster(
     }
     if (effect?.kind === 'grappleFly') {
       if (wallHit || Math.hypot(effect.x - ball.x, effect.y - ball.y) <= 0.28) {
-        openActiveRam(ball);
-        ball.wallReboundReady = true;
-        effect = null;
+        return finishGrappleArrive(ball, roster);
       }
       return [];
     }
@@ -800,8 +903,7 @@ export function createChainCaster(
     if (dist <= ball.radius + target.radius + ARRIVE_PAD) {
       effect = null;
       clearChainActiveFx(ball.id);
-      applyShield(target, CHAIN_TOW.allyShieldMul, CHAIN_TOW.allyShieldSec);
-      applyShield(ball, CHAIN_TOW.allyShieldMul, CHAIN_TOW.allyShieldSec);
+      grantAllyTowBlessing(ball, target);
       spawnChainBurst({
         kind: 'towArrive',
         ownerId: ball.id,

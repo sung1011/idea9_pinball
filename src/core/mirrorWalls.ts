@@ -1,9 +1,10 @@
-import { openActiveRam, type BallBody, type TeamId } from './ballBody';
+import { grantBonusShield, openActiveRam, type BallBody, type TeamId } from './ballBody';
 import type { CollisionHit } from './collisionDamage';
 import { MIRROR_WALL } from '../heroes/mirrorKit';
 import { spawnMirrorRefractAbsorb, spawnMirrorWallBounce } from './mirrorSkillFx';
 import { applySkillDamage } from './skillHits';
 import { distToSegment, unitVec } from './skillQuery';
+import type { TechBranch } from './techIds';
 import { bounceAlongInwardNormal } from './wallBounce';
 
 export type MirrorWall = {
@@ -15,6 +16,7 @@ export type MirrorWall = {
   y1: number;
   halfWidth: number;
   remain: number;
+  branch?: TechBranch;
   enemyHitIcds: Map<number, number>;
 };
 
@@ -81,6 +83,7 @@ export function placeMirrorWall(
   x1: number,
   y1: number,
   halfWidth: number = MIRROR_WALL.halfWidth,
+  branch?: TechBranch,
 ): MirrorWall {
   const wall: MirrorWall = {
     ownerId: owner.id,
@@ -90,7 +93,8 @@ export function placeMirrorWall(
     x1,
     y1,
     halfWidth,
-    remain: MIRROR_WALL.duration,
+    remain: MIRROR_WALL.duration + (branch === 'b' ? 1.8 : 0),
+    branch,
     enemyHitIcds: new Map(),
   };
   setMirrorWall(wall);
@@ -151,14 +155,18 @@ export function resolveMirrorWallHit(
   const ally = isWallAlly(ball, wall);
   if (ally) {
     openActiveRam(ball);
+    const boostTarget = wall.branch === 'b' ? 9.2 : MIRROR_WALL.allyBoostSpeed;
     const spd = Math.hypot(ball.vx, ball.vy);
-    if (spd > 0.2 && spd < MIRROR_WALL.allyBoostSpeed) {
+    if (spd > 0.2 && spd < boostTarget) {
       const dir = unitVec(ball.vx, ball.vy);
       if (dir) {
-        ball.vx = dir.x * MIRROR_WALL.allyBoostSpeed;
-        ball.vy = dir.y * MIRROR_WALL.allyBoostSpeed;
+        ball.vx = dir.x * boostTarget;
+        ball.vy = dir.y * boostTarget;
         ball.allowOverCap = true;
       }
+    }
+    if (wall.branch === 'b') {
+      grantBonusShield(ball, 20, 2.0);
     }
   } else if (riders.length > 0 && riders.some((r) => r.id === ball.id)) {
     const icd = wall.enemyHitIcds.get(ball.id) ?? 0;
@@ -174,6 +182,9 @@ export function resolveMirrorWallHit(
           owner.mirrorLedger += MIRROR_WALL.enemyHitLedger;
           spawnMirrorRefractAbsorb(owner.id, closestX, closestY, MIRROR_WALL.enemyHitLedger);
         }
+      }
+      if (wall.branch === 'b' && ball.invincibleRemain <= 0) {
+        ball.stunRemain = Math.max(ball.stunRemain, 0.5);
       }
     }
   }

@@ -52,7 +52,14 @@ import {
 import { clearLastHeroId, loadLastHeroId, saveLastHeroId } from './heroes/lastHeroId';
 import { takeHookPullTags } from './core/hookSkillFx';
 import { takeHookShieldGrants } from './core/hookShield';
-import { EMPTY_COMBAT_TECHS, type CombatTechSnapshot } from './core/techIds';
+import {
+  ALL_TECH_IDS,
+  buildAllBranchTechs,
+  EMPTY_COMBAT_TECHS,
+  type CombatTechSnapshot,
+  type HookTechId,
+  type TechBranch,
+} from './core/techIds';
 import { createMetaStore } from './core/metaSave';
 import type { LobbyModeChoice } from './core/rankSystem';
 import { createLobbyView } from './ui/lobbyView';
@@ -219,19 +226,13 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   world.addChild(poloView.under);
   world.addChild(pveStageView.under);
 
-  const FULL_CAMPAIGN_TECHS: CombatTechSnapshot = {
-    pull: true,
-    stab: true,
-    shove: true,
-    brake: true,
-    ringGlow: true,
-    nailArmor: true,
-    chainShield: true,
-    arcStep: true,
-    wellBlast: true,
-    mirrorReflect: true,
-    quakeLeap: true,
-    galeBlade: true,
+  const buildCampaignTechs = (): CombatTechSnapshot => {
+    const base = buildAllBranchTechs('a');
+    const slots: Partial<Record<HookTechId, TechBranch>> = {};
+    for (const id of ALL_TECH_IDS) {
+      slots[id] = metaStore.getTechBranch(id);
+    }
+    return { ...base, slots };
   };
   let combatTechs: CombatTechSnapshot = EMPTY_COMBAT_TECHS;
   let techsFrozen = false;
@@ -249,7 +250,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       return;
     }
     if (isPveMode(matchMode)) {
-      combatTechs = FULL_CAMPAIGN_TECHS;
+      combatTechs = buildCampaignTechs();
       techsFrozen = true;
       return;
     }

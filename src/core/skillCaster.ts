@@ -40,6 +40,7 @@ import { createWellCaster } from './wellCaster';
 import { applyPinRamBonus } from './nailCombat';
 import { applySkillDamage } from './skillHits';
 import {
+  pickEnemiesAround,
   pickFanEnemiesWithRadius,
   pickFanEnemy,
   pickFanEnemyConeBody,
@@ -53,9 +54,14 @@ import { applyHookBleed } from './hookBleed';
 import { beginHookBrakeConvoy, convoyBlocksSkillRelease, isValidTechEnemy } from './hookBrakeConvoy';
 import { grantHookShoveShield } from './hookShield';
 import { clearHookActiveFx, pushHookPullTag, setHookActiveFx, spawnHookBurst } from './hookSkillFx';
-import { HOOK_PULL_TECH } from './hookTech';
+import { HOOK_BRAKE_TECH, HOOK_PULL_TECH, HOOK_SHOVE_TECH, HOOK_STAB_TECH } from './hookTech';
 import { tryHookPoloBall } from './poloBall';
-import { copyCombatTechs, EMPTY_COMBAT_TECHS, type CombatTechSnapshot } from './techIds';
+import {
+  copyCombatTechs,
+  EMPTY_COMBAT_TECHS,
+  resolveTechBranch,
+  type CombatTechSnapshot,
+} from './techIds';
 
 const EPS = 1e-8;
 const TIME_EPS = 1e-7;
@@ -229,6 +235,22 @@ function consumePendingCdRefund(base: SkillCaster, ball: BallBody): void {
       base.capSkillCd?.(slot, Math.max(0, cur[s - 1] - refund));
     }
   }
+  if (ball.pendingSlotCdRefunds) {
+    const q = ball.pendingSlotCdRefunds;
+    const cur = base.getCds();
+    let any = false;
+    for (let s = 1; s <= 4; s += 1) {
+      const r = q[s - 1];
+      if (r > 0) {
+        any = true;
+        q[s - 1] = 0;
+        base.capSkillCd?.(s as 1 | 2 | 3 | 4, Math.max(0, cur[s - 1] - r));
+      }
+    }
+    if (any) {
+      ball.pendingSlotCdRefunds = undefined;
+    }
+  }
 }
 
 /** 按英雄建施放器；默认钩刺，避免拆坏既有 verify。荣耀大道强化按传入快照生效，AI 默认空。 */
@@ -254,7 +276,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
   let brakeRemain = 0;
   let brakeArmed = false;
   let brakeElapsed = 0;
-  let brakeMax = HOOK_BRAKE.brakeTime;
+  let brakeMax: number = HOOK_BRAKE.brakeTime;
   let pullOriginX = 0;
   let pullOriginY = 0;
   let pullFullCd: number = HOOK_PULL.cd;
@@ -266,6 +288,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
   let lastBall: BallBody | null = null;
   let lastRoster: readonly BallBody[] = [];
   let lastSample: ActionSample | null = null;
+  let pendingHits: CollisionHit[] = [];
 
   const techsOf = (): CombatTechSnapshot => copyCombatTechs(getTechs?.() ?? EMPTY_COMBAT_TECHS);
 
@@ -422,7 +445,11 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     const delay = hookWindup(slot);
     const lockId = slot === 1 ? (pickHookPull(ball, roster, ball.facingX, ball.facingY)?.target.id ?? -1) : -1;
     if (slot === 4 || delay <= 0) {
-      brakeMax = HOOK_BRAKE.brakeTime;
+      const brakeBranch = resolveTechBranch(techsOf(), 'hookBrake');
+      brakeMax =
+        brakeBranch === 'b'
+          ? HOOK_BRAKE.brakeTime * HOOK_BRAKE_TECH.fastChargeMul
+          : HOOK_BRAKE.brakeTime;
       brakeElapsed = 0;
       brakeRemain = brakeMax;
       brakeArmed = true;
@@ -473,11 +500,11 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
             ball.aimY = u.y;
           }
         }
-        const span = Math.max(1e-6, HOOK_BRAKE.brakeTime - HOOK_BRAKE.minHoldTime);
+        const span = Math.max(1e-6, brakeMax - HOOK_BRAKE.minHoldTime);
         const ratio = Math.max(0, Math.min(1, (brakeElapsed - HOOK_BRAKE.minHoldTime) / span));
         const spd = HOOK_BRAKE.minPopSpeed + (HOOK_BRAKE.popSpeed - HOOK_BRAKE.minPopSpeed) * ratio;
         cancelBrake();
-        popBrake(ball, roster, spd);
+        pendingHits.push(...popBrake(ball, roster, spd));
         syncVisualFx(ball);
         return;
       } else if (sample.skillPress === 5) {
@@ -505,11 +532,11 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
           ball.aimY = u.y;
         }
       }
-      const span = Math.max(1e-6, HOOK_BRAKE.brakeTime - HOOK_BRAKE.minHoldTime);
+      const span = Math.max(1e-6, brakeMax - HOOK_BRAKE.minHoldTime);
       const ratio = Math.max(0, Math.min(1, (brakeElapsed - HOOK_BRAKE.minHoldTime) / span));
       const spd = HOOK_BRAKE.minPopSpeed + (HOOK_BRAKE.popSpeed - HOOK_BRAKE.minPopSpeed) * ratio;
       cancelBrake();
-      popBrake(ball, roster, spd);
+      pendingHits.push(...popBrake(ball, roster, spd));
       syncVisualFx(ball);
     }
   };
@@ -642,6 +669,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     clearYank(roster);
     const hits: CollisionHit[] = [];
     const techs = techsOf();
+    const pullBranch = resolveTechBranch(techs, 'hookPull');
     const path = Math.hypot(target.x - pullOriginX, target.y - pullOriginY);
     const isFarSnipe = path + 1e-9 >= HOOK_PULL.range * HOOK_PULL.farRatio;
     const rawDmg = isFarSnipe ? HOOK_PULL.farDamage : HOOK_PULL.damage;
@@ -651,7 +679,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     }
     let triggeredFar = false;
     if (
-      techs.pull &&
+      pullBranch === 'a' &&
       !pullFarDone &&
       isValidTechEnemy(ball, target) &&
       path + 1e-9 >= HOOK_PULL.range * HOOK_PULL_TECH.farPathRatio
@@ -679,10 +707,46 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       y: target.y - linkDir.y * target.radius * 0.82,
       dirX: linkDir.x,
       dirY: linkDir.y,
-      farTech: isFarSnipe || triggeredFar,
+      farTech: isFarSnipe || triggeredFar || pullBranch === 'b',
       remain: isFarSnipe ? 0.46 : 0.36,
       life: isFarSnipe ? 0.46 : 0.36,
     });
+
+    if (pullBranch === 'b') {
+      const landingDist = ball.radius + target.radius + HOOK_PULL.frontGap;
+      const gap = Math.hypot(target.x - ball.x, target.y - ball.y);
+      if (gap > landingDist + 0.08) {
+        ball.x = target.x - linkDir.x * landingDist;
+        ball.y = target.y - linkDir.y * landingDist;
+        resolveArenaObstacles(ball);
+      }
+      const nextSpd = Math.max(Math.hypot(ball.vx, ball.vy), 6.5);
+      ball.vx = linkDir.x * nextSpd;
+      ball.vy = linkDir.y * nextSpd;
+      openActiveRam(ball);
+      ball.spearCdRemain = 0;
+      if (isValidTechEnemy(ball, target)) {
+        cds[1] = Math.max(0, cds[1] - HOOK_PULL_TECH.zipStabCdRefund);
+      }
+      pushHookPullTag({
+        x: ball.x,
+        y: ball.y - 0.85,
+        text: '★ 飞索突进!',
+        color: 0xffb347,
+        scaleMul: 1.24,
+      });
+      spawnHookBurst({
+        kind: 'hookArrive',
+        ownerId: ball.id,
+        x: (ball.x + target.x) * 0.5,
+        y: (ball.y + target.y) * 0.5,
+        dirX: linkDir.x,
+        dirY: linkDir.y,
+        remain: 0.3,
+        life: 0.3,
+      });
+      return hits;
+    }
 
     if (!target.inPlay || target.hp <= 0 || target.pinLocked || target.pveRole === 'boss') {
       const gap = Math.hypot(target.x - ball.x, target.y - ball.y);
@@ -798,8 +862,12 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     aimY: number,
     roster: readonly BallBody[],
   ): { hits: CollisionHit[]; dir: { x: number; y: number } } => {
+    const stabBranch = resolveTechBranch(techsOf(), 'hookStab');
     const isFinisher = index === HOOK_STAB.hits - 1;
-    const reach = HOOK_STAB.range + (isFinisher ? HOOK_STAB.finisherBonusRange : 0);
+    const reach =
+      HOOK_STAB.range +
+      (isFinisher ? HOOK_STAB.finisherBonusRange : 0) +
+      (stabBranch === 'b' ? HOOK_STAB_TECH.execExtraRange : 0);
     const baseDir = unitVec(aimX, aimY) ?? { x: ball.facingX, y: ball.facingY };
     const dir = steerStabDir(ball, baseDir, reach, roster);
 
@@ -853,7 +921,15 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
         stabLanded[index] = true;
         stabHitCounts.set(target.id, (stabHitCounts.get(target.id) ?? 0) + 1);
       }
-      const dmg = applySkillDamage(target, ball, HOOK_STAB.damages[index] ?? 0);
+      const baseAmt = HOOK_STAB.damages[index] ?? 0;
+      const isExec = stabBranch === 'b' && isFinisher;
+      const lowHpBonus = isExec && target.hp < target.maxHp * 0.5 ? HOOK_STAB_TECH.execLowHpBonus : 0;
+      const dmg = applySkillDamage(
+        target,
+        ball,
+        baseAmt + lowHpBonus,
+        isExec ? { penetrateMitigationRatio: HOOK_STAB_TECH.execPenRatio } : undefined,
+      );
       if (dmg) {
         hits.push(dmg);
       }
@@ -864,7 +940,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       } else {
         applyHardCc(target, HOOK_STAB.thirdStun, now);
         if (
-          techsOf().stab &&
+          stabBranch === 'a' &&
           ((stabHitCounts.get(target.id) ?? 0) >= 3 || (stabLanded[0] && stabLanded[1] && stabLanded[2]))
         ) {
           applyHookBleed(target, ball);
@@ -964,8 +1040,9 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     ball: BallBody,
     roster: readonly BallBody[],
     popSpeed: number = HOOK_BRAKE.popSpeed,
-  ): void => {
+  ): CollisionHit[] => {
     const dir = spearAimDir(ball);
+    const brakeBranch = resolveTechBranch(techsOf(), 'hookBrake');
     ball.facingX = dir.x;
     ball.facingY = dir.y;
     ball.vx = dir.x * popSpeed;
@@ -982,9 +1059,23 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       remain: 0.78,
       life: 0.78,
     });
-    if (techsOf().brake) {
+    const hits: CollisionHit[] = [];
+    if (brakeBranch === 'a') {
       beginHookBrakeConvoy(ball, roster);
+    } else if (brakeBranch === 'b') {
+      ball.activeRamRemain += HOOK_BRAKE_TECH.popExtraRamSec;
+      for (const { target } of pickEnemiesAround(ball, roster, ball.x, ball.y, HOOK_BRAKE_TECH.popBurstRadius)) {
+        const hit = applySkillDamage(target, ball, HOOK_BRAKE_TECH.popBurstDamage);
+        if (hit) {
+          hits.push(hit);
+        }
+        const pushDir = unitVec(target.x - ball.x, target.y - ball.y) ?? dir;
+        target.vx = pushDir.x * 6.4;
+        target.vy = pushDir.y * 6.4;
+        target.allowOverCap = true;
+      }
     }
+    return hits;
   };
 
   const tick = (ball: BallBody, dt: number, roster: readonly BallBody[]): CollisionHit[] => {
@@ -1007,13 +1098,15 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       }
       aimingSlot = 0;
       effect = null;
+      pendingHits = [];
       clearYank(roster);
       cancelBrake();
       clearHookActiveFx(ball.id);
       return [];
     }
 
-    const hits: CollisionHit[] = [];
+    const hits: CollisionHit[] = pendingHits;
+    pendingHits = [];
     if (isUltEffect(effect) && skillsBlocked(ball)) {
       finishUltThrust(ball);
       effect = null;
@@ -1051,7 +1144,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       if (brakeRemain <= TIME_EPS) {
         brakeArmed = false;
         brakeRemain = 0;
-        popBrake(ball, roster);
+        hits.push(...popBrake(ball, roster));
       } else {
         ball.frictionMul = HOOK_BRAKE.frictionMul;
       }
@@ -1205,13 +1298,21 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       }
     }
     if (touched) {
+      const shoveBranch = resolveTechBranch(techsOf(), 'hookShove');
       const dmg = applySkillDamage(touched, ball, HOOK_SHOVE.damage);
       if (dmg) {
         hits.push(dmg);
       }
-      touched.vx = effect.dirX * HOOK_SHOVE.hitPush;
-      touched.vy = effect.dirY * HOOK_SHOVE.hitPush;
+      const pushSpd = HOOK_SHOVE.hitPush * (shoveBranch === 'b' ? HOOK_SHOVE_TECH.slamPushMul : 1);
+      touched.vx = effect.dirX * pushSpd;
+      touched.vy = effect.dirY * pushSpd;
       touched.allowOverCap = true;
+      if (shoveBranch === 'b') {
+        touched.waveSlamRemain = HOOK_SHOVE_TECH.slamWindow;
+        touched.waveSlamSourceId = ball.id;
+        touched.waveSlamDamage = HOOK_SHOVE_TECH.slamWallBonus;
+        touched.waveSlamStun = HOOK_SHOVE_TECH.slamWallStun;
+      }
       const keep = HOOK_SHOVE.keepSpeed;
       ball.vx = effect.dirX * effect.speed * keep;
       ball.vy = effect.dirY * effect.speed * keep;
@@ -1222,7 +1323,13 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
         hits.push(extra);
       }
       let grantedShield = false;
-      if (techsOf().shove && !effect.shieldUsed && isValidTechEnemy(ball, touched) && ball.inPlay && ball.hp > 0) {
+      if (
+        shoveBranch === 'a' &&
+        !effect.shieldUsed &&
+        isValidTechEnemy(ball, touched) &&
+        ball.inPlay &&
+        ball.hp > 0
+      ) {
         grantHookShoveShield(ball);
         effect.shieldUsed = true;
         grantedShield = true;
@@ -1269,6 +1376,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       cds[2] = 0;
       cds[3] = 0;
       effect = null;
+      pendingHits = [];
       clearYank(lastRoster);
       cancelBrake();
       if (lastBallId >= 0) {

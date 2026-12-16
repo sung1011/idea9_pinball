@@ -10181,9 +10181,536 @@ canvas {
   padding: 0 2px;
 }
 
+/* ==================== 骑士名册 · 全英雄 36 槽「二选一流派」构筑面板 ==================== */
+.lobbyFieldBox .lobbyParchmentInner.isKnights .armoryDetailCol,
+.lobbyParchmentInner.isKnights .armoryDetailCol {
+  gap: 3px;
+}
 
+.lobbyFieldBox .lobbyParchmentInner.isKnights .armoryHeroBanner,
+.lobbyParchmentInner.isKnights .armoryHeroBanner {
+  padding: 2px 8px;
+  gap: 7px;
+  flex: none;
+}
 
+.lobbyFieldBox .lobbyParchmentInner.isKnights .armoryStandeeImg,
+.lobbyParchmentInner.isKnights .armoryStandeeImg {
+  width: 64px;
+  height: 38px;
+}
 
+.lobbyParchmentInner.isKnights .armoryHeroTitleLine {
+  flex-wrap: nowrap;
+  gap: 6px;
+  min-width: 0;
+}
 
+.lobbyParchmentInner.isKnights .armoryHeroTitle {
+  font-size: 15px;
+  white-space: nowrap;
+  flex: none;
+}
 
+.lobbyParchmentInner.isKnights .armoryHeroMount {
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
+.lobbyParchmentInner.isKnights .armoryUnlockOrigin {
+  padding: 1px 6px;
+  font-size: 9.6px;
+  flex-shrink: 0;
+}
+
+.lobbyFieldBox .lobbyParchmentInner.isKnights .armoryHeroDesc,
+.lobbyParchmentInner.isKnights .armoryHeroDesc {
+  margin: 1px 0 0;
+  font-size: 10.2px;
+  line-height: 1.24;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lobbyParchmentInner.isKnights .armorySkillTabBtn {
+  min-height: 30px;
+  padding: 2px 5px;
+}
+
+.armoryStyleBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 7px;
+  border-radius: 9px;
+  border: 1.5px solid #8a643b;
+  background: linear-gradient(180deg, #f3e4c2 0%, #e4cd9e 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 252, 238, 0.78);
+  flex: none;
+}
+
+.armoryStyleBarLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.armoryStyleBarTitle {
+  font-size: 10.6px;
+  font-weight: 900;
+  color: #3d2410;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.armoryStyleBarCount {
+  padding: 1px 5px;
+  border-radius: 999px;
+  border: 1px solid #8a643b;
+  background: rgba(255, 249, 232, 0.85);
+  color: #5c3a1a;
+  font-size: 9.4px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.armoryStyleBarBtns {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+}
+
+.armoryStylePresetBtn {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 7px;
+  border: 1.5px solid #967248;
+  background: linear-gradient(180deg, #fbf3df 0%, #ebd9b4 100%);
+  color: #3a2412;
+  cursor: pointer;
+  transition: transform 0.1s ease, filter 0.12s ease, border-color 0.12s ease;
+}
+
+.armoryStylePresetBtn:hover {
+  filter: brightness(1.04);
+}
+
+.armoryStylePresetBtn:active {
+  transform: translateY(1px);
+}
+
+.armoryStylePresetBtn.is-branch-a.isActive {
+  border-color: #8c2d14;
+  background: linear-gradient(180deg, #fff1c6 0%, #f1be62 100%);
+  color: #341307;
+  box-shadow:
+    0 1px 4px rgba(140, 45, 20, 0.25),
+    inset 0 1px 0 #fffbe6;
+}
+
+.armoryStylePresetBtn.is-branch-b.isActive {
+  border-color: #1c586b;
+  background: linear-gradient(180deg, #e7f8fb 0%, #9cd4e2 100%);
+  color: #102f3a;
+  box-shadow:
+    0 1px 4px rgba(28, 88, 107, 0.25),
+    inset 0 1px 0 #f4fdff;
+}
+
+.armoryStylePresetBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 900;
+  color: #fff9ea;
+  flex: none;
+}
+
+.armoryStylePresetBtn.is-branch-a .armoryStylePresetBadge {
+  background: linear-gradient(180deg, #c24b22 0%, #8c2d14 100%);
+}
+
+.armoryStylePresetBtn.is-branch-b .armoryStylePresetBadge {
+  background: linear-gradient(180deg, #2b7a94 0%, #194d5e 100%);
+}
+
+.armoryStylePresetName {
+  font-size: 10.8px;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.armoryStylePresetTag {
+  font-size: 9.4px;
+  font-weight: 800;
+  opacity: 0.78;
+  white-space: nowrap;
+}
+
+.armoryStyleMixedChip {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1.5px solid #6b4b28;
+  background: linear-gradient(180deg, #fff5d4 0%, #e5c988 100%);
+  color: #3a220c;
+  font-size: 9.4px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.armorySkillTabStar.is-branch-a {
+  background: linear-gradient(180deg, #ffb85c 0%, #c7461d 100%);
+  color: #fffaf0;
+}
+
+.armorySkillTabStar.is-branch-b {
+  background: linear-gradient(180deg, #62c5db 0%, #1c5f75 100%);
+  color: #f4fdff;
+}
+
+.lobbyFieldBox .lobbyParchmentInner.isKnights .armorySkillTabPanel,
+.lobbyParchmentInner.isKnights .armorySkillTabPanel {
+  grid-template-columns: 1.34fr 0.66fr;
+  gap: 8px;
+  padding: 5px 8px;
+  overflow: hidden;
+}
+
+.lobbyFieldBox .lobbyParchmentInner.isKnights .armorySkillDescPane,
+.lobbyParchmentInner.isKnights .armorySkillDescPane {
+  gap: 3px;
+  justify-content: flex-start;
+  overflow-y: auto;
+  padding-right: 2px;
+  padding-bottom: 2px;
+}
+
+.lobbyParchmentInner.isKnights .armoryTechIconFrame.isLarge {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+}
+
+.lobbyParchmentInner.isKnights .armoryTechName.isLarge {
+  font-size: 13px;
+}
+
+.lobbyFieldBox .lobbyParchmentInner.isKnights .armorySkillBaseDesc.isPanelDesc,
+.lobbyParchmentInner.isKnights .armorySkillBaseDesc.isPanelDesc {
+  flex: 0 0 auto;
+  max-height: 38px;
+  font-size: 10.2px;
+  line-height: 1.24;
+  overflow-y: auto;
+}
+
+.armoryRoadActionRow {
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+  flex: none;
+}
+
+.armoryRoadActionRow .armoryRoadJumpBtn {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 7px;
+}
+
+.armoryUnlockStrip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1.5px solid #8a643b;
+  background: linear-gradient(180deg, #f5e9cb 0%, #e7d4aa 100%);
+  flex: none;
+}
+
+.armoryUnlockStrip.isUnlocked {
+  border-color: #3a7c32;
+  background: linear-gradient(180deg, #ecf9e5 0%, #d4ecc8 100%);
+}
+
+.armoryUnlockStrip.isClaimable {
+  border-color: #b87c14;
+  background: linear-gradient(180deg, #fff4cc 0%, #f3d78a 100%);
+}
+
+.armoryUnlockStripText {
+  font-size: 10.2px;
+  font-weight: 900;
+  color: #3a2310;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.armoryUnlockGoldBtn {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: 6px;
+  border: 1.5px solid #241408;
+  font-size: 10px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: filter 0.12s ease, transform 0.1s ease;
+}
+
+.armoryUnlockGoldBtn.isReady {
+  background: linear-gradient(180deg, #ffe275 0%, #e1a21b 100%);
+  color: #261406;
+  box-shadow: inset 0 1px 0 #fff9d2;
+}
+
+.armoryUnlockGoldBtn.isReady:hover {
+  filter: brightness(1.06);
+}
+
+.armoryUnlockGoldBtn.isDisabled {
+  border-color: #8f7758;
+  background: #dfd2b6;
+  color: #776249;
+  cursor: not-allowed;
+}
+
+.armoryToggleTechBtn {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 7px;
+  border: 1.5px solid #3c5d2a;
+  font-size: 9.8px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.armoryToggleTechBtn.isEnabled {
+  background: linear-gradient(180deg, #dff5cf 0%, #b4df97 100%);
+  color: #1f4514;
+}
+
+.armoryToggleTechBtn.isPaused {
+  border-color: #8b6a42;
+  background: #eadec5;
+  color: #6b4e2d;
+}
+
+.armoryBranchGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  flex: 1 1 auto;
+  min-height: 78px;
+  align-items: stretch;
+}
+
+.armoryBranchCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 2px;
+  min-width: 0;
+  min-height: 76px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  border: 1.8px solid #9d7d54;
+  background: linear-gradient(180deg, #fdf6e6 0%, #f1e2c2 100%);
+  color: #362110;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: transform 0.1s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.armoryBranchCard:hover {
+  border-color: #5c3a1a;
+  filter: brightness(1.02);
+}
+
+.armoryBranchCard:active {
+  transform: translateY(1px);
+}
+
+.armoryBranchCard.is-branch-a.isSelected {
+  border-color: #9e3115;
+  background: linear-gradient(180deg, #fff6de 0%, #f9dea0 100%);
+  box-shadow:
+    0 2px 6px rgba(158, 49, 21, 0.2),
+    inset 0 1px 0 #fffef4;
+}
+
+.armoryBranchCard.is-branch-b.isSelected {
+  border-color: #1b6075;
+  background: linear-gradient(180deg, #eefbfd 0%, #cdeaf2 100%);
+  box-shadow:
+    0 2px 6px rgba(27, 96, 117, 0.2),
+    inset 0 1px 0 #f7feff;
+}
+
+.armoryBranchCard.isLockedPreview {
+  border-style: dashed;
+}
+
+.armoryBranchCard.isLockedPreview.isSelected {
+  border-style: solid;
+}
+
+.armoryBranchCardHead {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  flex: none;
+}
+
+.armoryBranchBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 900;
+  color: #fffaf0;
+  flex: none;
+}
+
+.armoryBranchBadge.is-branch-a {
+  background: linear-gradient(180deg, #c94c22 0%, #8f2c12 100%);
+}
+
+.armoryBranchBadge.is-branch-b {
+  background: linear-gradient(180deg, #2a809c 0%, #184e61 100%);
+}
+
+.armoryBranchName {
+  flex: 1;
+  min-width: 0;
+  font-size: 11.4px;
+  font-weight: 900;
+  color: #271508;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.armoryBranchStatePill {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 8.8px;
+  font-weight: 900;
+  background: rgba(92, 58, 26, 0.14);
+  color: #5c3a1a;
+  white-space: nowrap;
+}
+
+.armoryBranchCard.is-branch-a.isSelected .armoryBranchStatePill {
+  background: #9e3115;
+  color: #fff6dc;
+}
+
+.armoryBranchCard.is-branch-b.isSelected .armoryBranchStatePill {
+  background: #1b6075;
+  color: #eefbfd;
+}
+
+.armoryBranchArchTag {
+  font-size: 8.8px;
+  font-weight: 800;
+  color: #77512a;
+  line-height: 1.05;
+  flex: none;
+}
+
+.armoryBranchCard.is-branch-b.isSelected .armoryBranchArchTag {
+  color: #1f5c6e;
+}
+
+.armoryBranchEffect {
+  flex: 1 1 auto;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.26;
+  color: #3d2713;
+  white-space: normal;
+  word-break: break-word;
+}
+
+@media (max-height: 520px) {
+  .lobbyFieldBox .lobbyParchmentInner.isKnights .armoryHeroBanner,
+  .lobbyParchmentInner.isKnights .armoryHeroBanner {
+    padding: 2px 7px;
+  }
+  .lobbyFieldBox .lobbyParchmentInner.isKnights .armoryStandeeImg,
+  .lobbyParchmentInner.isKnights .armoryStandeeImg {
+    width: 52px;
+    height: 32px;
+  }
+  .lobbyFieldBox .lobbyParchmentInner.isKnights .armoryHeroDesc,
+  .lobbyParchmentInner.isKnights .armoryHeroDesc {
+    display: none;
+  }
+  .lobbyParchmentInner.isKnights .armorySkillTabBtn {
+    min-height: 26px;
+    padding: 2px 4px;
+  }
+  .armoryStyleBar {
+    padding: 2px 6px;
+  }
+  .armoryStylePresetTag {
+    display: none;
+  }
+  .lobbyFieldBox .lobbyParchmentInner.isKnights .armorySkillTabPanel,
+  .lobbyParchmentInner.isKnights .armorySkillTabPanel {
+    grid-template-columns: 1.38fr 0.62fr;
+    padding: 4px 6px;
+    gap: 6px;
+  }
+  .lobbyFieldBox .lobbyParchmentInner.isKnights .armorySkillBaseDesc.isPanelDesc,
+  .lobbyParchmentInner.isKnights .armorySkillBaseDesc.isPanelDesc {
+    max-height: 32px;
+    font-size: 10px;
+    line-height: 1.24;
+  }
+  .armoryBranchGrid {
+    min-height: 76px;
+    gap: 4px;
+  }
+  .armoryBranchCard {
+    min-height: 74px;
+    padding: 4px 6px;
+    gap: 2px;
+  }
+  .armoryBranchEffect {
+    font-size: 9.6px;
+    line-height: 1.26;
+  }
+}

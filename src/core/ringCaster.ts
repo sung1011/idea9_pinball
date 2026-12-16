@@ -16,6 +16,7 @@ import {
   ringWindup,
 } from '../heroes/ringKit';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
+import { RING_GLOW_TECH } from './hookTech';
 import { applySkillDamage } from './skillHits';
 import { pickEnemiesAround, pickFanEnemies, unitVec } from './skillQuery';
 import type { SkillCaster, SkillCds, WindupInfo } from './skillCaster';
@@ -23,7 +24,9 @@ import { setFacingFrom } from './skillStub';
 import { placeMagnetWell } from './magnetWells';
 import { tryWavePoloBall } from './poloBall';
 import { convoyBlocksSkillRelease } from './hookBrakeConvoy';
+import { resolveTechBranch } from './techIds';
 import { canSpendUlt, spendUltEnergy } from './ultEnergy';
+import { resolveArenaObstacles } from './wallBounce';
 import {
   clearRingSlideFx,
   clearRingWindupFx,
@@ -94,6 +97,7 @@ export function createRingCaster(
   const cds = emptyCds();
   let effect: Effect | null = null;
   let fieldRemain = 0;
+  let fieldVortex = false;
   let slideRemain = 0;
   let slideElapsed = 0;
   let slideWallCharged = false;
@@ -140,17 +144,39 @@ export function createRingCaster(
 
   const clearField = (ball?: BallBody): void => {
     fieldRemain = 0;
+    fieldVortex = false;
     if (ball) {
       ball.fieldRemain = 0;
     }
   };
 
   const startField = (ball: BallBody, roster: readonly BallBody[]): CollisionHit[] => {
-    const glowBoost = !!getTechs?.().ringGlow;
-    fieldRemain = RING_FIELD.duration + (glowBoost ? 1.2 : 0);
+    const glowBranch = resolveTechBranch(getTechs?.(), 'ringGlow');
+    fieldRemain = RING_FIELD.duration + (glowBranch === 'a' ? RING_GLOW_TECH.extraDurationSec : 0);
+    fieldVortex = glowBranch === 'b';
     ball.fieldRemain = fieldRemain;
-    const openDmg = RING_FIELD.openDamage + (glowBoost ? 8 : 0);
+    const openDmg = RING_FIELD.openDamage + (glowBranch === 'a' ? RING_GLOW_TECH.openBonusDamage : 0);
     const hits: CollisionHit[] = [];
+    if (glowBranch === 'b') {
+      for (const { target } of pickEnemiesAround(ball, roster, ball.x, ball.y, RING_GLOW_TECH.vortexRadius)) {
+        if (target.pinLocked || target.pveRole === 'boss') {
+          continue;
+        }
+        const dx = ball.x - target.x;
+        const dy = ball.y - target.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = ball.radius + target.radius + 0.15;
+        if (dist > minDist) {
+          const pull = Math.min(RING_GLOW_TECH.vortexPullDist, dist - minDist);
+          target.x += (dx / dist) * pull;
+          target.y += (dy / dist) * pull;
+          resolveArenaObstacles(target);
+        }
+        target.gallopCharge = 0;
+        target.vx *= 0.45;
+        target.vy *= 0.45;
+      }
+    }
     for (const { target } of pickEnemiesAround(ball, roster, ball.x, ball.y, RING_FIELD.radius)) {
       const pulse = applySkillDamage(target, ball, openDmg);
       if (pulse) {
@@ -162,7 +188,7 @@ export function createRingCaster(
       ownerId: ball.id,
       x: ball.x,
       y: ball.y,
-      radius: RING_FIELD.radius,
+      radius: glowBranch === 'b' ? RING_GLOW_TECH.vortexRadius : RING_FIELD.radius,
       remain: 0.38,
       life: 0.38,
     });
@@ -170,6 +196,8 @@ export function createRingCaster(
   };
 
   const startSlide = (ball: BallBody): void => {
+    const slideBranch = resolveTechBranch(getTechs?.(), 'ringSlide');
+    const cruiseSpd = RING_SLIDE.cruiseSpeed * (slideBranch === 'b' ? 1.18 : 1);
     slideRemain = RING_SLIDE.slideTime;
     slideElapsed = 0;
     slideWallCharged = !isInOpenField(ball);
@@ -181,9 +209,12 @@ export function createRingCaster(
         unitVec(ball.vx, ball.vy) ??
         unitVec(ball.facingX, ball.facingY) ??
         { x: 1, y: 0 };
-      const spd = Math.max(Math.hypot(ball.vx, ball.vy), RING_SLIDE.cruiseSpeed);
+      const spd = Math.max(Math.hypot(ball.vx, ball.vy), cruiseSpd);
       ball.vx = dir.x * spd;
       ball.vy = dir.y * spd;
+      if (slideBranch === 'b') {
+        ball.allowOverCap = true;
+      }
     }
     setRingSlideFx(ball.id, {
       ballId: ball.id,
@@ -204,9 +235,11 @@ export function createRingCaster(
     });
   };
 
-  const popSlide = (ball: BallBody, charged: boolean): void => {
+  const popSlide = (ball: BallBody, charged: boolean, roster: readonly BallBody[]): void => {
+    const slideBranch = resolveTechBranch(getTechs?.(), 'ringSlide');
     const dir = unitVec(ball.facingX, ball.facingY) ?? { x: 1, y: 0 };
-    const popSpd = charged ? RING_SLIDE.wallPopSpeed : RING_SLIDE.popSpeed;
+    const basePop = charged ? RING_SLIDE.wallPopSpeed : RING_SLIDE.popSpeed;
+    const popSpd = basePop * (slideBranch === 'b' ? 1.18 : 1);
     ball.facingX = dir.x;
     ball.facingY = dir.y;
     ball.vx = dir.x * popSpd;
@@ -215,6 +248,33 @@ export function createRingCaster(
     openActiveRam(ball);
     slideImpactRemain = RING_SLIDE.impactWindow;
     slideImpactWallCharged = charged;
+    if (slideBranch === 'b') {
+      for (const { target } of pickEnemiesAround(ball, roster, ball.x, ball.y, 3.0)) {
+        const pushDir = unitVec(target.x - ball.x, target.y - ball.y) ?? { x: -dir.x, y: -dir.y };
+        target.vx = pushDir.x * 6.8;
+        target.vy = pushDir.y * 6.8;
+        target.allowOverCap = true;
+      }
+      for (const other of roster) {
+        if (
+          !other.inPlay ||
+          other.id === ball.id ||
+          !other.team ||
+          !ball.team ||
+          other.team !== ball.team
+        ) {
+          continue;
+        }
+        if (Math.hypot(other.x - ball.x, other.y - ball.y) <= 3.6 + other.radius) {
+          const u = unitVec(other.vx, other.vy) ?? unitVec(other.facingX, other.facingY) ?? dir;
+          const nextSpd = Math.max(Math.hypot(other.vx, other.vy), 8.5);
+          other.vx = u.x * nextSpd;
+          other.vy = u.y * nextSpd;
+          other.allowOverCap = true;
+          openActiveRam(other);
+        }
+      }
+    }
     spawnRingBurst({
       kind: 'slidePop',
       ownerId: ball.id,
@@ -233,15 +293,17 @@ export function createRingCaster(
     aimY: number,
     roster: readonly BallBody[],
   ): CollisionHit[] => {
+    const waveBranch = resolveTechBranch(getTechs?.(), 'ringWave');
     const dir = unitVec(aimX, aimY) ?? { x: ball.facingX, y: ball.facingY };
     const hits: CollisionHit[] = [];
     const halfRad = (RING_WAVE.fanDeg * Math.PI) / 360;
+    const waveRange = RING_WAVE.range + (waveBranch === 'b' ? 1.2 : 0);
     ball.pveWaveCast = {
       x: ball.x,
       y: ball.y,
       dirX: dir.x,
       dirY: dir.y,
-      range: RING_WAVE.range,
+      range: waveRange,
       halfRad,
       remain: 0.35,
     };
@@ -251,7 +313,7 @@ export function createRingCaster(
       dir.x,
       dir.y,
       halfRad,
-      RING_WAVE.range,
+      waveRange,
       false,
     );
     const targets: Array<{ x: number; y: number }> = [];
@@ -261,13 +323,33 @@ export function createRingCaster(
       if (dmg) {
         hits.push(dmg);
       }
-      item.target.vx = dir.x * RING_WAVE.knockback;
-      item.target.vy = dir.y * RING_WAVE.knockback;
-      item.target.allowOverCap = true;
-      item.target.waveSlamRemain = RING_WAVE.wallSlamWindow;
-      item.target.waveSlamSourceId = ball.id;
+      if (waveBranch === 'b') {
+        if (!item.target.pinLocked && item.target.pveRole !== 'boss') {
+          const goalX = ball.x + dir.x * 2.0;
+          const goalY = ball.y + dir.y * 2.0;
+          const toGoalX = goalX - item.target.x;
+          const toGoalY = goalY - item.target.y;
+          const distGoal = Math.hypot(toGoalX, toGoalY);
+          const pullDir = distGoal > 1e-4 ? { x: toGoalX / distGoal, y: toGoalY / distGoal } : { x: -dir.x, y: -dir.y };
+          const pullSpd = Math.min(RING_WAVE.knockback, Math.max(5.2, distGoal * 3.8));
+          item.target.vx = pullDir.x * pullSpd;
+          item.target.vy = pullDir.y * pullSpd;
+          item.target.allowOverCap = true;
+        }
+      } else {
+        item.target.vx = dir.x * RING_WAVE.knockback;
+        item.target.vy = dir.y * RING_WAVE.knockback;
+        item.target.allowOverCap = true;
+        item.target.waveSlamRemain = RING_WAVE.wallSlamWindow;
+        item.target.waveSlamSourceId = ball.id;
+        if (waveBranch === 'a') {
+          item.target.waveSlamDamage = 30;
+          item.target.waveSlamCdSlot = 2;
+          item.target.waveSlamCdRefund = 2.0;
+        }
+      }
     }
-    tryWavePoloBall(ball, dir.x, dir.y, halfRad, RING_WAVE.range);
+    tryWavePoloBall(ball, dir.x, dir.y, halfRad, waveRange);
     spawnRingBurst({
       kind: 'repulseWave',
       ownerId: ball.id,
@@ -276,7 +358,7 @@ export function createRingCaster(
       dirX: dir.x,
       dirY: dir.y,
       halfRad,
-      range: RING_WAVE.range,
+      range: waveRange,
       targets,
       remain: 0.38,
       life: 0.38,
@@ -290,17 +372,21 @@ export function createRingCaster(
     markY: number,
     roster: readonly BallBody[],
   ): CollisionHit[] => {
+    const trapBranch = resolveTechBranch(getTechs?.(), 'ringTrap');
+    const radius = RING_TRAP.radius + (trapBranch === 'b' ? 0.6 : 0);
+    const remain = RING_TRAP.duration + (trapBranch === 'a' ? 0.8 : 0);
     setTrapZone({
       ownerId: ball.id,
       ownerTeam: ball.team,
       x: markX,
       y: markY,
-      radius: RING_TRAP.radius,
-      remain: RING_TRAP.duration,
+      radius,
+      remain,
+      branch: trapBranch ?? undefined,
     });
     markTrapOccupants(roster);
     const hits: CollisionHit[] = [];
-    for (const { target } of pickEnemiesAround(ball, roster, markX, markY, RING_TRAP.radius)) {
+    for (const { target } of pickEnemiesAround(ball, roster, markX, markY, radius)) {
       const lockHit = applySkillDamage(target, ball, RING_TRAP.openDamage);
       if (lockHit) {
         hits.push(lockHit);
@@ -313,7 +399,7 @@ export function createRingCaster(
       y0: ball.y,
       x1: markX,
       y1: markY,
-      radius: RING_TRAP.radius,
+      radius,
       remain: 0.34,
       life: 0.34,
     });
@@ -452,7 +538,7 @@ export function createRingCaster(
         setFacingFrom(ball, aim.x, aim.y);
         const wasCharged = slideWallCharged;
         clearSlide(ball);
-        popSlide(ball, wasCharged);
+        popSlide(ball, wasCharged, roster);
         return;
       } else if (sample.skillPress === 5) {
         if (canSpendUlt(ball, RING_ULT.energyCost) && !effect) {
@@ -470,15 +556,18 @@ export function createRingCaster(
   const tickField = (ball: BallBody, dt: number, roster: readonly BallBody[]): CollisionHit[] => {
     if (fieldRemain <= 0) {
       ball.fieldRemain = 0;
+      fieldVortex = false;
       return [];
     }
     fieldRemain = Math.max(0, fieldRemain - dt);
     ball.fieldRemain = fieldRemain;
     if (fieldRemain <= 0) {
+      fieldVortex = false;
       return [];
     }
     const hits: CollisionHit[] = [];
-    const drag = Math.pow(RING_FIELD.enemyDrag, dt);
+    const baseDrag = fieldVortex ? RING_FIELD.enemyDrag * RING_FIELD.enemyDrag : RING_FIELD.enemyDrag;
+    const drag = Math.pow(baseDrag, dt);
     for (const other of roster) {
       if (!other.inPlay || other.id === ball.id) {
         continue;
@@ -500,32 +589,37 @@ export function createRingCaster(
     return hits;
   };
 
-  const tickSlide = (ball: BallBody, dt: number): void => {
+  const tickSlide = (ball: BallBody, dt: number, roster: readonly BallBody[]): void => {
     if (slideRemain <= 0) {
       ball.slideWalls = false;
       clearRingSlideFx(ball.id);
       return;
     }
+    const slideBranch = resolveTechBranch(getTechs?.(), 'ringSlide');
+    const cruiseSpd = RING_SLIDE.cruiseSpeed * (slideBranch === 'b' ? 1.18 : 1);
     slideRemain -= dt;
     slideElapsed += dt;
     if (slideRemain <= TIME_EPS) {
       const wasCharged = slideWallCharged;
       clearSlide(ball);
-      popSlide(ball, wasCharged);
+      popSlide(ball, wasCharged, roster);
       return;
     }
     ball.slideWalls = true;
     ball.frictionMul = 0;
     if (!slideWallCharged && isInOpenField(ball)) {
       const spd = Math.hypot(ball.vx, ball.vy);
-      if (spd > 0.1 && spd < RING_SLIDE.cruiseSpeed) {
+      if (spd > 0.1 && spd < cruiseSpd) {
         const dir =
           (ball.hasAim ? unitVec(ball.aimX, ball.aimY) : null) ??
           unitVec(ball.vx, ball.vy) ??
           unitVec(ball.facingX, ball.facingY);
         if (dir) {
-          ball.vx = dir.x * RING_SLIDE.cruiseSpeed;
-          ball.vy = dir.y * RING_SLIDE.cruiseSpeed;
+          ball.vx = dir.x * cruiseSpd;
+          ball.vy = dir.y * cruiseSpd;
+          if (slideBranch === 'b') {
+            ball.allowOverCap = true;
+          }
         }
       }
     }
@@ -551,7 +645,7 @@ export function createRingCaster(
     }
     ball.frictionMul = 1;
     ball.suppressCombat = false;
-    tickTrapZone(ball.id, step);
+    const trapHits = tickTrapZone(ball.id, step, ball, roster);
 
     if (!ball.inPlay) {
       aimingSlot = 0;
@@ -561,10 +655,10 @@ export function createRingCaster(
       clearRingWindupFx(ball.id);
       clearSlide(ball);
       clearField(ball);
-      return [];
+      return trapHits;
     }
 
-    const hits: CollisionHit[] = pendingHits;
+    const hits: CollisionHit[] = [...trapHits, ...pendingHits];
     pendingHits = [];
     if (effect?.kind === 'windup') {
       effect.remain -= step;
@@ -587,7 +681,7 @@ export function createRingCaster(
     }
 
     hits.push(...tickField(ball, step, roster));
-    tickSlide(ball, step);
+    tickSlide(ball, step, roster);
     return hits;
   };
 
@@ -613,6 +707,7 @@ export function createRingCaster(
       }
     }
     if (slideImpactRemain > 0) {
+      const slideBranch = resolveTechBranch(getTechs?.(), 'ringSlide');
       for (const other of roster) {
         if (!other.inPlay || other.id === ball.id) {
           continue;
@@ -626,8 +721,27 @@ export function createRingCaster(
           const amount = slideImpactWallCharged
             ? RING_SLIDE.wallImpactDamage
             : RING_SLIDE.impactDamage;
-          const hit = applySkillDamage(other, ball, amount);
-          return hit ? [hit] : [];
+          const hit = applySkillDamage(
+            other,
+            ball,
+            amount,
+            slideBranch === 'a' && slideImpactWallCharged
+              ? { penetrateMitigationRatio: 0.4 }
+              : undefined,
+          );
+          const out: CollisionHit[] = hit ? [hit] : [];
+          if (slideBranch === 'a') {
+            for (const { target } of pickEnemiesAround(ball, roster, other.x, other.y, 3.0)) {
+              if (target.id === other.id) {
+                continue;
+              }
+              const arc = applySkillDamage(target, ball, 18);
+              if (arc) {
+                out.push(arc);
+              }
+            }
+          }
+          return out;
         }
       }
     }
@@ -647,6 +761,7 @@ export function createRingCaster(
       effect = null;
       pendingHits = [];
       fieldRemain = 0;
+      fieldVortex = false;
       slideRemain = 0;
       slideElapsed = 0;
       slideWallCharged = false;

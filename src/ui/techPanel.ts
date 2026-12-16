@@ -230,8 +230,17 @@ export function createTechPanel(host: HTMLElement, opts: TechPanelOpts): TechPan
           const m = milestoneForTech(slot.techId);
           const unlocked = meta.isTechUnlocked(slot.techId);
           const enabled = meta.isTechEnabled(slot.techId);
+          const branch = meta.getTechBranch(slot.techId).toUpperCase();
           const claimable = m ? meta.isMilestoneReached(m.id) && !meta.isMilestoneClaimed(m.id) : false;
-          slotMeta = unlocked ? (enabled ? '已启用' : '已关闭') : claimable ? '可领取' : `${m?.trophies ?? 0}杯`;
+          slotMeta = unlocked
+            ? enabled
+              ? `流派${branch}`
+              : '已暂停'
+            : m
+              ? claimable
+                ? '可领取'
+                : `${m.trophies}杯`
+              : `${slot.goldCost}金`;
         } else {
           slotMeta = state.litTechs.includes(slot.techId) ? '已点亮' : `${slot.cost}点`;
         }
@@ -277,12 +286,12 @@ export function createTechPanel(host: HTMLElement, opts: TechPanelOpts): TechPan
         const claimable = m ? meta.isMilestoneReached(m.id) && !meta.isMilestoneClaimed(m.id) : false;
         box.appendChild(el('h3', 'techDetailTitle', heroZh(sel.id)));
         if (sel.id === 'hook') {
-          box.appendChild(el('p', 'techHint', '钩刺为初始出战英雄，其四项技能训练随荣耀杯段位逐步解锁。'));
+          box.appendChild(el('p', 'techHint', '钩刺为初始出战英雄，其四项技能强化随荣耀杯段位解锁，可在双流派间自由切换。'));
           box.appendChild(el('p', 'techStatus', '已解锁'));
           return;
         }
         if (unlocked) {
-          box.appendChild(el('p', 'techHint', '已通过荣耀大道解锁，可在大厅或设置中切换出战。'));
+          box.appendChild(el('p', 'techHint', '已解锁，可在骑士名册随时切换出战与配置「二选一流派」。'));
           box.appendChild(el('p', 'techStatus', '已解锁'));
           return;
         }
@@ -290,7 +299,7 @@ export function createTechPanel(host: HTMLElement, opts: TechPanelOpts): TechPan
           el(
             'p',
             'techHint',
-            `历史最高达到 ${m?.trophies ?? 0} 荣耀杯即可直接免费解锁（当前最高 ${mState.bestTrophies} 杯）。`,
+            `历史最高达到 ${m?.trophies ?? 0} 荣耀杯或通关对应英雄战役即可解锁（当前最高 ${mState.bestTrophies} 杯）。`,
           ),
         );
         box.appendChild(el('p', 'techStatus', claimable ? '已达段位 · 可领取' : '段位未达'));
@@ -327,12 +336,56 @@ export function createTechPanel(host: HTMLElement, opts: TechPanelOpts): TechPan
       const m = milestoneForTech(slot.techId);
       const unlocked = meta.isTechUnlocked(slot.techId);
       const enabled = meta.isTechEnabled(slot.techId);
+      const activeBranch = meta.getTechBranch(slot.techId);
+      const activeSpec = activeBranch === 'b' ? slot.branches.b : slot.branches.a;
       const claimable = m ? meta.isMilestoneReached(m.id) && !meta.isMilestoneClaimed(m.id) : false;
-      box.appendChild(el('p', 'techHint', slot.effect));
+      box.appendChild(
+        el(
+          'p',
+          'techHint',
+          `[流派 A · ${slot.branches.a.name}] ${slot.branches.a.effect}`,
+        ),
+      );
+      box.appendChild(
+        el(
+          'p',
+          'techHint',
+          `[流派 B · ${slot.branches.b.name}] ${slot.branches.b.effect}`,
+        ),
+      );
       if (unlocked) {
-        box.appendChild(el('p', 'techStatus', enabled ? '已解锁 · 当前启用' : '已解锁 · 当前暂停'));
+        box.appendChild(
+          el(
+            'p',
+            'techStatus',
+            enabled
+              ? `已解锁 · 当前「${activeSpec.name}」(${activeBranch.toUpperCase()})`
+              : '已解锁 · 当前暂停',
+          ),
+        );
         if (ctx.buyable) {
-          const btn = el('button', 'techBuy', enabled ? '暂停该训练' : '启用该训练');
+          const switchBtn = el(
+            'button',
+            'techBuy',
+            activeBranch === 'a'
+              ? `切换至流派 B：${slot.branches.b.name}`
+              : `切换至流派 A：${slot.branches.a.name}`,
+          );
+          switchBtn.type = 'button';
+          switchBtn.setAttribute('data-touch-control', '');
+          switchBtn.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            const res = meta.setTechBranch(slot.techId, activeBranch === 'a' ? 'b' : 'a');
+            if (res.ok) {
+              lastFlash = res.message;
+              ctx.onDone();
+              return;
+            }
+            flash(box, res.message, 'err');
+          });
+          box.appendChild(switchBtn);
+
+          const btn = el('button', 'techBuy', enabled ? '暂停该强化' : '启用该强化');
           btn.type = 'button';
           btn.setAttribute('data-touch-control', '');
           btn.addEventListener('click', (ev) => {
@@ -349,29 +402,67 @@ export function createTechPanel(host: HTMLElement, opts: TechPanelOpts): TechPan
         }
         return;
       }
-      box.appendChild(
-        el(
-          'p',
-          'techHint',
-          `荣耀杯达到 ${m?.trophies ?? 0} 杯即可在荣耀大道直接领取（当前最高 ${mState.bestTrophies} 杯）。`,
-        ),
-      );
-      box.appendChild(el('p', 'techStatus', claimable ? '已达段位 · 可领取' : '段位未达'));
-      if (claimable && m && ctx.buyable) {
-        const btn = el('button', 'techBuy', `领取解锁 ${slot.name}`);
-        btn.type = 'button';
-        btn.setAttribute('data-touch-control', '');
-        btn.addEventListener('click', (ev) => {
-          ev.preventDefault();
-          const res = meta.claimMilestone(m.id);
-          if (res.ok) {
-            lastFlash = res.message;
-            ctx.onDone();
-            return;
-          }
-          flash(box, res.message, 'err');
-        });
-        box.appendChild(btn);
+      if (m) {
+        box.appendChild(
+          el(
+            'p',
+            'techHint',
+            `荣耀杯达到 ${m.trophies} 杯即可在荣耀大道直接领取（当前最高 ${mState.bestTrophies} 杯）。`,
+          ),
+        );
+        box.appendChild(el('p', 'techStatus', claimable ? '已达段位 · 可领取' : '段位未达'));
+        if (claimable && ctx.buyable) {
+          const btn = el('button', 'techBuy', `领取解锁 ${slot.name}`);
+          btn.type = 'button';
+          btn.setAttribute('data-touch-control', '');
+          btn.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            const res = meta.claimMilestone(m.id);
+            if (res.ok) {
+              lastFlash = res.message;
+              ctx.onDone();
+              return;
+            }
+            flash(box, res.message, 'err');
+          });
+          box.appendChild(btn);
+        }
+      } else {
+        const heroUnlocked = meta.isHeroUnlocked(slot.hero);
+        box.appendChild(
+          el(
+            'p',
+            'techHint',
+            `骑士名册专属双派强化：需解锁【${heroZh(slot.hero)}】后消耗 ${slot.goldCost} 金币解锁（当前 ${mState.gold} 金）。`,
+          ),
+        );
+        box.appendChild(
+          el(
+            'p',
+            'techStatus',
+            !heroUnlocked
+              ? '需先解锁骑士'
+              : mState.gold >= slot.goldCost
+                ? '可金币解锁'
+                : '金币不足',
+          ),
+        );
+        if (heroUnlocked && mState.gold >= slot.goldCost && ctx.buyable) {
+          const btn = el('button', 'techBuy', `消耗 ${slot.goldCost} 金解锁`);
+          btn.type = 'button';
+          btn.setAttribute('data-touch-control', '');
+          btn.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            const res = meta.unlockArmoryTech(slot.techId);
+            if (res.ok) {
+              lastFlash = res.message;
+              ctx.onDone();
+              return;
+            }
+            flash(box, res.message, 'err');
+          });
+          box.appendChild(btn);
+        }
       }
       return;
     }

@@ -14,17 +14,27 @@ import {
 } from '../heroes/mirrorKit';
 import { RING_TRAP } from '../heroes/ringKit';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
+import { MIRROR_REFLECT_TECH } from './hookTech';
 import { consumeMirrorLedger } from './hpLoss';
 import { clearMirrorWall, getMirrorWall, placeMirrorWall } from './mirrorWalls';
 import { tryWavePoloBall } from './poloBall';
 import type { AimHint, SkillCaster, SkillCds, WindupInfo } from './skillCaster';
 import { applySkillDamage } from './skillHits';
-import { distToSegment, inFanConeBody, pickEnemiesAround, pickFanEnemyConeBody, unitVec } from './skillQuery';
+import {
+  distToSegment,
+  inFanConeBody,
+  pickEnemiesAround,
+  pickFanEnemiesWithRadius,
+  pickFanEnemyConeBody,
+  unitVec,
+} from './skillQuery';
 import { setFacingFrom } from './skillStub';
 import { convoyBlocksSkillRelease } from './hookBrakeConvoy';
 import { spawnMirrorBurst } from './mirrorSkillFx';
+import { resolveTechBranch } from './techIds';
 import { isInEnemyTrap } from './trapZones';
 import { canSpendUlt, spendUltEnergy } from './ultEnergy';
+import { resolveArenaObstacles } from './wallBounce';
 
 const TIME_EPS = 1e-7;
 
@@ -79,10 +89,28 @@ export function createMirrorCaster(
     return mirrorIsDisplace(slot) && isInEnemyTrap(ball);
   };
 
-  const resolveRefract = (ball: BallBody): void => {
+  const resolveRefract = (ball: BallBody, roster: readonly BallBody[]): void => {
+    const refractBranch = resolveTechBranch(getTechs?.(), 'mirrorRefract');
     applyRefract(ball, MIRROR_REFRACT.duration);
     ball.refractNovaArmed = true;
-    ball.mirrorLedger = Math.max(ball.mirrorLedger, MIRROR_REFRACT.seedLedger);
+    ball.refractLedgerMul = refractBranch === 'a' ? 1.25 : 1;
+    ball.refractNovaDamage = refractBranch === 'a' ? 28 : 0;
+    ball.refractEndBoostSpeed = refractBranch === 'b' ? 8.2 : 0;
+    ball.refractEndBoostAlly = refractBranch === 'b';
+    const seedLedger = refractBranch === 'a' ? 28 : MIRROR_REFRACT.seedLedger;
+    ball.mirrorLedger = Math.max(ball.mirrorLedger, seedLedger);
+    if (refractBranch === 'b') {
+      for (const other of roster) {
+        if (!other.inPlay || other.id === ball.id) {
+          continue;
+        }
+        if (other.team && ball.team && other.team === ball.team) {
+          if (Math.hypot(other.x - ball.x, other.y - ball.y) <= 4.2 + other.radius) {
+            applyRefract(other, 1.8);
+          }
+        }
+      }
+    }
     spawnMirrorBurst({
       kind: 'refractOpen',
       ownerId: ball.id,
@@ -99,12 +127,21 @@ export function createMirrorCaster(
     aimY: number,
     roster: readonly BallBody[],
   ): CollisionHit[] => {
-    const reflectBoost = !!getTechs?.().mirrorReflect;
-    const beamCap = MIRROR_REFLECT.cap + (reflectBoost ? 12 : 0);
-    const beamBase = MIRROR_REFLECT.baseDamage + (reflectBoost ? 10 : 0);
+    const reflectBranch = resolveTechBranch(getTechs?.(), 'mirrorReflect');
+    const beamCap =
+      MIRROR_REFLECT.cap + (reflectBranch === 'a' ? MIRROR_REFLECT_TECH.bonusCap : 0);
+    const beamBase =
+      MIRROR_REFLECT.baseDamage + (reflectBranch === 'a' ? MIRROR_REFLECT_TECH.bonusBaseDamage : 0);
     const dir = unitVec(aimX, aimY) ?? { x: ball.facingX, y: ball.facingY };
     const halfRad = (MIRROR_REFLECT.fanDeg * Math.PI) / 360;
-    const spent = consumeMirrorLedger(ball, beamCap);
+    let spent: number;
+    if (reflectBranch === 'b') {
+      const avail = Math.min(beamCap, Math.max(0, ball.mirrorLedger));
+      spent = avail * 0.5;
+      ball.mirrorLedger = Math.max(0, ball.mirrorLedger - spent);
+    } else {
+      spent = consumeMirrorLedger(ball, beamCap);
+    }
     const totalDamage = Math.min(beamCap, beamBase + spent);
 
     tryWavePoloBall(ball, dir.x, dir.y, halfRad, MIRROR_REFLECT.range);
@@ -112,46 +149,60 @@ export function createMirrorCaster(
     const ownWall = getMirrorWall(ball.id);
     const wx = ownWall ? (ownWall.x0 + ownWall.x1) * 0.5 : 0;
     const wy = ownWall ? (ownWall.y0 + ownWall.y1) * 0.5 : 0;
+    const wallLen = ownWall ? Math.hypot(ownWall.x1 - ownWall.x0, ownWall.y1 - ownWall.y0) : MIRROR_WALL.length;
     const rayEndX = ball.x + dir.x * MIRROR_REFLECT.range;
     const rayEndY = ball.y + dir.y * MIRROR_REFLECT.range;
     const hitsOwnWall =
       !!ownWall &&
-      (inFanConeBody(ball.x, ball.y, dir.x, dir.y, wx, wy, halfRad, MIRROR_REFLECT.range, MIRROR_WALL.length * 0.35) ||
-        distToSegment(wx, wy, ball.x, ball.y, rayEndX, rayEndY) <= MIRROR_WALL.length * 0.52);
+      (inFanConeBody(ball.x, ball.y, dir.x, dir.y, wx, wy, halfRad, MIRROR_REFLECT.range, wallLen * 0.35) ||
+        distToSegment(wx, wy, ball.x, ball.y, rayEndX, rayEndY) <= wallLen * 0.52);
 
     const hits: CollisionHit[] = [];
     const hitVictimIds = new Set<number>();
-    const picked = pickFanEnemyConeBody(
-      ball,
-      roster,
-      dir.x,
-      dir.y,
-      halfRad,
-      MIRROR_REFLECT.range,
-      false,
-    );
+    const fanTargets =
+      reflectBranch === 'b'
+        ? pickFanEnemiesWithRadius(ball, roster, dir.x, dir.y, halfRad, MIRROR_REFLECT.range, 0.55, false)
+        : (() => {
+            const p = pickFanEnemyConeBody(
+              ball,
+              roster,
+              dir.x,
+              dir.y,
+              halfRad,
+              MIRROR_REFLECT.range,
+              false,
+            );
+            return p ? [p] : [];
+          })();
 
     if (hitsOwnWall && ownWall) {
       ownWall.remain = Math.min(
-        MIRROR_WALL.duration + MIRROR_REFLECT.wallExtendSec,
+        MIRROR_WALL.duration + MIRROR_REFLECT.wallExtendSec + (ownWall.branch === 'b' ? 1.8 : 0),
         ownWall.remain + MIRROR_REFLECT.wallExtendSec,
       );
+      if (reflectBranch === 'b') {
+        cds[1] = Math.max(0, cds[1] - MIRROR_REFLECT_TECH.wallCdRefund);
+      }
+      const refractRadius = ownWall.branch === 'a' ? 4.8 : MIRROR_REFLECT.wallRefractRadius;
+      const wallDamage = totalDamage + (ownWall.branch === 'a' ? 16 : 0);
       const victims: Array<{ x: number; y: number }> = [];
-      for (const { target } of pickEnemiesAround(ball, roster, wx, wy, MIRROR_REFLECT.wallRefractRadius)) {
+      for (const { target } of pickEnemiesAround(ball, roster, wx, wy, refractRadius)) {
         hitVictimIds.add(target.id);
-        const dmg = applySkillDamage(target, ball, totalDamage);
+        const dmg = applySkillDamage(target, ball, wallDamage);
         if (dmg) {
           hits.push(dmg);
         }
         victims.push({ x: target.x, y: target.y });
       }
-      if (picked && !hitVictimIds.has(picked.target.id)) {
-        hitVictimIds.add(picked.target.id);
-        const dmg = applySkillDamage(picked.target, ball, totalDamage);
-        if (dmg) {
-          hits.push(dmg);
+      for (const item of fanTargets) {
+        if (!hitVictimIds.has(item.target.id)) {
+          hitVictimIds.add(item.target.id);
+          const dmg = applySkillDamage(item.target, ball, totalDamage);
+          if (dmg) {
+            hits.push(dmg);
+          }
+          victims.push({ x: item.target.x, y: item.target.y });
         }
-        victims.push({ x: picked.target.x, y: picked.target.y });
       }
       spawnMirrorBurst({
         kind: 'reflectBeam',
@@ -161,7 +212,7 @@ export function createMirrorCaster(
         x1: wx,
         y1: wy,
         spent,
-        cap: MIRROR_REFLECT.cap,
+        cap: beamCap,
         remain: 0.52,
         life: 0.52,
       });
@@ -170,7 +221,7 @@ export function createMirrorCaster(
         ownerId: ball.id,
         x: wx,
         y: wy,
-        radius: MIRROR_REFLECT.wallRefractRadius,
+        radius: refractRadius,
         victims,
         remain: 0.48,
         life: 0.48,
@@ -178,20 +229,28 @@ export function createMirrorCaster(
       return hits;
     }
 
-    if (picked) {
-      const dmg = applySkillDamage(picked.target, ball, totalDamage);
-      if (dmg) {
-        hits.push(dmg);
+    if (fanTargets.length > 0) {
+      let farTarget = fanTargets[0].target;
+      let farDist = -1;
+      for (const item of fanTargets) {
+        const dmg = applySkillDamage(item.target, ball, totalDamage);
+        if (dmg) {
+          hits.push(dmg);
+        }
+        if (item.dist > farDist) {
+          farDist = item.dist;
+          farTarget = item.target;
+        }
       }
       spawnMirrorBurst({
         kind: 'reflectBeam',
         ownerId: ball.id,
         x0: ball.x,
         y0: ball.y,
-        x1: picked.target.x,
-        y1: picked.target.y,
+        x1: farTarget.x,
+        y1: farTarget.y,
         spent,
-        cap: MIRROR_REFLECT.cap,
+        cap: beamCap,
         remain: 0.52,
         life: 0.52,
       });
@@ -206,7 +265,7 @@ export function createMirrorCaster(
       x1: rayEndX,
       y1: rayEndY,
       spent,
-      cap: MIRROR_REFLECT.cap,
+      cap: beamCap,
       remain: 0.42,
       life: 0.42,
     });
@@ -214,38 +273,55 @@ export function createMirrorCaster(
   };
 
   const resolveShatter = (ball: BallBody, roster: readonly BallBody[]): CollisionHit[] => {
+    const shatterBranch = resolveTechBranch(getTechs?.(), 'mirrorShatter');
+    const radius = shatterBranch === 'a' ? 4.0 : MIRROR_SHATTER.radius;
+    const ledgerCredit = shatterBranch === 'a' ? 40 : MIRROR_SHATTER.ledgerCredit;
+    const healPerHit = shatterBranch === 'a' ? 15 : MIRROR_SHATTER.healPerHit;
     const hits: CollisionHit[] = [];
-    if (ball.hp > ball.maxHp * MIRROR_SHATTER.safeHpRatio) {
+    if (shatterBranch !== 'b' && ball.hp > ball.maxHp * MIRROR_SHATTER.safeHpRatio) {
       const selfHit = applySkillDamage(ball, ball, MIRROR_SHATTER.selfDamage, {
         allowSelf: true,
         skipRefract: true,
-        shatterCredit: MIRROR_SHATTER.ledgerCredit,
+        shatterCredit: ledgerCredit,
       });
       if (selfHit) {
         hits.push(selfHit);
       }
     } else {
-      ball.mirrorLedger += MIRROR_SHATTER.ledgerCredit;
+      ball.mirrorLedger += ledgerCredit;
     }
     const victims: Array<{ x: number; y: number }> = [];
     let enemyHits = 0;
-    for (const item of pickEnemiesAround(ball, roster, ball.x, ball.y, MIRROR_SHATTER.radius)) {
+    for (const item of pickEnemiesAround(ball, roster, ball.x, ball.y, radius)) {
       const splash = applySkillDamage(item.target, ball, MIRROR_SHATTER.splash);
       if (splash) {
         hits.push(splash);
         enemyHits += 1;
       }
+      if (shatterBranch === 'b') {
+        if (!item.target.pinLocked && item.target.pveRole !== 'boss') {
+          const pushDir = unitVec(item.target.x - ball.x, item.target.y - ball.y) ?? { x: 1, y: 0 };
+          item.target.x += pushDir.x * 1.6;
+          item.target.y += pushDir.y * 1.6;
+          resolveArenaObstacles(item.target);
+        }
+        item.target.vx *= 0.5;
+        item.target.vy *= 0.5;
+      }
       victims.push({ x: item.target.x, y: item.target.y });
     }
     if (enemyHits > 0 && ball.inPlay && ball.hp > 0) {
-      ball.hp = Math.min(ball.maxHp, ball.hp + enemyHits * MIRROR_SHATTER.healPerHit);
+      ball.hp = Math.min(ball.maxHp, ball.hp + enemyHits * healPerHit);
+      if (shatterBranch === 'a') {
+        cds[1] = Math.max(0, cds[1] - 2.5);
+      }
     }
     spawnMirrorBurst({
       kind: 'shatterBurst',
       ownerId: ball.id,
       x: ball.x,
       y: ball.y,
-      radius: MIRROR_SHATTER.radius,
+      radius,
       victims,
       remain: 0.52,
       life: 0.52,
@@ -254,24 +330,34 @@ export function createMirrorCaster(
   };
 
   const resolveWall = (ball: BallBody, aimX: number, aimY: number): void => {
+    const wallBranch = resolveTechBranch(getTechs?.(), 'mirrorWall');
     const wall = mirrorWallSegment(ball, aimX, aimY);
-    placeMirrorWall(ball, wall.x0, wall.y0, wall.x1, wall.y1, wall.halfWidth);
+    let { x0, y0, x1, y1 } = wall;
+    if (wallBranch === 'a') {
+      const u = unitVec(x1 - x0, y1 - y0);
+      if (u) {
+        x0 -= u.x * 0.5;
+        y0 -= u.y * 0.5;
+        x1 += u.x * 0.5;
+        y1 += u.y * 0.5;
+      }
+    }
+    placeMirrorWall(ball, x0, y0, x1, y1, wall.halfWidth, wallBranch ?? undefined);
     spawnMirrorBurst({
       kind: 'wallConjure',
       ownerId: ball.id,
       cx: ball.x,
       cy: ball.y,
-      x0: wall.x0,
-      y0: wall.y0,
-      x1: wall.x1,
-      y1: wall.y1,
+      x0,
+      y0,
+      x1,
+      y1,
       remain: 0.38,
       life: 0.38,
     });
   };
 
   const resolveUltPrism = (ball: BallBody, roster: readonly BallBody[]): CollisionHit[] => {
-    // 为自身及半径 auraRadius 内友军赋予折光护佑，并读取当前账本增幅而不消耗账本
     applyRefract(ball, MIRROR_ULT.refractDuration);
     for (const other of roster) {
       if (!other.inPlay || other.id === ball.id) {
@@ -331,7 +417,7 @@ export function createMirrorCaster(
       return [];
     }
     if (slot === 1) {
-      resolveRefract(ball);
+      resolveRefract(ball, roster);
       return [];
     }
     if (slot === 2) {

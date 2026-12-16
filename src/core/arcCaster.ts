@@ -15,12 +15,20 @@ import {
 import { RING_TRAP } from '../heroes/ringKit';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import { clearArcActiveFx, setArcActiveFx, spawnArcBurst, spawnPhaseEcho } from './arcSkillFx';
+import { ARC_STEP_TECH } from './hookTech';
 import type { SkillCaster, SkillCds, WindupInfo } from './skillCaster';
 import { applySkillDamage } from './skillHits';
-import { pickEnemiesAround, pickFanEnemyConeBody, pickNearestEnemy, unitVec } from './skillQuery';
+import {
+  pickEnemiesAround,
+  pickFanEnemiesWithRadius,
+  pickFanEnemyConeBody,
+  pickNearestEnemy,
+  unitVec,
+} from './skillQuery';
 import { setFacingFrom } from './skillStub';
 import { convoyBlocksSkillRelease } from './hookBrakeConvoy';
 import { clearArcBeacon, consumeArcBeacon, getArcBeacon, placeArcBeacon } from './tacticalMarkers';
+import { resolveTechBranch } from './techIds';
 import { flashEnemyTrapBlock, isInEnemyTrap } from './trapZones';
 import { canSpendUlt, spendUltEnergy } from './ultEnergy';
 import { resolveArenaObstacles } from './wallBounce';
@@ -90,6 +98,7 @@ export function createArcCaster(
   let effect: Effect | null = null;
   let phaseRemain = 0;
   let phaseElapsed = 0;
+  let freeEchoStepRemain = 0;
   let ownerId = -1;
   let pendingHits: CollisionHit[] = [];
   const phaseSlicedIds = new Set<number>();
@@ -127,8 +136,22 @@ export function createArcCaster(
     }
   };
 
+  const applyArcEchoMark = (ball: BallBody, target: BallBody, duration: number): void => {
+    const markBranch = resolveTechBranch(getTechs?.(), 'arcMark');
+    applyEchoMark(target, duration, ball.id);
+    if (markBranch === 'a') {
+      target.vx *= 0.65;
+      target.vy *= 0.65;
+      target.echoMarkCdRefund = 3.0;
+      target.echoMarkUltBonus = 15;
+    } else if (markBranch === 'b') {
+      target.echoMarkSplashRadius = 2.6;
+      target.echoMarkSplashDamage = 18;
+    }
+  };
+
   const resolveSidestepEnemy = (ball: BallBody, target: BallBody): CollisionHit[] => {
-    const stepBoost = !!getTechs?.().arcStep;
+    const stepBranch = resolveTechBranch(getTechs?.(), 'arcStep');
     const startX = ball.x;
     const startY = ball.y;
     const behind = behindEnemyPos(
@@ -150,13 +173,16 @@ export function createArcCaster(
     ball.allowOverCap = true;
     ball.activeRamRemain = Math.max(
       ball.activeRamRemain,
-      ARC_SIDESTEP.ramWindow + (stepBoost ? 0.25 : 0),
+      ARC_SIDESTEP.ramWindow + (stepBranch === 'a' ? ARC_STEP_TECH.extraRamSec : 0),
     );
+    if (stepBranch === 'b') {
+      freeEchoStepRemain = ARC_STEP_TECH.freeEchoWindowSec;
+    }
     resolveArenaObstacles(ball);
     const hit = applySkillDamage(
       target,
       ball,
-      ARC_SIDESTEP.backstabDamage + (stepBoost ? 10 : 0),
+      ARC_SIDESTEP.backstabDamage + (stepBranch === 'a' ? ARC_STEP_TECH.bonusBackstabDamage : 0),
     );
     spawnArcBurst({
       kind: 'sidestepBlink',
@@ -209,17 +235,41 @@ export function createArcCaster(
     });
   };
 
-  const resolveGraze = (ball: BallBody): void => {
+  const resolveGraze = (ball: BallBody, roster: readonly BallBody[]): CollisionHit[] => {
+    const grazeBranch = resolveTechBranch(getTechs?.(), 'arcGraze');
     ball.grazeRemain = Math.max(ball.grazeRemain, ARC_GRAZE.duration);
+    ball.grazeExecBonus = grazeBranch === 'a' ? 14 : 0;
+    ball.grazeExecHeal = grazeBranch === 'a' ? 14 : 0;
     ball.spearCdRemain = 0;
     ball.gallopCharge = Math.max(ball.gallopCharge, 0.55);
+    const lungeSpd = grazeBranch === 'a' ? 8.8 : ARC_GRAZE.lungeSpeed;
     const curSpd = Math.hypot(ball.vx, ball.vy);
     if (curSpd > 0.1) {
       const dir = unitVec(ball.facingX, ball.facingY) ?? unitVec(ball.vx, ball.vy) ?? { x: 1, y: 0 };
-      const nextSpd = Math.max(curSpd, ARC_GRAZE.lungeSpeed);
+      const nextSpd = Math.max(curSpd, lungeSpd);
       ball.vx = dir.x * nextSpd;
       ball.vy = dir.y * nextSpd;
       ball.allowOverCap = true;
+    }
+    const hits: CollisionHit[] = [];
+    if (grazeBranch === 'b') {
+      for (const { target } of pickEnemiesAround(ball, roster, ball.x, ball.y, 3.2)) {
+        const hit = applySkillDamage(target, ball, 18);
+        if (hit) {
+          hits.push(hit);
+        }
+        applyArcEchoMark(ball, target, 3.0);
+        spawnArcBurst({
+          kind: 'grazeSlash',
+          ownerId: ball.id,
+          x0: ball.x,
+          y0: ball.y,
+          x1: target.x,
+          y1: target.y,
+          remain: 0.34,
+          life: 0.34,
+        });
+      }
     }
     spawnArcBurst({
       kind: 'grazeArm',
@@ -229,6 +279,7 @@ export function createArcCaster(
       remain: 0.32,
       life: 0.32,
     });
+    return hits;
   };
 
   const resolveMark = (
@@ -237,13 +288,14 @@ export function createArcCaster(
     aimY: number,
     roster: readonly BallBody[],
   ): CollisionHit[] => {
+    const markBranch = resolveTechBranch(getTechs?.(), 'arcMark');
     const dir = unitVec(aimX, aimY) ?? unitVec(ball.facingX, ball.facingY) ?? { x: 1, y: 0 };
     const picked =
       pickFanEnemyConeBody(ball, roster, dir.x, dir.y, Math.PI / 4, ARC_MARK.range, false) ??
       pickNearestEnemy(ball, roster, ARC_MARK.range);
     if (picked) {
       const hit = applySkillDamage(picked.target, ball, ARC_MARK.openDamage);
-      applyEchoMark(picked.target, ARC_MARK.duration, ball.id);
+      applyArcEchoMark(ball, picked.target, ARC_MARK.duration);
       spawnArcBurst({
         kind: 'markCast',
         ownerId: ball.id,
@@ -260,6 +312,7 @@ export function createArcCaster(
       ball,
       ball.x + dir.x * ARC_MARK.beaconDist,
       ball.y + dir.y * ARC_MARK.beaconDist,
+      markBranch ?? undefined,
     );
     cds[2] = Math.min(cds[2], ARC_MARK.beaconCd);
     spawnArcBurst({
@@ -279,6 +332,8 @@ export function createArcCaster(
     if (phaseRemain <= 0) {
       return [];
     }
+    const phaseBranch = resolveTechBranch(getTechs?.(), 'arcPhase');
+    const boostSpd = phaseBranch === 'b' ? 9.2 : ARC_PHASE.passBoostSpeed;
     const hits: CollisionHit[] = [];
     for (const other of roster) {
       if (!other.inPlay || other.id === ball.id || other.invincibleRemain > 0) {
@@ -297,11 +352,15 @@ export function createArcCaster(
         if (hit) {
           hits.push(hit);
         }
+        if (phaseBranch === 'b') {
+          phaseRemain += 0.45;
+          cds[0] = Math.max(0, cds[0] - 2.0);
+        }
         const curSpd = Math.hypot(ball.vx, ball.vy);
-        if (curSpd > 0.1 && curSpd < ARC_PHASE.passBoostSpeed) {
+        if (curSpd > 0.1 && curSpd < boostSpd) {
           const dir = unitVec(ball.vx, ball.vy) ?? unitVec(ball.facingX, ball.facingY) ?? { x: 1, y: 0 };
-          ball.vx = dir.x * ARC_PHASE.passBoostSpeed;
-          ball.vy = dir.y * ARC_PHASE.passBoostSpeed;
+          ball.vx = dir.x * boostSpd;
+          ball.vy = dir.y * boostSpd;
           ball.allowOverCap = true;
         }
         spawnArcBurst({
@@ -315,6 +374,46 @@ export function createArcCaster(
           life: 0.34,
         });
       }
+    }
+    return hits;
+  };
+
+  const finishPhaseExitSlash = (
+    ball: BallBody,
+    dir: { x: number; y: number },
+    roster: readonly BallBody[],
+  ): CollisionHit[] => {
+    const phaseBranch = resolveTechBranch(getTechs?.(), 'arcPhase');
+    if (phaseBranch !== 'a') {
+      return [];
+    }
+    ball.spearCdRemain = 0;
+    const hits: CollisionHit[] = [];
+    const picked = pickFanEnemiesWithRadius(
+      ball,
+      roster,
+      dir.x,
+      dir.y,
+      (130 * Math.PI) / 360,
+      2.8,
+      0.55,
+      false,
+    );
+    for (const { target } of picked) {
+      const hit = applySkillDamage(target, ball, 22);
+      if (hit) {
+        hits.push(hit);
+      }
+      spawnArcBurst({
+        kind: 'grazeSlash',
+        ownerId: ball.id,
+        x0: ball.x,
+        y0: ball.y,
+        x1: target.x,
+        y1: target.y,
+        remain: 0.36,
+        life: 0.36,
+      });
     }
     return hits;
   };
@@ -387,7 +486,7 @@ export function createArcCaster(
           life: 0.48,
         });
       } else {
-        applyEchoMark(chosen, 4, ball.id);
+        applyArcEchoMark(ball, chosen, 4);
       }
     }
     spawnArcBurst({
@@ -422,6 +521,9 @@ export function createArcCaster(
         const beacon = consumeArcBeacon(ball.id);
         if (beacon) {
           resolveSidestepFree(ball, aimX, aimY, beacon.x, beacon.y, 7.2, ARC_SIDESTEP.ramWindow);
+          if (resolveTechBranch(getTechs?.(), 'arcStep') === 'b') {
+            freeEchoStepRemain = ARC_STEP_TECH.freeEchoWindowSec;
+          }
           return [];
         }
         resolveSidestepFree(ball, aimX, aimY);
@@ -441,8 +543,7 @@ export function createArcCaster(
       return [];
     }
     if (slot === 2) {
-      resolveGraze(ball);
-      return [];
+      return resolveGraze(ball, roster);
     }
     if (slot === 3) {
       return resolveMark(ball, aimX, aimY, roster);
@@ -473,12 +574,13 @@ export function createArcCaster(
       aimingSlot = 0;
       return;
     }
+    const usingFreeEcho = slot === 1 && cds[0] > 0 && freeEchoStepRemain > 0;
     if (slot === 5) {
       if (!canSpendUlt(ball, ARC_ULT.energyCost)) {
         aimingSlot = 0;
         return;
       }
-    } else if (cds[slot - 1] > 0) {
+    } else if (cds[slot - 1] > 0 && !usingFreeEcho) {
       return;
     }
     if (blockedByTrap(ball, slot)) {
@@ -487,6 +589,12 @@ export function createArcCaster(
     }
     const aim = aimOf(ball, sample);
     if (!setFacingFrom(ball, aim.x, aim.y)) {
+      return;
+    }
+    if (usingFreeEcho) {
+      freeEchoStepRemain = 0;
+      aimingSlot = 0;
+      resolveSidestepFree(ball, ball.facingX, ball.facingY);
       return;
     }
     let targetId: number | undefined;
@@ -582,6 +690,7 @@ export function createArcCaster(
         ball.facingX = dir.x;
         ball.facingY = dir.y;
         ball.activeRamRemain = Math.max(ball.activeRamRemain, ARC_PHASE.ramWindow);
+        pendingHits.push(...finishPhaseExitSlash(ball, dir, roster));
         spawnArcBurst({
           kind: 'phaseExitRam',
           ownerId: ball.id,
@@ -597,7 +706,8 @@ export function createArcCaster(
         const ready =
           sample.skillPress === 5
             ? canSpendUlt(ball, ARC_ULT.energyCost)
-            : cds[sample.skillPress - 1] <= 0;
+            : cds[sample.skillPress - 1] <= 0 ||
+              (sample.skillPress === 1 && freeEchoStepRemain > 0);
         if (ready && !effect && phaseRemain <= 0) {
           aimingSlot = sample.skillPress;
         }
@@ -620,10 +730,11 @@ export function createArcCaster(
     phaseElapsed += dt;
     if (phaseRemain <= TIME_EPS) {
       clearPhase(ball);
+      const dir = unitVec(ball.vx, ball.vy) ?? { x: ball.facingX, y: ball.facingY };
+      slashHits.push(...finishPhaseExitSlash(ball, dir, roster));
       const speed = Math.hypot(ball.vx, ball.vy);
       if (speed + 1e-9 >= ARC_PHASE.minSpeed) {
         ball.activeRamRemain = Math.max(ball.activeRamRemain, ARC_PHASE.ramWindow);
-        const dir = unitVec(ball.vx, ball.vy) ?? { x: ball.facingX, y: ball.facingY };
         spawnArcBurst({
           kind: 'phaseExitRam',
           ownerId: ball.id,
@@ -650,6 +761,9 @@ export function createArcCaster(
     for (let i = 0; i < cds.length; i += 1) {
       cds[i] = Math.max(0, cds[i] - step);
     }
+    if (freeEchoStepRemain > 0) {
+      freeEchoStepRemain = Math.max(0, freeEchoStepRemain - step);
+    }
     ball.frictionMul = 1;
     ball.suppressCombat = false;
 
@@ -657,6 +771,7 @@ export function createArcCaster(
       aimingSlot = 0;
       effect = null;
       pendingHits = [];
+      freeEchoStepRemain = 0;
       clearArcActiveFx(ball.id);
       clearPhase(ball);
       return [];
@@ -736,6 +851,7 @@ export function createArcCaster(
       pendingHits = [];
       phaseRemain = 0;
       phaseElapsed = 0;
+      freeEchoStepRemain = 0;
       phaseSlicedIds.clear();
       if (ownerId >= 0) {
         clearArcActiveFx(ownerId);
@@ -743,7 +859,7 @@ export function createArcCaster(
       }
     },
     getAimingSlot: () => aimingSlot,
-    getCds: () => [cds[0], cds[1], cds[2], cds[3]],
+    getCds: () => [freeEchoStepRemain > 0 ? 0 : cds[0], cds[1], cds[2], cds[3]],
     getWindup: (): WindupInfo | null =>
       effect?.kind === 'windup' ? { slot: effect.slot, remain: effect.remain } : null,
     isHardBusy: () => !!effect || phaseRemain > 0,

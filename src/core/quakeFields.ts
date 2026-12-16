@@ -49,6 +49,7 @@ export type QuakeFissureZone = {
   halfWidth: number;
   remain: number;
   duration: number;
+  allyBoostSpeed?: number;
 };
 
 export type QuakeRubbleZone = {
@@ -114,7 +115,9 @@ export function spawnQuakeFissure(
   y0: number,
   x1: number,
   y1: number,
+  opts?: { duration?: number; allyBoostSpeed?: number },
 ): QuakeFissureZone {
+  const duration = opts?.duration ?? QUAKE_FISSURE.groundDuration;
   const z: QuakeFissureZone = {
     ownerId: owner.id,
     ownerTeam: owner.team,
@@ -123,22 +126,29 @@ export function spawnQuakeFissure(
     x1,
     y1,
     halfWidth: QUAKE_FISSURE.halfWidth,
-    remain: QUAKE_FISSURE.groundDuration,
-    duration: QUAKE_FISSURE.groundDuration,
+    remain: duration,
+    duration,
+    allyBoostSpeed: opts?.allyBoostSpeed,
   };
   fissures.push(z);
   return z;
 }
 
-export function spawnQuakeRubble(owner: Pick<BallBody, 'id' | 'team'>, x: number, y: number): QuakeRubbleZone {
+export function spawnQuakeRubble(
+  owner: Pick<BallBody, 'id' | 'team'>,
+  x: number,
+  y: number,
+  opts?: { radius?: number; duration?: number },
+): QuakeRubbleZone {
+  const duration = opts?.duration ?? QUAKE_ULT.rubbleDuration;
   const r: QuakeRubbleZone = {
     ownerId: owner.id,
     ownerTeam: owner.team,
     x,
     y,
-    radius: QUAKE_ULT.quakeRadius,
-    remain: QUAKE_ULT.rubbleDuration,
-    duration: QUAKE_ULT.rubbleDuration,
+    radius: opts?.radius ?? QUAKE_ULT.quakeRadius,
+    remain: duration,
+    duration,
   };
   rubbles.push(r);
   return r;
@@ -357,12 +367,19 @@ export function tickQuakeFields(balls: readonly BallBody[], dt: number): void {
       if (!b.inPlay || b.airborneRemain > 0 || b.invincibleRemain > 0) {
         continue;
       }
-      if (!isEnemyTeam(f.ownerId, f.ownerTeam, b.id, b.team)) {
+      if (distToSegment(b.x, b.y, f.x0, f.y0, f.x1, f.y1) > f.halfWidth + b.radius * 0.65) {
         continue;
       }
-      if (distToSegment(b.x, b.y, f.x0, f.y0, f.x1, f.y1) <= f.halfWidth + b.radius * 0.65) {
+      if (isEnemyTeam(f.ownerId, f.ownerTeam, b.id, b.team)) {
         b.vx *= drag;
         b.vy *= drag;
+      } else if (b.id === f.ownerId && f.allyBoostSpeed && f.allyBoostSpeed > 0) {
+        const curSpd = Math.hypot(b.vx, b.vy);
+        if (curSpd > 0.2 && curSpd < f.allyBoostSpeed) {
+          b.vx = (b.vx / curSpd) * f.allyBoostSpeed;
+          b.vy = (b.vy / curSpd) * f.allyBoostSpeed;
+          b.allowOverCap = true;
+        }
       }
     }
   }

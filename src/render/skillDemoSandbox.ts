@@ -24,8 +24,13 @@ type SkillFxPair = {
 };
 
 export type LobbySkillDemoBridge = {
-  mount: (canvas: HTMLCanvasElement, hero: HeroId, slot: SkillSlot) => void;
-  replay: () => void;
+  mount: (
+    canvas: HTMLCanvasElement,
+    hero: HeroId,
+    slot: SkillSlot,
+    techOverride?: CombatTechSnapshot,
+  ) => void;
+  replay: (techOverride?: CombatTechSnapshot) => void;
   unmount: () => void;
   isActive: () => boolean;
   getProgress: () => { elapsed: number; duration: number; caption: string };
@@ -80,6 +85,25 @@ export function createSkillDemoSandbox(deps: SkillDemoSandboxDeps): SkillDemoSan
   let targetCtx: CanvasRenderingContext2D | null = null;
   let active = false;
   let dirtyClean = false;
+  let lastTechSig = '';
+  let lastTechOverride: CombatTechSnapshot | undefined;
+
+  const techSigOf = (t: CombatTechSnapshot): string =>
+    JSON.stringify([
+      t.pull,
+      t.stab,
+      t.shove,
+      t.brake,
+      t.ringGlow,
+      t.nailArmor,
+      t.chainShield,
+      t.arcStep,
+      t.wellBlast,
+      t.mirrorReflect,
+      t.quakeLeap,
+      t.galeBlade,
+      t.slots ?? null,
+    ]);
 
   const setFxContainersVisible = (vis: boolean): void => {
     deps.hoofDust.root.visible = vis;
@@ -108,25 +132,38 @@ export function createSkillDemoSandbox(deps: SkillDemoSandboxDeps): SkillDemoSan
     deps.aimPreview.sync(casterBall, 0, runner.getLastSample(), null, null);
   };
 
-  const mount = (canvas: HTMLCanvasElement, hero: HeroId, slot: SkillSlot): void => {
+  const mount = (
+    canvas: HTMLCanvasElement,
+    hero: HeroId,
+    slot: SkillSlot,
+    techOverride?: CombatTechSnapshot,
+  ): void => {
     void loadHeroRiderPack(hero);
-    const sameDemo = active && runner.getHero() === hero && runner.getSlot() === slot;
+    const activeTechs = techOverride ?? deps.getTechs();
+    const sig = techSigOf(activeTechs);
+    const sameDemo =
+      active && runner.getHero() === hero && runner.getSlot() === slot && lastTechSig === sig;
     targetCanvas = canvas;
     targetCtx = canvas.getContext('2d');
     active = Boolean(targetCtx);
     dirtyClean = true;
+    lastTechOverride = techOverride;
     if (!sameDemo) {
+      lastTechSig = sig;
       clearTransientFx();
-      runner.configure(hero, slot, deps.getTechs());
+      runner.configure(hero, slot, activeTechs);
     }
   };
 
-  const replay = (): void => {
+  const replay = (techOverride?: CombatTechSnapshot): void => {
     if (!active) {
       return;
     }
+    const activeTechs = techOverride ?? lastTechOverride ?? deps.getTechs();
+    lastTechOverride = techOverride ?? lastTechOverride;
+    lastTechSig = techSigOf(activeTechs);
     clearTransientFx();
-    runner.configure(runner.getHero(), runner.getSlot(), deps.getTechs());
+    runner.configure(runner.getHero(), runner.getSlot(), activeTechs);
   };
 
   const unmount = (): void => {

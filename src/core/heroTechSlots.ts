@@ -2,7 +2,7 @@ import type { SkillSlot } from '../input/actionTypes';
 import { HERO_IDS, type HeroId } from '../heroes/heroIds';
 import { skillNames } from '../heroes/kitLabels';
 import { SKILL_ICON_FILES, skillIconUrl } from '../heroes/skillIcons';
-import { ROAD_ENHANCEMENT_DEFS } from './hookTech';
+import { ROAD_ENHANCEMENT_DEFS, type TechBranchSpec } from './hookTech';
 import { isHookTechId, type HookTechId } from './techIds';
 
 export const TECH_NORMAL_SLOTS = [1, 2, 3, 4] as const;
@@ -18,7 +18,13 @@ export type LiveHeroTechSlot = {
   iconUrl: string;
   techId: HookTechId;
   cost: number;
+  goldCost: number;
+  source: 'road' | 'armory';
   effect: string;
+  branches: {
+    a: TechBranchSpec;
+    b: TechBranchSpec;
+  };
 };
 
 export type TodoHeroTechSlot = {
@@ -33,7 +39,7 @@ export type TodoHeroTechSlot = {
 
 export type HeroTechSlot = LiveHeroTechSlot | TodoHeroTechSlot;
 
-/** 尚未设立荣耀大道强化的普通技能槽位占位键。 */
+/** 占位槽键（全部 9 英雄 36 槽已补齐，保留函数签名兼容旧测试）。 */
 export function todoSlotId(hero: HeroId, slot: TechNormalSlot): string {
   return `todo.${hero}.${slot}`;
 }
@@ -42,7 +48,7 @@ export function isBuyableTechId(id: string): id is HookTechId {
   return isHookTechId(id);
 }
 
-/** 当前英雄普通四技能槽：若该技能在荣耀大道设有强化节点则标记为 live，否则为 todo。 */
+/** 当前英雄普通四技能槽：全部 9 位骑士 × 4 槽 = 36 个强化槽现已全部实装为 live 双流派槽。 */
 export function heroTechSlots(hero: HeroId): readonly HeroTechSlot[] {
   const names = skillNames(hero);
   const files = SKILL_ICON_FILES[hero];
@@ -63,7 +69,10 @@ export function heroTechSlots(hero: HeroId): readonly HeroTechSlot[] {
         iconUrl,
         techId: def.id,
         cost: def.cost,
+        goldCost: def.goldCost,
+        source: def.source,
         effect: def.effect,
+        branches: def.branches,
       };
     }
     return {

@@ -60,12 +60,20 @@ import {
   type TrophyMilestone,
 } from './rankSystem';
 import {
+  heroPlaystyles,
+  hookTechDef,
+  ROAD_ENHANCEMENT_DEFS,
+  techIdsForHero,
+} from './hookTech';
+import {
   EMPTY_COMBAT_TECHS,
   HOOK_TECH_IDS,
   isHookTechId,
+  isTechBranch,
   TECH_SAVE_KEY,
   type CombatTechSnapshot,
   type HookTechId,
+  type TechBranch,
 } from './techIds';
 import type { TechStorage } from './techSave';
 
@@ -137,6 +145,10 @@ export type MetaState = {
   draws: number;
   unlockedHeroes: readonly HeroId[];
   claimedIds: readonly string[];
+  /** 骑士名册使用金币解锁的 24 项技能强化 ID */
+  unlockedArmoryTechs: readonly HookTechId[];
+  /** 每个技能强化槽选定的流派分支（'a' | 'b'，未记录默认 'a'） */
+  techBranches: Readonly<Partial<Record<HookTechId, TechBranch>>>;
   disabledTechs: readonly HookTechId[];
   crownProgress: number;
   chestsOpened: number;
@@ -212,6 +224,8 @@ export type OpenChestResult = {
   bonusTitle?: string;
 };
 
+export type HeroStyleMode = 'a' | 'b' | 'mixed';
+
 export type MetaStore = {
   getState: () => MetaState;
   status: () => { writable: boolean; message: string };
@@ -249,6 +263,11 @@ export type MetaStore = {
   cycleKofLineupSlot: (slotIndex: KofSlotIndex, primaryHero?: HeroId) => [HeroId, HeroId, HeroId];
   isTechUnlocked: (techId: HookTechId) => boolean;
   isTechEnabled: (techId: HookTechId) => boolean;
+  unlockArmoryTech: (techId: HookTechId) => MetaActionResult;
+  getTechBranch: (techId: HookTechId) => TechBranch;
+  setTechBranch: (techId: HookTechId, branch: TechBranch) => MetaActionResult;
+  getHeroStyleMode: (hero: HeroId) => HeroStyleMode;
+  setHeroStyle: (hero: HeroId, branch: TechBranch) => MetaActionResult;
   isMilestoneReached: (id: string) => boolean;
   isMilestoneAffordable: (id: string) => boolean;
   isMilestoneClaimed: (id: string) => boolean;
@@ -286,6 +305,8 @@ type RawMetaSave = {
   draws?: unknown;
   unlockedHeroes?: unknown;
   claimedIds?: unknown;
+  unlockedArmoryTechs?: unknown;
+  techBranches?: unknown;
   disabledTechs?: unknown;
   crownProgress?: unknown;
   chestsOpened?: unknown;
@@ -325,6 +346,8 @@ function defaultMetaState(): MetaState {
     draws: 0,
     unlockedHeroes: ['hook'],
     claimedIds: ['m_0_title'],
+    unlockedArmoryTechs: [],
+    techBranches: {},
     disabledTechs: [],
     crownProgress: 0,
     chestsOpened: 0,
@@ -662,6 +685,23 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
     }
   }
 
+  const armoryTechSet = new Set<HookTechId>();
+  if (Array.isArray(raw.unlockedArmoryTechs)) {
+    for (const id of raw.unlockedArmoryTechs) {
+      if (typeof id === 'string' && isHookTechId(id)) {
+        armoryTechSet.add(id);
+      }
+    }
+  }
+  const techBranches: Partial<Record<HookTechId, TechBranch>> = {};
+  if (raw.techBranches && typeof raw.techBranches === 'object') {
+    for (const [k, v] of Object.entries(raw.techBranches as Record<string, unknown>)) {
+      if (isHookTechId(k) && isTechBranch(v)) {
+        techBranches[k] = v;
+      }
+    }
+  }
+
   return {
     version: META_SAVE_VERSION,
     trophies,
@@ -675,6 +715,8 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
     draws,
     unlockedHeroes,
     claimedIds: [...claimedSet],
+    unlockedArmoryTechs: HOOK_TECH_IDS.filter((id) => armoryTechSet.has(id)),
+    techBranches,
     disabledTechs: [...disabledSet],
     crownProgress: nonNegInt(raw.crownProgress, 0),
     chestsOpened: nonNegInt(raw.chestsOpened, 0),
@@ -938,27 +980,62 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
 
   const isTechUnlocked = (techId: HookTechId): boolean => {
     const m = milestoneForTech(techId);
-    return m ? state.claimedIds.includes(m.id) : false;
+    if (m) {
+      return state.claimedIds.includes(m.id);
+    }
+    return state.unlockedArmoryTechs.includes(techId);
   };
 
   const isTechEnabled = (techId: HookTechId): boolean =>
     isTechUnlocked(techId) && !state.disabledTechs.includes(techId);
 
-  const combatTechSnapshot = (): CombatTechSnapshot => ({
-    ...EMPTY_COMBAT_TECHS,
-    pull: isTechEnabled('hookPull'),
-    stab: isTechEnabled('hookStab'),
-    shove: isTechEnabled('hookShove'),
-    brake: isTechEnabled('hookBrake'),
-    ringGlow: isTechEnabled('ringGlow'),
-    nailArmor: isTechEnabled('nailArmor'),
-    chainShield: isTechEnabled('chainShield'),
-    arcStep: isTechEnabled('arcStep'),
-    wellBlast: isTechEnabled('wellBlast'),
-    mirrorReflect: isTechEnabled('mirrorReflect'),
-    quakeLeap: isTechEnabled('quakeLeap'),
-    galeBlade: isTechEnabled('galeBlade'),
-  });
+  const getTechBranch = (techId: HookTechId): TechBranch =>
+    state.techBranches[techId] === 'b' ? 'b' : 'a';
+
+  const getHeroStyleMode = (hero: HeroId): HeroStyleMode => {
+    const ids = techIdsForHero(hero);
+    let aCount = 0;
+    let bCount = 0;
+    for (const id of ids) {
+      if (getTechBranch(id) === 'b') {
+        bCount += 1;
+      } else {
+        aCount += 1;
+      }
+    }
+    if (bCount === 0) {
+      return 'a';
+    }
+    if (aCount === 0) {
+      return 'b';
+    }
+    return 'mixed';
+  };
+
+  const combatTechSnapshot = (): CombatTechSnapshot => {
+    const slots: Partial<Record<HookTechId, TechBranch>> = {};
+    for (const id of HOOK_TECH_IDS) {
+      if (isTechEnabled(id)) {
+        slots[id] = getTechBranch(id);
+      }
+    }
+    return {
+      ...EMPTY_COMBAT_TECHS,
+      pull: slots.hookPull != null,
+      stab: slots.hookStab != null,
+      shove: slots.hookShove != null,
+      brake: slots.hookBrake != null,
+      ringGlow: slots.ringGlow != null,
+      nailArmor: slots.nailArmor != null,
+      chainShield: slots.chainShield != null,
+      arcStep: slots.arcStep != null,
+      wellBlast: slots.wellBlast != null,
+      mirrorReflect: slots.mirrorReflect != null,
+      quakeLeap: slots.quakeLeap != null,
+      galeBlade: slots.galeBlade != null,
+      slots,
+    };
+  };
 
   const unlockedHeroes = (): HeroId[] => HERO_IDS.filter((hero) => isHeroUnlocked(hero));
 
@@ -1265,6 +1342,92 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     },
     isTechUnlocked,
     isTechEnabled,
+    unlockArmoryTech(techId) {
+      if (!HOOK_TECH_IDS.includes(techId)) {
+        return { ok: false, message: '未知强化项' };
+      }
+      if (isTechUnlocked(techId)) {
+        return { ok: false, message: '该技能流派强化已解锁' };
+      }
+      const m = milestoneForTech(techId);
+      if (m) {
+        return {
+          ok: false,
+          message: `该核心强化归属荣耀大道（${m.trophies} 杯 / ${m.goldCost} 金币），请前往荣耀大道解锁`,
+        };
+      }
+      const def = hookTechDef(techId);
+      if (!isHeroUnlocked(def.hero)) {
+        return { ok: false, message: `需先通关对应战役解锁「${heroZh(def.hero)}」` };
+      }
+      if (state.gold < def.goldCost) {
+        return {
+          ok: false,
+          message: `金币不足（需 ${def.goldCost} 金币，当前 ${state.gold} 金币 · PvP 开宝箱可得金币）`,
+        };
+      }
+      const nextArmory = HOOK_TECH_IDS.filter(
+        (id) => id === techId || state.unlockedArmoryTechs.includes(id),
+      );
+      const ok = persist({
+        ...state,
+        gold: state.gold - def.goldCost,
+        unlockedArmoryTechs: nextArmory,
+      });
+      return ok
+        ? {
+            ok: true,
+            message: `消耗 ${def.goldCost} 金币，已解锁「${heroZh(def.hero)} · ${def.name}」二选一流派强化！`,
+          }
+        : { ok: false, message: statusMessage || '保存失败' };
+    },
+    getTechBranch,
+    setTechBranch(techId, branch) {
+      if (!HOOK_TECH_IDS.includes(techId) || !isTechBranch(branch)) {
+        return { ok: false, message: '未知流派分支' };
+      }
+      const def = hookTechDef(techId);
+      const spec = branch === 'b' ? def.branches.b : def.branches.a;
+      if (getTechBranch(techId) === branch && !state.disabledTechs.includes(techId)) {
+        return { ok: true, message: `当前已是「${spec.name}」` };
+      }
+      const nextBranches: Partial<Record<HookTechId, TechBranch>> = {
+        ...state.techBranches,
+        [techId]: branch,
+      };
+      const nextDisabled = state.disabledTechs.filter((id) => id !== techId);
+      const ok = persist({
+        ...state,
+        techBranches: nextBranches,
+        disabledTechs: nextDisabled,
+      });
+      return ok
+        ? { ok: true, message: `${def.name}已切换为【${spec.tag} · ${spec.name}】` }
+        : { ok: false, message: statusMessage || '保存失败' };
+    },
+    getHeroStyleMode,
+    setHeroStyle(hero, branch) {
+      if (!isHeroId(hero) || !isTechBranch(branch)) {
+        return { ok: false, message: '未知骑士或流派' };
+      }
+      const ids = techIdsForHero(hero);
+      const nextBranches: Partial<Record<HookTechId, TechBranch>> = {
+        ...state.techBranches,
+      };
+      for (const id of ids) {
+        nextBranches[id] = branch;
+      }
+      const nextDisabled = state.disabledTechs.filter((id) => !ids.includes(id));
+      const styleMeta = branch === 'b' ? heroPlaystyles(hero).b : heroPlaystyles(hero).a;
+      const ok = persist({
+        ...state,
+        techBranches: nextBranches,
+        disabledTechs: nextDisabled,
+      });
+      return ok
+        ? { ok: true, message: `${heroZh(hero)}已切换为「${styleMeta.name}」（${styleMeta.tag}）` }
+        : { ok: false, message: statusMessage || '保存失败' };
+    },
     isMilestoneReached,
     isMilestoneAffordable,
     isMilestoneClaimed,
@@ -1357,7 +1520,11 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       }
       if (!isTechUnlocked(techId)) {
         const m = milestoneForTech(techId);
-        return { ok: false, message: `需达到 ${m?.trophies ?? 0} 荣耀杯并领取解锁` };
+        if (m) {
+          return { ok: false, message: `需达到 ${m.trophies} 荣耀杯并领取解锁` };
+        }
+        const def = hookTechDef(techId);
+        return { ok: false, message: `需先在骑士名册消耗 ${def.goldCost} 金币解锁` };
       }
       const disabled = state.disabledTechs.includes(techId);
       const nextDisabled = disabled
@@ -1846,6 +2013,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
           titles.add(m.knightTitle);
         }
       }
+      const allArmoryTechs = ROAD_ENHANCEMENT_DEFS.filter((d) => d.source === 'armory').map((d) => d.id);
       const ok = persist({
         ...state,
         trophies: maxCups,
@@ -1854,6 +2022,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         unlockedHeroes: [...HERO_IDS],
         kofLineup: normalizeKofLineup(state.kofLineup, HERO_IDS, state.unlockedHeroes[0] ?? 'hook'),
         claimedIds: allIds,
+        unlockedArmoryTechs: allArmoryTechs,
         disabledTechs: [],
         titles: [...titles],
         equippedTitle: '传奇王座',
@@ -1865,7 +2034,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         tutorialSeen: true,
       });
       return ok
-        ? { ok: true, message: `已满段位（${maxCups} 荣耀杯，全骑士、全部 PvP 模式与荣耀大道强化已解锁）` }
+        ? { ok: true, message: `已满段位（${maxCups} 荣耀杯，全骑士、全部 PvP 模式与全 36 槽双流派强化已解锁）` }
         : { ok: false, message: statusMessage || '保存失败' };
     },
     resetToNewSave() {

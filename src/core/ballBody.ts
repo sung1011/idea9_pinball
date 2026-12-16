@@ -221,6 +221,39 @@ export type BallBody = {
   pveThornRefund?: boolean;
   /** 本帧由【2·刺盾】主动反伤刚弹反命中的目标 id */
   pveLastParriedId?: number;
+  /** 贯穿冲刺帧标志（如钉壳 3B 破阵贯穿冲，本帧穿透其他单位圆形碰撞体而不被撞停） */
+  passThroughEnemies?: boolean;
+  /** 易伤剩余秒数与增伤倍率（如链生·断脉雷印 +20% 易伤） */
+  vulnRemain?: number;
+  vulnMul?: number;
+  /** 撞墙/撞柱追加伤自定义参数（兼容钩刺盾冲B、磁环斥波A、震锤摆锤A） */
+  waveSlamDamage?: number;
+  waveSlamStun?: number;
+  waveSlamCdSlot?: 1 | 2 | 3 | 4;
+  waveSlamCdRefund?: number;
+  /** 镜卫折光分支强化字段（流派A高账高回闪 / 流派B群体加速） */
+  refractLedgerMul?: number;
+  refractNovaDamage?: number;
+  refractEndBoostSpeed?: number;
+  refractEndBoostAlly?: boolean;
+  /** 钉壳刺盾流派A：反击回血与减速 */
+  reflectHealOnCounter?: number;
+  reflectSlowOnCounter?: number;
+  /** 钉壳甲垒流派B：扩域碎甲铁雨 */
+  armorBurstRadiusOverride?: number;
+  /** 闪弧掠刃流派A：残血处决与回血 */
+  grazeExecBonus?: number;
+  grazeExecHeal?: number;
+  /** 闪弧回印流派A/B：爆印刷侧闪/回能 或 群体溅射 */
+  echoMarkCdRefund?: number;
+  echoMarkUltBonus?: number;
+  echoMarkSplashRadius?: number;
+  echoMarkSplashDamage?: number;
+  /** 震锤怒铠流派A：多次高穿甲贯甲重击 */
+  quakeCrushCharges?: number;
+  quakeCrushPenRatio?: number;
+  /** 定向槽位冷却返还队列（[slot1, slot2, slot3, slot4]，由施放器消费） */
+  pendingSlotCdRefunds?: [number, number, number, number];
 };
 
 export function createBallBody(init: {
@@ -772,7 +805,29 @@ export function clearKitAuras(ball: BallBody): void {
   ball.quakeShieldRemain = 0;
   ball.quakeShieldHp = 0;
   ball.quakeCrushRemain = 0;
+  ball.quakeCrushCharges = 0;
+  ball.quakeCrushPenRatio = 0;
   ball.galeStreamRemain = 0;
+  ball.vulnRemain = 0;
+  ball.vulnMul = 1;
+  ball.waveSlamDamage = 0;
+  ball.waveSlamStun = 0;
+  ball.waveSlamCdSlot = undefined;
+  ball.waveSlamCdRefund = 0;
+  ball.refractLedgerMul = 1;
+  ball.refractNovaDamage = 0;
+  ball.refractEndBoostSpeed = 0;
+  ball.refractEndBoostAlly = false;
+  ball.reflectHealOnCounter = 0;
+  ball.reflectSlowOnCounter = 0;
+  ball.armorBurstRadiusOverride = 0;
+  ball.grazeExecBonus = 0;
+  ball.grazeExecHeal = 0;
+  ball.echoMarkCdRefund = 0;
+  ball.echoMarkUltBonus = 0;
+  ball.echoMarkSplashRadius = 0;
+  ball.echoMarkSplashDamage = 0;
+  ball.pendingSlotCdRefunds = undefined;
   ball.hookBrakeConvoyRemain = 0;
   ball.hookBrakeConvoyTouched = [];
   ball.hookBrakeConvoyIds = [];
@@ -799,8 +854,28 @@ export function tickQuakeAndGaleBuffs(ball: BallBody, dt: number): void {
   }
   if (ball.quakeCrushRemain > 0) {
     ball.quakeCrushRemain = Math.max(0, ball.quakeCrushRemain - step);
+    if (ball.quakeCrushRemain <= 0) {
+      ball.quakeCrushCharges = 0;
+      ball.quakeCrushPenRatio = 0;
+    }
   }
   if (ball.galeStreamRemain > 0) {
     ball.galeStreamRemain = Math.max(0, ball.galeStreamRemain - step);
   }
+  if (ball.vulnRemain && ball.vulnRemain > 0) {
+    ball.vulnRemain = Math.max(0, ball.vulnRemain - step);
+    if (ball.vulnRemain <= 0) {
+      ball.vulnMul = 1;
+    }
+  }
 }
+
+/** 通用流派护盾：写入可吸收伤害护盾并刷新时长（取较大值，避免覆盖更强的盾）。 */
+export function grantBonusShield(ball: BallBody, hp: number, sec: number): void {
+  if (!ball.inPlay || hp <= 0 || sec <= 0) {
+    return;
+  }
+  ball.quakeShieldHp = Math.max(ball.quakeShieldHp, hp);
+  ball.quakeShieldRemain = Math.max(ball.quakeShieldRemain, sec);
+}
+

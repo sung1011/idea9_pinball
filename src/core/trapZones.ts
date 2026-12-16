@@ -1,9 +1,10 @@
-import { openActiveRam, type BallBody, type TeamId } from './ballBody';
+import { grantBonusShield, openActiveRam, type BallBody, type TeamId } from './ballBody';
 import type { CollisionHit } from './collisionDamage';
 import { RING_TRAP } from '../heroes/ringKit';
 import { spawnTrapRimSlam } from './ringSkillFx';
 import { applySkillDamage } from './skillHits';
 import { unitVec } from './skillQuery';
+import type { TechBranch } from './techIds';
 
 const RIM_EPS = 1e-8;
 
@@ -14,6 +15,7 @@ export type TrapZone = {
   y: number;
   radius: number;
   remain: number;
+  branch?: TechBranch;
   /** 已进圈的敌；圈在期间出不去。 */
   containedIds: Set<number>;
   /** 敌骑撞击圈壁电击冷却与累计次数 */
@@ -57,15 +59,37 @@ export function resetTrapZones(): void {
   zones.clear();
 }
 
-export function tickTrapZone(ownerId: number, dt: number): void {
+export function tickTrapZone(
+  ownerId: number,
+  dt: number,
+  owner?: BallBody,
+  roster?: readonly BallBody[],
+): CollisionHit[] {
   const zone = zones.get(ownerId);
   if (!zone) {
-    return;
+    return [];
   }
-  zone.remain -= Math.max(0, dt);
+  const step = Math.max(0, dt);
+  zone.remain -= step;
   if (zone.remain <= 0) {
     zones.delete(ownerId);
+    return [];
   }
+  const hits: CollisionHit[] = [];
+  if (zone.branch === 'a' && owner && roster && step > 0) {
+    for (const ball of roster) {
+      if (!ball.inPlay || !isEnemyOfZone(zone, ball)) {
+        continue;
+      }
+      if (isInsideTrap(zone, ball.x, ball.y)) {
+        const dmg = applySkillDamage(ball, owner, 10 * step, { allowOfflineSource: true });
+        if (dmg) {
+          hits.push(dmg);
+        }
+      }
+    }
+  }
+  return hits;
 }
 
 export function tickAllTrapZoneIcds(dt: number): void {
@@ -209,6 +233,10 @@ export function resolveTrapCages(
             ball.vy = dir.y * boost;
             ball.allowOverCap = true;
             openActiveRam(ball);
+            if (zone.branch === 'b') {
+              grantBonusShield(ball, 18, 2.2);
+              ball.spearCdRemain = 0;
+            }
           }
         }
         continue;
@@ -225,7 +253,8 @@ export function resolveTrapCages(
           if (used < RING_TRAP.maxRimShocks && icd <= 0) {
             zone.shockIcds.set(ball.id, RING_TRAP.rimShockIcd);
             zone.shockCounts.set(ball.id, used + 1);
-            const dmg = applySkillDamage(ball, owner, RING_TRAP.rimShockDamage, { allowOfflineSource: true });
+            const shockDmg = zone.branch === 'a' ? 22 : RING_TRAP.rimShockDamage;
+            const dmg = applySkillDamage(ball, owner, shockDmg, { allowOfflineSource: true });
             if (dmg) {
               outHits.push(dmg);
             }

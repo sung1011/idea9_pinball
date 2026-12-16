@@ -11,6 +11,7 @@ import { GALE_BLADE_TECH } from './hookTech';
 import { activePoloBody } from './poloBall';
 import { applySkillDamage } from './skillHits';
 import { distToSegment, pickEnemiesAround, unitVec } from './skillQuery';
+import type { TechBranch } from './techIds';
 
 const EPS = 1e-8;
 const TIME_EPS = 1e-7;
@@ -29,6 +30,10 @@ export type GaleBoomerang = {
   spinAngle: number;
   empowered: boolean;
   techBoost: boolean;
+  branch?: TechBranch | null;
+  isTwin?: boolean;
+  damageMul: number;
+  vortexTickAccum?: Map<number, number>;
   outHitIds: Set<number>;
   returnHitIds: Set<number>;
   onCaught?: () => void;
@@ -46,7 +51,10 @@ export type GaleSlipstream = {
   halfWidth: number;
   remain: number;
   duration: number;
+  branch?: TechBranch | null;
+  ownerCdRefunded?: boolean;
   damagedEnemyIds: Set<number>;
+  bonusSlashIds: Set<number>;
 };
 
 export type GaleCyclone = {
@@ -60,6 +68,9 @@ export type GaleCyclone = {
   remain: number;
   duration: number;
   spinAngle: number;
+  isMini?: boolean;
+  hunting?: boolean;
+  huntBurstIds?: Set<number>;
   tickAccum: Map<number, number>;
 };
 
@@ -95,9 +106,9 @@ export type GaleBurstFx =
       life: number;
     };
 
-const boomerangs = new Map<number, GaleBoomerang>();
+const boomerangs: GaleBoomerang[] = [];
 const slipstreams = new Map<number, GaleSlipstream>();
-const cyclones = new Map<number, GaleCyclone>();
+const cyclones: GaleCyclone[] = [];
 const stormUlts = new Map<number, GaleStormUlt>();
 const bursts: GaleBurstFx[] = [];
 
@@ -108,15 +119,27 @@ function isFriendly(ownerId: number, ownerTeam: TeamId | undefined, b: Pick<Ball
   return Boolean(ownerTeam && b.team && ownerTeam === b.team);
 }
 
+function rotateVec(x: number, y: number, deg: number): { x: number; y: number } {
+  const rad = (deg * Math.PI) / 180;
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  return { x: x * c - y * s, y: x * s + y * c };
+}
+
 export function launchGaleBoomerang(
   owner: BallBody,
   dirX: number,
   dirY: number,
-  techBoost: boolean,
+  techBranch: TechBranch | boolean | null,
   onCaught?: () => void,
 ): GaleBoomerang {
+  const branch: TechBranch | null =
+    techBranch === true ? 'a' : techBranch === false || techBranch == null ? null : techBranch;
+  clearGaleBoomerang(owner.id);
   const u = unitVec(dirX, dirY) ?? { x: 1, y: 0 };
-  const b: GaleBoomerang = {
+  const hoverSec = branch === 'b' ? GALE_BLADE_TECH.vortexHoverSec : GALE_BOOMERANG.hoverSec;
+  const maxLife = branch === 'b' ? GALE_BOOMERANG.maxLifeSec + 1.2 : GALE_BOOMERANG.maxLifeSec;
+  const main: GaleBoomerang = {
     ownerId: owner.id,
     ownerTeam: owner.team,
     x: owner.x + u.x * 0.9,
@@ -125,41 +148,82 @@ export function launchGaleBoomerang(
     dirY: u.y,
     phase: 'out',
     travelDist: 0,
-    hoverRemain: GALE_BOOMERANG.hoverSec,
-    lifeRemain: GALE_BOOMERANG.maxLifeSec,
+    hoverRemain: hoverSec,
+    lifeRemain: maxLife,
     spinAngle: 0,
     empowered: false,
-    techBoost,
+    techBoost: branch === 'a',
+    branch,
+    isTwin: false,
+    damageMul: 1,
+    vortexTickAccum: branch === 'b' ? new Map() : undefined,
     outHitIds: new Set(),
     returnHitIds: new Set(),
     onCaught,
   };
-  boomerangs.set(owner.id, b);
-  return b;
+  boomerangs.push(main);
+
+  // 流派 A（双刀流·双镰交叉）：同时错角 18° 投出一柄副风镰协同夹击
+  if (branch === 'a') {
+    const off = rotateVec(u.x, u.y, GALE_BLADE_TECH.twinAngleDeg);
+    const twin: GaleBoomerang = {
+      ownerId: owner.id,
+      ownerTeam: owner.team,
+      x: owner.x + off.x * 0.9,
+      y: owner.y + off.y * 0.9,
+      dirX: off.x,
+      dirY: off.y,
+      phase: 'out',
+      travelDist: 0,
+      hoverRemain: GALE_BOOMERANG.hoverSec,
+      lifeRemain: GALE_BOOMERANG.maxLifeSec,
+      spinAngle: Math.PI * 0.5,
+      empowered: false,
+      techBoost: false,
+      branch: 'a',
+      isTwin: true,
+      damageMul: GALE_BLADE_TECH.twinDamageMul,
+      outHitIds: new Set(),
+      returnHitIds: new Set(),
+    };
+    boomerangs.push(twin);
+  }
+  return main;
 }
 
 export function getGaleBoomerang(ownerId: number): GaleBoomerang | null {
-  return boomerangs.get(ownerId) ?? null;
+  return (
+    boomerangs.find((b) => b.ownerId === ownerId && !b.isTwin) ??
+    boomerangs.find((b) => b.ownerId === ownerId) ??
+    null
+  );
 }
 
 export function clearGaleBoomerang(ownerId: number): void {
-  boomerangs.delete(ownerId);
+  for (let i = boomerangs.length - 1; i >= 0; i -= 1) {
+    if (boomerangs[i].ownerId === ownerId) {
+      boomerangs.splice(i, 1);
+    }
+  }
 }
 
 export function listGaleBoomerangs(): GaleBoomerang[] {
-  return [...boomerangs.values()];
+  return [...boomerangs];
 }
 
 export function placeGaleSlipstream(
   owner: Pick<BallBody, 'id' | 'team' | 'x' | 'y'>,
   dirX: number,
   dirY: number,
+  branch: TechBranch | null = null,
 ): GaleSlipstream {
   const u = unitVec(dirX, dirY) ?? { x: 1, y: 0 };
   const x0 = owner.x - u.x * 0.6;
   const y0 = owner.y - u.y * 0.6;
   const x1 = owner.x + u.x * GALE_SLIPSTREAM.length;
   const y1 = owner.y + u.y * GALE_SLIPSTREAM.length;
+  const halfWidth = GALE_SLIPSTREAM.halfWidth * (branch === 'b' ? 1.5 : 1);
+  const duration = GALE_SLIPSTREAM.duration + (branch === 'b' ? 1.5 : 0);
   const s: GaleSlipstream = {
     ownerId: owner.id,
     ownerTeam: owner.team,
@@ -169,10 +233,13 @@ export function placeGaleSlipstream(
     y1,
     dirX: u.x,
     dirY: u.y,
-    halfWidth: GALE_SLIPSTREAM.halfWidth,
-    remain: GALE_SLIPSTREAM.duration,
-    duration: GALE_SLIPSTREAM.duration,
+    halfWidth,
+    remain: duration,
+    duration,
+    branch,
+    ownerCdRefunded: false,
     damagedEnemyIds: new Set(),
+    bonusSlashIds: new Set(),
   };
   slipstreams.set(owner.id, s);
   return s;
@@ -186,8 +253,79 @@ export function launchGaleCyclone(
   owner: Pick<BallBody, 'id' | 'team' | 'x' | 'y'>,
   dirX: number,
   dirY: number,
+  branch: TechBranch | null = null,
 ): GaleCyclone {
+  // 替换本骑士之前的非迷你龙卷
+  for (let i = cyclones.length - 1; i >= 0; i -= 1) {
+    if (cyclones[i].ownerId === owner.id && !cyclones[i].isMini) {
+      cyclones.splice(i, 1);
+    }
+  }
   const u = unitVec(dirX, dirY) ?? { x: 1, y: 0 };
+
+  // 流派 A（双刀流·刃涡追猎）：高速锁敌追猎 + 立即进化场上全部己方旋镰
+  if (branch === 'a') {
+    for (const blade of boomerangs) {
+      if (blade.ownerId === owner.id) {
+        blade.empowered = true;
+      }
+    }
+    const spd = GALE_CYCLONE.travelSpeed * 1.65;
+    const c: GaleCyclone = {
+      ownerId: owner.id,
+      ownerTeam: owner.team,
+      x: owner.x + u.x * 1.1,
+      y: owner.y + u.y * 1.1,
+      vx: u.x * spd,
+      vy: u.y * spd,
+      radius: GALE_CYCLONE.radius * 0.92,
+      remain: GALE_CYCLONE.duration,
+      duration: GALE_CYCLONE.duration,
+      spinAngle: 0,
+      hunting: true,
+      huntBurstIds: new Set(),
+      tickAccum: new Map(),
+    };
+    cyclones.push(c);
+    return c;
+  }
+
+  // 流派 B（龙卷控场流·双生风暴眼）：左右对称唤出两道扩大持久的镜像龙卷
+  if (branch === 'b') {
+    const dur = GALE_CYCLONE.duration + 0.8;
+    const r = GALE_CYCLONE.radius + 0.4;
+    const leftDir = rotateVec(u.x, u.y, -22);
+    const rightDir = rotateVec(u.x, u.y, 22);
+    const c1: GaleCyclone = {
+      ownerId: owner.id,
+      ownerTeam: owner.team,
+      x: owner.x + leftDir.x * 1.2,
+      y: owner.y + leftDir.y * 1.2,
+      vx: leftDir.x * GALE_CYCLONE.travelSpeed,
+      vy: leftDir.y * GALE_CYCLONE.travelSpeed,
+      radius: r,
+      remain: dur,
+      duration: dur,
+      spinAngle: 0,
+      tickAccum: new Map(),
+    };
+    const c2: GaleCyclone = {
+      ownerId: owner.id,
+      ownerTeam: owner.team,
+      x: owner.x + rightDir.x * 1.2,
+      y: owner.y + rightDir.y * 1.2,
+      vx: rightDir.x * GALE_CYCLONE.travelSpeed,
+      vy: rightDir.y * GALE_CYCLONE.travelSpeed,
+      radius: r,
+      remain: dur,
+      duration: dur,
+      spinAngle: Math.PI,
+      tickAccum: new Map(),
+    };
+    cyclones.push(c1, c2);
+    return c1;
+  }
+
   const c: GaleCyclone = {
     ownerId: owner.id,
     ownerTeam: owner.team,
@@ -201,12 +339,44 @@ export function launchGaleCyclone(
     spinAngle: 0,
     tickAccum: new Map(),
   };
-  cyclones.set(owner.id, c);
+  cyclones.push(c);
+  return c;
+}
+
+/** 燕返流派 B（起风留涡）：在起跳原位卷起一枚持续 2.2s 的小型控场龙卷。 */
+export function spawnMiniGaleCyclone(
+  owner: Pick<BallBody, 'id' | 'team'>,
+  x: number,
+  y: number,
+  dirX: number,
+  dirY: number,
+): GaleCyclone {
+  for (let i = cyclones.length - 1; i >= 0; i -= 1) {
+    if (cyclones[i].ownerId === owner.id && cyclones[i].isMini) {
+      cyclones.splice(i, 1);
+    }
+  }
+  const u = unitVec(dirX, dirY) ?? { x: 1, y: 0 };
+  const c: GaleCyclone = {
+    ownerId: owner.id,
+    ownerTeam: owner.team,
+    x,
+    y,
+    vx: u.x * 1.4,
+    vy: u.y * 1.4,
+    radius: 1.85,
+    remain: 2.2,
+    duration: 2.2,
+    spinAngle: 0,
+    isMini: true,
+    tickAccum: new Map(),
+  };
+  cyclones.push(c);
   return c;
 }
 
 export function listGaleCyclones(): GaleCyclone[] {
-  return [...cyclones.values()];
+  return [...cyclones];
 }
 
 export function startGaleStormUlt(owner: Pick<BallBody, 'id' | 'team' | 'x' | 'y'>): GaleStormUlt {
@@ -237,9 +407,9 @@ export function listGaleBursts(): readonly GaleBurstFx[] {
 }
 
 export function resetGaleFields(): void {
-  boomerangs.clear();
+  boomerangs.length = 0;
   slipstreams.clear();
-  cyclones.clear();
+  cyclones.length = 0;
   stormUlts.clear();
   bursts.length = 0;
 }
@@ -254,16 +424,48 @@ export function tickGaleFields(balls: readonly BallBody[], dt: number): Collisio
   const h = arenaHeight();
   const poloBody = activePoloBody();
 
-  // 1) 游走龙卷：缓慢前移（碰边墙反弹）、持续割裂并偏转敌骑朝向
-  for (const [ownerId, cyc] of [...cyclones.entries()]) {
+  // 1) 游走龙卷：缓慢前移 / 刃涡追猎转向 / 双生风暴眼
+  for (let ci = cyclones.length - 1; ci >= 0; ci -= 1) {
+    const cyc = cyclones[ci];
     cyc.remain -= step;
     if (cyc.remain <= TIME_EPS) {
-      cyclones.delete(ownerId);
+      cyclones.splice(ci, 1);
       continue;
     }
+
+    const owner = balls.find((b) => b.id === cyc.ownerId);
+    if (cyc.hunting) {
+      let bestFoe: BallBody | null = null;
+      let bestD = 9.5;
+      for (const b of balls) {
+        if (!b.inPlay || b.invincibleRemain > 0 || isFriendly(cyc.ownerId, cyc.ownerTeam, b)) {
+          continue;
+        }
+        const d = Math.hypot(b.x - cyc.x, b.y - cyc.y);
+        if (d < bestD) {
+          bestD = d;
+          bestFoe = b;
+        }
+      }
+      if (bestFoe && bestD > 0.25) {
+        const spd = Math.max(Math.hypot(cyc.vx, cyc.vy), GALE_CYCLONE.travelSpeed * 1.65);
+        const dir = unitVec(bestFoe.x - cyc.x, bestFoe.y - cyc.y);
+        if (dir) {
+          const blend = Math.min(1, step * 5.2);
+          const nx = cyc.vx * (1 - blend) + dir.x * spd * blend;
+          const ny = cyc.vy * (1 - blend) + dir.y * spd * blend;
+          const nu = unitVec(nx, ny);
+          if (nu) {
+            cyc.vx = nu.x * spd;
+            cyc.vy = nu.y * spd;
+          }
+        }
+      }
+    }
+
     cyc.x += cyc.vx * step;
     cyc.y += cyc.vy * step;
-    cyc.spinAngle += 6.5 * step;
+    cyc.spinAngle += (cyc.hunting ? 9.5 : 6.5) * step;
     if (cyc.x < 1.2) {
       cyc.x = 1.2;
       cyc.vx = Math.abs(cyc.vx);
@@ -279,9 +481,8 @@ export function tickGaleFields(balls: readonly BallBody[], dt: number): Collisio
       cyc.vy = -Math.abs(cyc.vy);
     }
 
-    const owner = balls.find((b) => b.id === ownerId);
     for (const b of balls) {
-      if (!b.inPlay || b.airborneRemain > 0 || b.invincibleRemain > 0 || isFriendly(ownerId, cyc.ownerTeam, b)) {
+      if (!b.inPlay || b.airborneRemain > 0 || b.invincibleRemain > 0 || isFriendly(cyc.ownerId, cyc.ownerTeam, b)) {
         continue;
       }
       const dx = cyc.x - b.x;
@@ -290,7 +491,6 @@ export function tickGaleFields(balls: readonly BallBody[], dt: number): Collisio
       if (dist > cyc.radius + b.radius * 0.65) {
         continue;
       }
-      // 向风眼牵引 + 切向偏转速度方向（打歪敌骑直线冲刺）
       if (dist > EPS) {
         const nx = dx / dist;
         const ny = dy / dist;
@@ -306,6 +506,13 @@ export function tickGaleFields(balls: readonly BallBody[], dt: number): Collisio
       b.vy = rvy;
 
       if (owner) {
+        if (cyc.hunting && cyc.huntBurstIds && !cyc.huntBurstIds.has(b.id)) {
+          cyc.huntBurstIds.add(b.id);
+          const burst = applySkillDamage(b, owner, 12, { allowOfflineSource: true });
+          if (burst) {
+            hits.push(burst);
+          }
+        }
         const acc = (cyc.tickAccum.get(b.id) ?? 0) + GALE_CYCLONE.dps * step;
         if (acc >= 4) {
           const chunk = Math.floor(acc);
@@ -321,20 +528,26 @@ export function tickGaleFields(balls: readonly BallBody[], dt: number): Collisio
     }
   }
 
-  // 2) 回旋风镰：去程 -> 悬停 -> 实时追踪风镰最新坐标飞回 + 接刀刷新 + 穿龙卷卷起巨刃
-  for (const [ownerId, blade] of [...boomerangs.entries()]) {
+  // 2) 回旋风镰：双刀流双镰交叉 / 龙卷控场流终点 1.2s 滞留吸风涡流
+  for (let bi = boomerangs.length - 1; bi >= 0; bi -= 1) {
+    const blade = boomerangs[bi];
     blade.lifeRemain -= step;
     blade.spinAngle += 18 * step;
-    const owner = balls.find((b) => b.id === ownerId);
+    const owner = balls.find((b) => b.id === blade.ownerId);
     if (!owner || !owner.inPlay || blade.lifeRemain <= TIME_EPS) {
-      boomerangs.delete(ownerId);
+      boomerangs.splice(bi, 1);
       continue;
     }
 
-    const ownCyc = cyclones.get(ownerId);
-    if (ownCyc && !blade.empowered) {
-      if (Math.hypot(blade.x - ownCyc.x, blade.y - ownCyc.y) <= ownCyc.radius + GALE_BOOMERANG.bladeRadius) {
-        blade.empowered = true;
+    if (!blade.empowered) {
+      for (const cyc of cyclones) {
+        if (
+          cyc.ownerId === blade.ownerId &&
+          Math.hypot(blade.x - cyc.x, blade.y - cyc.y) <= cyc.radius + GALE_BOOMERANG.bladeRadius
+        ) {
+          blade.empowered = true;
+          break;
+        }
       }
     }
 
@@ -348,6 +561,36 @@ export function tickGaleFields(balls: readonly BallBody[], dt: number): Collisio
       }
     } else if (blade.phase === 'hover') {
       blade.hoverRemain -= step;
+      // 龙卷控场流（回风滞留）：终点悬停 1.2 秒化作吸风涡流，持续拉扯周围敌人并割裂
+      if (blade.branch === 'b') {
+        for (const foe of balls) {
+          if (!foe.inPlay || foe.airborneRemain > 0 || foe.invincibleRemain > 0 || isFriendly(blade.ownerId, blade.ownerTeam, foe)) {
+            continue;
+          }
+          const dx = blade.x - foe.x;
+          const dy = blade.y - foe.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist <= GALE_BLADE_TECH.vortexRadius + foe.radius) {
+            if (dist > EPS) {
+              foe.vx += (dx / dist) * GALE_BLADE_TECH.vortexPullAccel * step;
+              foe.vy += (dy / dist) * GALE_BLADE_TECH.vortexPullAccel * step;
+            }
+            const accumMap = blade.vortexTickAccum ?? new Map<number, number>();
+            blade.vortexTickAccum = accumMap;
+            const acc = (accumMap.get(foe.id) ?? 0) + GALE_BLADE_TECH.vortexDps * step;
+            if (acc >= 4) {
+              const chunk = Math.floor(acc);
+              accumMap.set(foe.id, acc - chunk);
+              const dmg = applySkillDamage(foe, owner, chunk);
+              if (dmg) {
+                hits.push(dmg);
+              }
+            } else {
+              accumMap.set(foe.id, acc);
+            }
+          }
+        }
+      }
       if (blade.hoverRemain <= TIME_EPS) {
         blade.phase = 'return';
       }
@@ -356,22 +599,23 @@ export function tickGaleFields(balls: readonly BallBody[], dt: number): Collisio
       const toOwnerY = owner.y - blade.y;
       const distOwner = Math.hypot(toOwnerX, toOwnerY);
       if (distOwner <= GALE_BOOMERANG.catchRadius) {
-        // 骑马接住返刀：触发冷却返还 + 疾风步提速（+ 强化重置枪尖）
-        const curSpd = Math.hypot(owner.vx, owner.vy);
-        const f = unitVec(owner.vx, owner.vy) ?? { x: owner.facingX, y: owner.facingY };
-        const boostSpd = Math.max(curSpd, GALE_BOOMERANG.catchBoostSpeed);
-        owner.vx = f.x * boostSpd;
-        owner.vy = f.y * boostSpd;
-        owner.galeStreamRemain = Math.max(
-          owner.galeStreamRemain,
-          GALE_BOOMERANG.catchBoostSec + (blade.techBoost ? GALE_BLADE_TECH.extraCatchBoostSec : 0),
-        );
-        if (blade.techBoost) {
-          owner.spearCdRemain = 0;
+        if (!blade.isTwin) {
+          const curSpd = Math.hypot(owner.vx, owner.vy);
+          const f = unitVec(owner.vx, owner.vy) ?? { x: owner.facingX, y: owner.facingY };
+          const boostSpd = Math.max(curSpd, GALE_BOOMERANG.catchBoostSpeed);
+          owner.vx = f.x * boostSpd;
+          owner.vy = f.y * boostSpd;
+          owner.galeStreamRemain = Math.max(
+            owner.galeStreamRemain,
+            GALE_BOOMERANG.catchBoostSec + (blade.techBoost ? GALE_BLADE_TECH.extraCatchBoostSec : 0),
+          );
+          if (blade.techBoost) {
+            owner.spearCdRemain = 0;
+          }
+          openActiveRam(owner);
+          blade.onCaught?.();
         }
-        openActiveRam(owner);
-        blade.onCaught?.();
-        boomerangs.delete(ownerId);
+        boomerangs.splice(bi, 1);
         continue;
       }
       const u = { x: toOwnerX / distOwner, y: toOwnerY / distOwner };
@@ -383,10 +627,12 @@ export function tickGaleFields(balls: readonly BallBody[], dt: number): Collisio
     }
 
     const effRadius =
-      GALE_BOOMERANG.bladeRadius * (blade.empowered ? GALE_BOOMERANG.cycloneScaleMul : 1);
+      GALE_BOOMERANG.bladeRadius *
+      (blade.empowered ? GALE_BOOMERANG.cycloneScaleMul : 1) *
+      (blade.isTwin ? 0.85 : 1);
     const empowerBonus = blade.empowered ? GALE_BOOMERANG.cycloneBonusDamage : 0;
 
-    if (poloBody) {
+    if (poloBody && !blade.isTwin) {
       if (Math.hypot(poloBody.x - blade.x, poloBody.y - blade.y) <= effRadius + poloBody.radius) {
         if (blade.phase === 'return') {
           const pullDir = unitVec(owner.x - poloBody.x, owner.y - poloBody.y) ?? {
@@ -403,7 +649,7 @@ export function tickGaleFields(balls: readonly BallBody[], dt: number): Collisio
     }
 
     for (const foe of balls) {
-      if (!foe.inPlay || foe.airborneRemain > 0 || foe.invincibleRemain > 0 || isFriendly(ownerId, blade.ownerTeam, foe)) {
+      if (!foe.inPlay || foe.airborneRemain > 0 || foe.invincibleRemain > 0 || isFriendly(blade.ownerId, blade.ownerTeam, foe)) {
         continue;
       }
       if (Math.hypot(foe.x - blade.x, foe.y - blade.y) > effRadius + foe.radius) {
@@ -414,7 +660,7 @@ export function tickGaleFields(balls: readonly BallBody[], dt: number): Collisio
           continue;
         }
         blade.outHitIds.add(foe.id);
-        const dmg = applySkillDamage(foe, owner, GALE_BOOMERANG.outDamage + empowerBonus);
+        const dmg = applySkillDamage(foe, owner, (GALE_BOOMERANG.outDamage + empowerBonus) * blade.damageMul);
         if (dmg) {
           hits.push(dmg);
         }
@@ -424,25 +670,27 @@ export function tickGaleFields(balls: readonly BallBody[], dt: number): Collisio
         }
         blade.returnHitIds.add(foe.id);
         const retDmg =
-          GALE_BOOMERANG.returnDamage +
-          empowerBonus +
-          (blade.techBoost ? GALE_BLADE_TECH.bonusReturnDamage : 0);
+          (GALE_BOOMERANG.returnDamage +
+            empowerBonus +
+            (blade.techBoost ? GALE_BLADE_TECH.bonusReturnDamage : 0)) *
+          blade.damageMul;
         const dmg = applySkillDamage(foe, owner, retDmg);
         if (dmg) {
           hits.push(dmg);
         }
         const pullU = unitVec(owner.x - foe.x, owner.y - foe.y);
         if (pullU) {
-          foe.x = Math.max(foe.radius, Math.min(w - foe.radius, foe.x + pullU.x * GALE_BOOMERANG.returnPullDist));
-          foe.y = Math.max(foe.radius, Math.min(h - foe.radius, foe.y + pullU.y * GALE_BOOMERANG.returnPullDist));
-          foe.vx += pullU.x * 3.5;
-          foe.vy += pullU.y * 3.5;
+          const pullD = GALE_BOOMERANG.returnPullDist * (blade.isTwin ? 0.55 : 1);
+          foe.x = Math.max(foe.radius, Math.min(w - foe.radius, foe.x + pullU.x * pullD));
+          foe.y = Math.max(foe.radius, Math.min(h - foe.radius, foe.y + pullU.y * pullD));
+          foe.vx += pullU.x * (blade.isTwin ? 2.0 : 3.5);
+          foe.vy += pullU.y * (blade.isTwin ? 2.0 : 3.5);
         }
       }
     }
   }
 
-  // 3) 顺风滑轨：我方破限飙至 9.6 速 + 高敏转弯 + 主动撞窗；敌方逆风受割裂推阻
+  // 3) 顺风滑轨：流派 A 疾刃滑道（刷旋镰/燕返冷 + 额外风刃伤）/ 流派 B 逆风封路墙（加宽强退 + 航向偏转）
   for (const [ownerId, stream] of [...slipstreams.entries()]) {
     stream.remain -= step;
     if (stream.remain <= TIME_EPS) {
@@ -471,13 +719,29 @@ export function tickGaleFields(balls: readonly BallBody[], dt: number): Collisio
           curSpd + GALE_SLIPSTREAM.allyAccel * step,
         );
         const curU = unitVec(b.vx, b.vy);
-        // 顺势助推：保留玩家当前压弯/朝向，若几乎静止则沿风轨方向弹出
         const moveU = curU && curSpd > 0.8 ? curU : { x: stream.dirX, y: stream.dirY };
         b.vx = moveU.x * nextSpd;
         b.vy = moveU.y * nextSpd;
+        if (stream.branch === 'a' && b.id === ownerId && !stream.ownerCdRefunded) {
+          stream.ownerCdRefunded = true;
+          const q = b.pendingSlotCdRefunds ?? [0, 0, 0, 0];
+          q[0] += 1.5;
+          q[2] += 1.5;
+          b.pendingSlotCdRefunds = q;
+        }
       } else if (b.invincibleRemain <= 0) {
-        b.vx -= stream.dirX * GALE_SLIPSTREAM.enemyPushBack * step * 2.2;
-        b.vy -= stream.dirY * GALE_SLIPSTREAM.enemyPushBack * step * 2.2;
+        const pushMul = stream.branch === 'b' ? 3.5 : 2.2;
+        b.vx -= stream.dirX * GALE_SLIPSTREAM.enemyPushBack * step * pushMul;
+        b.vy -= stream.dirY * GALE_SLIPSTREAM.enemyPushBack * step * pushMul;
+        if (stream.branch === 'b') {
+          const rot = 2.6 * step;
+          const c = Math.cos(rot);
+          const s = Math.sin(rot);
+          const nvx = b.vx * c - b.vy * s;
+          const nvy = b.vx * s + b.vy * c;
+          b.vx = nvx;
+          b.vy = nvy;
+        }
         if (owner && !stream.damagedEnemyIds.has(b.id)) {
           stream.damagedEnemyIds.add(b.id);
           const dmg = applySkillDamage(b, owner, GALE_SLIPSTREAM.enemyDamage, { allowOfflineSource: true });
@@ -485,11 +749,20 @@ export function tickGaleFields(balls: readonly BallBody[], dt: number): Collisio
             hits.push(dmg);
           }
         }
+        if (stream.branch === 'a' && owner && !stream.bonusSlashIds.has(b.id)) {
+          if (Math.hypot(owner.x - b.x, owner.y - b.y) <= 3.2) {
+            stream.bonusSlashIds.add(b.id);
+            const bonus = applySkillDamage(b, owner, 16, { allowOfflineSource: true });
+            if (bonus) {
+              hits.push(bonus);
+            }
+          }
+        }
       }
     }
   }
 
-  // 4) 必杀·暴风骑阵：三柄巨镰围绕风镰高速公转切割 + 终结齐射风爆
+  // 4) 必杀·暴风骑阵
   for (const [ownerId, storm] of [...stormUlts.entries()]) {
     const owner = balls.find((b) => b.id === ownerId);
     if (!owner || !owner.inPlay) {

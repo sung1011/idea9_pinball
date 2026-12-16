@@ -25,9 +25,20 @@ export function applyNailReflect(
     const hit = applySkillDamage(source, victim, victim.reflectDamage);
     victim.pveLastParriedId = source.id;
     pushAway(source, victim, NAIL_THORN.activePush);
+    if (victim.reflectHealOnCounter && victim.reflectHealOnCounter > 0 && victim.inPlay && victim.hp > 0) {
+      victim.hp = Math.min(victim.maxHp, victim.hp + victim.reflectHealOnCounter);
+    }
+    if (victim.reflectSlowOnCounter && victim.reflectSlowOnCounter > 0) {
+      const mul = Math.max(0.25, 1 - victim.reflectSlowOnCounter);
+      source.vx *= mul;
+      source.vy *= mul;
+      source.gallopCharge = 0;
+    }
     openActiveRam(victim);
     if (victim.reflectOnce) {
       clearReflect(victim);
+      victim.reflectHealOnCounter = 0;
+      victim.reflectSlowOnCounter = 0;
     }
     spawnNailBurst({
       kind: 'thornCounter',

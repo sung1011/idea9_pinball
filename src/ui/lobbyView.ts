@@ -9,9 +9,21 @@ import { lobbySkillOverview, skillShorts, ultShort } from '../heroes/kitLabels';
 import { skillIconUrl } from '../heroes/skillIcons';
 import type { SkillSlot } from '../input/actionTypes';
 import { heroTechSlots } from '../core/heroTechSlots';
+import {
+  heroPlaystyles,
+  roadEnhancementForSkill,
+  techBranchSpec,
+  techIdsForHero,
+} from '../core/hookTech';
 import { KOF_SLOT_LABELS, isKofHeroTrial, type KofSlotIndex } from '../core/kofDuel';
 import { MATCH_MODE_LABEL } from '../core/matchMode';
 import type { MetaStore } from '../core/metaSave';
+import {
+  copyCombatTechs,
+  type CombatTechSnapshot,
+  type HookTechId,
+  type TechBranch,
+} from '../core/techIds';
 import {
   CHEST_SLOT_COUNT,
   CROWN_CHEST_TARGET,
@@ -23,7 +35,6 @@ import {
   isPvpUnlockChoice,
   milestoneById,
   milestoneForHeroSkill,
-  milestoneForTech,
   nextArenaFor,
   pvpChoiceLabel,
   pvpModeBrief,
@@ -812,13 +823,25 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       heroPill.title = '点击前往「骑士名册」切换出战骑士或查看技能演示';
 
       const nameRow = el('span', 'lobbyHeroPillText');
+      const heroStyleMode = opts.meta.getHeroStyleMode(showHero);
+      const heroStyles = heroPlaystyles(showHero);
+      const heroAnyUnlocked = techIdsForHero(showHero).some(
+        (tid) => opts.meta.isTechUnlocked(tid) && opts.meta.isTechEnabled(tid),
+      );
+      const activeStyleTag = heroAnyUnlocked
+        ? heroStyleMode === 'a'
+          ? heroStyles.a.name
+          : heroStyleMode === 'b'
+            ? heroStyles.b.name
+            : '双派混搭'
+        : HERO_ROLE_BRIEF[showHero];
       nameRow.append(
         el('strong', 'lobbyScrollHeroName', heroZh(showHero)),
         el('span', 'lobbyHeroPillDot', '·'),
         el(
           'span',
           'lobbyScrollMountTag',
-          pvpUnlocked ? HERO_ROLE_BRIEF[showHero] : `${HERO_ROLE_BRIEF[showHero]} · 待解锁`,
+          pvpUnlocked ? activeStyleTag : `${HERO_ROLE_BRIEF[showHero]} · 待解锁`,
         ),
       );
 
@@ -1169,8 +1192,16 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         el('span', 'lobbySkillPopMetaTag', activeOverview.metaTag),
       );
       titleStack.appendChild(nameRow);
-      if (activeEnhanced) {
-        titleStack.appendChild(el('span', 'lobbySkillPopBoostChip', '★ 荣耀大道已强化'));
+      if (activeEnhanced && activeTechSlot?.kind === 'live') {
+        const activeBranch = opts.meta.getTechBranch(activeTechSlot.techId);
+        const branchSpec = techBranchSpec(activeTechSlot.techId, activeBranch);
+        titleStack.appendChild(
+          el(
+            'span',
+            'lobbySkillPopBoostChip',
+            `★ ${branchSpec.tag} · ${branchSpec.name}`,
+          ),
+        );
       }
 
       const closePopBtn = el('button', 'lobbySkillPopClose', '×');
@@ -1189,11 +1220,16 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       pop.appendChild(el('p', 'lobbySkillPopDesc', activeOverview.desc));
 
       if (activeEnhanced && activeTechSlot?.kind === 'live') {
-        const mile = milestoneForTech(activeTechSlot.techId);
+        const activeBranch = opts.meta.getTechBranch(activeTechSlot.techId);
+        const branchSpec = techBranchSpec(activeTechSlot.techId, activeBranch);
         const boostBox = el('div', 'lobbySkillPopBoost');
         boostBox.append(
-          el('div', 'lobbySkillPopBoostTitle', `★ 加强说明 · ${mile?.title ?? activeTechSlot.title}`),
-          el('p', 'lobbySkillPopBoostText', activeTechSlot.effect),
+          el(
+            'div',
+            'lobbySkillPopBoostTitle',
+            `★ 加强说明 · 流派 ${activeBranch.toUpperCase()}「${branchSpec.name}」`,
+          ),
+          el('p', 'lobbySkillPopBoostText', branchSpec.effect),
         );
         pop.appendChild(boostBox);
       }
@@ -2039,7 +2075,55 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     }
     heroBanner.append(standeeThumb, infoBox, actBox);
 
-    // 5 技能横向页签（固定排序：必杀技 -> 技能1 -> 技能2 -> 技能3 -> 技能4，默认必杀技）+ 下方「左描述 · 右真实释放演示」
+    // 流派构筑横条：一键切换全技能流派 A / 流派 B（例如风镰「双刀流」vs「龙卷控场流」），亦可在下方单技能自由混搭
+    const heroStyles = heroPlaystyles(inspectHero);
+    const heroSlotIds = techIdsForHero(inspectHero);
+    const unlockedSlotCount = heroSlotIds.filter((id) => opts.meta.isTechUnlocked(id)).length;
+    const styleMode = opts.meta.getHeroStyleMode(inspectHero);
+
+    const styleBar = el('div', 'armoryStyleBar');
+    styleBar.dataset.heroStyleBar = inspectHero;
+    styleBar.dataset.heroStyleMode = styleMode;
+    const styleLabel = el('span', 'armoryStyleBarLabel');
+    styleLabel.append(
+      el('strong', 'armoryStyleBarTitle', '二选一流派'),
+      el('span', 'armoryStyleBarCount', `${unlockedSlotCount}/4`),
+    );
+    const styleBtns = el('div', 'armoryStyleBarBtns');
+    for (const branch of ['a', 'b'] as const) {
+      const meta = branch === 'a' ? heroStyles.a : heroStyles.b;
+      const isSelected = styleMode === branch;
+      const btn = el(
+        'button',
+        `armoryStylePresetBtn is-branch-${branch}${isSelected ? ' isActive' : ''}`,
+      );
+      btn.type = 'button';
+      btn.dataset.heroStyle = branch;
+      btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+      btn.title = `${meta.name}（${meta.tag}）：${meta.summary} · 点击一键切为全${meta.name}`;
+      btn.append(
+        el('span', 'armoryStylePresetBadge', branch.toUpperCase()),
+        el('strong', 'armoryStylePresetName', meta.name),
+        el('span', 'armoryStylePresetTag', meta.tag),
+      );
+      btn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const res = opts.meta.setHeroStyle(inspectHero, branch);
+        if (res.ok) {
+          showToast(`【${heroZh(inspectHero)}】已一键切换为「${meta.name}」（流派 ${branch.toUpperCase()}）`);
+          opts.onChanged?.();
+          render();
+        }
+      });
+      styleBtns.appendChild(btn);
+    }
+    if (styleMode === 'mixed') {
+      styleBtns.appendChild(el('span', 'armoryStyleMixedChip', '混搭'));
+    }
+    styleBar.append(styleLabel, styleBtns);
+
+    // 5 技能横向页签（固定排序：必杀技 -> 技能1 -> 技能2 -> 技能3 -> 技能4，默认必杀技）+ 下方「左描述与流派 · 右真实释放演示」
     const activeSlot: SkillSlot = KNIGHT_ROSTER_SKILL_ORDER.includes(inspectSkillSlot)
       ? inspectSkillSlot
       : DEFAULT_ROSTER_SKILL_SLOT;
@@ -2054,13 +2138,14 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
 
     for (const slotNum of KNIGHT_ROSTER_SKILL_ORDER) {
       const ov = lobbySkillOverview(inspectHero, slotNum);
-      const roadMile = milestoneForHeroSkill(inspectHero, slotNum);
+      const slotDef = slotNum <= 4 ? roadEnhancementForSkill(inspectHero, slotNum) : undefined;
       const isSelected = slotNum === activeSlot;
       const techEnhanced = Boolean(
-        roadMile?.techId &&
-          opts.meta.isTechUnlocked(roadMile.techId) &&
-          opts.meta.isTechEnabled(roadMile.techId),
+        slotDef &&
+          opts.meta.isTechUnlocked(slotDef.id) &&
+          opts.meta.isTechEnabled(slotDef.id),
       );
+      const slotBranch = slotDef ? opts.meta.getTechBranch(slotDef.id) : null;
 
       const tabBtn = el(
         'button',
@@ -2086,8 +2171,10 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         slotNum,
         ov.name,
       );
-      if (techEnhanced) {
-        tabIconWrap.appendChild(el('span', 'armorySkillTabStar', '★'));
+      if (techEnhanced && slotBranch) {
+        tabIconWrap.appendChild(
+          el('span', `armorySkillTabStar is-branch-${slotBranch}`, slotBranch.toUpperCase()),
+        );
       }
 
       const tabTextCol = el('span', 'armorySkillTabText');
@@ -2110,13 +2197,40 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     }
 
     const activeOv = lobbySkillOverview(inspectHero, activeSlot);
+    const activeDef = activeSlot <= 4 ? roadEnhancementForSkill(inspectHero, activeSlot) : undefined;
     const activeMile = milestoneForHeroSkill(inspectHero, activeSlot);
     const demoSpec = SKILL_DEMO_SPECS[inspectHero][activeSlot];
-    const activeEnhanced = Boolean(
-      activeMile?.techId &&
-        opts.meta.isTechUnlocked(activeMile.techId) &&
-        opts.meta.isTechEnabled(activeMile.techId),
-    );
+    const activeUnlocked = Boolean(activeDef && opts.meta.isTechUnlocked(activeDef.id));
+    const activeEnabled = Boolean(activeDef && opts.meta.isTechEnabled(activeDef.id));
+    const activeEnhanced = activeUnlocked && activeEnabled;
+    const activeBranch: TechBranch = activeDef ? opts.meta.getTechBranch(activeDef.id) : 'a';
+    const activeBranchSpec = activeDef ? techBranchSpec(activeDef.id, activeBranch) : null;
+
+    const buildPreviewTechs = (): CombatTechSnapshot => {
+      const snap = copyCombatTechs(opts.meta.combatTechSnapshot());
+      if (activeDef) {
+        const slots = { ...(snap.slots ?? {}), [activeDef.id]: activeBranch };
+        snap.slots = slots;
+        const setLegacy = (id: HookTechId, b: TechBranch): void => {
+          const isA = b === 'a';
+          if (id === 'hookPull') snap.pull = isA;
+          else if (id === 'hookStab') snap.stab = isA;
+          else if (id === 'hookShove') snap.shove = isA;
+          else if (id === 'hookBrake') snap.brake = isA;
+          else if (id === 'ringGlow') snap.ringGlow = isA;
+          else if (id === 'nailArmor') snap.nailArmor = isA;
+          else if (id === 'chainShield') snap.chainShield = isA;
+          else if (id === 'arcStep') snap.arcStep = isA;
+          else if (id === 'wellBlast') snap.wellBlast = isA;
+          else if (id === 'mirrorReflect') snap.mirrorReflect = isA;
+          else if (id === 'quakeLeap') snap.quakeLeap = isA;
+          else if (id === 'galeBlade') snap.galeBlade = isA;
+        };
+        setLegacy(activeDef.id, activeBranch);
+      }
+      return snap;
+    };
+    const previewTechs = buildPreviewTechs();
 
     const tabPanel = el(
       'div',
@@ -2125,7 +2239,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     tabPanel.setAttribute('role', 'tabpanel');
     tabPanel.dataset.activeSkillSlot = String(activeSlot);
 
-    // 左栏：当前技能详细描述 + 荣耀大道强化单行状态/跳转
+    // 左栏：基础技能描述 + 解锁/开关条 + 「二选一流派」A/B 双卡片
     const descPane = el('div', 'armorySkillDescPane');
     const headRow = el('div', 'armorySkillDetailHead');
     const bigIconBox = el('span', 'armoryTechIconFrame isLarge');
@@ -2148,60 +2262,216 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const descText = el('p', 'armorySkillBaseDesc isPanelDesc', activeOv.desc);
     descPane.append(headRow, descText);
 
-    if (activeMile && activeMile.techId) {
-      const unlocked = opts.meta.isTechUnlocked(activeMile.techId);
-      const enabled = opts.meta.isTechEnabled(activeMile.techId);
-      const reached = opts.meta.isMilestoneReached(activeMile.id);
-      const affordable = opts.meta.isMilestoneAffordable(activeMile.id);
-      const claimable = reached && !unlocked && affordable;
-      const cannotUnlock = reached && !unlocked && !affordable;
-      const stateKey: 'unlocked' | 'claimable' | 'cannot' | 'locked' = unlocked
-        ? 'unlocked'
-        : claimable
-          ? 'claimable'
-          : cannotUnlock
-            ? 'cannot'
-            : 'locked';
+    if (activeDef) {
+      if (activeMile && activeDef.source === 'road') {
+        const unlocked = activeUnlocked;
+        const enabled = activeEnabled;
+        const reached = opts.meta.isMilestoneReached(activeMile.id);
+        const affordable = opts.meta.isMilestoneAffordable(activeMile.id);
+        const claimable = reached && !unlocked && affordable;
+        const cannotUnlock = reached && !unlocked && !affordable;
+        const stateKey: 'unlocked' | 'claimable' | 'cannot' | 'locked' = unlocked
+          ? 'unlocked'
+          : claimable
+            ? 'claimable'
+            : cannotUnlock
+              ? 'cannot'
+              : 'locked';
 
-      const statusText =
-        stateKey === 'unlocked'
-          ? enabled
-            ? '已解锁'
-            : '已解锁(已暂停)'
-          : stateKey === 'claimable'
-            ? '可解锁'
-            : stateKey === 'cannot'
-              ? '不可解锁'
-              : '未解锁';
+        const statusText =
+          stateKey === 'unlocked'
+            ? enabled
+              ? '已解锁'
+              : '已解锁(已暂停)'
+            : stateKey === 'claimable'
+              ? '可解锁'
+              : stateKey === 'cannot'
+                ? '不可解锁'
+                : '未解锁';
 
-      const jumpBtn = el('button', `armoryRoadJumpBtn is-state-${stateKey}`);
-      jumpBtn.type = 'button';
-      jumpBtn.dataset.gotoRoadMilestone = activeMile.id;
-      jumpBtn.dataset.upgradeState = stateKey;
-      jumpBtn.classList.toggle('isUnlocked', unlocked && enabled);
-      jumpBtn.classList.toggle('isClaimable', claimable);
-      jumpBtn.classList.toggle('isCannotUnlock', cannotUnlock);
-      jumpBtn.classList.toggle('isLocked', stateKey === 'locked');
-      jumpBtn.title = '点击跳转到荣耀大道对应强化位置并查看详细描述';
+        const roadRow = el('div', 'armoryRoadActionRow');
+        const jumpBtn = el('button', `armoryRoadJumpBtn is-state-${stateKey}`);
+        jumpBtn.type = 'button';
+        jumpBtn.dataset.gotoRoadMilestone = activeMile.id;
+        jumpBtn.dataset.upgradeState = stateKey;
+        jumpBtn.classList.toggle('isUnlocked', unlocked && enabled);
+        jumpBtn.classList.toggle('isClaimable', claimable);
+        jumpBtn.classList.toggle('isCannotUnlock', cannotUnlock);
+        jumpBtn.classList.toggle('isLocked', stateKey === 'locked');
+        jumpBtn.title = '点击跳转到荣耀大道对应强化位置并查看详细描述';
 
-      const jumpTop = el('span', 'armoryRoadJumpHead');
-      jumpTop.append(
-        el('strong', 'armoryRoadJumpTitle', `★ 荣耀大道强化：${activeMile.title}`),
-        el(
-          'span',
-          `armoryRoadJumpStatus is-state-${stateKey}`,
-          `${activeMile.trophies}杯/${activeMile.goldCost}金 · ${statusText}`,
-        ),
-        el('span', 'armoryRoadJumpArrow', '前往荣耀大道 →'),
-      );
-      jumpBtn.appendChild(jumpTop);
+        const jumpTop = el('span', 'armoryRoadJumpHead');
+        jumpTop.append(
+          el('strong', 'armoryRoadJumpTitle', `★ 荣耀大道：${activeMile.title}`),
+          el(
+            'span',
+            `armoryRoadJumpStatus is-state-${stateKey}`,
+            `${activeMile.trophies}杯/${activeMile.goldCost}金 · ${statusText}`,
+          ),
+          el('span', 'armoryRoadJumpArrow', '前往 →'),
+        );
+        jumpBtn.appendChild(jumpTop);
+        jumpBtn.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          jumpToRoadMilestone(activeMile.id);
+        });
+        roadRow.appendChild(jumpBtn);
 
-      jumpBtn.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        jumpToRoadMilestone(activeMile.id);
-      });
-      descPane.appendChild(jumpBtn);
+        if (unlocked) {
+          const toggleBtn = el(
+            'button',
+            enabled ? 'armoryToggleTechBtn isEnabled' : 'armoryToggleTechBtn isPaused',
+            enabled ? '启用中' : '已暂停',
+          );
+          toggleBtn.type = 'button';
+          toggleBtn.dataset.toggleTech = activeDef.id;
+          toggleBtn.title = enabled ? '点击暂时停用该技能强化' : '点击重新启用该技能强化';
+          toggleBtn.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const res = opts.meta.toggleTech(activeDef.id);
+            showToast(res.message);
+            if (res.ok) {
+              opts.onChanged?.();
+              render();
+            }
+          });
+          roadRow.appendChild(toggleBtn);
+        }
+        descPane.appendChild(roadRow);
+      } else {
+        const curGold = opts.meta.getState().gold;
+        const canAfford = curGold >= activeDef.goldCost;
+        const strip = el(
+          'div',
+          activeUnlocked
+            ? 'armoryUnlockStrip isUnlocked'
+            : heroUnlocked && canAfford
+              ? 'armoryUnlockStrip isClaimable'
+              : 'armoryUnlockStrip isLocked',
+        );
+        strip.dataset.armorySlotTech = activeDef.id;
+        strip.dataset.upgradeState = activeUnlocked
+          ? 'unlocked'
+          : !heroUnlocked
+            ? 'locked'
+            : canAfford
+              ? 'claimable'
+              : 'cannot';
+
+        if (activeUnlocked) {
+          strip.appendChild(
+            el('span', 'armoryUnlockStripText', '★ 骑士名册双派已解锁 · 自由切换无损耗'),
+          );
+          const toggleBtn = el(
+            'button',
+            activeEnabled ? 'armoryToggleTechBtn isEnabled' : 'armoryToggleTechBtn isPaused',
+            activeEnabled ? '启用中' : '已暂停',
+          );
+          toggleBtn.type = 'button';
+          toggleBtn.dataset.toggleTech = activeDef.id;
+          toggleBtn.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const res = opts.meta.toggleTech(activeDef.id);
+            showToast(res.message);
+            if (res.ok) {
+              opts.onChanged?.();
+              render();
+            }
+          });
+          strip.appendChild(toggleBtn);
+        } else {
+          strip.appendChild(
+            el(
+              'span',
+              'armoryUnlockStripText',
+              `★ 骑士名册双派强化 · ${activeDef.goldCost} 金解锁`,
+            ),
+          );
+          const unlockBtn = el(
+            'button',
+            heroUnlocked && canAfford ? 'armoryUnlockGoldBtn isReady' : 'armoryUnlockGoldBtn isDisabled',
+            !heroUnlocked
+              ? `需先解锁${heroZh(inspectHero)}`
+              : canAfford
+                ? `消耗 ${activeDef.goldCost} 金解锁`
+                : `金币不足 (${curGold}/${activeDef.goldCost})`,
+          );
+          unlockBtn.type = 'button';
+          unlockBtn.dataset.unlockArmoryTech = activeDef.id;
+          unlockBtn.disabled = !heroUnlocked || !canAfford;
+          unlockBtn.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const res = opts.meta.unlockArmoryTech(activeDef.id);
+            showToast(res.message);
+            if (res.ok) {
+              opts.onChanged?.();
+              render();
+            }
+          });
+          strip.appendChild(unlockBtn);
+        }
+        descPane.appendChild(strip);
+      }
+
+      // 二选一流派 A/B 卡片
+      const branchGrid = el('div', 'armoryBranchGrid');
+      branchGrid.dataset.branchGridTech = activeDef.id;
+      for (const b of ['a', 'b'] as const) {
+        const spec = techBranchSpec(activeDef.id, b);
+        const isPicked = activeBranch === b;
+        const isLive = activeEnhanced && isPicked;
+        const card = el(
+          'button',
+          [
+            'armoryBranchCard',
+            `is-branch-${b}`,
+            isPicked ? 'isSelected' : '',
+            isLive ? 'isLive' : '',
+            !activeUnlocked ? 'isLockedPreview' : '',
+          ]
+            .filter(Boolean)
+            .join(' '),
+        );
+        card.type = 'button';
+        card.dataset.pickTechBranch = b;
+        card.dataset.techId = activeDef.id;
+        card.setAttribute('aria-pressed', isPicked ? 'true' : 'false');
+
+        const cardHead = el('span', 'armoryBranchCardHead');
+        cardHead.append(
+          el('span', `armoryBranchBadge is-branch-${b}`, b.toUpperCase()),
+          el('strong', 'armoryBranchName', spec.name),
+          el(
+            'span',
+            'armoryBranchStatePill',
+            isLive ? '生效中' : isPicked ? (activeUnlocked ? '已选(暂停)' : '预览中') : '切换',
+          ),
+        );
+        const cardTag = el('span', 'armoryBranchArchTag', spec.tag);
+        const cardDesc = el('span', 'armoryBranchEffect', spec.effect);
+        card.append(cardHead, cardTag, cardDesc);
+
+        card.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const res = opts.meta.setTechBranch(activeDef.id, b);
+          if (res.ok) {
+            if (!activeUnlocked) {
+              showToast(`预选「${spec.name}」· 解锁后即生效（右侧靶场已实时演示）`);
+            } else {
+              showToast(`【${activeDef.name}】切换为流派 ${b.toUpperCase()}「${spec.name}」`);
+            }
+            opts.onChanged?.();
+            render();
+          }
+        });
+        branchGrid.appendChild(card);
+      }
+      descPane.appendChild(branchGrid);
     } else {
       const ultHint = el(
         'div',
@@ -2216,16 +2486,24 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const demoViewport = el('div', 'armoryDemoViewport');
     demoViewport.dataset.demoHero = inspectHero;
     demoViewport.dataset.demoSlot = String(activeSlot);
+    if (activeDef) {
+      demoViewport.dataset.demoBranch = activeBranch;
+    }
 
     const demoCanvas = document.createElement('canvas');
     demoCanvas.className = 'armoryDemoCanvas';
     demoCanvas.setAttribute('aria-label', `${heroZh(inspectHero)} · ${activeOv.name} 实时释放演示`);
 
     const topHud = el('div', 'armoryDemoTopHud');
+    const liveBadgeText = activeBranchSpec
+      ? activeEnhanced
+        ? `● 实演 · ${activeBranchSpec.name} [${activeBranch.toUpperCase()}]`
+        : `● 预览 · ${activeBranchSpec.name} [${activeBranch.toUpperCase()}]`
+      : '● 实时释放演示';
     const liveBadge = el(
       'span',
       activeEnhanced ? 'armoryDemoLiveBadge isEnhanced' : 'armoryDemoLiveBadge',
-      activeEnhanced ? '● 实时释放 · 含强化' : '● 实时释放演示',
+      liveBadgeText,
     );
     const replayBtn = el('button', 'armoryDemoReplayBtn', '↻ 重播');
     replayBtn.type = 'button';
@@ -2234,7 +2512,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     replayBtn.addEventListener('click', (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
-      opts.skillDemo?.replay();
+      opts.skillDemo?.replay(previewTechs);
     });
     topHud.append(liveBadge, replayBtn);
 
@@ -2243,13 +2521,13 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     demoPane.appendChild(demoViewport);
 
     tabPanel.append(descPane, demoPane);
-    detailCol.append(heroBanner, tabsBar, tabPanel);
+    detailCol.append(heroBanner, styleBar, tabsBar, tabPanel);
     sheet.append(rosterCol, detailCol);
     board.appendChild(sheet);
     attachBoardCloseBtn(board);
     stageBody.appendChild(board);
 
-    opts.skillDemo?.mount(demoCanvas, inspectHero, activeSlot);
+    opts.skillDemo?.mount(demoCanvas, inspectHero, activeSlot, previewTechs);
   };
 
   /** 计算玩家当前杯数在等宽里程碑节点上的连续进度百分比（0..100）。 */

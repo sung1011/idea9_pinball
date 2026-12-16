@@ -5,7 +5,7 @@ import { HOOK_BRAKE, HOOK_PULL, HOOK_SHOVE, HOOK_STAB } from '../heroes/hookKit'
 import { HERO_IDS, heroZh } from '../heroes/heroIds';
 import { skillNames } from '../heroes/kitLabels';
 import { SKILL_ICON_FILES } from '../heroes/skillIcons';
-import { allHeroTechSlots, heroTechSlots, isBuyableTechId, todoSlotId } from './heroTechSlots';
+import { allHeroTechSlots, heroTechSlots, isBuyableTechId } from './heroTechSlots';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import { createPlayerControl } from '../input/playerControl';
 import { createSkillCaster } from './skillCaster';
@@ -239,13 +239,18 @@ export function verifyTechTree(): void {
   assert(techBag.snapshot().pull && techBag.snapshot().brake, '科技：四槽快照同时生效');
   const again = techBag.buyTech('hookPull');
   assert(!again.ok && again.code === 'owned', '科技：已点亮不重复扣点');
-  assert(ROAD_ENHANCEMENT_DEFS.length === 12, '荣耀大道应覆盖全部 9 位骑士共 12 项技能强化');
+  assert(ROAD_ENHANCEMENT_DEFS.length === 36, '全骑士强化应覆盖全部 9 位骑士 × 4 技能共 36 项二选一流派');
+  assert(
+    ROAD_ENHANCEMENT_DEFS.filter((d) => d.source === 'road').length === 12 &&
+      ROAD_ENHANCEMENT_DEFS.filter((d) => d.source === 'armory').length === 24,
+    '36 项强化应为 12 项荣耀大道 + 24 项骑士名册金币解锁',
+  );
   for (const hero of HERO_IDS) {
     const names = skillNames(hero);
     const files = SKILL_ICON_FILES[hero];
     const slots = heroTechSlots(hero);
     assert(slots.length === 4, `科技：${heroZh(hero)} 应有四个普通技能槽`);
-    assert(slots.some((s) => s.kind === 'live'), `荣耀大道：${heroZh(hero)} 至少应有 1 项荣耀大道技能强化`);
+    assert(slots.every((s) => s.kind === 'live'), `全强化：${heroZh(hero)} 全部 4 个普通技能槽均应已实装`);
     for (let i = 0; i < 4; i += 1) {
       const slot = slots[i];
       assert(!!slot && slot.slot === i + 1, `科技：${heroZh(hero)} 槽顺序应为 1–4`);
@@ -253,17 +258,12 @@ export function verifyTechTree(): void {
       assert(slot.iconFile === files[i], `科技：${heroZh(hero)} 第${i + 1}槽图标应读现有文件`);
       assert(!slot.iconUrl.includes('ult') && !/5/.test(slot.iconFile), `科技：${heroZh(hero)} 槽不应混入必杀`);
       const roadEnh = roadEnhancementForSkill(hero, slot.slot);
-      if (roadEnh) {
-        assert(slot.kind === 'live' && isBuyableTechId(slot.techId) && slot.techId === roadEnh.id, '荣耀大道强化槽应标为 live');
-      } else {
-        assert(slot.kind === 'todo' && slot.techId === todoSlotId(hero, slot.slot), `未开放强化槽应标为 todo`);
-        assert(!isBuyableTechId(slot.techId), `占位槽不能注册成强化 ID`);
-      }
+      assert(!!roadEnh && slot.kind === 'live' && isBuyableTechId(slot.techId) && slot.techId === roadEnh.id, '全部普通技能槽应标为 live');
     }
   }
   assert(allHeroTechSlots().length === HERO_IDS.length * 4, '科技：九英雄各四槽共 36 槽');
-  assert(allHeroTechSlots().filter((item) => item.kind === 'live').length === 12, '荣耀大道：共 12 项已实装技能强化');
-  assert(allHeroTechSlots().filter((item) => item.kind === 'todo').length === 24, '其余 24 槽保持 todo');
+  assert(allHeroTechSlots().filter((item) => item.kind === 'live').length === 36, '全强化：36/36 槽全部已实装');
+  assert(allHeroTechSlots().filter((item) => item.kind === 'todo').length === 0, '全强化：不再残留 todo 占位槽');
 
   const persistMem = memoryTechStorage({
     [TECH_SAVE_KEY]: JSON.stringify({ ...emptyTechSave(), points: 80, unlockedHeroes: ['hook', 'ring'], litTechs: ['hookPull'] }),

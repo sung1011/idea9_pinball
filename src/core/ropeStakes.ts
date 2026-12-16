@@ -2,6 +2,8 @@ import { openActiveRam, type BallBody, type TeamId } from './ballBody';
 import type { CollisionHit } from './collisionDamage';
 import { WELL_STAKE } from '../heroes/wellKit';
 import { applySkillDamage } from './skillHits';
+import { unitVec } from './skillQuery';
+import type { TechBranch } from './techIds';
 import { bounceAlongInwardNormal } from './wallBounce';
 import { spawnStakeBounce } from './wellSkillFx';
 
@@ -12,6 +14,8 @@ export type RopeStake = {
   y: number;
   radius: number;
   remain: number;
+  branch?: TechBranch;
+  allyRefundIcd?: number;
   enemyHitIcds: Map<number, number>;
 };
 
@@ -35,16 +39,37 @@ export function resetStakes(): void {
   stakes.clear();
 }
 
-export function tickStake(ownerId: number, dt: number): void {
+export function tickStake(
+  ownerId: number,
+  dt: number,
+  owner?: BallBody,
+  roster?: readonly BallBody[],
+): CollisionHit[] {
   const stake = stakes.get(ownerId);
   if (!stake) {
-    return;
+    return [];
   }
   const step = Math.max(0, dt);
   stake.remain -= step;
   if (stake.remain <= 0) {
     stakes.delete(ownerId);
+    return [];
   }
+  const hits: CollisionHit[] = [];
+  if (stake.branch === 'a' && owner && roster && step > 0) {
+    for (const ball of roster) {
+      if (!ball.inPlay || ball.invincibleRemain > 0 || isStakeAlly(ball, stake)) {
+        continue;
+      }
+      if (Math.hypot(ball.x - stake.x, ball.y - stake.y) <= 2.2 + ball.radius) {
+        const dmg = applySkillDamage(ball, owner, 8 * step, { allowOfflineSource: true });
+        if (dmg) {
+          hits.push(dmg);
+        }
+      }
+    }
+  }
+  return hits;
 }
 
 export function tickAllStakeIcds(dt: number): void {
@@ -53,6 +78,9 @@ export function tickAllStakeIcds(dt: number): void {
     return;
   }
   for (const stake of stakes.values()) {
+    if (stake.allyRefundIcd && stake.allyRefundIcd > 0) {
+      stake.allyRefundIcd = Math.max(0, stake.allyRefundIcd - step);
+    }
     for (const [id, cd] of [...stake.enemyHitIcds.entries()]) {
       const next = cd - step;
       if (next <= 0) {
@@ -77,6 +105,7 @@ export function placeStake(
   owner: Pick<BallBody, 'id' | 'team'>,
   x: number,
   y: number,
+  branch?: TechBranch,
 ): RopeStake {
   const stake: RopeStake = {
     ownerId: owner.id,
@@ -84,7 +113,9 @@ export function placeStake(
     x,
     y,
     radius: WELL_STAKE.radius,
-    remain: WELL_STAKE.duration,
+    remain: WELL_STAKE.duration + (branch === 'a' ? 2.5 : 0),
+    branch,
+    allyRefundIcd: 0,
     enemyHitIcds: new Map(),
   };
   setStake(stake);
@@ -130,6 +161,23 @@ export function resolveStakeHit(
   const ally = isStakeAlly(ball, stake);
   if (ally) {
     openActiveRam(ball);
+    if (stake.branch === 'b') {
+      const dir = unitVec(ball.vx, ball.vy) ?? { x: nx, y: ny };
+      const spd = Math.max(Math.hypot(ball.vx, ball.vy), 9.4);
+      ball.vx = dir.x * spd;
+      ball.vy = dir.y * spd;
+      ball.allowOverCap = true;
+      if ((stake.allyRefundIcd ?? 0) <= 0) {
+        stake.allyRefundIcd = 0.4;
+        const refOwner =
+          ball.id === stake.ownerId ? ball : riders.find((r) => r.id === stake.ownerId);
+        if (refOwner) {
+          const q = refOwner.pendingSlotCdRefunds ?? [0, 0, 0, 0];
+          q[3] += 3.0;
+          refOwner.pendingSlotCdRefunds = q;
+        }
+      }
+    }
   } else if (riders.length > 0 && riders.some((r) => r.id === ball.id)) {
     const icd = stake.enemyHitIcds.get(ball.id) ?? 0;
     if (icd <= 0) {
