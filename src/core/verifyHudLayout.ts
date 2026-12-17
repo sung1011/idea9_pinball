@@ -1,4 +1,5 @@
 import { IPHONE_LANDSCAPE_LOGICAL_HEIGHT, IPHONE_LANDSCAPE_LOGICAL_WIDTH, MAP_HEIGHT, MAP_WIDTH } from './constants';
+import { heroActiveSlots } from '../heroes/heroArchetype';
 import { HERO_IDS } from '../heroes/heroIds';
 import { skillNames, ultName } from '../heroes/kitLabels';
 import { createActionBus } from '../input/actionBus';
@@ -338,9 +339,10 @@ export function verifyHudLayout(): void {
   assert(sides[0]?.classList.contains('matchHudRed') && sides[1]?.classList.contains('matchHudBlue'), 'HUD：胶囊顺序应为红 | 计时 | 蓝');
   assert(cluster.querySelectorAll('.matchHudMark').length === 2, 'HUD：红蓝两侧应有小队标');
   const ultBtn = host.querySelector<HTMLButtonElement>('button.touchUltBtn');
-  assert(skillBtns.length === 4, 'HUD：应为横排四技能键');
-  assert(skillBtns.map((btn) => btn.dataset.slot).join('') === '1234', 'HUD：技能键从左到右应为 Skill1–4');
-  assert(!!ultBtn && ultBtn.dataset.slot === '5', 'HUD：右侧技能行应另有第五键必杀');
+  const passiveBadge = host.querySelector<HTMLElement>('[data-passive-badge="1"]');
+  assert(skillBtns.length === 3 && Boolean(passiveBadge), 'HUD：应为三主动技能键加独立被动徽章');
+  assert(skillBtns.map((btn) => btn.dataset.slot).join('') === '123', 'HUD：钩刺主动键从左到右应为 1–3 规范槽');
+  assert(!!ultBtn && ultBtn.dataset.slot === '5', 'HUD：右侧技能轮盘中心应为必杀键');
   assert(cancelBtn.textContent === '取消', 'HUD：取消键文案应为取消');
   assert(cancelBtn.hidden, 'HUD：未瞄准时取消键应隐藏');
 
@@ -457,27 +459,28 @@ export function verifyHudLayout(): void {
   const ultCenterX = (allBtnBoxes[0].left + allBtnBoxes[0].right) / 2;
   const ultCenterY = (allBtnBoxes[0].top + allBtnBoxes[0].bottom) / 2;
   const s1CenterX = (allBtnBoxes[1].left + allBtnBoxes[1].right) / 2;
+  const s2CenterY = (allBtnBoxes[2].top + allBtnBoxes[2].bottom) / 2;
   const s3CenterY = (allBtnBoxes[3].top + allBtnBoxes[3].bottom) / 2;
-  const s4CenterY = (allBtnBoxes[4].top + allBtnBoxes[4].bottom) / 2;
   assert(s1CenterX < ultCenterX - 60, 'HUD：1 技能应位于中心必杀左侧弧位');
-  assert(s3CenterY < ultCenterY - 60 && s4CenterY < ultCenterY - 60, 'HUD：3/4 技能应拱起在中心必杀上方弧位');
+  assert(s2CenterY < ultCenterY - 55 && s3CenterY < ultCenterY - 60, 'HUD：2/3 技能应拱起在中心必杀左上与正上方弧位');
 
   const skillLabels = [...skills.querySelectorAll<HTMLElement>('.touchSkillLabel')];
-  assert(skillLabels.length === 5, 'HUD：五个技能键都应有常驻技能名');
+  assert(skillLabels.length === 4, 'HUD：必杀与三主动键都应有常驻技能名');
   assert(
-    skillLabels.map((el) => el.dataset.slotLabel).join('') === '51234',
-    'HUD：常驻技能名顺序应对应必杀与 1–4 技能槽',
+    skillLabels.map((el) => el.dataset.slotLabel).join('') === '5123',
+    'HUD：常驻技能名顺序应对应必杀与三主动技能槽',
   );
   assert(
-    skillLabels.map((el) => el.textContent).join('|') === '无畏冲锋|钩矛|连刺|盾冲|蓄势',
-    'HUD：默认钩刺应常驻显示无畏冲锋与四技能全名',
+    skillLabels.map((el) => el.textContent).join('|') === '无畏冲锋|钩矛|连刺|盾冲',
+    'HUD：默认钩刺应常驻显示无畏冲锋与三主动技能全名',
   );
   for (const hero of HERO_IDS) {
     pad.sync({ aimingSlot: 0, skillCds: [0, 0, 0, 0], fineTuneOn: false, hero, energy: 100 });
-    const expected = [ultName(hero), ...skillNames(hero)];
+    const allNames = skillNames(hero);
+    const expected = [ultName(hero), ...heroActiveSlots(hero).map((s) => allNames[s - 1])];
     assert(
       skillLabels.every((el, idx) => el.textContent === expected[idx]),
-      `HUD：切到 ${hero} 时五个按钮应常驻显示对应技能名`,
+      `HUD：切到 ${hero} 时必杀与三主动键应常驻显示对应技能名`,
     );
   }
   pad.sync({ aimingSlot: 0, skillCds: [0, 0, 0, 0], fineTuneOn: false, hero: 'hook', energy: 50 });
@@ -624,9 +627,9 @@ export function verifyHudLayout(): void {
   const shortBtns = [...shortLand.querySelectorAll<HTMLButtonElement>('.touchSkillBtn')];
   const shortUlt = shortLand.querySelector<HTMLButtonElement>('.touchUltBtn');
   const shortRow = shortLand.querySelector<HTMLElement>('.touchSkills');
-  if (shortBtns.length < 4 || !shortUlt || !shortRow) {
+  if (shortBtns.length < 3 || !shortUlt || !shortRow) {
     shortLand.remove();
-    throw new Error('HUD：矮横窗应有四技能键与必杀键');
+    throw new Error('HUD：矮横窗应有三主动技能键与必杀键');
   }
   const shortSize = shortBtns[0].getBoundingClientRect();
   const shortUltSize = shortUlt.getBoundingClientRect();

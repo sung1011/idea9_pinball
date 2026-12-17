@@ -1730,15 +1730,16 @@ canvas {
     0 3px 8px rgba(24, 14, 6, 0.32);
 }
 
-/* === 方案 A：MOBA 中心必杀（5）+ 同心顺时针四技扇弧（1–4） === */
+/* === 3 主动小技能（1–3 舒展外弧）+ 右下中心大必杀（4）+ 常驻被动微章（P） === */
 .touchSkills {
-  --fan-w: 226px;
-  --fan-h: 204px;
-  --fan-ult: 80px;
-  --fan-btn: 64px;
+  --fan-w: 236px;
+  --fan-h: 210px;
+  --fan-ult: 82px;
+  --fan-btn: 68px;
+  --fan-passive: 44px;
   --fan-cx: 152px;
-  --fan-cy: 146px;
-  --fan-r: 112px;
+  --fan-cy: 150px;
+  --fan-r: 114px;
   position: absolute;
   left: auto;
   right: calc(var(--hud-safe-right) + clamp(16px, 2.2vw, 28px));
@@ -1970,25 +1971,113 @@ canvas {
   z-index: 2;
 }
 
-/* 同心顺时针四技扇弧：1(190°) → 2(150°) → 3(110°) → 4(70°) */
+/* 同心顺时针三技舒展扇弧：1(186°) → 2(138°) → 3(90°)，相邻间距放大 ~33% 零误触 */
 .touchSkillSlot[data-slot-wrap='1'] {
-  left: calc(var(--fan-cx) - var(--fan-r) * 0.985);
-  top: calc(var(--fan-cy) + var(--fan-r) * 0.174);
+  left: calc(var(--fan-cx) - var(--fan-r) * 0.995);
+  top: calc(var(--fan-cy) + var(--fan-r) * 0.105);
 }
 
 .touchSkillSlot[data-slot-wrap='2'] {
-  left: calc(var(--fan-cx) - var(--fan-r) * 0.866);
-  top: calc(var(--fan-cy) - var(--fan-r) * 0.5);
+  left: calc(var(--fan-cx) - var(--fan-r) * 0.743);
+  top: calc(var(--fan-cy) - var(--fan-r) * 0.669);
 }
 
 .touchSkillSlot[data-slot-wrap='3'] {
-  left: calc(var(--fan-cx) - var(--fan-r) * 0.342);
-  top: calc(var(--fan-cy) - var(--fan-r) * 0.94);
+  left: var(--fan-cx);
+  top: calc(var(--fan-cy) - var(--fan-r));
 }
 
-.touchSkillSlot[data-slot-wrap='4'] {
-  left: calc(var(--fan-cx) + var(--fan-r) * 0.342);
-  top: calc(var(--fan-cy) - var(--fan-r) * 0.94);
+/* 常驻被动状态微章（右上翼独立位，0 按键自动触发，按住/悬停可看详情） */
+.touchPassiveBadge {
+  position: absolute;
+  left: calc(var(--fan-cx) + var(--fan-r) * 0.56);
+  top: calc(var(--fan-cy) - var(--fan-r) * 0.8);
+  width: var(--fan-passive);
+  height: var(--fan-passive);
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  border-radius: 12px;
+  border: 2px solid rgba(220, 174, 86, 0.82);
+  background: radial-gradient(circle at 32% 28%, rgba(74, 52, 28, 0.95) 0%, rgba(28, 19, 11, 0.96) 100%);
+  box-shadow: 0 3px 10px rgba(18, 10, 4, 0.52), inset 0 0 0 1px rgba(255, 240, 200, 0.28);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  cursor: help;
+  pointer-events: auto;
+  touch-action: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+}
+
+.touchPassiveBadge.isActive {
+  border-color: #ffe88b;
+  box-shadow:
+    0 0 14px rgba(255, 206, 72, 0.88),
+    0 0 0 2px rgba(255, 232, 130, 0.6),
+    0 3px 10px rgba(18, 10, 4, 0.52);
+}
+
+.touchPassiveBadge.isCd .touchPassiveIcon {
+  filter: grayscale(0.75) brightness(0.62);
+}
+
+.touchPassiveBadge.isTutorialFocus {
+  border-color: #ffe88b;
+  box-shadow: 0 0 0 3px rgba(255, 224, 112, 0.85), 0 0 18px rgba(255, 198, 60, 0.8);
+}
+
+.touchPassiveIcon {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+
+.touchPassiveWipe {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  background: rgba(14, 9, 4, 0.66);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.touchPassiveTag {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1px;
+  z-index: 2;
+  text-align: center;
+  font: 800 9px/1.15 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  color: #fff3cc;
+  text-shadow: 0 1px 2px rgba(10, 5, 1, 0.98);
+  background: linear-gradient(180deg, transparent 0%, rgba(16, 10, 4, 0.86) 45%);
+  pointer-events: none;
+  user-select: none;
+}
+
+.touchPassiveStack {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  z-index: 3;
+  padding: 0 3px;
+  border-radius: 6px;
+  background: rgba(24, 14, 6, 0.88);
+  border: 1px solid rgba(255, 212, 110, 0.72);
+  color: #ffe694;
+  font: 900 9.5px/1.2 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  pointer-events: none;
+  user-select: none;
+}
+
+.touchPassiveStack:empty {
+  display: none;
 }
 
 .touchSkillSlot.isAiming::before {
@@ -2342,13 +2431,14 @@ canvas {
 
 #app.isShortHud .touchSkills,
 .isShortHud .touchSkills {
-  --fan-w: 214px;
-  --fan-h: 194px;
+  --fan-w: 222px;
+  --fan-h: 198px;
   --fan-ult: 76px;
-  --fan-btn: 62px;
+  --fan-btn: 64px;
+  --fan-passive: 40px;
   --fan-cx: 144px;
-  --fan-cy: 138px;
-  --fan-r: 106px;
+  --fan-cy: 140px;
+  --fan-r: 108px;
   right: calc(var(--hud-safe-right) + clamp(14px, 2vw, 24px));
   bottom: calc(var(--hud-safe-bottom) + clamp(14px, 3.8vh, 26px));
 }
@@ -2403,12 +2493,13 @@ canvas {
 /* 竖屏窄窗兜底：紧凑扇形确保五键不与左摇杆重叠 */
 #app.isPortrait .touchSkills,
 .isPortrait .touchSkills {
-  --fan-w: 184px;
-  --fan-h: 168px;
+  --fan-w: 190px;
+  --fan-h: 172px;
   --fan-ult: 66px;
-  --fan-btn: 52px;
+  --fan-btn: 54px;
+  --fan-passive: 34px;
   --fan-cx: 124px;
-  --fan-cy: 120px;
+  --fan-cy: 122px;
   --fan-r: 92px;
   right: calc(var(--hud-safe-right) + 10px);
   bottom: calc(var(--hud-safe-bottom) + 18px);
@@ -8978,6 +9069,10 @@ canvas {
   pointer-events: none;
 }
 
+.lobbyLeftShowcase.lobbyCenterStageA.isSkillPopOpen {
+  z-index: 44;
+}
+
 .lobbyPedestalStageA {
   position: relative;
   width: 396px;
@@ -9220,6 +9315,11 @@ canvas {
   align-items: flex-start;
   gap: 7px;
   z-index: 16;
+  pointer-events: none;
+}
+
+.lobbyBottomLeftDockA > * {
+  pointer-events: auto;
 }
 
 .lobbyBottomLeftDockA.isBountyOpen {
@@ -9494,6 +9594,11 @@ canvas {
   justify-content: flex-end;
   gap: 8px;
   z-index: 20;
+  pointer-events: none;
+}
+
+.lobbyRightMatch.lobbyBottomRightA > * {
+  pointer-events: auto;
 }
 
 .lobbyModeSelectorWrapA {
@@ -13167,4 +13272,129 @@ canvas {
   border-color: #d97706;
   background: #fef3c7;
   color: #78350f;
+}
+
+/* === 四型底盘标识条 + 常驻被动槽徽章样式 === */
+.lobbyHexBadge.isPassive {
+  border-color: #d9a441;
+  box-shadow: 0 0 0 1.5px rgba(255, 224, 130, 0.55), 0 3px 8px rgba(34, 22, 12, 0.42);
+}
+
+.lobbySkillKeyCapA.isPassiveCap {
+  background: linear-gradient(180deg, #f3c458 0%, #b5731a 100%);
+  color: #231407;
+  border-color: #fff2c2;
+  font-weight: 900;
+}
+
+.armoryArchetypeChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  border: 1.5px solid #6b4728;
+  background: #f6e7c6;
+  color: #3d2410;
+}
+
+.armoryArchetypeChip.is-heavy {
+  border-color: #9a3412;
+  background: #ffedd5;
+  color: #7c2d12;
+}
+
+.armoryArchetypeChip.is-light {
+  border-color: #0f766e;
+  background: #ccfbf1;
+  color: #134e4a;
+}
+
+.armoryArchetypeChip.is-balanced {
+  border-color: #b45309;
+  background: #fef3c7;
+  color: #78350f;
+}
+
+.armoryArchetypeChip.is-arcane {
+  border-color: #6d28d9;
+  background: #ede9fe;
+  color: #4c1d95;
+}
+
+.armoryChassisStrip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 5px 0 4px;
+}
+
+.armoryChassisBar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.armoryChassisBarHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #4a311c;
+}
+
+.armoryChassisBarVal {
+  color: #7a4b1f;
+  font-variant-numeric: tabular-nums;
+}
+
+.armoryChassisTrack {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(74, 49, 28, 0.16);
+  overflow: hidden;
+  border: 1px solid rgba(74, 49, 28, 0.24);
+}
+
+.armoryChassisFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #d97706 0%, #f59e0b 100%);
+}
+
+.armoryChassisBar.isArmor .armoryChassisFill {
+  background: linear-gradient(90deg, #b91c1c 0%, #ea580c 100%);
+}
+
+.armoryChassisBar.isSpeed .armoryChassisFill {
+  background: linear-gradient(90deg, #0284c7 0%, #38bdf8 100%);
+}
+
+.armoryChassisBar.isAgility .armoryChassisFill {
+  background: linear-gradient(90deg, #059669 0%, #34d399 100%);
+}
+
+.armoryTraitLine {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #6c3f14;
+  background: rgba(245, 208, 120, 0.22);
+  border-left: 3px solid #d4932a;
+  padding: 3px 7px;
+  border-radius: 4px;
+  margin-bottom: 3px;
+}
+
+.armorySkillTabBtn.isPassiveTab {
+  border-color: rgba(212, 150, 44, 0.78);
+}
+
+.armorySkillTabBtn.isPassiveTab .armorySkillTabKind {
+  color: #b45309;
+  font-weight: 900;
 }

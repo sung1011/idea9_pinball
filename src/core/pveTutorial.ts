@@ -739,7 +739,7 @@ export function createPveTutorialController(): PveChapter1Controller {
             out.events.push({
               kind: 'score',
               team: 'red',
-              text: '轰然破盾！接下来学习骑战王牌技：按【4 + 左键】急停蓄力，瞄准后再按【左键/4】极速破甲！',
+              text: '轰然破盾！接下来体会常驻被动【蓄势弹射】：大角度拉反勒马急刹，回正对准玄甲靶自动弹射破甲！',
             });
             setupStep(4, roster, out);
             return out;
@@ -1034,14 +1034,14 @@ export function createPveTutorialController(): PveChapter1Controller {
           return {
             stepIndex: 4,
             totalSteps: 6,
-            badge: '新手引导 5/6 · 快捷键 [4] 蓄势',
-            title: '常速难破玄甲！用【4 · 蓄势】急停蓄力弹出雷霆一击',
+            badge: '新手引导 5/6 · 常驻被动 [P] 蓄势弹射',
+            title: '常速难破玄甲！大角度勒马回正自动触发【被动·蓄势弹射】破甲',
             keySlot: 4,
-            keyLabel: '4',
-            skillName: '蓄势',
-            step1Text: '按 [4] + [鼠标左键]（或双按 4）立刻四蹄急停蓄力',
-            step2Text: '蓄力中移动鼠标对准【重装玄甲靶】，再点 [鼠标左键 / 4] 超高速弹射破甲！',
-            subTip: '钩刺特质：急停可瞬间刹住惯性闪避敌锋，蓄力弹射高达 16.5 极速一击重创强敌',
+            keyLabel: '被动',
+            skillName: '被动·蓄势弹射',
+            step1Text: '将鼠标/摇杆向反方向大角度拉动约 0.35 秒触发勒马急刹（无需按键）',
+            step2Text: '再立刻回正对准【重装玄甲靶】，战马自动爆发 10.6 速蓄势弹射一枪破甲！',
+            subTip: '钩刺常驻被动：大角度勒马回正或拼枪压制获胜时自动弹射并开启主动撞重击窗，且返还钩矛冷却',
             targetRemain,
             targetTotal: stepTargetTotal,
           };
@@ -1049,14 +1049,14 @@ export function createPveTutorialController(): PveChapter1Controller {
         return {
           stepIndex: 5,
           totalSteps: 6,
-          badge: '新手引导 6/6 · 快捷键 [5] 必杀技',
-          title: '必杀能量已满！用【5 · 三步崩枪】一枪贯穿整列敌阵',
+          badge: '新手引导 6/6 · 快捷键 [4] 必杀技',
+          title: '必杀能量已满！用【4 · 无畏冲锋】一枪贯穿整列敌阵',
           keySlot: 5,
-          keyLabel: '5',
-          skillName: '必杀·三步崩枪',
-          step1Text: '按键盘 [5] 键开启鎏金【必杀】枪线瞄准',
+          keyLabel: '4',
+          skillName: '必杀·无畏冲锋',
+          step1Text: '按键盘 [4] / 空格键（或点击右下大必杀）开启鎏金枪线瞄准',
           step2Text: '移动鼠标对准中轴整列敌阵，点击 [鼠标左键] 释放三步崩枪贯穿统领！',
-          subTip: '必杀心法：战斗攒满 100 能量亮起金环即可按 5 释放，三步后撤蓄势后极速穿刺千军',
+          subTip: '必杀心法：战斗攒满 100 能量亮起金环即可按 4 释放，三步后撤蓄势后极速穿刺千军',
           targetRemain,
           targetTotal: stepTargetTotal,
         };

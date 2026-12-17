@@ -1,6 +1,7 @@
 import { applySilence, createBallBody } from './ballBody';
 import { listChainBursts } from './chainSkillFx';
-import { HERO_IDS } from '../heroes/heroIds';
+import { heroActiveSlots } from '../heroes/heroArchetype';
+import { HERO_IDS, type HeroId } from '../heroes/heroIds';
 import { createActionBus } from '../input/actionBus';
 import { bindPcInput, TOUCH_AIM_TAP_SLOP_PX } from '../input/pcInput';
 import { createPlayerControl } from '../input/playerControl';
@@ -302,17 +303,26 @@ function verifyAllHeroesSecondClickAndHudAimGuard(): void {
   const skillBtns = host.querySelectorAll<HTMLButtonElement>('button.touchSkillBtn');
   const ultBtn = host.querySelector<HTMLButtonElement>('button.touchUltBtn');
   const cancelBtn = host.querySelector<HTMLButtonElement>('button.touchCancel');
-  if (skillBtns.length !== 4 || !ultBtn || !cancelBtn) {
+  if (skillBtns.length !== 3 || !ultBtn || !cancelBtn) {
     unbind();
     host.remove();
-    throw new Error('二次点击释放自测：应有 4 枚普通技能键、必杀键与取消键');
+    throw new Error('二次点击释放自测：应有 3 枚主动技能键、必杀键与取消键');
   }
-  const btnOf = (slot: SkillSlot): HTMLButtonElement => (slot === 5 ? ultBtn : skillBtns[slot - 1]);
+  const btnOf = (hero: HeroId, slot: SkillSlot): HTMLButtonElement => {
+    if (slot === 5) {
+      return ultBtn;
+    }
+    const idx = heroActiveSlots(hero).indexOf(slot);
+    if (idx < 0 || !skillBtns[idx]) {
+      throw new Error(`二次点击释放自测：英雄 ${hero} 槽 ${slot} 不是主动按键`);
+    }
+    return skillBtns[idx];
+  };
 
   try {
-    // 1) 全 9 英雄 × 5 技能槽（共 45 项技能）：点击技能键进预瞄准 → 再次点击同一技能键必须立即释放
+    // 1) 全 9 英雄 × (3 主动 + 1 必杀)（共 36 项可点击技能）：点击技能键进预瞄准 → 再次点击同一技能键必须立即释放
     for (const hero of HERO_IDS) {
-      for (const slot of [1, 2, 3, 4, 5] as const) {
+      for (const slot of [...heroActiveSlots(hero), 5 as const]) {
         for (const pointerType of ['mouse', 'touch'] as const) {
           resetMatchFieldFx();
           bus.reset();
@@ -337,7 +347,15 @@ function verifyAllHeroesSecondClickAndHudAimGuard(): void {
           });
           ctl.setHero(me, hero);
           me.ultEnergy = ULT_ENERGY_MAX;
-          const btn = btnOf(slot);
+          pad.sync({
+            aimingSlot: 0,
+            skillCds: ctl.getSkillCds(),
+            windupSlot: 0,
+            fineTuneOn: false,
+            hero,
+            energy: me.ultEnergy,
+          });
+          const btn = btnOf(hero, slot);
           const rect = btn.getBoundingClientRect();
           const cx = rect.left + rect.width / 2;
           const cy = rect.top + rect.height / 2;
@@ -396,7 +414,8 @@ function verifyAllHeroesSecondClickAndHudAimGuard(): void {
     bus.clearPointer();
     const fastMe = createBallBody({ x: 10, y: 6.5, color: 0xe24a4a, team: 'red', hero: 'hook', facingX: 1, facingY: 0 });
     ctl.setHero(fastMe, 'hook');
-    const btn2 = btnOf(2);
+    pad.sync({ aimingSlot: 0, skillCds: [0, 0, 0, 0], fineTuneOn: false, hero: 'hook', energy: 50 });
+    const btn2 = btnOf('hook', 2);
     fireOn(btn2, 'pointerdown', { pointerType: 'mouse', button: 0, buttons: 1 });
     fireOn(btn2, 'pointerup', { pointerType: 'mouse', button: 0, buttons: 0 });
     fireOn(btn2, 'pointerdown', { pointerType: 'mouse', button: 0, buttons: 1 });
@@ -424,14 +443,14 @@ function verifyAllHeroesSecondClickAndHudAimGuard(): void {
     // 先在战场左侧 (clientX=140, clientY=260 -> world=(3.5, 6.5)) 瞄准敌方方向
     fireOn(canvas, 'pointermove', { pointerType: 'mouse', buttons: 0, clientX: 140, clientY: 260 });
     // 随后鼠标一路向右下角滑向技能栏去点 1 技能按钮
-    const b1Rect = btnOf(1).getBoundingClientRect();
+    const b1Rect = btnOf('hook', 1).getBoundingClientRect();
     const b1x = b1Rect.left + b1Rect.width / 2;
     const b1y = b1Rect.top + b1Rect.height / 2;
     fireOn(canvas, 'pointermove', { pointerType: 'mouse', buttons: 0, clientX: 460, clientY: 360 });
     fireOn(canvas, 'pointermove', { pointerType: 'mouse', buttons: 0, clientX: 700, clientY: 440 });
     fireOn(canvas, 'pointermove', { pointerType: 'mouse', buttons: 0, clientX: b1Rect.left - 12, clientY: b1Rect.top - 18 });
-    fireOn(btnOf(1), 'pointerdown', { pointerType: 'mouse', button: 0, buttons: 1, clientX: b1x, clientY: b1y });
-    fireOn(btnOf(1), 'pointerup', { pointerType: 'mouse', button: 0, buttons: 0, clientX: b1x, clientY: b1y });
+    fireOn(btnOf('hook', 1), 'pointerdown', { pointerType: 'mouse', button: 0, buttons: 1, clientX: b1x, clientY: b1y });
+    fireOn(btnOf('hook', 1), 'pointerup', { pointerType: 'mouse', button: 0, buttons: 0, clientX: b1x, clientY: b1y });
     const firstAimSample = bus.sample(mouseMe.x, mouseMe.y);
     ctl.tick(mouseMe, firstAimSample, 1 / 60, [mouseMe]);
     assert(ctl.getAimingSlot() === 1, '鼠标点技能键：第 1 次点击应进入 1 技能预瞄准');
@@ -439,8 +458,8 @@ function verifyAllHeroesSecondClickAndHudAimGuard(): void {
       firstAimSample.hasAim && firstAimSample.aimX < -0.85,
       `鼠标点技能键：鼠标移去右下角点按钮时应保持入栏前的左侧战场瞄准方向，不应被拉偏到右下角 (aimX=${firstAimSample.aimX.toFixed(2)}, aimY=${firstAimSample.aimY.toFixed(2)})`,
     );
-    fireOn(btnOf(1), 'pointerdown', { pointerType: 'mouse', button: 0, buttons: 1, clientX: b1x, clientY: b1y });
-    fireOn(btnOf(1), 'pointerup', { pointerType: 'mouse', button: 0, buttons: 0, clientX: b1x, clientY: b1y });
+    fireOn(btnOf('hook', 1), 'pointerdown', { pointerType: 'mouse', button: 0, buttons: 1, clientX: b1x, clientY: b1y });
+    fireOn(btnOf('hook', 1), 'pointerup', { pointerType: 'mouse', button: 0, buttons: 0, clientX: b1x, clientY: b1y });
     ctl.tick(mouseMe, bus.sample(mouseMe.x, mouseMe.y), 1 / 60, [mouseMe]);
     assert(
       ctl.getAimingSlot() === 0 && ctl.getSkillCds()[0] > 0 && mouseMe.facingX < -0.85,
@@ -453,8 +472,9 @@ function verifyAllHeroesSecondClickAndHudAimGuard(): void {
     applySilence(galeMe, 0.2);
     galeMe.silenceRemain = 0; // 沉默已消退，仅剩 aimBreak 标记尚未消费
     ctl.setHero(galeMe, 'gale');
-    fireOn(btnOf(1), 'pointerdown', { pointerType: 'touch', button: 0, buttons: 1 });
-    fireOn(btnOf(1), 'pointerup', { pointerType: 'touch', button: 0, buttons: 0 });
+    pad.sync({ aimingSlot: 0, skillCds: [0, 0, 0, 0], fineTuneOn: false, hero: 'gale', energy: 50 });
+    fireOn(btnOf('gale', 1), 'pointerdown', { pointerType: 'touch', button: 0, buttons: 1 });
+    fireOn(btnOf('gale', 1), 'pointerup', { pointerType: 'touch', button: 0, buttons: 0 });
     ctl.tick(galeMe, bus.sample(galeMe.x, galeMe.y), 1 / 60, [galeMe]);
     assert(ctl.getAimingSlot() === 1, '二次点击释放：沉默结束后首次点击技能不应被残留 aimBreak 吞掉');
 
@@ -495,7 +515,7 @@ function verifyAllHeroesSecondClickAndHudAimGuard(): void {
     const dragCastMe = createBallBody({ x: 10, y: 6.5, color: 0xe24a4a, team: 'red', hero: 'hook', facingX: 1, facingY: 0 });
     ctl.setHero(dragCastMe, 'hook');
     pad.sync({ aimingSlot: 0, skillCds: [0, 0, 0, 0], fineTuneOn: false, hero: 'hook', energy: 50 });
-    const dragBtn1 = btnOf(1);
+    const dragBtn1 = btnOf('hook', 1);
     const d1Rect = dragBtn1.getBoundingClientRect();
     const d1x = d1Rect.left + d1Rect.width / 2;
     const d1y = d1Rect.top + d1Rect.height / 2;
@@ -522,7 +542,7 @@ function verifyAllHeroesSecondClickAndHudAimGuard(): void {
 
     // 滑入右上红圈取消施法
     ctl.setHero(dragCastMe, 'hook');
-    const dragBtn2 = btnOf(2);
+    const dragBtn2 = btnOf('hook', 2);
     const d2Rect = dragBtn2.getBoundingClientRect();
     const d2x = d2Rect.left + d2Rect.width / 2;
     const d2y = d2Rect.top + d2Rect.height / 2;

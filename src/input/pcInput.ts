@@ -1,3 +1,5 @@
+import { displaySlotToCanonical } from '../heroes/heroArchetype';
+import type { HeroId } from '../heroes/heroIds';
 import { screenToLogical, type WorldTransform } from '../render/worldTransform';
 import { clientToHostLocal } from '../ui/stageLayout';
 import { isAimUiTarget, type ActionBus } from './actionBus';
@@ -106,6 +108,8 @@ export function bindPcInput(opts: {
   canvas: HTMLCanvasElement;
   getTransform: () => WorldTransform;
   getAimingSlot: () => SkillSlot | 0;
+  /** 提供当前英雄时，1/2/3 映射至该英雄的 3 主动技、4 与 Space 映射至必杀（仍兼容 5） */
+  getHero?: () => HeroId;
   /** 大地图镜头平移时，供主循环按最近一次屏幕鼠标位置重算世界瞄准点 */
   onBindRefresh?: (refresh: () => void) => void;
 }): () => void {
@@ -273,6 +277,20 @@ export function bindPcInput(opts: {
     if (key === 'escape') {
       ev.preventDefault();
       opts.bus.pushCancel();
+      return;
+    }
+    if (opts.getHero) {
+      const hero = opts.getHero();
+      if (key === '1' || key === '2' || key === '3') {
+        ev.preventDefault();
+        opts.bus.pushSkill(displaySlotToCanonical(hero, Number(key) as 1 | 2 | 3));
+        return;
+      }
+      if (key === '4' || key === '5' || key === ' ') {
+        ev.preventDefault();
+        opts.bus.pushSkill(5);
+        return;
+      }
       return;
     }
     const slot = SKILL_KEYS[key];

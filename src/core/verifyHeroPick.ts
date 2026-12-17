@@ -3,6 +3,7 @@ import { bindPcInput } from '../input/pcInput';
 import { createPlayerControl } from '../input/playerControl';
 import { createTouchPad } from '../input/touchPad';
 import type { ActionSample } from '../input/actionTypes';
+import { heroActiveSlots, heroPassiveSlot } from '../heroes/heroArchetype';
 import { HERO_IDS, heroZh, isHeroId, nextHero, pickRandomHero, type HeroId } from '../heroes/heroIds';
 import { LAST_HERO_STORAGE_KEY, loadLastHeroId, saveLastHeroId } from '../heroes/lastHeroId';
 import { skillNames } from '../heroes/kitLabels';
@@ -119,23 +120,29 @@ export function verifyHeroPick(): void {
   unbind();
 
   const skillBtns = [...host.querySelectorAll<HTMLButtonElement>('button.touchSkillBtn')];
-  assert(skillBtns.length === 4, '换英雄：四技能键应仍在');
+  const passiveBadge = host.querySelector<HTMLElement>('[data-passive-badge="1"]');
+  assert(skillBtns.length === 3 && Boolean(passiveBadge), '换英雄：应为三主动技能键加常驻被动徽章');
   for (const id of HERO_IDS) {
     state.hero = id;
     settings.setHero(id);
     assert(state.ally === 'chain', `换英雄：选 ${heroZh(id)} 不应改队友`);
     pad.sync({ aimingSlot: 0, skillCds: [0, 0, 0, 0], fineTuneOn: false, hero: state.hero });
     const names = skillNames(state.hero);
-    for (let i = 0; i < 4; i += 1) {
+    const activeSlots = heroActiveSlots(state.hero);
+    for (let i = 0; i < 3; i += 1) {
       const btn = skillBtns[i];
       if (!btn) {
         host.remove();
         throw new Error(`换英雄：缺技能键 ${i + 1}`);
       }
+      const cSlot = activeSlots[i];
       const img = btn.querySelector<HTMLImageElement>('img.touchSkillIcon');
-      assert(!!img?.src.includes(SKILL_ICON_FILES[state.hero][i]), `换英雄：${heroZh(id)} 技能图应跟着换`);
-      assert(btn.getAttribute('aria-label') === names[i], `换英雄：${heroZh(id)} 技能名应跟着换`);
+      assert(!!img?.src.includes(SKILL_ICON_FILES[state.hero][cSlot - 1]), `换英雄：${heroZh(id)} 技能图应跟着换`);
+      assert(btn.getAttribute('aria-label') === names[cSlot - 1], `换英雄：${heroZh(id)} 技能名应跟着换`);
     }
+    const pSlot = heroPassiveSlot(state.hero);
+    const pImg = passiveBadge?.querySelector<HTMLImageElement>('img.touchPassiveIcon');
+    assert(!!pImg?.src.includes(SKILL_ICON_FILES[state.hero][pSlot - 1]), `换英雄：${heroZh(id)} 被动图标应跟着换`);
   }
 
   state.hero = nextHero(state.hero);

@@ -436,6 +436,14 @@ export function resolveBallBall(a: BallBody, b: BallBody): BallOverlap | null {
     }
     return { nx, ny, relSpeed, approaching: false, relVx, relVy, netForwardA: 0, netForwardB: 0 };
   }
+  const mA = a.mass > 0 && Number.isFinite(a.mass) ? a.mass : 1;
+  const mB = b.mass > 0 && Number.isFinite(b.mass) ? b.mass : 1;
+  const invA = 1 / mA;
+  const invB = 1 / mB;
+  const invSum = invA + invB;
+  const shareA = invA / invSum;
+  const shareB = invB / invSum;
+
   const aLocked = a.pinLocked && a.pinRemain > 0;
   const bLocked = b.pinLocked && b.pinRemain > 0;
   if (aLocked && !bLocked) {
@@ -445,10 +453,10 @@ export function resolveBallBall(a: BallBody, b: BallBody): BallOverlap | null {
     a.x -= nx * overlap;
     a.y -= ny * overlap;
   } else {
-    a.x -= nx * overlap * 0.5;
-    a.y -= ny * overlap * 0.5;
-    b.x += nx * overlap * 0.5;
-    b.y += ny * overlap * 0.5;
+    a.x -= nx * overlap * shareA;
+    a.y -= ny * overlap * shareA;
+    b.x += nx * overlap * shareB;
+    b.y += ny * overlap * shareB;
   }
 
   if (rel > 0) {
@@ -498,10 +506,24 @@ export function resolveBallBall(a: BallBody, b: BallBody): BallOverlap | null {
       }
     }
   } else {
-    a.vx += rel * nx;
-    a.vy += rel * ny;
-    b.vx -= rel * nx;
-    b.vy -= rel * ny;
+    // 按质量反比进行弹性冲量交换（等质量 mA=mB=1 时恒等价于 ±rel；重骑 1.35 撞轻骑 0.78 时重骑稳如磐石、轻骑大幅弹飞）
+    let effInvA = invA;
+    let effInvB = invB;
+    if (a.archetypeApplied && a.hero === 'nail' && a.gallopCharge >= 0.6 && !a.passiveArmorSteadyUsed) {
+      effInvA *= 0.5;
+      a.passiveArmorSteadyUsed = true;
+      a.passiveArmorSteadyResetRemain = 3.5;
+    }
+    if (b.archetypeApplied && b.hero === 'nail' && b.gallopCharge >= 0.6 && !b.passiveArmorSteadyUsed) {
+      effInvB *= 0.5;
+      b.passiveArmorSteadyUsed = true;
+      b.passiveArmorSteadyResetRemain = 3.5;
+    }
+    const imp = (2 * rel) / invSum;
+    a.vx += imp * effInvA * nx;
+    a.vy += imp * effInvA * ny;
+    b.vx -= imp * effInvB * nx;
+    b.vy -= imp * effInvB * ny;
   }
   return { nx, ny, relSpeed, approaching, relVx, relVy, netForwardA, netForwardB };
 }

@@ -1,3 +1,9 @@
+import {
+  canonicalToDisplaySlot,
+  heroArchetypeOf,
+  heroKitProfileOf,
+  isHeroPassiveSlot,
+} from '../heroes/heroArchetype';
 import { HERO_IDS, heroZh, type HeroId } from '../heroes/heroIds';
 import {
   crownChestIconUrl,
@@ -55,7 +61,6 @@ import {
 } from '../core/pveTypes';
 import {
   DEFAULT_ROSTER_SKILL_SLOT,
-  KNIGHT_ROSTER_SKILL_ORDER,
   SKILL_DEMO_SPECS,
 } from '../core/skillDemoScripts';
 import {
@@ -508,6 +513,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
   let focusedRoadMilestoneId: string | null = null;
   let pendingScrollRoadId: string | null = null;
   let savedRoadScrollLeft = 0;
+  let savedRosterScrollTop = 0;
+  let savedCampaignScrollTop = 0;
   let visible = false;
   let toastMsg = '';
   let toastTimer = 0;
@@ -856,6 +863,9 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     activeTab = nextTab;
     if (nextTab === 'knights') {
       inspectHero = opts.getHero();
+      if (prevTab !== 'knights') {
+        savedRosterScrollTop = 0;
+      }
     } else if (nextTab === 'forge') {
       const unlocked = opts.meta.unlockedHeroes();
       const curHero = opts.getHero();
@@ -863,6 +873,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       opts.meta.markAllGearSeen();
     } else if (nextTab === 'campaign' && prevTab !== 'campaign') {
       selectedChapterId = pickFrontierCampaignChapter();
+      savedCampaignScrollTop = 0;
     }
     if (nextTab === 'play' || nextTab === 'campaign' || nextTab === 'knights' || nextTab === 'forge') {
       opts.meta.markLobbyTabSeen(nextTab);
@@ -1272,6 +1283,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
 
     // ========== 中轴主角：露天皇家校场石台 + 大立绘（点击直达骑士名册换骑）+ 5 技能徽章 ==========
     const centerCol = el('section', 'lobbyLeftShowcase lobbyCenterStageA');
+    centerCol.classList.toggle('isSkillPopOpen', openSkillSlot !== null);
     if (switchingNow && activeHeroSwitch) {
       centerCol.classList.add('isHeroSwitching');
       centerCol.dataset.switchDir = activeHeroSwitch.dir > 0 ? 'next' : 'prev';
@@ -1307,11 +1319,22 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const hexWrap = el('div', 'lobbyHexWrap isSkillTrayA');
     const hexRow = el('div', 'lobbyHexRow');
     const techSlots = heroTechSlots(showHero);
-    const allSlots: readonly SkillSlot[] = [1, 2, 3, 4, 5];
+    const heroProfile = heroKitProfileOf(showHero);
+    const heroArch = heroArchetypeOf(showHero);
+    // 主大厅底盘与技能条顺序：[P 常驻被动] + [1 / 2 / 3 主动技] + [4 必杀技]
+    const allSlots: readonly SkillSlot[] = [
+      heroProfile.passive.canonicalSlot,
+      heroProfile.activeSlots[0],
+      heroProfile.activeSlots[1],
+      heroProfile.activeSlots[2],
+      5,
+    ];
 
-    for (const slotNum of allSlots) {
+    allSlots.forEach((slotNum, orderIdx) => {
       const overview = lobbySkillOverview(showHero, slotNum);
       const techSlot = slotNum <= 4 ? techSlots[slotNum - 1] : undefined;
+      const isPassive = isHeroPassiveSlot(showHero, slotNum);
+      const disp = canonicalToDisplaySlot(showHero, slotNum);
       const isEnhanced =
         techSlot?.kind === 'live' &&
         opts.meta.isTechUnlocked(techSlot.techId) &&
@@ -1321,17 +1344,27 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       const hexBtn = el('button', 'lobbyHexBadge isSquareMedalA');
       hexBtn.type = 'button';
       hexBtn.dataset.lobbySkillSlot = String(slotNum);
+      hexBtn.dataset.skillKind = slotNum === 5 ? 'ult' : isPassive ? 'passive' : 'active';
       hexBtn.setAttribute('aria-label', `${overview.name}${isEnhanced ? '（已加强）' : ''}`);
       hexBtn.setAttribute('aria-expanded', openSkillSlot === slotNum ? 'true' : 'false');
       hexBtn.classList.toggle('isLit', Boolean(isEnhanced));
       hexBtn.classList.toggle('isUlt', slotNum === 5);
+      hexBtn.classList.toggle('isPassive', isPassive);
       hexBtn.classList.toggle('isActive', openSkillSlot === slotNum);
-      hexBtn.style.setProperty('--skill-stagger', String(slotNum - 1));
-      hexBtn.title = isEnhanced ? `${overview.name}（荣耀大道已强化 · 点击查看说明）` : `${overview.name}（点击查看技能说明）`;
+      hexBtn.style.setProperty('--skill-stagger', String(orderIdx));
+      hexBtn.title = isPassive
+        ? `常驻被动 · ${overview.name}（${heroArch.label} · 点击查看说明）`
+        : isEnhanced
+          ? `${overview.name}（已强化 · 点击查看说明）`
+          : `${overview.name}（点击查看技能说明）`;
 
       const inner = el('span', 'lobbyHexInner');
       mountSkillIcon(inner, iconUrl, 'lobbyHexImg', showHero, slotNum, overview.name);
-      const keyCap = el('span', 'lobbySkillKeyCapA', String(slotNum));
+      const keyCap = el(
+        'span',
+        isPassive ? 'lobbySkillKeyCapA isPassiveCap' : 'lobbySkillKeyCapA',
+        disp === 'P' ? 'P' : String(disp),
+      );
       keyCap.setAttribute('aria-hidden', 'true');
       hexBtn.append(inner, keyCap);
 
@@ -1351,7 +1384,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         render();
       });
       hexRow.appendChild(hexBtn);
-    }
+    });
     hexWrap.appendChild(hexRow);
 
     if (openSkillSlot !== null) {
@@ -1371,7 +1404,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       pop.setAttribute('aria-label', `${activeOverview.name}技能说明`);
       pop.dataset.skillSlot = String(openSkillSlot);
       pop.dataset.enhanced = activeEnhanced ? '1' : '0';
-      pop.style.setProperty('--pop-slot-offset', String(openSkillSlot - 3));
+      const popOrderIdx = allSlots.indexOf(openSkillSlot);
+      pop.style.setProperty('--pop-slot-offset', String((popOrderIdx >= 0 ? popOrderIdx : 2) - 2));
 
       const popHead = el('div', 'lobbySkillPopHead');
       const iconFrame = el('span', 'lobbySkillPopIconFrame');
@@ -2525,6 +2559,13 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     for (const id of lockedOrdered) {
       appendRosterRow(id);
     }
+    list.addEventListener(
+      'scroll',
+      () => {
+        savedRosterScrollTop = list.scrollTop;
+      },
+      { passive: true },
+    );
     rosterCol.appendChild(list);
 
     const detailCol = el('section', 'armoryDetailCol');
@@ -2535,9 +2576,12 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const standeeThumb = makeImg(heroStandeeUrl(inspectHero), 'armoryStandeeImg', heroZh(inspectHero));
     const infoBox = el('div', 'armoryHeroInfo');
 
+    const inspectProfile = heroKitProfileOf(inspectHero);
+    const inspectArch = heroArchetypeOf(inspectHero);
     const titleLine = el('div', 'armoryHeroTitleLine');
     titleLine.append(
       el('h3', 'armoryHeroTitle', heroZh(inspectHero)),
+      el('span', `armoryArchetypeChip is-${inspectArch.id}`, inspectArch.label),
       el('span', 'armoryHeroMount', HERO_MOUNT_TAG[inspectHero]),
       el(
         'span',
@@ -2551,7 +2595,30 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
             : `未解锁 · 英雄战役${heroCh.chapterNum}筹备中`,
       ),
     );
-    infoBox.append(titleLine, el('p', 'armoryHeroDesc', HERO_BIO_INTRO[inspectHero]));
+    const chassisStrip = el('div', 'armoryChassisStrip');
+    chassisStrip.dataset.heroArchetype = inspectArch.id;
+    const makeBar = (label: string, val: number, meta: string, cls: string): HTMLElement => {
+      const cell = el('div', `armoryChassisBar ${cls}`);
+      const head = el('div', 'armoryChassisBarHead');
+      head.append(el('span', 'armoryChassisBarLabel', label), el('span', 'armoryChassisBarVal', meta));
+      const track = el('div', 'armoryChassisTrack');
+      const fill = el('span', 'armoryChassisFill');
+      fill.style.width = `${val}%`;
+      track.appendChild(fill);
+      cell.append(head, track);
+      return cell;
+    };
+    chassisStrip.append(
+      makeBar('身板', inspectArch.bars.armor, `${inspectArch.maxHp}血`, 'isArmor'),
+      makeBar('极速', inspectArch.bars.speed, `${inspectArch.speedCap.toFixed(1)}速`, 'isSpeed'),
+      makeBar('灵巧', inspectArch.bars.agility, `${inspectArch.spearCd.toFixed(2)}s枪`, 'isAgility'),
+    );
+    const traitLine = el(
+      'div',
+      'armoryTraitLine',
+      `被动【${inspectProfile.passive.name}】：${inspectProfile.passive.summary} · ${inspectProfile.spearTrait}`,
+    );
+    infoBox.append(titleLine, chassisStrip, traitLine, el('p', 'armoryHeroDesc', HERO_BIO_INTRO[inspectHero]));
 
     const actBox = el('div', 'armoryHeroAct');
     if (heroUnlocked) {
@@ -2638,8 +2705,15 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     }
     styleBar.append(styleLabel, styleBtns);
 
-    // 5 技能横向页签（固定排序：必杀技 -> 技能1 -> 技能2 -> 技能3 -> 技能4，默认必杀技）+ 下方「左描述与流派 · 右真实释放演示」
-    const activeSlot: SkillSlot = KNIGHT_ROSTER_SKILL_ORDER.includes(inspectSkillSlot)
+    // 5 技能横向页签（固定排序：必杀技 -> 常驻被动 -> 技能1 -> 技能2 -> 技能3，默认必杀技）+ 下方「左描述与流派 · 右真实释放演示」
+    const rosterSkillOrder: readonly SkillSlot[] = [
+      5,
+      inspectProfile.passive.canonicalSlot,
+      inspectProfile.activeSlots[0],
+      inspectProfile.activeSlots[1],
+      inspectProfile.activeSlots[2],
+    ];
+    const activeSlot: SkillSlot = rosterSkillOrder.includes(inspectSkillSlot)
       ? inspectSkillSlot
       : DEFAULT_ROSTER_SKILL_SLOT;
     inspectSkillSlot = activeSlot;
@@ -2648,13 +2722,22 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     tabsBar.setAttribute('role', 'tablist');
     tabsBar.setAttribute('aria-label', '骑士技能切换页签');
 
-    const tabSlotTag = (slotNum: SkillSlot): string =>
-      slotNum === 5 ? '必杀技' : `技能${slotNum}`;
+    const tabSlotTag = (slotNum: SkillSlot): string => {
+      if (slotNum === 5) {
+        return '必杀技';
+      }
+      if (isHeroPassiveSlot(inspectHero, slotNum)) {
+        return '常驻被动';
+      }
+      const disp = canonicalToDisplaySlot(inspectHero, slotNum);
+      return `技能${disp}`;
+    };
 
-    for (const slotNum of KNIGHT_ROSTER_SKILL_ORDER) {
+    for (const slotNum of rosterSkillOrder) {
       const ov = lobbySkillOverview(inspectHero, slotNum);
       const slotDef = slotNum <= 4 ? roadEnhancementForSkill(inspectHero, slotNum) : undefined;
       const isSelected = slotNum === activeSlot;
+      const isPassiveTab = isHeroPassiveSlot(inspectHero, slotNum);
       const techEnhanced = Boolean(
         slotDef &&
           opts.meta.isTechUnlocked(slotDef.id) &&
@@ -2667,6 +2750,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         [
           'armorySkillTabBtn',
           slotNum === 5 ? 'isUltTab' : '',
+          isPassiveTab ? 'isPassiveTab' : '',
           isSelected ? 'isActive' : '',
         ]
           .filter(Boolean)
@@ -3041,6 +3125,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     board.appendChild(sheet);
     attachBoardCloseBtn(board);
     stageBody.appendChild(board);
+    list.scrollTop = savedRosterScrollTop;
 
     opts.skillDemo?.mount(demoCanvas, inspectHero, activeSlot, previewTechs);
   };
@@ -3557,6 +3642,13 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     listCol.appendChild(el('div', 'armoryColTitle', '英雄战役'));
 
     const chList = el('div', 'campaignChapterList');
+    chList.addEventListener(
+      'scroll',
+      () => {
+        savedCampaignScrollTop = chList.scrollTop;
+      },
+      { passive: true },
+    );
     for (const item of CAMPAIGN_CHAPTERS) {
       const itemRec = state.pveRecords[item.id];
       const itemPrereq = opts.meta.chapterPrerequisite(item.id);
@@ -3764,6 +3856,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     board.appendChild(sheet);
     attachBoardCloseBtn(board);
     stageBody.appendChild(board);
+    chList.scrollTop = savedCampaignScrollTop;
   };
 
   const renderForgeBoard = (): void => {
@@ -3791,6 +3884,14 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const prevRoadScroller = stageBody.querySelector<HTMLElement>('.roadScroller');
     if (prevRoadScroller) {
       savedRoadScrollLeft = prevRoadScroller.scrollLeft;
+    }
+    const prevRosterList = stageBody.querySelector<HTMLElement>('.armoryRosterList');
+    if (prevRosterList) {
+      savedRosterScrollTop = prevRosterList.scrollTop;
+    }
+    const prevCampaignList = stageBody.querySelector<HTMLElement>('.campaignChapterList');
+    if (prevCampaignList) {
+      savedCampaignScrollTop = prevCampaignList.scrollTop;
     }
     root.dataset.lobbyTab = activeTab;
     renderTopBeam();
@@ -3899,6 +4000,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       openRoadMilestoneId = null;
       focusedRoadMilestoneId = null;
       inspectHero = opts.getHero();
+      savedRosterScrollTop = 0;
+      savedCampaignScrollTop = 0;
       forgeState.hero = opts.getHero();
       forgeState.flashCraftUid = null;
       inspectSkillSlot = DEFAULT_ROSTER_SKILL_SLOT;
@@ -3943,6 +4046,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       }
       if (tab === 'knights' && activeTab !== 'knights') {
         inspectSkillSlot = DEFAULT_ROSTER_SKILL_SLOT;
+        savedRosterScrollTop = 0;
       }
       if (tab === 'forge') {
         forgeState.hero = opts.getHero();
@@ -3951,6 +4055,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       }
       if (tab === 'campaign' && activeTab !== 'campaign') {
         selectedChapterId = pickFrontierCampaignChapter();
+        savedCampaignScrollTop = 0;
       }
       activeTab = tab;
       if (visible) {

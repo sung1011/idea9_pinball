@@ -503,14 +503,14 @@ export function createPveChapter6Controller(): PveChapter1Controller {
     if (out) {
       out.events.push({
         kind: 'phase',
-        text: '第二幕：移形易位 — 重炮官在金铁堡圈内减伤 90%！踏上堡外捕兽铁夹坑按【2·易位】将其直接换进巨夹碎甲！',
+        text: '第二幕：移形易位 — 重炮官在金铁堡圈内减伤 90%！踏上堡外捕兽铁夹坑按【1·易位】将其直接换进巨夹碎甲！',
         team: 'red',
       });
       if (player) {
         out.floats.push({
           x: player.x,
           y: player.y - 1.35,
-          text: '第二幕 · 踏夹【2·易位】诱捕重炮官',
+          text: '第二幕 · 踏夹【1·易位】诱捕重炮官',
           color: 0xffd43b,
           scaleMul: 1.3,
         });
@@ -539,7 +539,7 @@ export function createPveChapter6Controller(): PveChapter1Controller {
 
     out.events.push({
       kind: 'phase',
-      text: '⚡紧急军令（26s）：中谷闯入 2 头荒原金角灵兽！用【3·索桩+4·回索】绊倒或【2·易位】换入铁夹生擒，充满【天罗锁井】！',
+      text: '⚡紧急军令（26s）：中谷闯入 2 头荒原金角灵兽！用【2·索桩+3·回索】绊倒或【1·易位】换入铁夹生擒，充满【天罗锁井】！',
       team: 'blue',
     });
     const player = roster[0];
@@ -608,8 +608,8 @@ export function createPveChapter6Controller(): PveChapter1Controller {
       out.events.push({
         kind: 'phase',
         text: urgentCompleted
-          ? '决战开启：灵兽驯服，【狂暴巨角兽王·饕鬃】兽威受挫（780 HP）！投【5·天罗锁井】或横拉【索桩+回索】掀翻冲锋！'
-          : '决战开启：【狂暴巨角兽王·饕鬃】冲出兽栏！用【5·天罗锁井】、【索桩+回索】绊马或踏铁夹【2·易位】破甲！',
+          ? '决战开启：灵兽驯服，【狂暴巨角兽王·饕鬃】兽威受挫（780 HP）！投【4·天罗锁井】或横拉【索桩+回索】掀翻冲锋！'
+          : '决战开启：【狂暴巨角兽王·饕鬃】冲出兽栏！用【4·天罗锁井】、【索桩+回索】绊马或踏铁夹【1·易位】破甲！',
         team: 'red',
       });
       if (beast) {
@@ -694,7 +694,7 @@ export function createPveChapter6Controller(): PveChapter1Controller {
     });
     out.events.push({
       kind: 'score',
-      text: '巨兽石甲崩裂！饕鬃倒地 6 秒承受 ×2.35 伤害（贴桩开【1·索爆】双心轰杀）！',
+      text: '巨兽石甲崩裂！饕鬃倒地 6 秒承受 ×2.35 伤害（立桩/易位触发【被动·索爆】双心轰杀）！',
       team: 'red',
     });
   };
@@ -898,7 +898,7 @@ export function createPveChapter6Controller(): PveChapter1Controller {
               x: rider.x,
               y: rider.y - 1.4,
               text: clotheslinedByReel
-                ? '⛓️回索绊马落鞍! 易伤×2.4 · 接【1·索爆】!'
+                ? '⛓️回索绊马落鞍! 易伤×2.4 · 触发【被动·索爆】!'
                 : '🪵撞桩翻马! 易伤×2.4!',
               color: 0xffe066,
               scaleMul: 1.32,
@@ -941,7 +941,7 @@ export function createPveChapter6Controller(): PveChapter1Controller {
             out.floats.push({
               x: PVE_CH6_ESCAPE_X - 2.5,
               y: rm.laneY - 1.2,
-              text: '⚠️掠夺骑脱逃! 横投【3·索桩】按【4·回索】拦路绊马!',
+              text: '⚠️掠夺骑脱逃! 横投【2·索桩】按【3·回索】拦路绊马!',
               color: 0xff8787,
               scaleMul: 1.2,
             });
@@ -1023,13 +1023,13 @@ export function createPveChapter6Controller(): PveChapter1Controller {
             healAndChargePlayer(player, 100, 100);
             out.events.push({
               kind: 'score',
-              text: '★ 紧急军令完成！双头金角灵兽已生擒：充满【5·天罗锁井】必杀，且兽王饕鬃威势受挫！',
+              text: '★ 紧急军令完成！双头金角灵兽已生擒：充满【4·天罗锁井】必杀，且兽王饕鬃威势受挫！',
               team: 'red',
             });
             out.floats.push({
               x: player.x,
               y: player.y - 1.5,
-              text: '★灵兽生擒 · 【5·天罗锁井】已满!',
+              text: '★灵兽生擒 · 【4·天罗锁井】已满!',
               color: 0xffe066,
               scaleMul: 1.36,
             });
@@ -1181,7 +1181,7 @@ export function createPveChapter6Controller(): PveChapter1Controller {
               out.floats.push({
                 x: c.x,
                 y: c.y - 1.45,
-                text: '🏰金铁堡圈减伤90%! 站上铁夹坑按【2·易位】换他入夹!',
+                text: '🏰金铁堡圈减伤90%! 站上铁夹坑按【1·易位】换他入夹!',
                 color: 0xffa94d,
                 scaleMul: 1.18,
               });
@@ -1663,7 +1663,7 @@ export function createPveChapter6Controller(): PveChapter1Controller {
       let objectiveProgress = outlawsIntercepted;
       let objectiveTarget = PVE_CH6_OUTLAW_TARGET;
       let objectiveTone: 'flag' | 'siege' | 'boss' = 'flag';
-      let hookTip = '跨道【3·索桩+4·回索】绊翻，【1·索爆】清场';
+      let hookTip = '跨道【2·索桩+3·回索】绊翻，自动【被动·索爆】清场';
 
       if (act === 'act2_swaptrap') {
         actIndex = 2;
@@ -1673,7 +1673,7 @@ export function createPveChapter6Controller(): PveChapter1Controller {
         objectiveProgress = cannonsDefeated;
         objectiveTarget = PVE_CH6_CANNON_TARGET;
         objectiveTone = 'siege';
-        hookTip = '踩堡外铁夹坑放【2·易位】互换破甲';
+        hookTip = '踩堡外铁夹坑放【1·易位】互换破甲';
       } else if (act === 'act3_beastking') {
         actIndex = 3;
         actBadge = '三幕 · 饕鬃';
@@ -1682,7 +1682,7 @@ export function createPveChapter6Controller(): PveChapter1Controller {
         objectiveProgress = cleared ? 1 : 0;
         objectiveTarget = 1;
         objectiveTone = 'boss';
-        hookTip = '【5·天罗】或【4·回索】绊翻破防，接【1·索爆】';
+        hookTip = '【4·天罗】或【3·回索】绊翻破防，触发【被动·索爆】';
       }
 
       return {

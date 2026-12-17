@@ -1,3 +1,4 @@
+import { heroArchetypeOf } from '../heroes/heroArchetype';
 import { floorSpeedOf, resetWarhorseGait, speedCapOf, type BallBody } from './ballBody';
 import { REST_SPEED, STRONG_STEER_RAD_PER_SEC } from './constants';
 import { royaleAccelMul } from './royalePerks';
@@ -162,9 +163,19 @@ export function stepWarhorseGait(ball: BallBody, input: WarhorseGaitInput): void
   const completingPivot = validAim && ball.haunchSpring > 0.26 && absDelta > WARHORSE_GAIT.chargeConeRad;
 
   const gm = ball.gearMods;
-  const turnGearMul = 1 + (gm?.turnRatePct ?? 0);
+  const arch = ball.archetypeApplied ? heroArchetypeOf(ball.hero) : null;
+  const archTurnMul = arch
+    ? arch.lowSpeedTurnScale + (arch.turnScale - arch.lowSpeedTurnScale) * u
+    : 1;
+  const archBrakeScale = arch ? arch.uTurnBrakeScale : 1;
+  const galeWindTurnMul =
+    (ball.galeWindRemain ?? 0) > 0 && (ball.galeWindStacks ?? 0) > 0
+      ? 1 + 0.08 * Math.min(3, ball.galeWindStacks ?? 0)
+      : 1;
+  const wellNearTurnMul = ball.wellStakeNear ? 1.18 : 1;
+  const turnGearMul = (1 + (gm?.turnRatePct ?? 0)) * archTurnMul * galeWindTurnMul * wellNearTurnMul;
   const accelGearScale = gm?.accelScale ?? 1;
-  const haunchRateMul = 1 + (gm?.haunchRateBonus ?? 0);
+  const haunchRateMul = (1 + (gm?.haunchRateBonus ?? 0)) * archBrakeScale;
 
   if (!validAim) {
     // 【松缰缓行】松开方向输入时不再自动补油门，战马按自然步幅平缓收速（远柔和于旧版冰壶急降）
@@ -238,7 +249,8 @@ export function stepWarhorseGait(ball: BallBody, input: WarhorseGaitInput): void
     const skipBrakeForWallRebound = ball.wallReboundReady && fineTuneOn;
     if (!skipBrakeForWallRebound && speed > floor && speed <= cap + 0.5) {
       const decel =
-        WARHORSE_GAIT.brakeDecelMin + (WARHORSE_GAIT.brakeDecelMax - WARHORSE_GAIT.brakeDecelMin) * uTurnT;
+        (WARHORSE_GAIT.brakeDecelMin + (WARHORSE_GAIT.brakeDecelMax - WARHORSE_GAIT.brakeDecelMin) * uTurnT) *
+        archBrakeScale;
       nextSpeed = Math.max(floor, speed - decel * dt);
       ball.reiningIntensity = clamp01(ball.reiningIntensity + dt * 7.5);
       ball.haunchSpring = Math.min(0.85, ball.haunchSpring + dt * 1.9 * haunchRateMul);
@@ -249,8 +261,9 @@ export function stepWarhorseGait(ball: BallBody, input: WarhorseGaitInput): void
 
     const uNext = clamp01((nextSpeed - floor) / speedSpan);
     const pivotDeg =
-      WARHORSE_GAIT.uTurnHighSpeedDeg +
-      (WARHORSE_GAIT.uTurnCollectedDeg - WARHORSE_GAIT.uTurnHighSpeedDeg) * Math.pow(1 - uNext, 1.15);
+      (WARHORSE_GAIT.uTurnHighSpeedDeg +
+        (WARHORSE_GAIT.uTurnCollectedDeg - WARHORSE_GAIT.uTurnHighSpeedDeg) * Math.pow(1 - uNext, 1.15)) *
+      turnGearMul;
     const turnRate = pivotDeg * DEG * (fineTuneOn ? 1.16 : 1);
     maxTurnStep = Math.min(absDelta, turnRate * dt);
   }

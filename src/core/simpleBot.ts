@@ -1,5 +1,5 @@
 import { arenaCenter, arenaHeight, arenaWidth } from './arenaBounds';
-import { clearKitAuras, skillsBlocked, type BallBody } from './ballBody';
+import { applyHeroArchetype, clearKitAuras, skillsBlocked, type BallBody } from './ballBody';
 import { isBrakeConvoyPassenger } from './hookBrakeConvoy';
 import type { CollisionHit } from './collisionDamage';
 import {
@@ -13,6 +13,7 @@ import {
   POLO_GOAL_Y_MIN,
   POLO_SHIELD_POST_X_INSET,
 } from './constants';
+import { heroPassiveSlot } from '../heroes/heroArchetype';
 import type { HeroId } from '../heroes/heroIds';
 import { ARC_MARK, ARC_SIDESTEP, ARC_ULT } from '../heroes/arcKit';
 import { CHAIN_HEAL, CHAIN_SCRAMBLE, CHAIN_SHIELD, CHAIN_TOW, CHAIN_ULT } from '../heroes/chainKit';
@@ -1010,7 +1011,12 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
       const pointerX = enemy ? leadPos.x : undefined;
       const pointerY = enemy ? leadPos.y : undefined;
       let sample = idleSample(aimX, aimY, pointerX, pointerY);
-      const cds = caster.getCds();
+      const rawCds = caster.getCds();
+      const cds: SkillCds = [rawCds[0], rawCds[1], rawCds[2], rawCds[3]];
+      if (bot.archetypeApplied) {
+        // 被动槽由常驻被动引擎自动触发，AI 仅主动释放 3 主动技 + 必杀
+        cds[heroPassiveSlot(bot.hero) - 1] = 999;
+      }
       const speed = Math.hypot(bot.vx, bot.vy);
       const canAct = wait <= 0 && !caster.isHardBusy() && !skillsBlocked(bot) && rallySkillAllowed;
 
@@ -1071,7 +1077,11 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
       caster.reset();
       clearKitAuras(ball);
       clearUltEnergy(ball);
-      ball.hero = hero;
+      if (ball.archetypeApplied) {
+        applyHeroArchetype(ball, hero, { resetHp: false });
+      } else {
+        ball.hero = hero;
+      }
       caster = createSkillCaster(hero);
       wait = nextWait(random, intervalScale) * 0.35;
     },

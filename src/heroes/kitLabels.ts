@@ -1,4 +1,11 @@
 import type { SkillSlot } from '../input/actionTypes';
+import {
+  canonicalSlotKeyLabel,
+  canonicalToDisplaySlot,
+  heroArchetypeOf,
+  heroKitProfileOf,
+  isHeroPassiveSlot,
+} from './heroArchetype';
 import { ARC_KIT_DISPLAY_NAME, ARC_SKILL_NAMES, ARC_SKILL_SHORT } from './arcKit';
 import { CHAIN_KIT_DISPLAY_NAME, CHAIN_SKILL_NAMES, CHAIN_SKILL_SHORT } from './chainKit';
 import { GALE_KIT_DISPLAY_NAME, GALE_SKILL_NAMES, GALE_SKILL_SHORT } from './galeKit';
@@ -294,6 +301,13 @@ export function skillTipCopy(hero: HeroId, slot: SkillSlot): SkillTipCopy {
   if (slot === 5) {
     return { name: ultName(hero), effect: ultTip(hero) };
   }
+  const profile = heroKitProfileOf(hero);
+  if (slot === profile.passive.canonicalSlot) {
+    return {
+      name: `被动 · ${profile.passive.name}`,
+      effect: profile.passive.detail,
+    };
+  }
   const names = skillNames(hero);
   const tips = skillTips(hero);
   return {
@@ -381,21 +395,38 @@ const LOBBY_SKILL_OVERVIEWS: Record<HeroId, readonly [
   ],
 };
 
-const SLOT_LABELS: readonly [string, string, string, string, string] = [
+const ACTIVE_DISPLAY_LABELS: readonly [string, string, string] = [
   '一技能',
   '二技能',
   '三技能',
-  '四技能',
-  '必杀技',
 ];
 
-/** 大厅「匹配出战」点击技能图标悬浮窗使用的纯净基础技能说明（强化说明由大厅按实际激活状态单独拼接展示）。 */
+/** 大厅「匹配出战」点击技能图标悬浮窗使用的纯净基础技能说明（区分 3 主动技 + 1 必杀 + 1 常驻被动）。 */
 export function lobbySkillOverview(hero: HeroId, slot: SkillSlot): LobbySkillOverview {
   const idx = slot - 1;
   const entry = LOBBY_SKILL_OVERVIEWS[hero][idx];
-  const name = slot === 5 ? ultName(hero) : (skillNames(hero)[idx] ?? `技能${slot}`);
+  const profile = heroKitProfileOf(hero);
+  if (slot === 5) {
+    return {
+      slotLabel: '必杀技',
+      name: ultName(hero),
+      metaTag: entry.meta,
+      desc: entry.desc,
+    };
+  }
+  if (isHeroPassiveSlot(hero, slot)) {
+    return {
+      slotLabel: '常驻被动',
+      name: profile.passive.name,
+      metaTag: `0按键 · 内冷 ${profile.passive.icdSec}s`,
+      desc: profile.passive.detail,
+    };
+  }
+  const mapped = canonicalToDisplaySlot(hero, slot);
+  const displayIdx = typeof mapped === 'number' ? mapped - 1 : 0;
+  const name = skillNames(hero)[idx] ?? `技能${slot}`;
   return {
-    slotLabel: SLOT_LABELS[idx] ?? `技能${slot}`,
+    slotLabel: ACTIVE_DISPLAY_LABELS[displayIdx] ?? '主动技',
     name,
     metaTag: entry.meta,
     desc: entry.desc,
@@ -404,61 +435,29 @@ export function lobbySkillOverview(hero: HeroId, slot: SkillSlot): LobbySkillOve
 
 export function kitHudLine(hero: HeroId): string {
   const shorts = skillShorts(hero);
-  return `${kitTitle(hero)}：1${shorts[0]} 2${shorts[1]} 3${shorts[2]} 4${shorts[3]} 5${ultShort(hero)} · 点地纠偏 · 同键或左键释放；触屏瞄准中点空白也可释放`;
+  const profile = heroKitProfileOf(hero);
+  const arch = heroArchetypeOf(hero);
+  const activeText = profile.activeSlots
+    .map((s, i) => `${i + 1}${shorts[s - 1] ?? ''}`)
+    .join(' ');
+  return `${kitTitle(hero)}[${arch.label}]：${activeText} 4${ultShort(hero)} · 被动:${profile.passive.short} · 点地纠偏 · 同键或左键释放`;
 }
 
 export function kitHelpSkills(hero: HeroId): string {
-  if (hero === 'ring') {
-    return '技能 1–4：1 辉环（身周磁场） / 2 斥波 / 3 壁行 / 4 囚环（物理关死出不去）。第五键沉磁井（前方选点，最远 6 格，半径 4，落地即吸 3 秒后爆炸）。';
-  }
-  if (hero === 'chain') {
-    return '技能 1–4：1 愈链（治疗链） / 2 盾脉 / 3 援勾 / 4 扰锋（范围沉默）。第五键均血（以自身为圆心半径 4，按百分比平均调血且不奶敌、限扣血，我方再回 10%）。';
-  }
-  if (hero === 'nail') {
-    return '技能 1–4：1 甲垒（叠甲） / 2 刺盾 / 3 顶冲 / 4 钉锚（定锚）。第五键铁壁撼地（半径 4.2 格重锤震击定锚敌人，自身获 3 秒铁壁减伤）。';
-  }
-  if (hero === 'arc') {
-    return '技能 1–4：1 侧闪（侧移闪） / 2 掠刃 / 3 回印（标记回响） / 4 虚影（虚晃）。第五键千雷穿影（半径 6.5 格内三段雷电瞬移斩击，末段引爆或补挂回印）。';
-  }
-  if (hero === 'well') {
-    return '技能 1–4：1 索爆（身周四脉冲，有桩同步炸且保留索桩） / 2 易位 / 3 索桩 / 4 回索。第五键天罗绞杀（选点立桩展开 4 格绳阵向心拉敌，2.2 秒收网重击并定身）。';
-  }
-  if (hero === 'mirror') {
-    return '技能 1–4：1 折光（受伤减半入账） / 2 反照 / 3 裂镜 / 4 镜壁。第五键圣镜棱光（赋予周围友军 2.2 秒折光，并按账本增幅向 6.2 格全敌齐射激光）。';
-  }
-  if (hero === 'quake') {
-    return '技能 1–4：1 摆锤（借马速横扫重锤） / 2 裂地（碎障激发余震） / 3 踏岳（腾空越障跳劈） / 4 怒铠（战吼护盾+贯甲重击）。第五键陨星贯阵（顶推敌骑轰出巨震，撞墙追加碎壁眩晕）。';
-  }
-  if (hero === 'gale') {
-    return '技能 1–4：1 旋镰（去回双斩，接刀刷冷却） / 2 风轨（顺风破限 9.6 速高敏滑轨） / 3 燕返（切刀环斩或滑步射刃） / 4 龙卷（偏转敌向并强化旋镰）。第五键暴风骑阵（三镰环身公转切割并齐射风爆）。';
-  }
-  return '技能 1–4：1 钩矛 / 2 连刺×3 / 3 盾冲 / 4 蓄势（0.66 秒急停弹射，荣耀大道强化后弹出可携带接触友军）。第五键无畏冲锋（满能量后退三步，每步 0.87 秒 / 0.65 格，共约 2.6 秒蓄威后沿枪尖穿刺）。';
+  const profile = heroKitProfileOf(hero);
+  const arch = heroArchetypeOf(hero);
+  const names = skillNames(hero);
+  const activeDesc = profile.activeSlots
+    .map((s, i) => `${i + 1} ${names[s - 1] ?? ''}`)
+    .join(' / ');
+  return `[${arch.label} · 血量${arch.maxHp} · 极速${arch.speedCap}] 主动技 1–3：${activeDesc}；4/Space 必杀「${ultName(hero)}」；常驻被动「${profile.passive.name}」：${profile.passive.summary}。`;
 }
 
 export function kitSettingsHint(hero: HeroId): string {
-  if (hero === 'ring') {
-    return '技能 1 辉环 / 2 斥波 / 3 壁行 / 4 囚环 / 5 沉磁井。按下进瞄，再按同键或左键释放。';
-  }
-  if (hero === 'chain') {
-    return '技能 1 愈链 / 2 盾脉 / 3 援勾 / 4 扰锋 / 5 均血。按下进瞄，再按同键或左键释放。';
-  }
-  if (hero === 'nail') {
-    return '技能 1 甲垒 / 2 刺盾 / 3 顶冲 / 4 钉锚 / 5 铁壁撼地。按下进瞄，再按同键或左键释放。';
-  }
-  if (hero === 'arc') {
-    return '技能 1 侧闪 / 2 掠刃 / 3 回印 / 4 虚影 / 5 千雷穿影。按下进瞄，再按同键或左键释放。';
-  }
-  if (hero === 'well') {
-    return '技能 1 索爆 / 2 易位 / 3 索桩 / 4 回索 / 5 天罗绞杀。按下进瞄，再按同键或左键释放。';
-  }
-  if (hero === 'mirror') {
-    return '技能 1 折光 / 2 反照 / 3 裂镜 / 4 镜壁 / 5 圣镜棱光。按下进瞄，再按同键或左键释放。';
-  }
-  if (hero === 'quake') {
-    return '技能 1 摆锤 / 2 裂地 / 3 踏岳 / 4 怒铠 / 5 陨星贯阵。按下进瞄，再按同键或左键释放。';
-  }
-  if (hero === 'gale') {
-    return '技能 1 旋镰 / 2 风轨 / 3 燕返 / 4 龙卷 / 5 暴风骑阵。按下进瞄，再按同键或左键释放。';
-  }
-  return '技能 1 钩矛 / 2 连刺 / 3 盾冲 / 4 蓄势 / 5 无畏冲锋。按下进瞄，再按同键或左键释放。';
+  const profile = heroKitProfileOf(hero);
+  const names = skillNames(hero);
+  const activeDesc = profile.activeSlots
+    .map((s, i) => `${i + 1} ${names[s - 1] ?? ''}`)
+    .join(' / ');
+  return `3 主动：${activeDesc} / 4 必杀 ${ultName(hero)} · 常驻被动：${profile.passive.name}（自动触发）。键位 ${canonicalSlotKeyLabel(hero, profile.activeSlots[0])}-${canonicalSlotKeyLabel(hero, profile.activeSlots[2])} 与 4/Space。`;
 }

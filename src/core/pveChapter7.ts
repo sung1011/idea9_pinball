@@ -306,7 +306,7 @@ export function createPveChapter7Controller(): PveChapter1Controller {
     });
     out?.events.push({
       kind: 'phase',
-      text: '第二幕开启：架设【4·镜壁】弹反或折射【2·反照】轰碎 2 座魔晶圣盾塔！',
+      text: '第二幕开启：架设【3·镜壁】弹反或折射【1·反照】轰碎 2 座魔晶圣盾塔！',
       team: 'red',
     });
   };
@@ -357,7 +357,7 @@ export function createPveChapter7Controller(): PveChapter1Controller {
     }
     out?.events.push({
       kind: 'phase',
-      text: '第三幕决战：以【1·折光 / 4·镜壁】拦住审判魔像冲锋并倾泻【5·圣镜棱光】审判破关！',
+      text: '第三幕决战：以【被动·折光 / 3·镜壁】拦住审判魔像冲锋并倾泻【4·圣镜棱光】审判破关！',
       team: 'red',
     });
   };
@@ -923,7 +923,7 @@ export function createPveChapter7Controller(): PveChapter1Controller {
       let objectiveProgress = prismsDestroyed;
       let objectiveTarget = PVE_CH7_PRISM_TARGET;
       let objectiveTone: 'flag' | 'siege' | 'boss' = 'flag';
-      let hookTip = '迎射线开【1·折光】反震，接【2·反照】轰塔';
+      let hookTip = '迎射线触【被动·折光】反震，接【1·反照】轰塔';
 
       if (act === 'act2_refract_gate') {
         actIndex = 2;
@@ -933,7 +933,7 @@ export function createPveChapter7Controller(): PveChapter1Controller {
         objectiveProgress = barriersDestroyed;
         objectiveTarget = PVE_CH7_BARRIER_TARGET;
         objectiveTone = 'siege';
-        hookTip = '立【4·镜壁】弹回激光，或对镜壁放【2·反照】';
+        hookTip = '立【3·镜壁】弹回激光，或对镜壁放【1·反照】';
       } else if (act === 'act3_golem') {
         actIndex = 3;
         actBadge = '三幕 · 魔像';
@@ -942,7 +942,7 @@ export function createPveChapter7Controller(): PveChapter1Controller {
         objectiveProgress = cleared ? 1 : 0;
         objectiveTarget = 1;
         objectiveTone = 'boss';
-        hookTip = '冲锋前立【4·镜壁】撞晕破防，倾泻【5·棱光】';
+        hookTip = '冲锋前立【3·镜壁】撞晕破防，倾泻【4·棱光】';
       }
 
       return {

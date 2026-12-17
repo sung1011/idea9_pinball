@@ -1,3 +1,4 @@
+import { heroArchetypeOf } from '../heroes/heroArchetype';
 import type { HeroId } from '../heroes/heroIds';
 import type { CollisionHit } from './collisionDamage';
 import {
@@ -34,6 +35,10 @@ export type BallBody = {
   facingX: number;
   facingY: number;
   radius: number;
+  /** 物理碰撞质量（默认 1.0；启用英雄底盘后按重装 1.35 / 轻骑 0.78 / 均衡 1.0 / 异能 0.92 分型） */
+  mass: number;
+  /** 是否已挂载四型英雄底盘（纯公式测试球默认 false，实战骑士阵容为 true） */
+  archetypeApplied?: boolean;
   color: number;
   hp: number;
   maxHp: number;
@@ -183,6 +188,8 @@ export type BallBody = {
   combatDamageScale: number;
   /** 玩法/新手梯度极速上限倍率（默认 1，经 speedCapOf 统一生效） */
   combatSpeedCapScale: number;
+  /** 玩法/新手梯度血量上限倍率（默认 1，供底盘换人与 KOF 接力同步保持削弱比例） */
+  combatHpScale?: number;
   /** 八骑赏金模式头顶实时赏金值（0 表示非赏金模式；赏金模式默认 100 起步，随 Elo 击杀/掉落实时更新） */
   bountyGold: number;
   /** 八骑赏金模式当前实时名次（1..8，0 表示非赏金模式；1 名用于头顶魁首皇冠标识） */
@@ -273,6 +280,23 @@ export type BallBody = {
   royalePerks?: RoyalePerkState;
   /** 铁蹄狂飙竞速模式赛道增益/减速运行时状态（非竞速模式恒为 undefined） */
   rallyBuff?: RallyRiderBuff;
+  /** 英雄常驻被动实时状态（驱动 HUD 被动微章与自动触发判定） */
+  passiveIcdRemain?: number;
+  passiveIcdTotal?: number;
+  passiveActiveRemain?: number;
+  passiveStacks?: number;
+  passiveReinAccum?: number;
+  passiveGallopAccum?: number;
+  passiveWasAirborne?: boolean;
+  passivePrevHp?: number;
+  passiveJoustWin?: boolean;
+  passiveArmorSteadyUsed?: boolean;
+  passiveArmorSteadyResetRemain?: number;
+  /** 风镰被动「疾风卷刃」风势层数（0..3，每层 +4% 极速 / +8% 转向） */
+  galeWindStacks?: number;
+  galeWindRemain?: number;
+  /** 井绳被动「熟地游猎」是否身处己方索桩 5.5 格内 */
+  wellStakeNear?: boolean;
 };
 
 export function createBallBody(init: {
@@ -306,6 +330,7 @@ export function createBallBody(init: {
     facingX: init.facingX ?? 1,
     facingY: init.facingY ?? 0,
     radius: BALL_RADIUS,
+    mass: 1,
     color: init.color,
     hp: init.hp ?? MAX_HP,
     maxHp: MAX_HP,
@@ -401,6 +426,39 @@ export function createBallBody(init: {
   };
 }
 
+export function heroBaseMaxHp(ball: Pick<BallBody, 'hero' | 'archetypeApplied'>): number {
+  return ball.archetypeApplied ? heroArchetypeOf(ball.hero).maxHp : MAX_HP;
+}
+
+/** 为实战骑士写入四型坐骑底盘物理属性（血量、质量、半径），保留现有战具血量加成且不侵入 PvE 杂兵/公式测试球。 */
+export function applyHeroArchetype(
+  ball: BallBody,
+  hero: HeroId,
+  opts: { resetHp?: boolean; hpScale?: number } = {},
+): void {
+  ball.hero = hero;
+  if (ball.pveRole) {
+    return;
+  }
+  const arch = heroArchetypeOf(hero);
+  ball.archetypeApplied = true;
+  ball.mass = arch.mass;
+  ball.radius = arch.radius;
+  const scale =
+    opts.hpScale !== undefined && Number.isFinite(opts.hpScale) && opts.hpScale > 0
+      ? opts.hpScale
+      : ball.combatHpScale !== undefined && Number.isFinite(ball.combatHpScale) && ball.combatHpScale > 0
+        ? ball.combatHpScale
+        : 1;
+  const nextMaxHp = Math.max(1, Math.round(arch.maxHp * scale) + (ball.gearMods?.maxHpFlat ?? 0));
+  ball.maxHp = nextMaxHp;
+  if (opts.resetHp) {
+    ball.hp = nextMaxHp;
+  } else if (ball.hp > nextMaxHp) {
+    ball.hp = nextMaxHp;
+  }
+}
+
 export function outgoingDamageMul(source: BallBody): number {
   const potionMul = source.potionDamageRemain > 0 ? POTION_DAMAGE_MUL : 1;
   const scale = Number.isFinite(source.combatDamageScale) && source.combatDamageScale > 0 ? source.combatDamageScale : 1;
@@ -408,7 +466,14 @@ export function outgoingDamageMul(source: BallBody): number {
 }
 
 export function speedCapOf(ball: BallBody): number {
-  const base = (ball.potionSpeedRemain > 0 ? POTION_SPEED_CAP : SPEED_CAP) + royaleSpeedCapAdd(ball);
+  const archCap = ball.archetypeApplied ? heroArchetypeOf(ball.hero).speedCap : SPEED_CAP;
+  const potionMul = ball.potionSpeedRemain > 0 ? POTION_SPEED_CAP / SPEED_CAP : 1;
+  const galeWindMul =
+    (ball.galeWindRemain ?? 0) > 0 && (ball.galeWindStacks ?? 0) > 0
+      ? 1 + 0.04 * Math.min(3, ball.galeWindStacks ?? 0)
+      : 1;
+  const wellNearMul = ball.wellStakeNear ? 1.12 : 1;
+  const base = archCap * potionMul * galeWindMul * wellNearMul + royaleSpeedCapAdd(ball);
   const scale = Number.isFinite(ball.combatSpeedCapScale) && ball.combatSpeedCapScale > 0 ? ball.combatSpeedCapScale : 1;
   return rallyAdjustedSpeedCap(ball, base * scale * royaleSpeedSlowMul(ball));
 }
@@ -857,6 +922,20 @@ export function clearKitAuras(ball: BallBody): void {
   ball.gearReboundCritRemain = 0;
   ball.gearUltBuffRemain = 0;
   ball.gearAegisUsed = false;
+  ball.passiveIcdRemain = 0;
+  ball.passiveIcdTotal = 0;
+  ball.passiveActiveRemain = 0;
+  ball.passiveStacks = 0;
+  ball.passiveReinAccum = 0;
+  ball.passiveGallopAccum = 0;
+  ball.passiveWasAirborne = false;
+  ball.passivePrevHp = ball.hp;
+  ball.passiveJoustWin = false;
+  ball.passiveArmorSteadyUsed = false;
+  ball.passiveArmorSteadyResetRemain = 0;
+  ball.galeWindStacks = 0;
+  ball.galeWindRemain = 0;
+  ball.wellStakeNear = false;
   resetWarhorseGait(ball);
 }
 

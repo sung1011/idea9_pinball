@@ -1,3 +1,6 @@
+import { heroArchetypeOf } from '../heroes/heroArchetype';
+import type { HeroId } from '../heroes/heroIds';
+import { applyHeroArchetype } from './ballBody';
 import { MAP_HEIGHT, MAP_WIDTH, MAX_HP } from './constants';
 import { applyHpLoss } from './hpLoss';
 import { KOF_RELAY_DELAY_SEC } from './kofDuel';
@@ -411,14 +414,14 @@ export function verifyPvpFirstWin(): void {
   const kofRed = kofRoster.find((b) => b.team === 'red')!;
   const kofBlue = kofRoster.find((b) => b.team === 'blue')!;
   const kofEnemyTuning = pvpBotTuning({ mode: 'kofDuel', tier: 'rookie', role: 'enemy' });
-  kofBlue.maxHp = kofEnemyTuning.maxHp;
-  kofBlue.hp = kofEnemyTuning.maxHp;
+  kofBlue.combatHpScale = kofEnemyTuning.maxHpScale;
+  applyHeroArchetype(kofBlue, kofBlue.hero, { resetHp: true });
   kofBlue.combatDamageScale = kofEnemyTuning.damageScale;
   kofBlue.combatSpeedCapScale = kofEnemyTuning.speedCapScale;
   kofRed.invincibleRemain = 0;
   kofBlue.invincibleRemain = 0;
 
-  const expectedOrder: readonly string[] = ['ring', 'mirror', 'gale'];
+  const expectedOrder: readonly HeroId[] = ['ring', 'mirror', 'gale'];
   for (let relay = 0; relay < 2; relay += 1) {
     assert(kofBlue.hero === expectedOrder[relay], `车轮擂第 ${relay + 1} 骑应为 ${expectedOrder[relay]}`);
     applyHpLoss(kofBlue, kofBlue.hp + 10);
@@ -436,14 +439,15 @@ export function verifyPvpFirstWin(): void {
       },
     ]);
     kofSession.tick(KOF_RELAY_DELAY_SEC + 0.1, []);
+    const expectedRelayHp = Math.round(heroArchetypeOf(expectedOrder[relay + 1]).maxHp * kofEnemyTuning.maxHpScale);
     assert(
       kofBlue.inPlay &&
         kofBlue.hero === expectedOrder[relay + 1] &&
-        kofBlue.maxHp === kofEnemyTuning.maxHp &&
-        kofBlue.hp === kofEnemyTuning.maxHp &&
+        kofBlue.maxHp === expectedRelayHp &&
+        kofBlue.hp === expectedRelayHp &&
         kofBlue.combatDamageScale === kofEnemyTuning.damageScale &&
         kofBlue.combatSpeedCapScale === kofEnemyTuning.speedCapScale,
-      `车轮擂接力至第 ${relay + 2} 骑（${expectedOrder[relay + 1]}）后仍应完整维持首胜削弱属性`,
+      `车轮擂接力至第 ${relay + 2} 骑（${expectedOrder[relay + 1]}）后仍应完整维持首胜削弱属性与底盘分型`,
     );
     kofBlue.invincibleRemain = 0;
   }

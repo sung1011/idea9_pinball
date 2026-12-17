@@ -1,3 +1,4 @@
+import { heroArchetypeOf } from '../heroes/heroArchetype';
 import { applyArcOnCollision, consumeBladeVenom } from './arcCombat';
 import { outgoingDamageMul, type BallBody } from './ballBody';
 import { applyHpLoss } from './hpLoss';
@@ -171,6 +172,7 @@ function hitVictim(
   joustKbMul: number,
   joustResult?: JoustResult,
   spearReach = false,
+  roster?: readonly BallBody[],
 ): CollisionHit | null {
   if (!canSpearStrike(source, victim)) {
     return null;
@@ -178,6 +180,8 @@ function hitVictim(
   if (spearReach && !canReachSpearStrike(source, victim)) {
     return null;
   }
+  const srcArch = source.archetypeApplied ? heroArchetypeOf(source.hero) : null;
+  const vicArch = victim.archetypeApplied ? heroArchetypeOf(victim.hero) : null;
   const srcGear = source.gearMods;
   const vicGear = victim.gearMods;
   const crushOn = source.quakeCrushRemain > 0;
@@ -206,8 +210,29 @@ function hitVictim(
       (victimBreakerTarget ? srcGear.breakerDmgPct : 0) +
       ((source.gearUltBuffRemain ?? 0) > 0 ? srcGear.postUltDmgPct : 0)
     : 1;
+  // 闪弧「雷刃背刺」：从敌骑后侧 ±75° 戳中触发 1.25× 背刺加伤并短提速
+  let arcBackstabMul = 1;
+  if (srcArch && source.hero === 'arc') {
+    const toVicX = victim.x - source.x;
+    const toVicY = victim.y - source.y;
+    const dLen = Math.hypot(toVicX, toVicY);
+    const vfLen = Math.hypot(victim.facingX, victim.facingY);
+    if (dLen > EPS && vfLen > EPS) {
+      const rearAlign = (toVicX * victim.facingX + toVicY * victim.facingY) / (dLen * vfLen);
+      if (rearAlign >= 0.258) {
+        arcBackstabMul = 1.25;
+      }
+    }
+  }
+  const rawSpearDmg = collisionDamage(effectiveSpeed, activeRam);
+  const archCapped = srcArch
+    ? Math.min(
+        activeRam ? srcArch.activeRamCap : srcArch.spearDamageCap,
+        rawSpearDmg * ((activeRam ? srcArch.activeRamCap / ACTIVE_RAM_DAMAGE_CAP : srcArch.spearDamageCap / COLLISION_DAMAGE_CAP)),
+      )
+    : rawSpearDmg;
   const base =
-    collisionDamage(effectiveSpeed, activeRam) * joustDmgMul * gearDmgMul +
+    archCapped * joustDmgMul * gearDmgMul * arcBackstabMul +
     (crushOn ? QUAKE_ROAR.crushBonusDamage : 0);
   const incoming =
     base * shieldMul * armorMul * outgoingDamageMul(source) * royaleSpearDamageMul(source, victim);
@@ -244,7 +269,9 @@ function hitVictim(
       source.quakeCrushPenRatio = 0;
     }
   }
-  source.spearCdRemain = Math.max(0.75, royaleSpearCdOf(source) + (srcGear?.spearCdDelta ?? 0));
+  const baseSpearCd = srcArch ? srcArch.spearCd : SPEAR_TIP_CD;
+  const royaleCdFactor = royaleSpearCdOf(source) / SPEAR_TIP_CD;
+  source.spearCdRemain = Math.max(0.7, baseSpearCd * royaleCdFactor + (srcGear?.spearCdDelta ?? 0));
   if (srcGear && srcGear.fineTuneUltGain > 0 && source.fineTuneRemain > 0) {
     gainUltEnergy(source, srcGear.fineTuneUltGain);
   }
@@ -253,10 +280,57 @@ function hitVictim(
   if (victim.armorRemain > 0) {
     victim.armorBroken = true;
   }
+  // 职业普攻特质与被动联动
+  let extraRingPush = 0;
+  if (srcArch) {
+    if (source.hero === 'ring') {
+      extraRingPush = 1.45;
+    } else if (source.hero === 'mirror') {
+      source.mirrorLedger = Math.min(78, source.mirrorLedger + 6);
+    } else if (source.hero === 'chain') {
+      let healTarget: BallBody | null = null;
+      if (roster && source.team) {
+        let bestMissing = 0;
+        for (const ally of roster) {
+          if (!ally.inPlay || ally.id === source.id || ally.team !== source.team) {
+            continue;
+          }
+          const d = Math.hypot(ally.x - source.x, ally.y - source.y);
+          const missing = ally.maxHp - ally.hp;
+          if (d <= 6.5 && missing > bestMissing) {
+            bestMissing = missing;
+            healTarget = ally;
+          }
+        }
+      }
+      if (healTarget) {
+        healTarget.hp = Math.min(healTarget.maxHp, healTarget.hp + 10);
+      } else {
+        source.hp = Math.min(source.maxHp, source.hp + 6);
+      }
+    } else if (source.hero === 'hook' && joustResult === 'win') {
+      source.passiveJoustWin = true;
+    } else if (source.hero === 'gale') {
+      source.galeWindStacks = Math.min(3, (source.galeWindStacks ?? 0) + 1);
+      source.galeWindRemain = 4.5;
+    } else if (source.hero === 'arc' && arcBackstabMul > 1) {
+      const spd = Math.hypot(source.vx, source.vy);
+      if (spd > EPS && spd < 9.4) {
+        const nextSpd = Math.min(9.4, spd + 1.35);
+        source.vx = (source.vx / spd) * nextSpd;
+        source.vy = (source.vy / spd) * nextSpd;
+        source.allowOverCap = true;
+      }
+    }
+  }
   const kbResist = vicGear?.kbResistPct ?? 0;
+  const vicKbMul = vicArch ? vicArch.knockbackTakenMul : 1;
   const kb = Math.min(
-    KNOCKBACK_FEEL_CAP,
-    knockbackSpeed(relSpeed) * joustKbMul * (1 - kbResist) * royaleKnockbackMul(source),
+    KNOCKBACK_FEEL_CAP + (extraRingPush > 0 ? 0.6 : 0),
+    (knockbackSpeed(relSpeed) * joustKbMul + extraRingPush) *
+      (1 - kbResist) *
+      vicKbMul *
+      royaleKnockbackMul(source),
   );
   victim.vx += knockNx * kb;
   victim.vy += knockNy * kb;
@@ -271,7 +345,7 @@ function hitVictim(
     threshold: 0,
     hitKind: 'basic',
     joustResult,
-    activeRamCrit: activeRam && total >= 24 ? true : undefined,
+    activeRamCrit: (activeRam || arcBackstabMul > 1) && total >= 22 ? true : undefined,
     spearReach: spearReach || undefined,
   };
 }
@@ -362,13 +436,17 @@ export function applyCollisionCombat(
   if (canSpearStrike(a, b) && canSpearStrike(b, a)) {
     const jugA = royaleIsJuggernautActive(a);
     const jugB = royaleIsJuggernautActive(b);
+    const archPowerA = a.archetypeApplied ? heroArchetypeOf(a.hero).joustPowerBonus : 0;
+    const archPowerB = b.archetypeApplied ? heroArchetypeOf(b.hero).joustPowerBonus : 0;
     const powerA =
       netA +
+      archPowerA +
       (a.activeRamRemain > 0 ? JOUST_RAM_POWER_BONUS : 0) +
       (a.gallopCharge >= 0.78 ? (a.gearMods?.joustPowerBonus ?? 0) : 0) +
       (jugA && !jugB ? 100 : 0);
     const powerB =
       netB +
+      archPowerB +
       (b.activeRamRemain > 0 ? JOUST_RAM_POWER_BONUS : 0) +
       (b.gallopCharge >= 0.78 ? (b.gearMods?.joustPowerBonus ?? 0) : 0) +
       (jugB && !jugA ? 100 : 0);
@@ -388,8 +466,8 @@ export function applyCollisionCombat(
   }
 
   const hits: CollisionHit[] = [];
-  const hitA = hitVictim(a, b, -nx, -ny, relSpeed, effB, bDmgMul, aVictimKbMul, bJoust, spearReach);
-  const hitB = hitVictim(b, a, nx, ny, relSpeed, effA, aDmgMul, bVictimKbMul, aJoust, spearReach);
+  const hitA = hitVictim(a, b, -nx, -ny, relSpeed, effB, bDmgMul, aVictimKbMul, bJoust, spearReach, roster);
+  const hitB = hitVictim(b, a, nx, ny, relSpeed, effA, aDmgMul, bVictimKbMul, aJoust, spearReach, roster);
   if (hitA) {
     hits.push(hitA);
   }

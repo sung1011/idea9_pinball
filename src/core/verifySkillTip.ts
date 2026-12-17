@@ -1,3 +1,4 @@
+import { heroPassiveSlot } from '../heroes/heroArchetype';
 import { HERO_IDS } from '../heroes/heroIds';
 import { skillNames, skillTipCopy, skillTips } from '../heroes/kitLabels';
 import { createActionBus } from '../input/actionBus';
@@ -30,13 +31,19 @@ export function verifySkillTip(): void {
   for (const hero of HERO_IDS) {
     const names = skillNames(hero);
     const tips = skillTips(hero);
+    const pSlot = heroPassiveSlot(hero);
     assert(names.length === 4 && tips.length === 4, `技能提示：${hero} 应有四槽文案`);
     for (let i = 0; i < 4; i += 1) {
       const slot = (i + 1) as SkillSlot;
       const copy = skillTipCopy(hero, slot);
-      assert(copy.name === names[i] && copy.name.length > 0, `技能提示：${hero} ${slot} 应有对外名`);
-      assert(copy.effect === tips[i] && copy.effect.length > 0, `技能提示：${hero} ${slot} 应有一行效果`);
-      assert(!copy.effect.includes('\n'), `技能提示：${hero} ${slot} 效果应是一行`);
+      if (slot === pSlot) {
+        assert(copy.name.startsWith('被动 · ') && copy.name.length > 5, `技能提示：${hero} 被动槽 ${slot} 应标被动前缀`);
+        assert(copy.effect.length > 0 && !copy.effect.includes('\n'), `技能提示：${hero} 被动槽 ${slot} 应有一行效果`);
+      } else {
+        assert(copy.name === names[i] && copy.name.length > 0, `技能提示：${hero} ${slot} 应有对外名`);
+        assert(copy.effect === tips[i] && copy.effect.length > 0, `技能提示：${hero} ${slot} 应有一行效果`);
+        assert(!copy.effect.includes('\n'), `技能提示：${hero} ${slot} 效果应是一行`);
+      }
     }
   }
 
@@ -47,11 +54,11 @@ export function verifySkillTip(): void {
   );
   assert(skillTipCopy('ring', 4).name === '囚环', '技能提示：磁环 4 对外名应为囚环');
   assert(skillTipCopy('ring', 4).effect.includes('物理关死出不去'), '技能提示：囚环应写物理关死出不去');
-  assert(skillTipCopy('well', 1).name === '索爆', '技能提示：井绳 1 对外名应为索爆');
+  assert(skillTipCopy('well', 1).name.includes('索爆'), '技能提示：井绳被动槽 1 对外名应含索爆');
   assert(skillTipCopy('well', 1).effect.includes('爆炸'), '技能提示：索爆一行效果应为脉冲爆炸');
   assert(skillTipCopy('well', 4).name === '回索', '技能提示：井绳 4 对外名应为回索');
   assert(skillTipCopy('well', 4).effect.includes('2'), '技能提示：回索一行效果应为定身 2 秒');
-  assert(skillTipCopy('mirror', 1).name === '折光', '技能提示：镜卫 1 对外名应为折光');
+  assert(skillTipCopy('mirror', 1).name.includes('折光'), '技能提示：镜卫被动槽 1 对外名应含折光');
   assert(skillTipCopy('mirror', 3).name === '裂镜', '技能提示：镜卫 3 对外名应为裂镜');
   assert(skillTipCopy('mirror', 3).effect.includes('28'), '技能提示：裂镜一行效果应写自伤 28');
   assert(skillTipCopy('chain', 4).name === '扰锋', '技能提示：链生 4 对外名应为扰锋');
@@ -75,7 +82,8 @@ export function verifySkillTip(): void {
   const instantBus = createActionBus();
   const pad = createTouchPad(instantHost, instantBus, { holdMs: 0 });
   const btns = instantHost.querySelectorAll<HTMLButtonElement>('button.touchSkillBtn');
-  assert(btns.length === 4, '技能提示：应为左下横排四键');
+  assert(btns.length === 3, '技能提示：应为三主动技能键');
+  assert(Boolean(instantHost.querySelector('[data-passive-badge="1"]')), '技能提示：应有独立被动徽章');
   firePointer(btns[0], 'pointerdown', 'mouse');
   assert(instantBus.sample(0, 0).skillPress === 1, '技能提示：鼠标按住也应立刻进瞄');
   const tip = instantHost.querySelector<HTMLElement>('.skillTip.isOn');

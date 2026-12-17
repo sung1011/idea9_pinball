@@ -672,7 +672,8 @@ export function createChainCaster(
       return;
     }
     const aim = aimOf(ball, sample);
-    if (!setFacingFrom(ball, aim.x, aim.y)) {
+    const isPassiveCast = slot === 1 && Boolean(ball.archetypeApplied);
+    if (!isPassiveCast && !setFacingFrom(ball, aim.x, aim.y)) {
       return;
     }
     if (blockedByTrap(ball, slot)) {
@@ -681,9 +682,17 @@ export function createChainCaster(
     }
     startCd(slot);
     aimingSlot = 0;
-    const delay = chainWindup(slot);
+    const delay = isPassiveCast ? 0 : chainWindup(slot);
     if (delay <= 0) {
-      pendingHits.push(...finishWindup(ball, slot, ball.facingX, ball.facingY, roster));
+      pendingHits.push(
+        ...finishWindup(
+          ball,
+          slot,
+          isPassiveCast ? aim.x : ball.facingX,
+          isPassiveCast ? aim.y : ball.facingY,
+          roster,
+        ),
+      );
       return;
     }
     effect = {

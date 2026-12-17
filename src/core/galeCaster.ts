@@ -232,8 +232,11 @@ export function createGaleCaster(
     aimX: number,
     aimY: number,
     roster: readonly BallBody[],
+    preserveFacing = false,
   ): void => {
-    setFacingFrom(ball, aimX, aimY);
+    if (!preserveFacing) {
+      setFacingFrom(ball, aimX, aimY);
+    }
     if (slot === 5) {
       startGaleStormUlt(ball);
       return;
@@ -259,7 +262,10 @@ export function createGaleCaster(
       return;
     }
     const dir = aimOf(ball, sample);
-    setFacingFrom(ball, dir.x, dir.y);
+    const isPassiveCast = slot === 4 && Boolean(ball.archetypeApplied);
+    if (!isPassiveCast) {
+      setFacingFrom(ball, dir.x, dir.y);
+    }
     if (slot === 5) {
       if (!spendUltEnergy(ball)) {
         aimingSlot = 0;
@@ -269,9 +275,9 @@ export function createGaleCaster(
       startCd(slot);
     }
     aimingSlot = 0;
-    const windup = galeWindup(slot);
+    const windup = isPassiveCast ? 0 : galeWindup(slot);
     if (windup <= 0) {
-      castImmediate(ball, slot, dir.x, dir.y, roster);
+      castImmediate(ball, slot, dir.x, dir.y, roster, isPassiveCast);
       return;
     }
     effect = { kind: 'windup', slot, remain: windup, aimX: dir.x, aimY: dir.y };

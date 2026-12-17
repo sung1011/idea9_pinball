@@ -1,8 +1,7 @@
-import { grantBonusShield, type BallBody } from './ballBody';
+import { grantBonusShield, heroBaseMaxHp, type BallBody } from './ballBody';
 import type { CollisionHit } from './collisionDamage';
 import type { HealPulse } from './combatFloat';
 import type { KnockoutNotice } from './matchSession';
-import { MAX_HP } from './constants';
 import { gainUltEnergy } from './ultEnergy';
 import type { GearCombatModifiers } from './knightGear';
 
@@ -32,7 +31,7 @@ export function attachGearModsToBall(
   ball.gearUltBuffRemain = 0;
   ball.gearAegisUsed = false;
   if (!ball.pveRole) {
-    const nextMaxHp = MAX_HP + (mods?.maxHpFlat ?? 0);
+    const nextMaxHp = heroBaseMaxHp(ball) + (mods?.maxHpFlat ?? 0);
     ball.maxHp = nextMaxHp;
     if (opts.resetHp) {
       ball.hp = nextMaxHp;

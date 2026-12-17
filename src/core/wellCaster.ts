@@ -222,7 +222,8 @@ export function createWellCaster(
     cdOverride?: number,
   ): void => {
     const aim = aimOf(ball, sample);
-    if (!setFacingFrom(ball, aim.x, aim.y)) {
+    const isPassiveCast = slot === 1 && Boolean(ball.archetypeApplied);
+    if (!isPassiveCast && !setFacingFrom(ball, aim.x, aim.y)) {
       return;
     }
     if (cdOverride !== undefined) {
@@ -231,10 +232,19 @@ export function createWellCaster(
       startCd(slot);
     }
     aimingSlot = 0;
-    const delay = wellWindup(slot);
+    const delay = isPassiveCast ? 0 : wellWindup(slot);
     if (delay <= 0) {
       pendingHits.push(
-        ...finishWindup(ball, slot, ball.facingX, ball.facingY, markX, markY, targetId, roster),
+        ...finishWindup(
+          ball,
+          slot,
+          isPassiveCast ? aim.x : ball.facingX,
+          isPassiveCast ? aim.y : ball.facingY,
+          markX,
+          markY,
+          targetId,
+          roster,
+        ),
       );
       return;
     }

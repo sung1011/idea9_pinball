@@ -1,5 +1,6 @@
 import type { SkillCds } from '../core/skillCaster';
 import { ULT_ENERGY_MAX } from '../core/ultEnergy';
+import { heroActiveSlots, heroKitProfileOf } from '../heroes/heroArchetype';
 import type { HeroId } from '../heroes/heroIds';
 import { heroHasUlt, skillNames, skillShorts, skillTipCopy, ultName, ultShort, ULT_TODO_COPY } from '../heroes/kitLabels';
 import { skillIconUrl } from '../heroes/skillIcons';
@@ -29,6 +30,11 @@ export type TouchPadStatus = {
   stickEnabled?: boolean;
   /** 新手引导当前正在教学的技能槽（1..5），赋予鎏金聚光呼吸环。 */
   tutorialSlot?: 0 | 1 | 2 | 3 | 4 | 5;
+  /** 常驻被动内冷剩余/总量、激活余量与层数（驱动被动状态微章） */
+  passiveIcdRemain?: number;
+  passiveIcdTotal?: number;
+  passiveActiveRemain?: number;
+  passiveStacks?: number;
 };
 
 export type TouchPad = {
@@ -127,7 +133,7 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
   const ultKey = document.createElement('span');
   ultKey.className = 'touchKeyBadge isUltKey';
   ultKey.setAttribute('aria-hidden', 'true');
-  ultKey.textContent = '5';
+  ultKey.textContent = '4';
   const ultIcon = mountUltIcon(ultBtn);
   const ultFace: SkillCdFace = { icon: ultIcon, name: ultNameEl, wipe: ultNeed, time: ultNeed };
   ultBtn.append(ultNameEl, ultNeed);
@@ -165,6 +171,7 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
     }, 1100);
   };
 
+  let passiveTipOn = false;
   const hideTip = (): void => {
     if (holdTimer) {
       window.clearTimeout(holdTimer);
@@ -172,11 +179,22 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
     }
     holdSlot = 0;
     holdPointerId = null;
+    passiveTipOn = false;
     tip.hide();
   };
 
   const showTip = (slot: SkillSlot, btn: HTMLElement): void => {
+    passiveTipOn = false;
     tip.show(btn, skillTipCopy(hero, slot));
+  };
+
+  const showPassiveTip = (anchor: HTMLElement): void => {
+    const profile = heroKitProfileOf(hero);
+    passiveTipOn = true;
+    tip.show(anchor, {
+      name: `被动 · ${profile.passive.name}`,
+      effect: profile.passive.detail,
+    });
   };
 
   const beginHold = (slot: SkillSlot, btn: HTMLElement, pointerId: number): void => {
@@ -401,25 +419,30 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
     ev.preventDefault();
   });
 
-  for (let slot = 1; slot <= 4; slot += 1) {
+  // 3 主动小技能舒展外弧（1/2/3 动态映射各英雄 activeSlots，第 4 槽转为非点击常驻被动微章 P）
+  for (let displayIdx = 0; displayIdx < 3; displayIdx += 1) {
+    const displaySlot = displayIdx + 1;
+    const initCanonical = heroActiveSlots('hook')[displayIdx] ?? (displaySlot as SkillSlot);
     const slotWrap = document.createElement('div');
     slotWrap.className = 'touchSkillSlot';
-    slotWrap.dataset.slotWrap = String(slot);
+    slotWrap.dataset.slotWrap = String(displaySlot);
     const labelEl = document.createElement('span');
     labelEl.className = 'touchSkillLabel';
-    labelEl.dataset.slotLabel = String(slot);
+    labelEl.dataset.slotLabel = String(displaySlot);
     labelEl.setAttribute('aria-hidden', 'true');
-    labelEl.textContent = skillNames('hook')[slot - 1] ?? String(slot);
+    labelEl.textContent = skillNames('hook')[initCanonical - 1] ?? String(displaySlot);
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'touchSkillBtn';
     btn.dataset.touchControl = 'skill';
-    btn.dataset.slot = String(slot);
-    faces.push(createSkillCdFace(btn, skillShorts('hook')[slot - 1] ?? String(slot)));
+    btn.dataset.slot = String(initCanonical);
+    btn.dataset.displaySlot = String(displaySlot);
+    faces.push(createSkillCdFace(btn, skillShorts('hook')[initCanonical - 1] ?? String(displaySlot)));
     const keyBadge = document.createElement('span');
     keyBadge.className = 'touchKeyBadge';
     keyBadge.setAttribute('aria-hidden', 'true');
-    keyBadge.textContent = String(slot);
+    keyBadge.textContent = String(displaySlot);
+    const currentCanonical = (): SkillSlot => heroActiveSlots(hero)[displayIdx] ?? (displaySlot as SkillSlot);
     btn.addEventListener('pointerdown', (ev: PointerEvent) => {
       if (ev.pointerType === 'mouse' && ev.button === 2) {
         ev.preventDefault();
@@ -434,15 +457,16 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
       }
       ev.preventDefault();
       ev.stopPropagation();
+      const canonical = currentCanonical();
       lastPointerDownAt = performance.now();
-      startSkillDrag(slot as SkillSlot, btn, slotWrap, ev);
-      bus.pushSkill(slot as SkillSlot, { viaUiButton: true, pointerType: ev.pointerType });
+      startSkillDrag(canonical, btn, slotWrap, ev);
+      bus.pushSkill(canonical, { viaUiButton: true, pointerType: ev.pointerType });
       try {
         btn.setPointerCapture(ev.pointerId);
       } catch {
         // 未接入文档时（启动自测）没有捕获，松开靠 pointerup。
       }
-      beginHold(slot as SkillSlot, btn, ev.pointerId);
+      beginHold(canonical, btn, ev.pointerId);
     });
     btn.addEventListener('pointermove', (ev: PointerEvent) => {
       if (activeDrag && ev.pointerId === activeDrag.pointerId) {
@@ -457,7 +481,7 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
       if (performance.now() - lastPointerDownAt < 400) {
         return;
       }
-      bus.pushSkill(slot as SkillSlot, { viaUiButton: true, pointerType: 'mouse' });
+      bus.pushSkill(currentCanonical(), { viaUiButton: true, pointerType: 'mouse' });
     });
     btn.addEventListener('pointerup', (ev: PointerEvent) => {
       ev.preventDefault();
@@ -482,6 +506,40 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
     labels.push(labelEl);
     buttons.push(btn);
   }
+
+  // 常驻被动状态微章（0 按键自动触发；按住/悬停可查看被动详情，不抢占主动施法热区）
+  const passiveBadge = document.createElement('div');
+  passiveBadge.className = 'touchPassiveBadge';
+  passiveBadge.dataset.passiveBadge = '1';
+  passiveBadge.dataset.touchControl = 'passive';
+  passiveBadge.setAttribute('role', 'status');
+  const passiveIcon = document.createElement('img');
+  passiveIcon.className = 'touchPassiveIcon';
+  passiveIcon.alt = '';
+  passiveIcon.draggable = false;
+  const passiveCdWipe = document.createElement('span');
+  passiveCdWipe.className = 'touchPassiveWipe';
+  passiveCdWipe.setAttribute('aria-hidden', 'true');
+  const passiveTag = document.createElement('span');
+  passiveTag.className = 'touchPassiveTag';
+  passiveTag.textContent = '被动';
+  const passiveStackEl = document.createElement('span');
+  passiveStackEl.className = 'touchPassiveStack';
+  passiveStackEl.setAttribute('aria-hidden', 'true');
+  passiveBadge.append(passiveIcon, passiveCdWipe, passiveTag, passiveStackEl);
+  passiveBadge.addEventListener('pointerdown', (ev: PointerEvent) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    showPassiveTip(passiveBadge);
+  });
+  passiveBadge.addEventListener('pointerup', () => hideTip());
+  passiveBadge.addEventListener('pointercancel', () => hideTip());
+  passiveBadge.addEventListener('pointerleave', () => {
+    if (passiveTipOn) {
+      hideTip();
+    }
+  });
+  skills.appendChild(passiveBadge);
 
   /** 拇指容差（px）：点在圆形技能键边缘外侧或两键缝隙内时，自动吸附触发最近技能键，彻底消除手机端按空。 */
   const SKILL_HIT_SLOP_PX = 18;
@@ -510,9 +568,14 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
     if (ev.pointerType === 'mouse' && ev.button !== 0) {
       return;
     }
+    const activeSlots = heroActiveSlots(hero);
     const candidates: Array<{ slot: SkillSlot; btn: HTMLButtonElement; wrap: HTMLDivElement }> = [
       { slot: 5, btn: ultBtn, wrap: ultWrap },
-      ...buttons.map((btn, idx) => ({ slot: (idx + 1) as SkillSlot, btn, wrap: slotWraps[idx] })),
+      ...buttons.map((btn, idx) => ({
+        slot: (activeSlots[idx] ?? idx + 1) as SkillSlot,
+        btn,
+        wrap: slotWraps[idx],
+      })),
     ];
     let best: { slot: SkillSlot; btn: HTMLButtonElement; wrap: HTMLDivElement; edgeDist: number } | null = null;
     for (const item of candidates) {
@@ -619,26 +682,49 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
       syncCancelVisibility();
       const shorts = skillShorts(hero);
       const names = skillNames(hero);
+      const profile = heroKitProfileOf(hero);
+      const activeSlots = profile.activeSlots;
       for (let i = 0; i < buttons.length; i += 1) {
-        const slot = (i + 1) as SkillSlot;
-        const remain = status.skillCds[i] ?? 0;
-        const isSlotAiming = status.aimingSlot === slot || status.windupSlot === slot;
-        const nextLabel = names[i] ?? shorts[i] ?? String(slot);
-        cdTotals[i] = nextSkillCdTotal(remain, cdTotals[i]);
-        faces[i].name.textContent = shorts[i] ?? String(slot);
+        const canonical = activeSlots[i] ?? ((i + 1) as 1 | 2 | 3 | 4);
+        const cIdx = canonical - 1;
+        const remain = status.skillCds[cIdx] ?? 0;
+        const isSlotAiming = status.aimingSlot === canonical || status.windupSlot === canonical;
+        const nextLabel = names[cIdx] ?? shorts[cIdx] ?? String(i + 1);
+        cdTotals[cIdx] = nextSkillCdTotal(remain, cdTotals[cIdx]);
+        buttons[i].dataset.slot = String(canonical);
+        faces[i].name.textContent = shorts[cIdx] ?? String(i + 1);
         if (labels[i].textContent !== nextLabel) {
           labels[i].textContent = nextLabel;
         }
         buttons[i].setAttribute('aria-label', nextLabel);
-        bindSkillIcon(faces[i], skillIconUrl(hero, slot));
+        bindSkillIcon(faces[i], skillIconUrl(hero, canonical));
         buttons[i].classList.toggle('isAiming', isSlotAiming);
-        buttons[i].classList.toggle('isTutorialFocus', tutSlot === slot);
-        syncSkillCdFace(buttons[i], faces[i], remain, cdTotals[i]);
+        buttons[i].classList.toggle('isTutorialFocus', tutSlot === canonical);
+        syncSkillCdFace(buttons[i], faces[i], remain, cdTotals[cIdx]);
         slotWraps[i].classList.toggle('isAiming', isSlotAiming);
         slotWraps[i].classList.toggle('isCancelAbove', false);
-        slotWraps[i].classList.toggle('isTutorialFocus', tutSlot === slot);
+        slotWraps[i].classList.toggle('isTutorialFocus', tutSlot === canonical);
         slotWraps[i].classList.toggle('isCd', remain > 0);
       }
+      // 同步常驻被动微章状态（图标、内冷扇面、激活金芒、风势/账本层数）
+      const pSlot = profile.passive.canonicalSlot;
+      const pIconUrl = skillIconUrl(hero, pSlot);
+      if (passiveIcon.dataset.iconUrl !== pIconUrl) {
+        passiveIcon.dataset.iconUrl = pIconUrl;
+        passiveIcon.src = pIconUrl;
+      }
+      const pIcdRemain = status.passiveIcdRemain ?? status.skillCds[pSlot - 1] ?? 0;
+      const pIcdTotal = Math.max(0.1, status.passiveIcdTotal ?? profile.passive.icdSec);
+      const pActive = (status.passiveActiveRemain ?? 0) > 0.04;
+      const pCdRatio = pIcdRemain > 0.05 ? Math.min(1, pIcdRemain / pIcdTotal) : 0;
+      passiveCdWipe.style.height = `${(pCdRatio * 100).toFixed(1)}%`;
+      passiveBadge.classList.toggle('isActive', pActive);
+      passiveBadge.classList.toggle('isCd', pIcdRemain > 0.05 && !pActive);
+      passiveBadge.classList.toggle('isTutorialFocus', tutSlot === pSlot);
+      passiveBadge.setAttribute('aria-label', `被动 ${profile.passive.name}`);
+      passiveTag.textContent = pIcdRemain > 0.05 && !pActive ? `${Math.ceil(pIcdRemain)}s` : '被动';
+      const pStacks = status.passiveStacks ?? 0;
+      passiveStackEl.textContent = pStacks > 0 ? (hero === 'mirror' ? String(pStacks) : `×${pStacks}`) : '';
       const energy = Math.max(0, Math.min(ULT_ENERGY_MAX, status.energy ?? 0));
       const filled = energy >= ULT_ENERGY_MAX - 1e-6;
       const isUltAiming = status.aimingSlot === 5 || status.windupSlot === 5;
@@ -674,7 +760,12 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
       ultWrap.classList.toggle('isUnavailable', !canCastUlt);
       ultRing.style.setProperty('--ult-energy', (energy / ULT_ENERGY_MAX).toFixed(4));
       ultNeed.textContent = filled ? '' : String(Math.floor(energy));
-      if (tip.isOn() && isSkillSlot(holdSlot)) {
+      if (tip.isOn() && passiveTipOn) {
+        tip.syncCopy({
+          name: `被动 · ${profile.passive.name}`,
+          effect: profile.passive.detail,
+        });
+      } else if (tip.isOn() && isSkillSlot(holdSlot)) {
         tip.syncCopy(skillTipCopy(hero, holdSlot));
       } else if (tip.isOn()) {
         tip.relayout();

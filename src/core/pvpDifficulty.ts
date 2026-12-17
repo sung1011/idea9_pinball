@@ -18,6 +18,8 @@ export type PvpDifficultyTier = ArenaBrawlRookieTier;
 
 export type PvpBotTuning = {
   maxHp: number;
+  /** 相对标准 300 血量的比例倍率，供四型英雄底盘按比例缩放（如重装 355 × 0.783 / 轻骑 260 × 0.783） */
+  maxHpScale: number;
   damageScale: number;
   speedCapScale: number;
   behavior: BotBehaviorProfile | null;
@@ -68,15 +70,18 @@ export function pvpBotTuning(input: {
   if (input.tier === 'standard') {
     return {
       maxHp: MAX_HP,
+      maxHpScale: 1,
       damageScale: 1,
       speedCapScale: 1,
       behavior: null,
     };
   }
   const base = arenaBrawlBotTuning(input.tier, input.role);
+  const maxHpScale = base.maxHp / MAX_HP;
   if (!base.behavior) {
     return {
       maxHp: base.maxHp,
+      maxHpScale,
       damageScale: base.damageScale,
       speedCapScale: base.speedCapScale,
       behavior: null,
@@ -98,6 +103,7 @@ export function pvpBotTuning(input: {
   }
   return {
     maxHp: base.maxHp,
+    maxHpScale,
     damageScale: base.damageScale,
     speedCapScale: base.speedCapScale,
     behavior,

@@ -443,8 +443,7 @@ export function rallyAdjustedSpeedCap(ball: Pick<BallBody, 'rallyBuff' | 'hero' 
   let cap = baseCap;
   if (rb.drafting) {
     const draftCap = isRallyTacticalHero(ball.hero) ? RALLY_TACTICAL_DRAFT_CAP : RALLY_DRAFT_CAP;
-    const draftAdd = isRallyTacticalHero(ball.hero) ? RALLY_DRAFT_ADD_SPEED + 0.4 : RALLY_DRAFT_ADD_SPEED;
-    cap = Math.max(cap, Math.min(draftCap, baseCap + draftAdd));
+    cap = Math.max(cap, draftCap);
   }
   if (rb.huntBoostRemain > 0) {
     cap = Math.max(cap, RALLY_HUNT_BOOST_CAP);

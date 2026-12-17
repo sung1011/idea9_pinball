@@ -313,7 +313,7 @@ export function createPveChapter9Controller(): PveChapter1Controller {
     });
     out?.events.push({
       kind: 'phase',
-      text: '第二幕开启：以【1·旋镰 / 3·燕返 / 4·风眼】远程撕裂逆风护罩，拔除 2 座风暴风眼塔！',
+      text: '第二幕开启：以【1·旋镰 / 3·燕返 / 被动·卷刃龙卷】远程撕裂逆风护罩，拔除 2 座风暴风眼塔！',
       team: 'red',
     });
   };
@@ -363,7 +363,7 @@ export function createPveChapter9Controller(): PveChapter1Controller {
     }
     out?.events.push({
       kind: 'phase',
-      text: '终章决战：开启【5·飓风眼】三柄环身风镰与【1·旋镰】双斩击败【苍岚飓风领主】！',
+      text: '终章决战：开启【4·飓风眼】三柄环身风镰与【1·旋镰】双斩击败【苍岚飓风领主】！',
       team: 'red',
     });
   };
@@ -835,7 +835,7 @@ export function createPveChapter9Controller(): PveChapter1Controller {
         objectiveProgress = towersDestroyed;
         objectiveTarget = PVE_CH9_TOWER_TARGET;
         objectiveTone = 'siege';
-        hookTip = '圈外【3·燕返/1·旋镰/4·风眼】破罩，贴身碎核';
+        hookTip = '圈外【3·燕返/1·旋镰/被动·卷刃】破罩，贴身碎核';
       } else if (act === 'act3_stormlord') {
         actIndex = 3;
         actBadge = '三幕 · 领主';
@@ -844,7 +844,7 @@ export function createPveChapter9Controller(): PveChapter1Controller {
         objectiveProgress = cleared ? 1 : 0;
         objectiveTarget = 1;
         objectiveTone = 'boss';
-        hookTip = '开【5·飓风眼】贴身绞杀，【3·燕返】躲突刺';
+        hookTip = '开【4·飓风眼】贴身绞杀，【3·燕返】躲突刺';
       }
 
       return {

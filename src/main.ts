@@ -2,8 +2,7 @@ import { Application, Container } from 'pixi.js';
 import { setLargeArenaEnabled } from './core/arenaBounds';
 import { pickArenaBrawlRookieEnemyHero } from './core/arenaBrawl';
 import { pvpBotTuning, resolvePvpDifficultyTier } from './core/pvpDifficulty';
-import { consumeAimBreak, skillsBlocked, type BallBody } from './core/ballBody';
-import { MAX_HP } from './core/constants';
+import { applyHeroArchetype, consumeAimBreak, skillsBlocked, type BallBody } from './core/ballBody';
 import { convoyBlocksSkillRelease } from './core/hookBrakeConvoy';
 import { takeShieldAbsorbs } from './core/hpLoss';
 import {
@@ -489,6 +488,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     getTransform: () => liveWorldTransform,
     bus,
     getAimingSlot: () => control.getAimingSlot(),
+    getHero: () => player.hero,
     onBindRefresh: (fn) => {
       refreshPcPointer = fn;
     },
@@ -537,7 +537,8 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     });
     match.setArenaBrawlRookieTier(isArenaBrawlMode(matchMode) ? pvpTier : 'standard');
     if (!isPveMode(matchMode)) {
-      player.maxHp = MAX_HP;
+      player.combatHpScale = 1;
+      applyHeroArchetype(player, player.hero, { resetHp: false });
       player.combatDamageScale = 1;
       player.combatSpeedCapScale = 1;
     }
@@ -550,13 +551,14 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       if (pvpTier !== 'standard') {
         const role = ball.team === player.team ? 'ally' : 'enemy';
         const tuning = pvpBotTuning({ mode: matchMode, tier: pvpTier, role });
-        ball.maxHp = tuning.maxHp;
-        ball.hp = Math.min(ball.hp, ball.maxHp);
+        ball.combatHpScale = tuning.maxHpScale;
+        applyHeroArchetype(ball, ball.hero, { resetHp: false });
         ball.combatDamageScale = tuning.damageScale;
         ball.combatSpeedCapScale = tuning.speedCapScale;
         ai.setProfile(tuning.behavior);
       } else {
-        ball.maxHp = MAX_HP;
+        ball.combatHpScale = 1;
+        applyHeroArchetype(ball, ball.hero, { resetHp: false });
         ball.combatDamageScale = 1;
         ball.combatSpeedCapScale = 1;
         ai.setProfile(null);
@@ -719,6 +721,12 @@ async function boot(bootLoader: BootLoader): Promise<void> {
         : campaignChapterById(activeCampaignId ?? 'ch1_hook').hero;
       if (player.hero !== designatedHero) {
         control.setHero(player, designatedHero);
+      }
+      const pveHpCap = player.maxHp;
+      applyHeroArchetype(player, designatedHero, { resetHp: false });
+      if (pveHpCap > player.maxHp) {
+        player.maxHp = pveHpCap;
+        player.hp = Math.min(player.hp, player.maxHp);
       }
       freezeCombatTechs();
       bus.reset();
@@ -1739,6 +1747,10 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       ultBlocked,
       stickEnabled: player.inPlay && next.phase !== 'result',
       tutorialSlot: isTutorialMode(next.mode) ? (next.pve?.tutorial?.keySlot ?? 0) : 0,
+      passiveIcdRemain: player.passiveIcdRemain,
+      passiveIcdTotal: player.passiveIcdTotal,
+      passiveActiveRemain: player.passiveActiveRemain,
+      passiveStacks: player.passiveStacks,
     });
     fields.sync(balls, {
       potion: next.potion,

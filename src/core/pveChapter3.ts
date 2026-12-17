@@ -1918,9 +1918,9 @@ export function createPveChapter3Controller(): PveChapter1Controller {
               bossBrokenRemain > 0
                 ? `★ 核心破防 ${bossBrokenRemain.toFixed(1)}s · 伤×2.25`
                 : bossMode === 'overdriveWindup' || bossMode === 'overdriveCharge'
-                  ? '狂暴碾冲 · 开【2·刺盾】弹反'
+                  ? '狂暴碾冲 · 开【1·刺盾】弹反'
                   : bossMode === 'stompWindup'
-                    ? '熔炉重踏 · 开【1·甲垒】硬抗'
+                    ? '熔炉重踏 · 触【被动·甲垒】硬抗'
                     : bossMode === 'ventWindow'
                       ? '过热散热 · 【钉锚+顶冲】碎核'
                       : '重甲 · 诱冲【刺盾】弹反',
@@ -1972,10 +1972,10 @@ export function createPveChapter3Controller(): PveChapter1Controller {
         act === 'act1_anvil' ? PVE_CH3_WOLF_TARGET : act === 'act2_kilns' ? PVE_CH3_RAM_TARGET : 1;
       const hookTip =
         act === 'act1_anvil'
-          ? `红毯开【2·刺盾】弹反 (${parriesCount})，【4·钉锚】绊马`
+          ? `红毯开【1·刺盾】弹反 (${parriesCount})，【3·钉锚】绊马`
           : act === 'act2_kilns'
-            ? '【1·甲垒】入壕，【4·钉锚】锁槌接【3·顶冲】'
-            : '碾冲【2·刺盾】弹反，散热【4·钉锚+3·顶冲】';
+            ? '【被动·甲垒】护体入壕，【3·钉锚】锁槌接【2·顶冲】'
+            : '碾冲【1·刺盾】弹反，散热【3·钉锚+2·顶冲】';
 
       return {
         chapterId: 'ch3_nail',

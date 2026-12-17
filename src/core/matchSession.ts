@@ -4,7 +4,15 @@ import {
   LARGE_MAP_WIDTH,
   setLargeArenaEnabled,
 } from './arenaBounds';
-import { clearKitAuras, clearPotionBuffs, createBallBody, grantInvincible, type BallBody, type TeamId } from './ballBody';
+import {
+  applyHeroArchetype,
+  clearKitAuras,
+  clearPotionBuffs,
+  createBallBody,
+  grantInvincible,
+  type BallBody,
+  type TeamId,
+} from './ballBody';
 import { breakHookBrakeConvoyFor } from './hookBrakeConvoy';
 import { applyHpLoss } from './hpLoss';
 import { ALL_TEAM_IDS, BOUNTY8_TEAM_IDS, FOUR_TEAM_IDS, TEAM_META } from './teamMeta';
@@ -733,7 +741,7 @@ function createRosterBall(init: {
   bountyRank?: number;
   bountyStars?: number;
 }): BallBody {
-  return createBallBody({
+  const ball = createBallBody({
     x: init.x,
     y: init.y,
     facingX: init.facingX,
@@ -749,6 +757,8 @@ function createRosterBall(init: {
     bountyRank: init.bountyRank,
     bountyStars: init.bountyStars,
   });
+  applyHeroArchetype(ball, ball.hero, { resetHp: true });
+  return ball;
 }
 
 let nextMatchSeq = 1;
@@ -1582,7 +1592,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     if (isKofDuelMode(mode)) {
       const slotIdx = ball.team === 'red' ? kofRedIdx : kofBlueIdx;
       const nextHero = ball.team === 'red' ? kofRedLineup[slotIdx] : kofBlueLineup[slotIdx];
-      ball.hero = nextHero;
+      applyHeroArchetype(ball, nextHero, { resetHp: true });
       ball.ultEnergy = KOF_CHALLENGER_START_ULT;
       bountyFloats.push({
         x: ball.x,
@@ -2825,9 +2835,9 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         }
         for (const ball of balls) {
           if (ball.team === 'red') {
-            ball.hero = kofRedLineup[0];
+            applyHeroArchetype(ball, kofRedLineup[0], { resetHp: true });
           } else if (ball.team === 'blue') {
-            ball.hero = kofBlueLineup[0];
+            applyHeroArchetype(ball, kofBlueLineup[0], { resetHp: true });
           }
         }
         kofBannerText = `先锋对决：${heroZh(kofRedLineup[0])} VS ${heroZh(kofBlueLineup[0])}`;

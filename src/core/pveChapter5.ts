@@ -486,7 +486,7 @@ export function createPveChapter5Controller(): PveChapter1Controller {
     if (out) {
       out.events.push({
         kind: 'phase',
-        text: '第二幕：绕背破盾 — 玄盾连弩车正面减伤 88%！用【1·侧闪】瞬闪车尾弱点破甲，接【3·回印 + 2·掠刃】双刺爆印！',
+        text: '第二幕：绕背破盾 — 玄盾连弩车正面减伤 88%！用【1·侧闪】瞬闪车尾弱点破甲，接【2·回印】与【被动·掠刃】双刺爆印！',
         team: 'red',
       });
       if (player) {
@@ -523,7 +523,7 @@ export function createPveChapter5Controller(): PveChapter1Controller {
 
     out.events.push({
       kind: 'phase',
-      text: '⚡紧急军令（26s）：南北林道出现 2 名高速影刃传令骑！用【1·侧闪】追身背刺配【2·掠刃/3·回印】截杀，充满【千雷穿影】！',
+      text: '⚡紧急军令（26s）：南北林道出现 2 名高速影刃传令骑！用【1·侧闪】追身背刺配【被动·掠刃 / 2·回印】截杀，充满【千雷穿影】！',
       team: 'blue',
     });
     const player = roster[0];
@@ -605,7 +605,7 @@ export function createPveChapter5Controller(): PveChapter1Controller {
       out.floats.push({
         x: cx,
         y: cy - 2.2,
-        text: '⚡三影分身阵! 开【5·千雷穿影 / 4·虚影】或认准雷核真身背刺!',
+        text: '⚡三影分身阵! 开【4·千雷穿影 / 3·虚影】或认准雷核真身背刺!',
         color: 0xe599f7,
         scaleMul: 1.24,
       });
@@ -660,7 +660,7 @@ export function createPveChapter5Controller(): PveChapter1Controller {
       out.events.push({
         kind: 'phase',
         text: urgentCompleted
-          ? '决战开启：密令已破，【影牙】真身雷频暴露（760 HP）！冲入三影阵开【5·千雷穿影】一击横扫破防！'
+          ? '决战开启：密令已破，【影牙】真身雷频暴露（760 HP）！冲入三影阵开【4·千雷穿影】一击横扫破防！'
           : '决战开启：【暗夜影刃统领·影牙】结成三影分身阵！开【千雷穿影 / 虚影】或识破真身【侧闪】背刺！',
         team: 'red',
       });
@@ -984,7 +984,7 @@ export function createPveChapter5Controller(): PveChapter1Controller {
                   out.floats.push({
                     x: wb.x,
                     y: wb.y - 1.45,
-                    text: '🚨雷网警报! 开【4·虚影】或【3·信标+1·侧闪】潜入!',
+                    text: '🚨雷网警报! 开【3·虚影】或【2·信标+1·侧闪】潜入!',
                     color: 0xff8787,
                     scaleMul: 1.22,
                   });
@@ -1124,13 +1124,13 @@ export function createPveChapter5Controller(): PveChapter1Controller {
             healAndChargePlayer(player, 95, 100);
             out.events.push({
               kind: 'score',
-              text: '★ 紧急军令完成！双路传令骑伏诛：充满【5·千雷穿影】必杀，且识破影牙真身雷频！',
+              text: '★ 紧急军令完成！双路传令骑伏诛：充满【4·千雷穿影】必杀，且识破影牙真身雷频！',
               team: 'red',
             });
             out.floats.push({
               x: player.x,
               y: player.y - 1.5,
-              text: '★传令截获 · 【5·千雷穿影】已满!',
+              text: '★传令截获 · 【4·千雷穿影】已满!',
               color: 0xffe066,
               scaleMul: 1.36,
             });
@@ -1901,9 +1901,9 @@ export function createPveChapter5Controller(): PveChapter1Controller {
             bossBrokenRemain > 0
               ? `★ 破防 ${bossBrokenRemain.toFixed(1)}s · 伤×2.3`
               : bossMode === 'mirageSplit'
-                ? '三影分身 · 【5·千雷】横扫破幻'
+                ? '三影分身 · 【4·千雷】横扫破幻'
                 : bossMode === 'dashWindup'
-                  ? '一闪蓄力 · 开【4·虚影】穿刃'
+                  ? '一闪蓄力 · 开【3·虚影】穿刃'
                   : bossMode === 'dashSlash'
                     ? '暗夜疾斩中！'
                     : '【1·侧闪】绕背破防';
@@ -1944,7 +1944,7 @@ export function createPveChapter5Controller(): PveChapter1Controller {
       let objectiveProgress = beaconsDestroyed;
       let objectiveTarget = PVE_CH5_BEACON_TARGET;
       let objectiveTone: 'flag' | 'siege' | 'boss' = 'flag';
-      let hookTip = '【4·虚影】穿雷网，或【3·信标+1·侧闪】折跃';
+      let hookTip = '【3·虚影】穿雷网，或【2·信标+1·侧闪】折跃';
 
       if (act === 'act2_backstab') {
         actIndex = 2;
@@ -1954,7 +1954,7 @@ export function createPveChapter5Controller(): PveChapter1Controller {
         objectiveProgress = ballistasDestroyed;
         objectiveTarget = PVE_CH5_BALLISTA_TARGET;
         objectiveTone = 'siege';
-        hookTip = '【1·侧闪】绕背破甲，【3·回印+2·掠刃】连刺';
+        hookTip = '【1·侧闪】绕背破甲，【2·回印】配【被动·掠刃】连刺';
       } else if (act === 'act3_phantom') {
         actIndex = 3;
         actBadge = '三幕 · 影牙';
@@ -1963,7 +1963,7 @@ export function createPveChapter5Controller(): PveChapter1Controller {
         objectiveProgress = cleared ? 1 : 0;
         objectiveTarget = 1;
         objectiveTone = 'boss';
-        hookTip = '【5·千雷】横扫破幻，【1·侧闪】背刺雷核真身';
+        hookTip = '【4·千雷】横扫破幻，【1·侧闪】背刺雷核真身';
       }
 
       return {

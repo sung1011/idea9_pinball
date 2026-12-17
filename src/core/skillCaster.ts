@@ -64,6 +64,7 @@ import {
 } from './techIds';
 import { onRoyaleSkillCast, royaleSkillCdRateMul } from './royalePerks';
 import { rallySkillCdRateMul } from './ironRally';
+import { createHeroPassiveEngine } from './heroPassives';
 
 const EPS = 1e-8;
 const TIME_EPS = 1e-7;
@@ -270,6 +271,9 @@ function consumePendingCdRefund(base: SkillCaster, ball: BallBody): void {
 /** 按英雄建施放器；默认钩刺，避免拆坏既有 verify。荣耀大道强化按传入快照生效，AI 默认空。 */
 export function createSkillCaster(hero: HeroId = 'hook', opts: SkillCasterOpts = {}): SkillCaster {
   const base = buildRawSkillCaster(hero, opts);
+  const passiveEngine = createHeroPassiveEngine();
+  const readTechs = (): CombatTechSnapshot =>
+    opts.techs ? copyCombatTechs(opts.techs()) : EMPTY_COMBAT_TECHS;
   let prevCds: SkillCds = [0, 0, 0, 0];
   let prevUlt = 0;
   return {
@@ -277,41 +281,56 @@ export function createSkillCaster(hero: HeroId = 'hook', opts: SkillCasterOpts =
     reset() {
       prevCds = [0, 0, 0, 0];
       prevUlt = 0;
+      passiveEngine.reset();
       base.reset();
+    },
+    afterPhysics(ball, dt, roster, wallHit) {
+      const hits = base.afterPhysics(ball, dt, roster, wallHit);
+      passiveEngine.afterPhysics(ball, dt, roster, wallHit, base);
+      return hits;
     },
     tick(ball, dt, roster) {
       consumePendingCdRefund(base, ball);
       const ultBefore = ball.ultEnergy;
       const hits = base.tick(ball, dt, roster);
       consumePendingCdRefund(base, ball);
+      const curCds = base.getCds();
+      let normalCast = false;
+      for (let i = 0; i < 4; i += 1) {
+        if (prevCds[i] <= 0.05 && curCds[i] > 0.5) {
+          normalCast = true;
+          passiveEngine.onActiveCast(ball, (i + 1) as SkillSlot, roster);
+        }
+      }
+      const ultCast = prevUlt >= 95 && ultBefore >= 95 && ball.ultEnergy <= 10;
+      if (ultCast) {
+        passiveEngine.onActiveCast(ball, 5, roster);
+      }
+      const passiveHits = passiveEngine.tick(ball, dt, roster, base, readTechs());
+      if (passiveHits.length > 0) {
+        hits.push(...passiveHits);
+      }
       if (ball.royalePerks || ball.rallyBuff) {
-        const curCds = base.getCds();
+        const afterCds = base.getCds();
         const hasteMul = royaleSkillCdRateMul(ball) * rallySkillCdRateMul(ball);
         if (hasteMul > 1 && dt > 0) {
           const extra = dt * (hasteMul - 1);
           for (let s = 1; s <= 4; s += 1) {
-            if (curCds[s - 1] > 0) {
-              base.capSkillCd?.(s as 1 | 2 | 3 | 4, Math.max(0, curCds[s - 1] - extra));
+            if (afterCds[s - 1] > 0) {
+              base.capSkillCd?.(s as 1 | 2 | 3 | 4, Math.max(0, afterCds[s - 1] - extra));
             }
           }
         }
         if (ball.royalePerks) {
-          let normalCast = false;
-          for (let i = 0; i < 4; i += 1) {
-            if (prevCds[i] <= 0.05 && curCds[i] > 0.5) {
-              normalCast = true;
-            }
-          }
-          const ultCast = prevUlt >= 95 && ultBefore >= 95 && ball.ultEnergy <= 10;
           if (normalCast) {
             onRoyaleSkillCast(ball, false);
           } else if (ultCast) {
             onRoyaleSkillCast(ball, true);
           }
-          prevCds = base.getCds();
-          prevUlt = ball.ultEnergy;
         }
       }
+      prevCds = base.getCds();
+      prevUlt = ball.ultEnergy;
       return hits;
     },
   };

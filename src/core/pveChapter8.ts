@@ -294,7 +294,7 @@ export function createPveChapter8Controller(): PveChapter1Controller {
     });
     out?.events.push({
       kind: 'phase',
-      text: '第二幕开启：施展【3·踏岳】飞越陷马深壕落地重踏破盾，接【4·战吼】贯甲轰碎 2 座投石巨台！',
+      text: '第二幕开启：施展【3·踏岳】飞越陷马深壕落地重踏破盾并触发【被动·怒铠】贯甲轰碎 2 座投石巨台！',
       team: 'red',
     });
   };
@@ -346,7 +346,7 @@ export function createPveChapter8Controller(): PveChapter1Controller {
     }
     out?.events.push({
       kind: 'phase',
-      text: '第三幕决战：发动【5·陨星狂飙】或【1·横扫】将熔岩督军轰撞上城垣石柱触发碎壁破防！',
+      text: '第三幕决战：发动【4·陨星狂飙】或【1·横扫】将熔岩督军轰撞上城垣石柱触发碎壁破防！',
       team: 'red',
     });
   };
@@ -914,7 +914,7 @@ export function createPveChapter8Controller(): PveChapter1Controller {
         objectiveProgress = catapultsDestroyed;
         objectiveTarget = PVE_CH8_CATAPULT_TARGET;
         objectiveTone = 'siege';
-        hookTip = '【3·踏岳】飞跃深壕破甲，接【4·战吼】重击';
+        hookTip = '【3·踏岳】飞跃深壕破甲，触【被动·怒铠】贯甲重击';
       } else if (act === 'act3_warlord') {
         actIndex = 3;
         actBadge = '三幕 · 督军';
@@ -923,7 +923,7 @@ export function createPveChapter8Controller(): PveChapter1Controller {
         objectiveProgress = cleared ? 1 : 0;
         objectiveTarget = 1;
         objectiveTone = 'boss';
-        hookTip = '【5·陨星】顶撞城墙或石柱触发碎壁破防';
+        hookTip = '【4·陨星】顶撞城墙或石柱触发碎壁破防';
       }
 
       return {

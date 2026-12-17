@@ -63,6 +63,7 @@ import { verifyQuake } from './verifyQuake';
 import { verifyGale } from './verifyGale';
 import { verifyArenaBrawl } from './verifyArenaBrawl';
 import { verifyPvpFirstWin } from './verifyPvpFirstWin';
+import { verifyHeroArchetypes } from './verifyHeroArchetypes';
 import { verifySkillDemos } from './verifySkillDemos';
 import { verifyUpdatesACB } from './verifyUpdatesACB';
 import { verifyCombatAudio } from './verifyCombatAudio';
@@ -141,6 +142,7 @@ export function runCoreBootVerifies(): void {
   verifyGale();
   verifyArenaBrawl();
   verifyPvpFirstWin();
+  verifyHeroArchetypes();
   verifySkillDemos();
   verifyUpdatesACB();
   verifyCombatAudio();

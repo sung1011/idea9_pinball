@@ -483,7 +483,7 @@ export function createPveChapter4Controller(): PveChapter1Controller {
     if (out) {
       out.events.push({
         kind: 'phase',
-        text: '第二幕：盾脉驭魔 — 对暗影冥驹放【2·盾脉】搭车穿暗雾，趁主祭吟唱放【4·扰锋】沉默破衣！',
+        text: '第二幕：盾脉驭魔 — 对暗影冥驹放【1·盾脉】搭车穿暗雾，趁主祭吟唱放【3·扰锋】沉默破衣！',
         team: 'red',
       });
       if (player) {
@@ -517,7 +517,7 @@ export function createPveChapter4Controller(): PveChapter1Controller {
 
     out.events.push({
       kind: 'phase',
-      text: '⚡紧急军令（28s）：用【1·愈链 / 圣链信标 / 4·扰锋】净化中庭 2 座受蚀圣泉，充满【均血】必杀！',
+      text: '⚡紧急军令（28s）：贴近触【被动·愈链】或放【3·扰锋】净化中庭 2 座受蚀圣泉，充满【均血】必杀！',
       team: 'blue',
     });
     const player = roster[0];
@@ -605,8 +605,8 @@ export function createPveChapter4Controller(): PveChapter1Controller {
       out.events.push({
         kind: 'phase',
         text: urgentCompleted
-          ? '决战开启：圣泉已净，【莫德雷德】血契动摇（760 HP）！站入残血赎罪骑与首领间开【5·均血】一击破防！'
-          : '决战开启：【堕落圣裁官·莫德雷德】降临！用【5·均血】天平审判或【4·扰锋 / 3·援勾】斩断血契！',
+          ? '决战开启：圣泉已净，【莫德雷德】血契动摇（760 HP）！站入残血赎罪骑与首领间开【4·均血】一击破防！'
+          : '决战开启：【堕落圣裁官·莫德雷德】降临！用【4·均血】天平审判或【3·扰锋 / 2·援勾】斩断血契！',
         team: 'red',
       });
       if (mordred) {
@@ -953,7 +953,7 @@ export function createPveChapter4Controller(): PveChapter1Controller {
               out.floats.push({
                 x: k.x,
                 y: k.y - 1.35,
-                text: '⛓️已拽离死域! 用【1·愈链/信标】奶醒!',
+                text: '⛓️已拽离死域! 贴近自动【被动·愈链】奶醒!',
                 color: 0x69db7c,
                 scaleMul: 1.28,
               });
@@ -1027,7 +1027,7 @@ export function createPveChapter4Controller(): PveChapter1Controller {
               });
               out.events.push({
                 kind: 'score',
-                text: `已救醒${k.label}（${knightsAwakened}/${PVE_CH4_KNIGHT_TARGET}）！可对其放【3·援勾】隔场飞掠！`,
+                text: `已救醒${k.label}（${knightsAwakened}/${PVE_CH4_KNIGHT_TARGET}）！可对其放【2·援勾】隔场飞掠！`,
                 team: 'red',
               });
             }
@@ -1073,13 +1073,13 @@ export function createPveChapter4Controller(): PveChapter1Controller {
             healAndChargePlayer(player, 100, 100);
             out.events.push({
               kind: 'score',
-              text: '★ 紧急军令完成！双圣泉已净化：充满【5·均血】必杀，且莫德雷德血契削弱！',
+              text: '★ 紧急军令完成！双圣泉已净化：充满【4·均血】必杀，且莫德雷德血契削弱！',
               team: 'red',
             });
             out.floats.push({
               x: player.x,
               y: player.y - 1.5,
-              text: '★圣泉净化 · 【5·均血】已满!',
+              text: '★圣泉净化 · 【4·均血】已满!',
               color: 0xffe066,
               scaleMul: 1.36,
             });
@@ -1122,7 +1122,7 @@ export function createPveChapter4Controller(): PveChapter1Controller {
                 out.floats.push({
                   x: player.x,
                   y: player.y - 1.3,
-                  text: '🌫️暗雾滞速! 用【2·盾脉】寄生冥驹/急行穿越!',
+                  text: '🌫️暗雾滞速! 用【1·盾脉】寄生冥驹/急行穿越!',
                   color: 0xd0bfff,
                   scaleMul: 1.18,
                 });
@@ -1269,7 +1269,7 @@ export function createPveChapter4Controller(): PveChapter1Controller {
             out.floats.push({
               x: cantor.x,
               y: cantor.y - 1.4,
-              text: '暗影禁咒迸发! 用【4·扰锋】沉默断咏!',
+              text: '暗影禁咒迸发! 用【3·扰锋】沉默断咏!',
               color: 0xe599f7,
               scaleMul: 1.18,
             });
@@ -1802,10 +1802,10 @@ export function createPveChapter4Controller(): PveChapter1Controller {
               bossBrokenRemain > 0
                 ? `★ 血契破防 ${bossBrokenRemain.toFixed(1)}s · 伤×2.25`
                 : bossMode === 'darkChant'
-                  ? '暗蚀吟唱 · 【4·扰锋】打断'
+                  ? '暗蚀吟唱 · 【3·扰锋】打断'
                   : bossMode === 'slashWindup' || bossMode === 'slashCharge'
-                    ? '堕落冲斩 · 【2·盾脉】寄生'
-                    : '夹站开【5·均血】一击破防',
+                    ? '堕落冲斩 · 【1·盾脉】寄生'
+                    : '夹站开【4·均血】一击破防',
           };
         }
       }
@@ -1864,10 +1864,10 @@ export function createPveChapter4Controller(): PveChapter1Controller {
             : 1;
       const hookTip =
         act === 'act1_redemption'
-          ? '【3·援勾】拽出毒圈，【1·愈链】奶满助战'
+          ? '【2·援勾】拽出毒圈，贴近自动【被动·愈链】奶醒'
           : act === 'act2_silence'
-            ? `【2·盾脉】搭车穿雾，【4·扰锋】断咏 (${silenceInterrupts})`
-            : '站残血友军与首领间【5·均血】破防';
+            ? `【1·盾脉】搭车穿雾，【3·扰锋】断咏 (${silenceInterrupts})`
+            : '站残血友军与首领间【4·均血】破防';
 
       return {
         chapterId: 'ch4_chain',

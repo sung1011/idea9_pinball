@@ -1,4 +1,4 @@
-import { clearKitAuras, skillsBlocked, speedCapOf, type BallBody } from '../core/ballBody';
+import { applyHeroArchetype, clearKitAuras, skillsBlocked, speedCapOf, type BallBody } from '../core/ballBody';
 import { isBrakeConvoyPassenger } from '../core/hookBrakeConvoy';
 import type { CollisionHit } from '../core/collisionDamage';
 import {
@@ -210,7 +210,11 @@ export function createPlayerControl(initial: HeroId = 'hook', opts: PlayerContro
       caster.reset();
       clearKitAuras(ball);
       clearUltEnergy(ball);
-      ball.hero = hero;
+      if (ball.archetypeApplied) {
+        applyHeroArchetype(ball, hero, { resetHp: false });
+      } else {
+        ball.hero = hero;
+      }
       caster = createSkillCaster(hero, casterOpts);
     },
   };

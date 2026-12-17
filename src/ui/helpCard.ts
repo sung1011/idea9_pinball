@@ -67,7 +67,7 @@ export const HELP_PVE_CH8_LINE =
 export const HELP_PVE_CH9_LINE =
   '战役·第九章（苍岚风峡）：指定满强化疾岚出战，第一幕铺设【顺风带】极速冲阵穿袭风峡轻骑，第二幕掷出【回旋风刃】接【燕返】瞬闪穿障斩落高台风语者并追猎金羽灵鹿，第三幕开启【飓风眼】聚拢击败【苍岚飓风领主】！';
 export const HELP_PVE_TUTORIAL_LINE =
-  '新手引导（钩刺五技特训）：鼠标指引战马冲锋；按数字键 1–5 开启技能瞄准预览，移动鼠标对准目标后点击鼠标左键（或再按同键）释放，按鼠标右键取消瞄准。';
+  '新手引导（钩刺 3 主动 + 1 被动 + 必杀特训）：鼠标指引战马冲锋；按数字键 1–3 施放主动技、4 / Space 释放必杀，被动【蓄势弹射】无需按键自动触发，点击鼠标左键（或再按同键）释放，右键取消。';
 
 export function helpLines(mode: MatchModeId): readonly [string, string, string, string, string] {
   const modeLine = isArenaBrawlMode(mode)

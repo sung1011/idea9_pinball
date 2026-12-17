@@ -324,7 +324,8 @@ export function verifyUlt(): void {
   const skillBtns = host.querySelectorAll<HTMLButtonElement>('button.touchSkillBtn');
   const ultBtn = host.querySelector<HTMLButtonElement>('button.touchUltBtn');
   const todo = host.querySelector<HTMLElement>('.touchUltTodo');
-  assert(skillBtns.length === 4, '必杀 UI：四技能键数量不变');
+  assert(skillBtns.length === 3, '必杀 UI：三主动技能键数量不变');
+  assert(Boolean(host.querySelector('[data-passive-badge="1"]')), '必杀 UI：应包含独立被动状态徽章');
   assert(!!ultBtn && ultBtn.dataset.slot === '5', '必杀 UI：全英雄应有第五键');
   assert(todo?.textContent === ULT_TODO_COPY, '必杀 UI：占位文案必须是小写 todo');
   for (const hero of HERO_IDS) {

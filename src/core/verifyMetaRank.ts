@@ -867,6 +867,33 @@ export function verifyMetaRank(): void {
         host.querySelector('[data-lobby-nav="campaign"] .lobbyNewBadge')?.textContent?.trim() === 'New',
       '存在新解锁骑士磁环与新玩法时，顶中换骑铭牌、玩法切换卡、第三章战役入口及骑士名册入口应显示红色 New 标记',
     );
+    const passiveBadgeBtn = host.querySelector<HTMLButtonElement>('.lobbySkillBarRow .lobbyHexBadge.isPassive');
+    const bottomLeftDockEl = host.querySelector<HTMLElement>('.lobbyBottomLeftDockA');
+    const bottomRightEl = host.querySelector<HTMLElement>('.lobbyBottomRightA');
+    assert(Boolean(passiveBadgeBtn && bottomLeftDockEl && bottomRightEl), '主界面技能条首位应渲染可点击的常驻被动徽章');
+    const pRect = passiveBadgeBtn!.getBoundingClientRect();
+    const px = pRect.left + pRect.width / 2;
+    const py = pRect.top + pRect.height / 2;
+    const dockChildrenOverlapPassive = [...bottomLeftDockEl!.children].some((child) => {
+      const r = child.getBoundingClientRect();
+      return px >= r.left && px <= r.right && py >= r.top && py <= r.bottom;
+    });
+    assert(
+      getComputedStyle(bottomLeftDockEl!).pointerEvents === 'none' &&
+        getComputedStyle(bottomRightEl!).pointerEvents === 'none' &&
+        !dockChildrenOverlapPassive,
+      '主界面常驻被动技能徽章不应被左下/右下导航坞透明外框或子组件遮挡拦截点击',
+    );
+    passiveBadgeBtn!.click();
+    const passivePop = host.querySelector<HTMLElement>('.lobbySkillPopover');
+    assert(
+      Boolean(passivePop) &&
+        (passivePop?.textContent ?? '').includes('常驻被动') &&
+        passivePop?.style.getPropertyValue('--pop-slot-offset') === '-2' &&
+        host.querySelector('.lobbyCenterStageA.isSkillPopOpen') !== null,
+      '主界面点击常驻被动技能徽章应弹出包含常驻被动说明的悬浮窗并置顶展示',
+    );
+    host.querySelector<HTMLButtonElement>('.lobbySkillPopover .lobbySkillPopClose')?.click();
     const briefSummaries = new Set<string>();
     const briefGoals = new Set<string>();
     for (const choice of PVP_CHOICE_UNLOCK_ORDER) {
@@ -1081,14 +1108,17 @@ export function verifyMetaRank(): void {
     const skillTabs = [...host.querySelectorAll<HTMLButtonElement>('[data-armory-skill-slot]')];
     assert(
       skillTabs.length === 5 &&
-        skillTabs.map((b) => b.dataset.armorySkillSlot).join('/') === '5/1/2/3/4' &&
+        skillTabs.map((b) => b.dataset.armorySkillSlot).join('/') === '5/4/1/2/3' &&
         skillTabs[0]?.classList.contains('isActive') &&
         skillTabs[0]?.getAttribute('aria-selected') === 'true' &&
+        skillTabs[1]?.classList.contains('isPassiveTab') &&
+        host.querySelector('.armoryArchetypeChip') !== null &&
+        host.querySelector('.armoryChassisStrip') !== null &&
         host.querySelector<HTMLElement>('.armorySkillTabPanel')?.dataset.activeSkillSlot === '5' &&
         host.querySelector<HTMLElement>('.armoryDemoViewport')?.dataset.demoHero === 'hook' &&
         host.querySelector<HTMLElement>('.armoryDemoViewport')?.dataset.demoSlot === '5' &&
         host.querySelector('canvas.armoryDemoCanvas') !== null,
-      '骑士名册应按「必杀技、技能1、技能2、技能3、技能4」顺序渲染 5 个技能页签，默认选中必杀技并展示实时释放演示视窗',
+      '骑士名册应按「必杀技、常驻被动、技能1、技能2、技能3」顺序渲染 5 个技能页签，展示坐骑底盘条，默认选中必杀技并展示实时释放演示视窗',
     );
     const rosterImgSrc = host.querySelector<HTMLImageElement>('.armoryAvatarImg')?.src ?? '';
     assert(rosterImgSrc.includes('heroAvatars/avatar-'), '骑士名册应使用专属英雄头像而非技能图标');
@@ -1159,8 +1189,20 @@ export function verifyMetaRank(): void {
       '跳转至荣耀大道后应高亮目标节点并自动弹出该强化项的悬浮描述窗',
     );
 
-    // 骑士名册查看未解锁骑士（链生）及遍历全 9 英雄技能页签：无任何空 src 裂图，且切换英雄重置回默认必杀技页签
+    // 骑士名册查看未解锁骑士（链生）及遍历全 9 英雄技能页签：无任何空 src 裂图，且切换英雄重置回默认必杀技页签，同时保持左侧列表滚动条位置不回顶
     lobby.setTab('knights');
+    const rosterListBefore = host.querySelector<HTMLElement>('.armoryRosterList');
+    if (rosterListBefore && rosterListBefore.scrollHeight > rosterListBefore.clientHeight + 4) {
+      const targetTop = Math.min(120, rosterListBefore.scrollHeight - rosterListBefore.clientHeight);
+      rosterListBefore.scrollTop = targetTop;
+      const beforeTop = rosterListBefore.scrollTop;
+      host.querySelector<HTMLElement>('[data-knight-hero="gale"]')?.click();
+      const rosterListAfter = host.querySelector<HTMLElement>('.armoryRosterList');
+      assert(
+        Boolean(rosterListAfter) && Math.abs((rosterListAfter?.scrollTop ?? 0) - beforeTop) <= 2,
+        `骑士名册点击下方英雄后左侧滚动条应保持原位（期望 ${beforeTop}，实际 ${rosterListAfter?.scrollTop ?? 0}）`,
+      );
+    }
     for (const hId of HERO_IDS) {
       host.querySelector<HTMLButtonElement>(`[data-knight-hero="${hId}"]`)?.click();
       const tabImgs = [...host.querySelectorAll<HTMLImageElement>('.armorySkillTabIcon, .armoryTechIcon')];
