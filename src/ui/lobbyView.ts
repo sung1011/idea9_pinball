@@ -8,6 +8,10 @@ import {
 import { lobbySkillOverview, skillShorts, ultShort } from '../heroes/kitLabels';
 import { skillIconUrl } from '../heroes/skillIcons';
 import type { SkillSlot } from '../input/actionTypes';
+import {
+  DAILY_BOUNTY_DIFFICULTY_LABEL,
+  type DailyBountyStageId,
+} from '../core/dailyBounties';
 import { heroTechSlots } from '../core/heroTechSlots';
 import {
   heroPlaystyles,
@@ -610,7 +614,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     if (bountyDrawerOpen) {
       const keepBounty =
         target instanceof Element &&
-        (target.closest('.lobbyBountyPopover') || target.closest('.lobbyBountyToggleBtn'));
+        (target.closest('.lobbyBountyModal') || target.closest('.lobbyBountyToggleBtn'));
       if (!keepBounty) {
         bountyDrawerOpen = false;
         render();
@@ -673,6 +677,13 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       return;
     }
     if (activeTab === 'play') {
+      if (bountyDrawerOpen || modeDrawerOpen || openSkillSlot !== null) {
+        ev.preventDefault();
+        bountyDrawerOpen = false;
+        modeDrawerOpen = false;
+        openSkillSlot = null;
+        render();
+      }
       return;
     }
     ev.preventDefault();
@@ -1390,34 +1401,36 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       );
     });
 
-    const dailyList = opts.meta.dailyBounties();
-    const claimableBountyCount = dailyList.filter((q) => q.claimable).length;
-    const allBountiesClaimed = dailyList.length > 0 && dailyList.every((q) => q.claimed);
+    const bountyBoard = opts.meta.dailyBountyBoard();
+    const claimableStageCount = bountyBoard.claimableStageCount;
+    const allStagesClaimed =
+      bountyBoard.stages.length > 0 && bountyBoard.stages.every((s) => s.claimed);
     const bountyToggleBtn = el(
       'button',
       [
         'lobbyBountyToggleBtn',
         bountyDrawerOpen ? 'isOpen' : '',
-        claimableBountyCount > 0 ? 'hasClaimable' : '',
+        claimableStageCount > 0 ? 'hasClaimable' : '',
       ]
         .filter(Boolean)
         .join(' '),
     );
     bountyToggleBtn.type = 'button';
     bountyToggleBtn.dataset.lobbyAction = 'toggle-bounties';
-    bountyToggleBtn.dataset.claimableCount = String(claimableBountyCount);
+    bountyToggleBtn.dataset.claimableCount = String(claimableStageCount);
+    bountyToggleBtn.dataset.bountyPoints = String(bountyBoard.points);
     bountyToggleBtn.setAttribute('aria-expanded', bountyDrawerOpen ? 'true' : 'false');
     bountyToggleBtn.title =
-      claimableBountyCount > 0
-        ? `每日骑士悬赏：${claimableBountyCount} 项奖励可领取（得金币并直接削减宝箱解锁倒计时）`
-        : '每日骑士悬赏：完成日常对局领金币并加速段位宝箱';
+      claimableStageCount > 0
+        ? `每日骑士悬赏（${bountyBoard.points}/${bountyBoard.maxPoints}）：${claimableStageCount} 档阶段奖励可领取！`
+        : `每日骑士悬赏（今日进度 ${bountyBoard.points}/${bountyBoard.maxPoints}）：任选喜欢的任务凑满 100 领全部阶段大奖`;
     bountyToggleBtn.append(
-      el('span', 'lobbyBountyToggleIcon', allBountiesClaimed ? '✓' : '📜'),
+      el('span', 'lobbyBountyToggleIcon', allStagesClaimed ? '✓' : '📜'),
       el('span', 'lobbyBountyToggleText', '悬赏'),
     );
-    if (claimableBountyCount > 0) {
+    if (claimableStageCount > 0) {
       bountyToggleBtn.appendChild(
-        el('span', 'lobbyGoldOrbBadge isBountyOrb', String(claimableBountyCount)),
+        el('span', 'lobbyGoldOrbBadge isBountyOrb', String(claimableStageCount)),
       );
     }
     bountyToggleBtn.addEventListener('click', (ev) => {
@@ -1433,18 +1446,72 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     chestTopRow.append(crownHeaderBtn, bountyToggleBtn);
     chestTray.appendChild(chestTopRow);
 
-    const bountyPop = el('div', bountyDrawerOpen ? 'lobbyBountyPopover isOpen' : 'lobbyBountyPopover');
-    bountyPop.hidden = !bountyDrawerOpen;
-    bountyPop.dataset.bountyPopover = '1';
-    bountyPop.setAttribute('role', 'dialog');
-    bountyPop.setAttribute('aria-label', '每日骑士悬赏');
+    const triggerGoldPulse = (): void => {
+      goldPulseActive = true;
+      if (goldPulseTimer) {
+        window.clearTimeout(goldPulseTimer);
+      }
+      goldPulseTimer = window.setTimeout(() => {
+        goldPulseActive = false;
+        goldPulseTimer = 0;
+        const plaque = topBeam.querySelector<HTMLElement>('.lobbyGoldPlaque');
+        plaque?.classList.remove('isGoldGainPulse');
+      }, 1500);
+    };
 
-    const bountyHead = el('div', 'lobbyBountyHead');
-    const bountyTitleWrap = el('div', 'lobbyBountyTitleCol');
-    bountyTitleWrap.append(
-      el('strong', 'lobbyBountyTitle', '📜 每日骑士悬赏'),
-      el('span', 'lobbyBountySub', '每日零点刷新 · 领奖得金币并直减宝箱倒计时'),
+    const bountyModalOverlay = el(
+      'div',
+      bountyDrawerOpen ? 'lobbyBountyModalOverlay isOpen' : 'lobbyBountyModalOverlay',
     );
+    bountyModalOverlay.hidden = !bountyDrawerOpen;
+    bountyModalOverlay.dataset.bountyOverlay = '1';
+
+    const bountyModal = el('section', 'lobbyBountyModal');
+    bountyModal.dataset.bountyModal = '1';
+    bountyModal.setAttribute('role', 'dialog');
+    bountyModal.setAttribute('aria-modal', 'true');
+    bountyModal.setAttribute('aria-label', '每日骑士悬赏');
+
+    const bountyHead = el('div', 'lobbyBountyModalHead');
+    const bountyTitleCol = el('div', 'lobbyBountyTitleCol');
+    const titleRow = el('div', 'lobbyBountyTitleRow');
+    titleRow.append(
+      el('strong', 'lobbyBountyTitle', '📜 每日骑士悬赏'),
+      el(
+        'span',
+        bountyBoard.points >= bountyBoard.maxPoints
+          ? 'lobbyBountyPointsPill isFull'
+          : 'lobbyBountyPointsPill',
+        `今日进度 ${bountyBoard.points} / ${bountyBoard.maxPoints}`,
+      ),
+    );
+    bountyTitleCol.append(
+      titleRow,
+      el(
+        'span',
+        'lobbyBountySub',
+        `每日零点刷新 · 6 项悬赏共提供 ${bountyBoard.maxPossiblePoints} 进度，任选喜欢的任务凑满 ${bountyBoard.maxPoints} 即可拿齐全部大奖`,
+      ),
+    );
+
+    const headRight = el('div', 'lobbyBountyHeadRight');
+    if (claimableStageCount >= 2) {
+      const claimAllBtn = el('button', 'lobbyBountyClaimAllBtn', `一键全领 (${claimableStageCount})`);
+      claimAllBtn.type = 'button';
+      claimAllBtn.dataset.claimAllBountyStages = '1';
+      claimAllBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const res = opts.meta.claimAllDailyBountyStages();
+        showToast(res.message);
+        if (res.ok) {
+          triggerGoldPulse();
+          opts.onChanged?.();
+          render();
+        }
+      });
+      headRight.appendChild(claimAllBtn);
+    }
     const bountyClose = el('button', 'lobbySkillPopClose', '×');
     bountyClose.type = 'button';
     bountyClose.setAttribute('aria-label', '关闭每日悬赏');
@@ -1454,85 +1521,150 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       bountyDrawerOpen = false;
       render();
     });
-    bountyHead.append(bountyTitleWrap, bountyClose);
-    bountyPop.appendChild(bountyHead);
+    headRight.appendChild(bountyClose);
+    bountyHead.append(bountyTitleCol, headRight);
 
-    const bountyListEl = el('div', 'lobbyBountyList');
-    for (const q of dailyList) {
-      const row = el(
-        'div',
-        [
-          'lobbyBountyRow',
-          q.claimable ? 'isClaimable' : '',
-          q.claimed ? 'isClaimed' : '',
-        ]
-          .filter(Boolean)
-          .join(' '),
-      );
-      row.dataset.bountyId = q.id;
-      row.dataset.claimable = q.claimable ? '1' : '0';
-      row.dataset.claimed = q.claimed ? '1' : '0';
+    // 顶部 0~100 四档阶段进度轨（25 / 50 / 75 / 100）
+    const trackCard = el('div', 'lobbyBountyTrackCard');
+    const trackRail = el('div', 'lobbyBountyTrackRail');
+    const trackFill = el('div', 'lobbyBountyTrackFill');
+    const fillPct = Math.max(
+      0,
+      Math.min(100, Math.round((bountyBoard.points / Math.max(1, bountyBoard.maxPoints)) * 100)),
+    );
+    trackFill.style.width = `${fillPct}%`;
+    trackRail.appendChild(trackFill);
 
-      const mainCol = el('div', 'lobbyBountyMain');
-      const titleLine = el('div', 'lobbyBountyRowHead');
-      titleLine.append(
-        el('strong', 'lobbyBountyQuestName', q.title),
-        el('span', 'lobbyBountyProgNum', `${q.progress}/${q.target}`),
-      );
-      const descLine = el('p', 'lobbyBountyQuestDesc', q.desc);
-
-      const progTrack = el('div', 'lobbyBountyProgTrack');
-      const progFill = el('div', 'lobbyBountyProgFill');
-      const pct = Math.max(0, Math.min(100, Math.round((q.progress / Math.max(1, q.target)) * 100)));
-      progFill.style.width = `${pct}%`;
-      progTrack.appendChild(progFill);
-
-      const rewardTags = el('div', 'lobbyBountyRewards');
-      rewardTags.append(
-        el('span', 'lobbyBountyRewardTag isGold', `+${q.goldReward} 金币`),
-        el('span', 'lobbyBountyRewardTag isWax', '+1 火漆'),
-        el('span', 'lobbyBountyRewardTag isSpeed', `⏳ 宝箱 -${Math.round(q.chestSpeedupSec / 60)}分`),
-      );
-      mainCol.append(titleLine, descLine, progTrack, rewardTags);
-
-      const claimBtn = el(
+    const stagesRow = el('div', 'lobbyBountyStagesRow');
+    for (const st of bountyBoard.stages) {
+      const stageState: 'claimed' | 'claimable' | 'locked' = st.claimed
+        ? 'claimed'
+        : st.claimable
+          ? 'claimable'
+          : 'locked';
+      const stageBtn = el(
         'button',
-        q.claimed
-          ? 'lobbyBountyClaimBtn isClaimed'
-          : q.claimable
-            ? 'lobbyBountyClaimBtn isClaimable'
-            : 'lobbyBountyClaimBtn isPending',
-        q.claimed ? '已领取' : q.claimable ? '领取加速' : '进行中',
+        `lobbyBountyStageNode is-${stageState}${st.doubleVoucher > 0 ? ' isGrand' : ''}`,
       );
-      claimBtn.type = 'button';
-      claimBtn.dataset.claimBounty = q.id;
-      claimBtn.disabled = !q.claimable;
-      claimBtn.addEventListener('click', (ev) => {
+      stageBtn.type = 'button';
+      stageBtn.dataset.bountyStage = st.id;
+      stageBtn.dataset.stageThreshold = String(st.threshold);
+      stageBtn.dataset.stageState = stageState;
+
+      const stageTop = el('div', 'lobbyBountyStageTop');
+      stageTop.append(
+        el('span', 'lobbyBountyStagePts', `${st.threshold} 进度`),
+        el('strong', 'lobbyBountyStageName', st.title),
+        el(
+          'span',
+          'lobbyBountyStageIcon',
+          stageState === 'claimed' ? '✓' : stageState === 'claimable' ? '🎁' : st.doubleVoucher > 0 ? '👑' : '🔒',
+        ),
+      );
+
+      const stageRewards = el('div', 'lobbyBountyStageRewards');
+      stageRewards.append(
+        el('span', 'lobbyBountyRewardTag isGold', `+${st.goldReward}金`),
+        el('span', 'lobbyBountyRewardTag isSpeed', `⏳-${Math.round(st.chestSpeedupSec / 60)}分`),
+      );
+      if (st.waxReward > 0) {
+        stageRewards.appendChild(el('span', 'lobbyBountyRewardTag isWax', `+${st.waxReward}火漆`));
+      }
+      if (st.doubleVoucher > 0) {
+        stageRewards.appendChild(el('span', 'lobbyBountyRewardTag isVoucher', `🎫双倍券×${st.doubleVoucher}`));
+      }
+
+      const stageFoot = el(
+        'span',
+        `lobbyBountyStageFoot is-${stageState}`,
+        stageState === 'claimed'
+          ? '已领取'
+          : stageState === 'claimable'
+            ? '点击领取'
+            : `还差 ${Math.max(1, st.threshold - bountyBoard.points)} 进度`,
+      );
+      stageBtn.append(stageTop, stageRewards, stageFoot);
+
+      stageBtn.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
-        const res = opts.meta.claimDailyBounty(q.id);
+        if (stageState === 'claimed') {
+          showToast(`「${st.title}」（${st.threshold} 进度）今日奖励已领取`);
+          return;
+        }
+        if (stageState === 'locked') {
+          const need = Math.max(1, st.threshold - bountyBoard.points);
+          showToast(
+            `再获得 ${need} 悬赏进度即可领取「${st.title}」（+${st.goldReward} 金币${st.waxReward > 0 ? ` · 火漆 +${st.waxReward}` : ''} · 宝箱加速 ${Math.round(st.chestSpeedupSec / 60)} 分钟${st.doubleVoucher > 0 ? ' · 双倍奖杯券 ×1' : ''}）`,
+          );
+          return;
+        }
+        const res = opts.meta.claimDailyBountyStage(st.id as DailyBountyStageId);
         showToast(res.message);
         if (res.ok) {
-          goldPulseActive = true;
-          if (goldPulseTimer) {
-            window.clearTimeout(goldPulseTimer);
-          }
-          goldPulseTimer = window.setTimeout(() => {
-            goldPulseActive = false;
-            goldPulseTimer = 0;
-            const plaque = topBeam.querySelector<HTMLElement>('.lobbyGoldPlaque');
-            plaque?.classList.remove('isGoldGainPulse');
-          }, 1500);
+          triggerGoldPulse();
           opts.onChanged?.();
           render();
         }
       });
-
-      row.append(mainCol, claimBtn);
-      bountyListEl.appendChild(row);
+      stagesRow.appendChild(stageBtn);
     }
-    bountyPop.appendChild(bountyListEl);
-    chestTray.appendChild(bountyPop);
+    trackCard.append(trackRail, stagesRow);
+
+    // 下方 2 × 3 六宫格任务卡（2 简单 + 2 普通 + 2 困难，达成自动加进度）
+    const bountyGridEl = el('div', 'lobbyBountyGrid');
+    for (const q of bountyBoard.quests) {
+      const card = el(
+        'div',
+        `lobbyBountyCard is-diff-${q.difficulty}${q.completed ? ' isCompleted' : ''}`,
+      );
+      card.dataset.bountyId = q.id;
+      card.dataset.difficulty = q.difficulty;
+      card.dataset.bountyPoints = String(q.points);
+      card.dataset.completed = q.completed ? '1' : '0';
+
+      const cardTop = el('div', 'lobbyBountyCardHead');
+      const cardTitleLeft = el('div', 'lobbyBountyCardTitleLeft');
+      cardTitleLeft.append(
+        el('span', `lobbyBountyDiffChip is-${q.difficulty}`, DAILY_BOUNTY_DIFFICULTY_LABEL[q.difficulty]),
+        el('strong', 'lobbyBountyQuestName', q.title),
+      );
+      const ptsChip = el(
+        'span',
+        q.completed ? 'lobbyBountyPtsChip isDone' : 'lobbyBountyPtsChip',
+        q.completed ? `✓ +${q.points} 进度` : `+${q.points} 进度`,
+      );
+      cardTop.append(cardTitleLeft, ptsChip);
+
+      const descLine = el('p', 'lobbyBountyQuestDesc', q.desc);
+
+      const footRow = el('div', 'lobbyBountyCardFoot');
+      const progTrack = el('div', 'lobbyBountyProgTrack');
+      const progFill = el('div', q.completed ? 'lobbyBountyProgFill isDone' : 'lobbyBountyProgFill');
+      const pct = Math.max(0, Math.min(100, Math.round((q.progress / Math.max(1, q.target)) * 100)));
+      progFill.style.width = `${pct}%`;
+      progTrack.appendChild(progFill);
+      const progText = el(
+        'span',
+        q.completed ? 'lobbyBountyProgNum isDone' : 'lobbyBountyProgNum',
+        q.completed ? '已达成' : `${q.progress}/${q.target}`,
+      );
+      footRow.append(progTrack, progText);
+
+      card.append(cardTop, descLine, footRow);
+      bountyGridEl.appendChild(card);
+    }
+
+    bountyModal.append(bountyHead, trackCard, bountyGridEl);
+    bountyModalOverlay.appendChild(bountyModal);
+    bountyModalOverlay.addEventListener('click', (ev) => {
+      if (ev.target === bountyModalOverlay) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        bountyDrawerOpen = false;
+        render();
+      }
+    });
 
     const openChestWithModal = (slotIdx: number, fallbackName: string): void => {
       const opened = opts.meta.openBattleChest(slotIdx);
@@ -2019,7 +2151,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         switchNavTab('forge');
       },
     });
-    grid.append(centerCol, gearRack, bottomLeftDock, bottomRightCol);
+    grid.append(centerCol, gearRack, bottomLeftDock, bottomRightCol, bountyModalOverlay);
     stageBody.appendChild(grid);
   };
 

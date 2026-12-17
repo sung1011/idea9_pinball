@@ -9826,203 +9826,435 @@ canvas {
   font-size: 10px;
 }
 
-.lobbyBountyPopover {
+/* 居中宽幅「骑士悬赏榜」弹窗：顶部 0~100 四档阶段进度轨 + 下方 2×3 六宫格任务卡（一屏展示无滚动） */
+.lobbyBountyModalOverlay {
   position: absolute;
-  left: 0;
-  bottom: calc(100% + 4px);
-  width: 348px;
-  max-height: 218px;
+  inset: 0;
   display: flex;
-  flex-direction: column;
-  padding: 5px 9px 6px;
-  border-radius: 14px;
-  border: 2.5px solid #24150B;
-  background: linear-gradient(180deg, #FBF1DA 0%, #EAD4A8 100%);
-  box-shadow:
-    inset 0 2px 0 #FFFDF4,
-    0 14px 28px rgba(8, 12, 4, 0.62);
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+  background: rgba(14, 10, 5, 0.56);
+  backdrop-filter: blur(2px);
   box-sizing: border-box;
-  z-index: 48;
+  z-index: 64;
 }
 
-.lobbyBountyPopover[hidden] {
+.lobbyBountyModalOverlay[hidden] {
   display: none !important;
 }
 
-.lobbyBountyHead {
+.lobbyBountyModal {
+  width: min(748px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 12px 10px;
+  border-radius: 16px;
+  border: 2.8px solid #24150B;
+  background: linear-gradient(180deg, #FBF2DD 0%, #E9D2A4 100%);
+  box-shadow:
+    inset 0 2px 0 #FFFDF4,
+    0 16px 34px rgba(6, 10, 3, 0.68);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.lobbyBountyModalHead {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  margin-bottom: 4px;
+  gap: 8px;
 }
 
 .lobbyBountyTitleCol {
   display: flex;
-  flex-direction: row;
-  align-items: baseline;
-  gap: 6px;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
+.lobbyBountyTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .lobbyBountyTitle {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 900;
   line-height: 1.15;
   color: #2A190C;
   white-space: nowrap;
 }
 
+.lobbyBountyPointsPill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1.5px solid #9D6914;
+  background: linear-gradient(180deg, #FFF3C4 0%, #F4D27A 100%);
+  color: #4A2B05;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lobbyBountyPointsPill.isFull {
+  border-color: #2B7A1E;
+  background: linear-gradient(180deg, #D9F9C6 0%, #9EE37D 100%);
+  color: #1A4E11;
+}
+
 .lobbyBountySub {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.2;
   color: #6B4D2B;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.lobbyBountyList {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
+.lobbyBountyHeadRight {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  align-items: center;
+  gap: 6px;
+  flex: none;
 }
 
-.lobbyBountyRow {
+.lobbyBountyClaimAllBtn {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1.8px solid #24150B;
+  background: linear-gradient(180deg, #FFE270 0%, #E59A16 100%);
+  box-shadow: inset 0 1.5px 0 #FFF7CC;
+  color: #24150B;
+  font: 900 11px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.lobbyBountyClaimAllBtn:hover {
+  filter: brightness(1.06);
+}
+
+/* 顶部 0~100 四档阶段进度轨 */
+.lobbyBountyTrackCard {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: 12px;
+  border: 1.8px solid rgba(92, 58, 26, 0.38);
+  background: linear-gradient(180deg, rgba(64, 40, 18, 0.9) 0%, rgba(39, 23, 10, 0.94) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 224, 150, 0.2);
+}
+
+.lobbyBountyTrackRail {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 240, 200, 0.16);
+  border: 1px solid rgba(226, 178, 86, 0.32);
+  overflow: hidden;
+}
+
+.lobbyBountyTrackFill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #F5A623 0%, #FFD43B 55%, #5CE038 100%);
+  box-shadow: 0 0 8px rgba(255, 212, 59, 0.52);
+  transition: width 0.24s ease;
+}
+
+.lobbyBountyStagesRow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.lobbyBountyStageNode {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 5px 7px;
+  border-radius: 9px;
+  border: 1.6px solid rgba(226, 184, 98, 0.35);
+  background: rgba(255, 248, 232, 0.1);
+  color: #F6E6C4;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: transform 0.1s ease, filter 0.12s ease, border-color 0.15s ease;
+}
+
+.lobbyBountyStageNode:hover {
+  filter: brightness(1.08);
+}
+
+.lobbyBountyStageNode:active {
+  transform: translateY(1px);
+}
+
+.lobbyBountyStageNode.is-claimable {
+  border-color: #FFE066;
+  background: linear-gradient(180deg, rgba(255, 222, 102, 0.34) 0%, rgba(212, 144, 18, 0.3) 100%);
+  box-shadow: 0 0 10px rgba(255, 212, 59, 0.45);
+}
+
+.lobbyBountyStageNode.is-claimed {
+  border-color: rgba(102, 206, 86, 0.56);
+  background: rgba(68, 138, 52, 0.22);
+  opacity: 0.84;
+}
+
+.lobbyBountyStageNode.isGrand.is-locked {
+  border-color: rgba(245, 184, 46, 0.58);
+}
+
+.lobbyBountyStageTop {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 7px;
-  padding: 2.5px 7px;
-  border-radius: 8px;
-  border: 1.5px solid rgba(92, 58, 26, 0.35);
-  background: rgba(255, 250, 238, 0.72);
+  gap: 4px;
 }
 
-.lobbyBountyRow.isClaimable {
-  border-color: #D49012;
-  background: linear-gradient(180deg, #FFF9E2 0%, #FCE9B2 100%);
-  box-shadow: 0 2px 8px rgba(212, 144, 18, 0.22);
+.lobbyBountyStagePts {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(255, 224, 130, 0.18);
+  color: #FFE082;
+  font-size: 9.5px;
+  font-weight: 900;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
 }
 
-.lobbyBountyRow.isClaimed {
-  opacity: 0.66;
-}
-
-.lobbyBountyMain {
+.lobbyBountyStageName {
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1.5px;
+  font-size: 11px;
+  font-weight: 900;
+  color: #FFF6DC;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.lobbyBountyRowHead {
+.lobbyBountyStageIcon {
+  font-size: 12px;
+  line-height: 1;
+  flex: none;
+}
+
+.lobbyBountyStageRewards {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+
+.lobbyBountyStageFoot {
+  font-size: 9.5px;
+  font-weight: 900;
+  line-height: 1.2;
+  text-align: center;
+  padding: 1.5px 4px;
+  border-radius: 5px;
+}
+
+.lobbyBountyStageFoot.is-claimable {
+  background: linear-gradient(180deg, #FFE270 0%, #E59A16 100%);
+  color: #24150B;
+}
+
+.lobbyBountyStageFoot.is-claimed {
+  background: rgba(92, 198, 72, 0.26);
+  color: #B4F5A4;
+}
+
+.lobbyBountyStageFoot.is-locked {
+  background: rgba(0, 0, 0, 0.24);
+  color: #CDB892;
+}
+
+/* 下方 2 × 3 六宫格任务卡 */
+.lobbyBountyGrid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.lobbyBountyCard {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3px;
+  padding: 5px 8px 6px;
+  border-radius: 10px;
+  border: 1.6px solid rgba(92, 58, 26, 0.34);
+  background: rgba(255, 251, 240, 0.8);
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.lobbyBountyCard.isCompleted {
+  border-color: rgba(68, 152, 52, 0.62);
+  background: linear-gradient(180deg, #F3FDE8 0%, #E2F5D0 100%);
+}
+
+.lobbyBountyCardHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
 }
 
+.lobbyBountyCardTitleLeft {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.lobbyBountyDiffChip {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1.25;
+}
+
+.lobbyBountyDiffChip.is-easy {
+  background: #DCF5D4;
+  color: #226619;
+  border: 1px solid rgba(46, 125, 34, 0.35);
+}
+
+.lobbyBountyDiffChip.is-normal {
+  background: #DBEAFE;
+  color: #1D4E89;
+  border: 1px solid rgba(37, 99, 235, 0.32);
+}
+
+.lobbyBountyDiffChip.is-hard {
+  background: #FEE2E2;
+  color: #991B1B;
+  border: 1px solid rgba(201, 42, 42, 0.36);
+}
+
 .lobbyBountyQuestName {
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 900;
   line-height: 1.15;
   color: #28180C;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.lobbyBountyProgNum {
-  font-size: 10px;
+.lobbyBountyPtsChip {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(230, 162, 24, 0.22);
+  border: 1px solid rgba(176, 114, 12, 0.35);
+  color: #7A4904;
+  font-size: 9.5px;
   font-weight: 900;
-  line-height: 1.15;
-  color: #5C3D1C;
-  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.lobbyBountyPtsChip.isDone {
+  background: rgba(72, 168, 52, 0.22);
+  border-color: rgba(46, 125, 34, 0.45);
+  color: #1F5E14;
 }
 
 .lobbyBountyQuestDesc {
   margin: 0;
-  font-size: 9.5px;
-  line-height: 1.18;
+  font-size: 10px;
+  line-height: 1.2;
   color: #4D361E;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.lobbyBountyCardFoot {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
 .lobbyBountyProgTrack {
-  width: 100%;
-  height: 4px;
+  flex: 1;
+  height: 5px;
   border-radius: 999px;
-  background: rgba(92, 58, 26, 0.18);
+  background: rgba(92, 58, 26, 0.16);
   overflow: hidden;
 }
 
 .lobbyBountyProgFill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #E59A16 0%, #52B738 100%);
+  background: linear-gradient(90deg, #E59A16 0%, #F5B82E 100%);
   transition: width 0.2s ease;
 }
 
-.lobbyBountyRewards {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
+.lobbyBountyProgFill.isDone {
+  background: linear-gradient(90deg, #3FB950 0%, #68D946 100%);
+}
+
+.lobbyBountyProgNum {
+  flex: none;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1.15;
+  color: #5C3D1C;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lobbyBountyProgNum.isDone {
+  color: #1F6815;
 }
 
 .lobbyBountyRewardTag {
-  padding: 1.5px 5px;
-  border-radius: 6px;
-  font-size: 9.5px;
+  padding: 1px 4.5px;
+  border-radius: 5px;
+  font-size: 9px;
   font-weight: 800;
-  line-height: 1.2;
+  line-height: 1.25;
+  white-space: nowrap;
 }
 
 .lobbyBountyRewardTag.isGold {
-  background: rgba(230, 162, 24, 0.22);
-  color: #7A4904;
+  background: rgba(255, 212, 72, 0.22);
+  color: #FFE484;
 }
 
 .lobbyBountyRewardTag.isSpeed {
-  background: rgba(52, 124, 188, 0.16);
-  color: #1F4E78;
+  background: rgba(122, 200, 255, 0.2);
+  color: #BCE4FF;
 }
 
-.lobbyBountyClaimBtn {
-  flex: none;
-  min-width: 62px;
-  height: 28px;
-  padding: 0 8px;
-  border-radius: 8px;
-  border: 1.8px solid #24150B;
-  font: 900 10.5px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
-  cursor: pointer;
-}
-
-.lobbyBountyClaimBtn.isClaimable {
-  background: linear-gradient(180deg, #FFE270 0%, #E59A16 100%);
-  color: #24150B;
-  box-shadow: inset 0 1.5px 0 #FFF7CC;
-}
-
-.lobbyBountyClaimBtn.isPending {
-  background: rgba(180, 162, 134, 0.45);
-  border-color: rgba(84, 62, 38, 0.42);
-  color: #6B563E;
-  cursor: default;
-}
-
-.lobbyBountyClaimBtn.isClaimed {
-  background: rgba(92, 168, 72, 0.22);
-  border-color: rgba(46, 104, 34, 0.48);
-  color: #2B5E1E;
-  cursor: default;
+.lobbyBountyRewardTag.isVoucher {
+  background: rgba(255, 138, 101, 0.28);
+  color: #FFD1B8;
 }
 
 /* ---------- B1: 三骑车轮擂（出战三骑顺位条 + 匹配对战卡三骑条 + 局内 HUD 顺位芯片） ---------- */

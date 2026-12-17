@@ -1,10 +1,7 @@
 import { Application, Container } from 'pixi.js';
 import { setLargeArenaEnabled } from './core/arenaBounds';
-import {
-  arenaBrawlBotTuning,
-  pickArenaBrawlRookieEnemyHero,
-  resolveArenaBrawlTier,
-} from './core/arenaBrawl';
+import { pickArenaBrawlRookieEnemyHero } from './core/arenaBrawl';
+import { pvpBotTuning, resolvePvpDifficultyTier } from './core/pvpDifficulty';
 import { consumeAimBreak, skillsBlocked, type BallBody } from './core/ballBody';
 import { MAX_HP } from './core/constants';
 import { convoyBlocksSkillRelease } from './core/hookBrakeConvoy';
@@ -518,12 +515,14 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   const syncBotsRankTier = (): void => {
     const tierIndex = metaStore.currentArena().index;
     const mState = metaStore.getState();
-    const brawlTier = resolveArenaBrawlTier({
+    const pvpTier = resolvePvpDifficultyTier({
       mode: matchMode,
+      practice,
       trophies: mState.trophies,
       wins: mState.wins,
+      wonPvpModes: mState.wonPvpModes,
     });
-    match.setArenaBrawlRookieTier(brawlTier);
+    match.setArenaBrawlRookieTier(isArenaBrawlMode(matchMode) ? pvpTier : 'standard');
     if (!isPveMode(matchMode)) {
       player.maxHp = MAX_HP;
       player.combatDamageScale = 1;
@@ -535,9 +534,9 @@ async function boot(bootLoader: BootLoader): Promise<void> {
         ai.setProfile(null);
         continue;
       }
-      if (brawlTier !== 'standard') {
-        const role = ball.team === 'red' ? 'ally' : 'enemy';
-        const tuning = arenaBrawlBotTuning(brawlTier, role);
+      if (pvpTier !== 'standard') {
+        const role = ball.team === player.team ? 'ally' : 'enemy';
+        const tuning = pvpBotTuning({ mode: matchMode, tier: pvpTier, role });
         ball.maxHp = tuning.maxHp;
         ball.hp = Math.min(ball.hp, ball.maxHp);
         ball.combatDamageScale = tuning.damageScale;
@@ -648,6 +647,14 @@ async function boot(bootLoader: BootLoader): Promise<void> {
 
   const applyBattleGearLoadouts = (): void => {
     const arenaIndex = metaStore.currentArena().index;
+    const mState = metaStore.getState();
+    const pvpTier = resolvePvpDifficultyTier({
+      mode: matchMode,
+      practice,
+      trophies: mState.trophies,
+      wins: mState.wins,
+      wonPvpModes: mState.wonPvpModes,
+    });
     if (isTutorialMode(matchMode)) {
       attachGearModsToBall(player, undefined, { resetHp: true, applyStartUlt: false });
     } else {
@@ -657,7 +664,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       });
     }
     botHandles.forEach(({ ball }, idx) => {
-      if (isPveMode(matchMode) || ball.pveRole) {
+      if (isPveMode(matchMode) || ball.pveRole || pvpTier === 'rookie') {
         ball.gearMods = undefined;
         ball.gearReboundCritRemain = 0;
         ball.gearUltBuffRemain = 0;
@@ -1493,6 +1500,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
         const chIdx = CAMPAIGN_CHAPTERS.findIndex((c) => c.id === next.pve!.chapterId);
         const nextCh = chIdx >= 0 ? CAMPAIGN_CHAPTERS[chIdx + 1] : undefined;
         const nextWasUnlocked = nextCh ? metaStore.isChapterUnlocked(nextCh.id) : false;
+        const pveTotals = combatStats.totalsOf(player.id);
         const pveRec = metaStore.recordPveRun({
           matchId: next.matchId,
           chapterId: next.pve.chapterId,
@@ -1500,6 +1508,9 @@ async function boot(bootLoader: BootLoader): Promise<void> {
           grade: next.pve.grade,
           elapsedSec: next.elapsedSec,
           urgentCompleted: Boolean(next.pve.urgent?.completed),
+          hero: next.pve.hero,
+          kills: next.pve.kills,
+          damage: pveTotals.damage,
         });
         if (pveRec.newlyUnlockedHero && (pveRec.newlyUnlockedPvp || !metaStore.isHeroUnlocked(savedPvpHero))) {
           savedPvpHero = pveRec.newlyUnlockedHero;
@@ -1546,6 +1557,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
           player.id,
         );
         const selfRow = rows.find((r) => r.isMe);
+        const selfTotals = combatStats.totalsOf(player.id);
         const prevStreak = metaStore.getState().winStreak;
         let featReason = '';
         if (selfRow && selfRow.kills >= 3) {
@@ -1570,6 +1582,10 @@ async function boot(bootLoader: BootLoader): Promise<void> {
           scoreText,
           highFeat: Boolean(featReason),
           featReason: featReason || undefined,
+          kills: selfTotals.kills,
+          damage: selfTotals.damage,
+          deaths: selfTotals.deaths,
+          isMvp: Boolean(selfRow?.isMvp),
         });
         lastTechReward = {
           practice: next.practice,

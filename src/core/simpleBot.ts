@@ -61,6 +61,12 @@ export type BotBehaviorProfile = {
   orbSeekScale?: number;
   pitAvoidPad?: number;
   focusLowHp?: boolean;
+  /** 是否对连杀金冠 / 高赏金目标施加全图围猎加权（首胜保护敌方关闭，防四军/八骑围攻玩家） */
+  focusBounty?: boolean;
+  /** 皇家马球首胜保护软化：放松敌方 2 号位门前卡位防守与避盾柱死角抽射 */
+  poloSoftDefense?: boolean;
+  /** 圣坛首胜保护软化：放松敌方 2 号位前侧卡位拦截与主动「撞钟寸进」，入侵追击受 steerLeadRatio 约束 */
+  altarSoftPlay?: boolean;
 };
 
 export type SimpleBot = {
@@ -118,6 +124,7 @@ function pickPriorityEnemy(
   bot: BallBody,
   roster: readonly BallBody[],
   focusLowHp = true,
+  focusBounty = true,
 ): BallBody | null {
   let best: BallBody | null = null;
   let bestScore = Number.POSITIVE_INFINITY;
@@ -131,7 +138,8 @@ function pickPriorityEnemy(
     const streakBonus = other.killStreak >= BOUNTY_STREAK_MIN ? 2.6 : 0;
     const starBonus = other.bountyStars > 2 ? (other.bountyStars - 2) * 1.45 : 0;
     const goldBonus = other.bountyGold > 100 ? Math.min(5.2, (other.bountyGold - 100) / 26) : 0;
-    const score = d - executeBonus - Math.max(streakBonus, starBonus, goldBonus);
+    const bountyBias = focusBounty ? Math.max(streakBonus, starBonus, goldBonus) : 0;
+    const score = d - executeBonus - bountyBias;
     if (score < bestScore) {
       bestScore = score;
       best = other;
@@ -516,6 +524,9 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
   let orbSeekScale = 1;
   let pitAvoidPad = 1.55;
   let focusLowHp = true;
+  let focusBounty = true;
+  let poloSoftDefense = false;
+  let altarSoftPlay = false;
   let profileOverride: BotBehaviorProfile | null = opts.profile ?? null;
   let wobblePhase = random() * Math.PI * 2;
 
@@ -528,6 +539,9 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
     orbSeekScale = profileOverride?.orbSeekScale ?? 1;
     pitAvoidPad = profileOverride?.pitAvoidPad ?? 1.55;
     focusLowHp = profileOverride?.focusLowHp ?? true;
+    focusBounty = profileOverride?.focusBounty ?? true;
+    poloSoftDefense = profileOverride?.poloSoftDefense ?? false;
+    altarSoftPlay = profileOverride?.altarSoftPlay ?? false;
   };
 
   const applyTier = (tierIndex: number | undefined): void => {
@@ -565,7 +579,7 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
         return caster.tick(bot, dt, roster);
       }
 
-      const enemy = pickPriorityEnemy(bot, roster, focusLowHp);
+      const enemy = pickPriorityEnemy(bot, roster, focusLowHp, focusBounty);
       const ally = nearestAlly(bot, roster);
       const altar = seekMid && ctx?.altar ? ctx.altar : null;
       const approach = pickApproachAim(bot, enemy, seekMid, altar);
@@ -653,11 +667,19 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
         let tx = altar.x;
         let ty = altar.y;
         if (intruder) {
-          // 敌骑占坛/争坛：优先入圈直扑入侵敌骑将其撞出圣坛
+          // 敌骑占坛/争坛：优先入圈直扑入侵敌骑将其撞出圣坛（首胜保护软化时降低提前量且偏向外缘）
           const lead = leadTargetPos(bot, intruder);
-          tx = (lead.x * 2 + altar.x) / 3;
-          ty = (lead.y * 2 + altar.y) / 3;
+          if (altarSoftPlay) {
+            const ix = intruder.x + (lead.x - intruder.x) * steerLeadRatio;
+            const iy = intruder.y + (lead.y - intruder.y) * steerLeadRatio;
+            tx = (ix + altar.x) * 0.5;
+            ty = (iy + altar.y) * 0.5;
+          } else {
+            tx = (lead.x * 2 + altar.x) / 3;
+            ty = (lead.y * 2 + altar.y) / 3;
+          }
         } else if (
+          !altarSoftPlay &&
           bot.teamSlot === 2 &&
           allyInAltar &&
           enemy &&
@@ -667,10 +689,14 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
           const lead = leadTargetPos(bot, enemy);
           tx = (altar.x + pushDir * 1.4 + lead.x) * 0.5;
           ty = (altar.y + lead.y) * 0.5;
-        } else if (botAltarD <= altar.radius + 1.5 && (curSpd >= 5.0 || bot.teamSlot === 1)) {
+        } else if (!altarSoftPlay && botAltarD <= altar.radius + 1.5 && (curSpd >= 5.0 || bot.teamSlot === 1)) {
           // 圈内无敌且速度充沛：对准圣坛中央青铜钟柱发起「撞钟寸进」并借反弹继续护车
           tx = altar.x;
           ty = altar.y;
+        } else if (altarSoftPlay) {
+          // 首胜保护软化：在圣坛外侧松散游走，不主动撞钟与紧贴卡位
+          tx = clamp(altar.x - pushDir * 0.8, 2.0, arenaWidth() - 2.0);
+          ty = altar.y + (bot.teamSlot === 2 ? 1.85 : -1.85);
         } else {
           // 稳健跟车入圈维持 2v0 极速推进（或 2.0s 掠阵余温）
           tx = clamp(altar.x + pushDir * 0.85, 2.0, arenaWidth() - 2.0);
@@ -693,11 +719,12 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
         const goalCenterY = MAP_HEIGHT / 2;
         const enemyShieldX = attackRight ? MAP_WIDTH - POLO_SHIELD_POST_X_INSET : POLO_SHIELD_POST_X_INSET;
         const shieldAhead = attackRight ? polo.x < enemyShieldX - 0.8 : polo.x > enemyShieldX + 0.8;
-        const targetGoalY = shieldAhead
-          ? polo.y <= goalCenterY
-            ? POLO_GOAL_Y_MIN + 1.15
-            : POLO_GOAL_Y_MAX - 1.15
-          : goalCenterY;
+        const targetGoalY =
+          !poloSoftDefense && shieldAhead
+            ? polo.y <= goalCenterY
+              ? POLO_GOAL_Y_MIN + 1.15
+              : POLO_GOAL_Y_MAX - 1.15
+            : goalCenterY;
         const gDx = enemyGoalX - polo.x;
         const gDy = targetGoalY - polo.y;
         const gLen = Math.hypot(gDx, gDy) || 1;
@@ -708,15 +735,21 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
         const ownDanger = attackRight ? polo.x < 11.5 : polo.x > MAP_WIDTH - 11.5;
         let tx: number;
         let ty: number;
-        if (bot.teamSlot === 2 && ownDanger) {
+        if (!poloSoftDefense && bot.teamSlot === 2 && ownDanger) {
           tx = (ownGoalX + polo.x * 2) / 3;
           ty = (goalCenterY + polo.y * 2) / 3;
+        } else if (poloSoftDefense && bot.teamSlot === 2) {
+          // 首胜保护软化：敌方 2 号位不做死守门前与双人夹球，在中场偏外侧游弋
+          tx = clamp((polo.x + MAP_WIDTH * 0.5) * 0.5, 2.2, MAP_WIDTH - 2.2);
+          ty = clamp(polo.y + (polo.y < goalCenterY ? 2.1 : -2.1), 1.8, MAP_HEIGHT - 1.8);
         } else {
-          const behindX = polo.x - gx * 1.65;
-          const behindY = Math.max(1.8, Math.min(MAP_HEIGHT - 1.8, polo.y - gy * 1.65));
+          const wrapDist = poloSoftDefense ? 2.55 : 1.65;
+          const strikeDist = poloSoftDefense ? 2.2 : 3.6;
+          const behindX = polo.x - gx * wrapDist;
+          const behindY = Math.max(1.8, Math.min(MAP_HEIGHT - 1.8, polo.y - gy * wrapDist));
           const distToBall = Math.hypot(polo.x - bot.x, polo.y - bot.y);
           const onAttackSide = (polo.x - bot.x) * gx + (polo.y - bot.y) * gy > 0.35;
-          if (distToBall < 3.6 && onAttackSide) {
+          if (distToBall < strikeDist && onAttackSide) {
             // 已处于球后方射门线：直接以 2.24 枪尖刺穿战球轰向敌门
             tx = polo.x + gx * 1.4;
             ty = polo.y + gy * 1.4;

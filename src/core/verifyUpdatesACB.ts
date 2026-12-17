@@ -285,20 +285,31 @@ export function verifyUpdatesACB(): void {
     }
 
     // =========================================================================
-    // C1: 每日骑士悬赏 + 宝箱加速砍时闭环自检（含大厅 UI 交互与跨日刷新）
+    // C1: 每日骑士悬赏升级版自检（6题共160冗余进度 / 0~100四档阶段奖 / 智能解锁过滤 / 多箱顺延加速 / 居中悬赏榜UI）
     // =========================================================================
     {
       const baseNow = Date.now() - 10_000;
       const bountyMeta = createMetaStore(memoryMetaStorage());
-      const initBounties = bountyMeta.dailyBounties(baseNow);
+      const initBoard = bountyMeta.dailyBountyBoard(baseNow);
+      const easyCount = initBoard.quests.filter((q) => q.difficulty === 'easy' && q.points === 20).length;
+      const normCount = initBoard.quests.filter((q) => q.difficulty === 'normal' && q.points === 25).length;
+      const hardCount = initBoard.quests.filter((q) => q.difficulty === 'hard' && q.points === 35).length;
       assert(
-        initBounties.length === 3 &&
-          new Set(initBounties.map((b) => b.slot)).size === 3 &&
-          bountyMeta.claimableDailyBountyCount(baseNow) === 0,
-        '新档每日骑士悬赏应生成 3 项不同梯度的日常任务且初始可领数为 0',
+        initBoard.quests.length === 6 &&
+          new Set(initBoard.quests.map((q) => q.id)).size === 6 &&
+          easyCount === 2 &&
+          normCount === 2 &&
+          hardCount === 2 &&
+          initBoard.maxPoints === 100 &&
+          initBoard.maxPossiblePoints === 160 &&
+          initBoard.points === 0 &&
+          initBoard.stages.map((s) => s.threshold).join('/') === '25/50/75/100' &&
+          initBoard.claimableStageCount === 0 &&
+          !initBoard.quests.some((q) => q.id === 'norm_two_heroes' || q.id === 'norm_tactical_or_pve_2'),
+        '新档每日悬赏应按已解锁池抽取 6 题（2简单×20 + 2普通×25 + 2困难×35 = 160冗余进度），四档阶段为 25/50/75/100，且不抽未解锁的多英雄/战术题',
       );
 
-      // 赢 2 局破阵擂台（掉落 2 个 5 分钟木制战利宝箱，同时推进全部类型悬赏）
+      // 打 3 局高光破阵擂台胜利：掉落 3 枚见习木箱（各 5 分钟 = 300s），自动达成多项悬赏并凑满 100 进度（同时保留冗余）
       bountyMeta.recordMatch({
         matchId: 'bounty-m1',
         mode: 'arenaBrawl',
@@ -307,63 +318,104 @@ export function verifyUpdatesACB(): void {
         playerTeam: 'red',
         practice: false,
         scoreText: '6:1',
+        kills: 6,
+        damage: 1600,
+        deaths: 0,
+        isMvp: true,
         nowMs: baseNow,
       });
       bountyMeta.recordMatch({
         matchId: 'bounty-m2',
-        mode: 'royalPolo',
+        mode: 'arenaBrawl',
         hero: 'hook',
         winner: 'red',
         playerTeam: 'red',
         practice: false,
-        scoreText: '3:0',
+        scoreText: '6:2',
+        kills: 5,
+        damage: 1300,
+        deaths: 1,
+        isMvp: true,
         nowMs: baseNow + 1000,
       });
-
-      const afterMatches = bountyMeta.dailyBounties(baseNow + 2000);
-      assert(
-        afterMatches.every((b) => b.claimable === true) &&
-          bountyMeta.claimableDailyBountyCount(baseNow + 2000) === 3,
-        '完成 2 场获胜对战（破阵擂台+皇家马球，共 2 冠 9 分）后当日 3 项悬赏均应达成可领',
-      );
-
-      // 验证1：未开始计时的封存宝箱（5 分钟 = 300s），领取第一项悬赏（加速 >= 10 分钟 = 600s）应自动激活并直接秒变 ready！
-      assert(bountyMeta.chestSlotStatus(0, baseNow + 2000).state === 'sealed', '0 号位应有一枚封存的木制宝箱');
-      const goldBefore0 = bountyMeta.getState().gold;
-      const claim0 = bountyMeta.claimDailyBounty(afterMatches[0]!.id, baseNow + 2000);
-      assert(
-        claim0.ok &&
-          claim0.goldGranted === afterMatches[0]!.goldReward &&
-          bountyMeta.getState().gold === goldBefore0 + afterMatches[0]!.goldReward &&
-          claim0.spedUpChestSlot === 0 &&
-          claim0.chestBecameReady === true &&
-          bountyMeta.chestSlotStatus(0, baseNow + 2000).state === 'ready',
-        '领取悬赏应发放金币并自动为待解锁宝箱削减 10~15 分钟，使 5 分钟木制宝箱直接完成可开',
-      );
-      // 开启 0 号宝箱腾出空位
-      const opened0 = bountyMeta.openBattleChest(0, baseNow + 2000);
-      assert(opened0.ok && opened0.goldGranted > 0, '加速就绪后的 0 号宝箱应可直接开启领金');
-
-      // 验证2：高段位长计时宝箱（先升到 600 杯铁砧擂台掉落 30 分钟 = 1800s 宝箱并开始解锁），通过大厅 UI 点击领取悬赏砍掉 10~15 分钟
-      bountyMeta.gmAdjustTrophies(600);
       bountyMeta.recordMatch({
-        matchId: 'bounty-m3-high',
+        matchId: 'bounty-m3',
+        mode: 'arenaBrawl',
+        hero: 'hook',
+        winner: 'red',
+        playerTeam: 'red',
+        practice: false,
+        scoreText: '6:3',
+        kills: 4,
+        damage: 900,
+        deaths: 1,
+        isMvp: false,
+        nowMs: baseNow + 2000,
+      });
+
+      const fullBoard = bountyMeta.dailyBountyBoard(baseNow + 3000);
+      assert(
+        fullBoard.points === 100 &&
+          fullBoard.rawTotalPoints >= 100 &&
+          fullBoard.claimableStageCount === 4 &&
+          fullBoard.stages.every((s) => s.reached && s.claimable && !s.claimed),
+        `达成足够悬赏任务后应自动计满 100/100 进度并解锁全部 4 档阶段奖（实际 points=${fullBoard.points}, raw=${fullBoard.rawTotalPoints}）`,
+      );
+
+      // 验证多箱顺延加速：槽 0/1/2 为 3 枚封存 5 分钟木箱（各 300s），升到白银比武场再在槽 3 掉落 1 枚 15 分钟白银纹箱（900s）
+      bountyMeta.gmAdjustTrophies(350);
+      bountyMeta.recordMatch({
+        matchId: 'bounty-m4-silver',
         mode: 'arenaBrawl',
         hero: 'hook',
         winner: 'red',
         playerTeam: 'red',
         practice: false,
         scoreText: '6:4',
-        nowMs: baseNow + 3000,
+        kills: 3,
+        damage: 700,
+        deaths: 1,
+        nowMs: baseNow + 3500,
       });
-      // 清掉 1 号旧箱子，只留 0 号新掉落的高段位宝箱并启动倒计时
-      bountyMeta.startChestUnlock(0, baseNow + 3000);
-      const stBeforeUi = bountyMeta.chestSlotStatus(0, baseNow + 3000);
       assert(
-        stBeforeUi.state === 'unlocking' && stBeforeUi.remainSec >= 900,
-        '高段位宝箱应处于倒计时解锁中且剩余 >= 15 分钟',
+        bountyMeta.chestSlotStatus(0, baseNow + 4000).state === 'sealed' &&
+          bountyMeta.chestSlotStatus(1, baseNow + 4000).state === 'sealed' &&
+          bountyMeta.chestSlotStatus(2, baseNow + 4000).state === 'sealed' &&
+          bountyMeta.chestSlotStatus(3, baseNow + 4000).state === 'sealed' &&
+          bountyMeta.chestSlotStatus(3, baseNow + 4000).remainSec === 900,
+        '4 个宝箱槽应依次为 3 枚 5 分钟木箱 + 1 枚 15 分钟白银纹箱',
       );
 
+      // 领取第 1 档 stage_25（+50 金币 + 10 分钟 = 600s）：顺延秒开槽 0(300s) 与槽 1(300s)！
+      const goldBefore25 = bountyMeta.getState().gold;
+      const claim25 = bountyMeta.claimDailyBountyStage('stage_25', baseNow + 4000);
+      assert(
+        claim25.ok &&
+          claim25.goldGranted === 50 &&
+          bountyMeta.getState().gold === goldBefore25 + 50 &&
+          claim25.chestsBecameReady === 2 &&
+          claim25.spedUpChestSlots.join(',') === '0,1' &&
+          bountyMeta.chestSlotStatus(0, baseNow + 4000).state === 'ready' &&
+          bountyMeta.chestSlotStatus(1, baseNow + 4000).state === 'ready' &&
+          bountyMeta.chestSlotStatus(2, baseNow + 4000).state === 'sealed',
+        '领取 25 进度阶段奖（10 分钟加速）应多箱顺延秒开槽 0、1 两枚 5 分钟木箱',
+      );
+
+      // 再领取第 2 档 stage_50（+70 金币 + 15 分钟 = 900s）：秒开槽 2(300s)，剩余 600s 自动顺延激活槽 3(900s) 并砍到只剩 300s 解锁中！
+      const claim50 = bountyMeta.claimDailyBountyStage('stage_50', baseNow + 4000);
+      const slot3After50 = bountyMeta.chestSlotStatus(3, baseNow + 4000);
+      assert(
+        claim50.ok &&
+          claim50.goldGranted === 70 &&
+          claim50.chestsBecameReady === 1 &&
+          claim50.spedUpChestSlots.join(',') === '2,3' &&
+          bountyMeta.chestSlotStatus(2, baseNow + 4000).state === 'ready' &&
+          slot3After50.state === 'unlocking' &&
+          Math.abs(slot3After50.remainSec - 300) <= 1,
+        `领取 50 进度阶段奖（15 分钟加速）应秒开槽 2 并将剩余 10 分钟顺延砍掉槽 3 白银纹箱（剩余应为 300s，实际=${slot3After50.remainSec}s）`,
+      );
+
+      // 验证居中宽幅「骑士悬赏榜」弹窗 UI：展示剩余 2 档（75/100）可领角标与一键全领按钮，点击后合并领金(+230) + 双倍奖杯券×1 并秒开槽 3
       const uiHost = document.createElement('div');
       uiHost.style.cssText = 'position:fixed;left:-9999px;top:0;width:1280px;height:720px;';
       document.body.appendChild(uiHost);
@@ -379,37 +431,48 @@ export function verifyUpdatesACB(): void {
         lobby.show('play');
         const toggleBtn = uiHost.querySelector<HTMLButtonElement>('[data-lobby-action="toggle-bounties"]');
         assert(
-          toggleBtn !== null && toggleBtn.dataset.claimableCount === '2',
-          '主大厅宝箱匣眉栏应渲染每日悬赏入口并展示剩余可领数角标 2',
+          toggleBtn !== null &&
+            toggleBtn.dataset.claimableCount === '2' &&
+            toggleBtn.dataset.bountyPoints === '100',
+          '主大厅宝箱匣眉栏悬赏入口应展示剩余 2 档可领角标与 100 进度',
         );
         toggleBtn!.click();
-        const pop = uiHost.querySelector<HTMLElement>('.lobbyBountyPopover');
+        const modal = uiHost.querySelector<HTMLElement>('.lobbyBountyModal');
+        const overlay = uiHost.querySelector<HTMLElement>('.lobbyBountyModalOverlay');
         assert(
-          pop !== null &&
-            pop.hidden === false &&
-            pop.querySelectorAll('.lobbyBountyRow').length === 3 &&
-            !(pop.textContent ?? '').includes('科技') &&
-            !(pop.textContent ?? '').includes('训练'),
-          '点击悬赏按钮应展开 3 项日常悬赏面板且不含禁用旧词',
+          modal !== null &&
+            overlay !== null &&
+            overlay.hidden === false &&
+            modal.querySelectorAll('[data-bounty-stage]').length === 4 &&
+            modal.querySelectorAll('.lobbyBountyCard').length === 6 &&
+            modal.querySelector('[data-claim-all-bounty-stages="1"]') !== null &&
+            !(modal.textContent ?? '').includes('科技') &&
+            !(modal.textContent ?? '').includes('训练'),
+          '点击悬赏按钮应打开居中宽幅悬赏榜弹窗，展示 4 档阶段节点、6 张难度任务卡与一键全领按钮，且不含禁用旧词',
         );
-        const q1 = afterMatches[1]!;
-        const claimBtn1 = pop!.querySelector<HTMLButtonElement>(`[data-claim-bounty="${q1.id}"]`);
-        assert(claimBtn1 !== null && !claimBtn1.disabled, '第二项已达成悬赏按钮应可点击领取');
+
+        const vouchersBefore = bountyMeta.getState().doubleVoucherCount;
+        const goldBeforeAll = bountyMeta.getState().gold;
+        modal!.querySelector<HTMLButtonElement>('[data-claim-all-bounty-stages="1"]')?.click();
+        assert(
+          bountyMeta.getState().gold === goldBeforeAll + 90 + 140 &&
+            bountyMeta.getState().doubleVoucherCount === vouchersBefore + 1 &&
+            bountyMeta.chestSlotStatus(3).state === 'ready' &&
+            bountyMeta.claimableDailyBountyCount() === 0,
+          '点击一键全领应合并发放剩余 2 档金币（+230）与 100 进度终极大奖双倍奖杯券×1，并秒开 3 号白银纹箱',
+        );
+
+        // 验证跨日零点刷新：已解锁多英雄与战役后次日应重置为 6 题 0 进度且 4 档阶段未领
         const realNow = Date.now();
-        bountyMeta.startChestUnlock(0, realNow);
-        const remBeforeClick = bountyMeta.chestSlotStatus(0, realNow).remainSec;
-        claimBtn1!.click();
-        const remAfterClick = bountyMeta.chestSlotStatus(0, realNow).remainSec;
+        bountyMeta.gmUnlockAllHeroes();
+        const nextDayBoard = bountyMeta.dailyBountyBoard(realNow + 86_400_000 * 2);
         assert(
-          remBeforeClick - remAfterClick >= q1.chestSpeedupSec - 5 || remAfterClick === 0,
-          `大厅点击领取悬赏应立即削减解锁中宝箱倒计时 ${q1.chestSpeedupSec}s（前=${remBeforeClick}s 后=${remAfterClick}s）`,
-        );
-        // 验证跨日零点刷新：次日时间键下 3 项悬赏进度重置为 0 且未领取
-        const nextDayViews = bountyMeta.dailyBounties(realNow + 86_400_000 * 2);
-        assert(
-          nextDayViews.length === 3 &&
-            nextDayViews.every((v) => v.progress === 0 && !v.claimed && !v.claimable),
-          '跨日后每日骑士悬赏应自动刷新重置为 3 项全新未完成任务',
+          nextDayBoard.quests.length === 6 &&
+            nextDayBoard.points === 0 &&
+            nextDayBoard.maxPossiblePoints === 160 &&
+            nextDayBoard.stages.every((s) => !s.reached && !s.claimed) &&
+            nextDayBoard.quests.every((q) => q.progress === 0 && !q.completed),
+          '跨日后每日骑士悬赏应自动刷新重置为 6 项全新 0 进度任务与 4 档未领阶段奖',
         );
         lobby.dispose();
       } finally {

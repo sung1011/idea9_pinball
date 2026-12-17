@@ -1,17 +1,22 @@
 import { HERO_IDS, heroZh, isHeroId, type HeroId } from '../heroes/heroIds';
 import { LAST_HERO_STORAGE_KEY } from '../heroes/lastHeroId';
 import {
-  ALL_DAILY_BOUNTY_TEMPLATES,
+  DAILY_BOUNTY_STAGE_IDS,
+  DEFAULT_DAILY_BOUNTY_ELIGIBILITY,
   advanceDailyBountiesOnPve,
   advanceDailyBountiesOnPvp,
-  buildDailyBountyViews,
+  buildDailyBountyBoardView,
   createFreshDailyBountyState,
+  dailyBountyStageById,
   ensureDailyBountyState,
   formatDailyDateKey,
   isDailyBountyId,
-  type ClaimDailyBountyResult,
-  type DailyBountyId,
+  isDailyBountyStageId,
+  type ClaimDailyBountyStageResult,
+  type DailyBountyBoardView,
+  type DailyBountyEligibility,
   type DailyBountyProgress,
+  type DailyBountyStageId,
   type DailyBountyState,
   type DailyBountyView,
 } from './dailyBounties';
@@ -181,6 +186,7 @@ export type MetaState = {
   equippedTitle: string;
   preferredMode: LobbyModeChoice;
   playedPvpModes: readonly PvpMatchModeId[];
+  wonPvpModes: readonly PvpMatchModeId[];
   seenHeroes: readonly HeroId[];
   seenPvpChoices: readonly PvpUnlockChoice[];
   seenChapters: readonly CampaignChapterId[];
@@ -245,6 +251,10 @@ export type RecordMatchInput = {
   /** 是否达成高光战勋（MVP / 连破 / 马球双响等），触发三选一暴击翻牌 */
   highFeat?: boolean;
   featReason?: string;
+  kills?: number;
+  damage?: number;
+  deaths?: number;
+  isMvp?: boolean;
   nowMs?: number;
 };
 
@@ -255,6 +265,9 @@ export type RecordPveInput = {
   grade: PveGrade;
   elapsedSec: number;
   urgentCompleted: boolean;
+  hero?: HeroId;
+  kills?: number;
+  damage?: number;
   nowMs?: number;
 };
 
@@ -297,6 +310,8 @@ export type MetaStore = {
   currentArena: () => ArenaTier;
   isPvpUnlocked: () => boolean;
   isPveUnlocked: () => boolean;
+  hasWonPvpMode: (mode: MatchModeId) => boolean;
+  isPvpModeFirstWinProtected: (mode: MatchModeId) => boolean;
   isPvpChoiceUnlocked: (choice: LobbyModeChoice) => boolean;
   isPvpChoiceNew: (choice: LobbyModeChoice) => boolean;
   markPvpChoiceSeen: (choice: LobbyModeChoice) => void;
@@ -320,9 +335,11 @@ export type MetaStore = {
   hasReadyBattleChest: (nowMs?: number) => boolean;
   startChestUnlock: (slotIndex: number, nowMs?: number) => MetaActionResult;
   openBattleChest: (slotIndex: number, nowMs?: number) => OpenBattleChestResult;
+  dailyBountyBoard: (nowMs?: number) => DailyBountyBoardView;
   dailyBounties: (nowMs?: number) => DailyBountyView[];
   claimableDailyBountyCount: (nowMs?: number) => number;
-  claimDailyBounty: (id: DailyBountyId, nowMs?: number) => ClaimDailyBountyResult;
+  claimDailyBountyStage: (stageId: DailyBountyStageId, nowMs?: number) => ClaimDailyBountyStageResult;
+  claimAllDailyBountyStages: (nowMs?: number) => ClaimDailyBountyStageResult;
   getKofLineup: (primaryHero?: HeroId) => [HeroId, HeroId, HeroId];
   cycleKofLineupSlot: (slotIndex: KofSlotIndex, primaryHero?: HeroId) => [HeroId, HeroId, HeroId];
   isTechUnlocked: (techId: HookTechId) => boolean;
@@ -397,6 +414,7 @@ type RawMetaSave = {
   equippedTitle?: unknown;
   preferredMode?: unknown;
   playedPvpModes?: unknown;
+  wonPvpModes?: unknown;
   seenHeroes?: unknown;
   seenPvpChoices?: unknown;
   seenChapters?: unknown;
@@ -443,6 +461,7 @@ function defaultMetaState(): MetaState {
     equippedTitle: '见习骑士',
     preferredMode: 'arenaBrawl',
     playedPvpModes: [],
+    wonPvpModes: [],
     seenHeroes: ['hook'],
     seenPvpChoices: ['arenaBrawl'],
     seenChapters: [],
@@ -489,14 +508,40 @@ function nonNegInt(v: unknown, fallback = 0): number {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : fallback;
 }
 
-function parseDailyBounties(raw: unknown): DailyBountyState {
+const TACTICAL_BOUNTY_MODES: readonly PvpMatchModeId[] = [
+  'royalPolo',
+  'controlPoint',
+  'fourTeams',
+  'bounty8',
+];
+
+function bountyEligibilityFor(
+  heroes: readonly HeroId[],
+  playedModes: readonly PvpMatchModeId[],
+  pveRecs: Readonly<Record<string, PveChapterRecord>>,
+): DailyBountyEligibility {
+  const hasPve =
+    playedModes.length > 0 || CAMPAIGN_CHAPTERS.some((c) => (pveRecs[c.id]?.clears ?? 0) > 0);
+  const hasTactical = TACTICAL_BOUNTY_MODES.some((m) => choiceUnlockedWith(heroes, playedModes, m));
+  return {
+    unlockedHeroCount: heroes.length,
+    pveUnlocked: hasPve,
+    unlockedTacticalModes: hasTactical,
+  };
+}
+
+function parseDailyBounties(
+  raw: unknown,
+  eligibility: DailyBountyEligibility = DEFAULT_DAILY_BOUNTY_ELIGIBILITY,
+): DailyBountyState {
   if (!raw || typeof raw !== 'object') {
-    return createFreshDailyBountyState(formatDailyDateKey());
+    return createFreshDailyBountyState(formatDailyDateKey(), eligibility);
   }
   const r = raw as Record<string, unknown>;
-  const dateKey = typeof r.dateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.dateKey) ? r.dateKey : '';
+  const dateKey =
+    typeof r.dateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.dateKey) ? r.dateKey : '';
   if (!dateKey || !Array.isArray(r.quests)) {
-    return createFreshDailyBountyState(formatDailyDateKey());
+    return createFreshDailyBountyState(formatDailyDateKey(), eligibility);
   }
   const quests: DailyBountyProgress[] = [];
   for (const item of r.quests) {
@@ -510,10 +555,25 @@ function parseDailyBounties(raw: unknown): DailyBountyState {
     quests.push({
       id: q.id,
       progress: nonNegInt(q.progress, 0),
-      claimed: q.claimed === true,
     });
   }
-  return ensureDailyBountyState({ dateKey, quests });
+  const claimedStages: DailyBountyStageId[] = [];
+  if (Array.isArray(r.claimedStages)) {
+    for (const s of r.claimedStages) {
+      if (isDailyBountyStageId(s) && !claimedStages.includes(s)) {
+        claimedStages.push(s);
+      }
+    }
+  }
+  const usedHeroes: HeroId[] = [];
+  if (Array.isArray(r.usedHeroes)) {
+    for (const h of r.usedHeroes) {
+      if (typeof h === 'string' && isHeroId(h) && !usedHeroes.includes(h)) {
+        usedHeroes.push(h);
+      }
+    }
+  }
+  return ensureDailyBountyState({ dateKey, quests, claimedStages, usedHeroes }, Date.now(), eligibility);
 }
 
 function parsePveRecords(raw: unknown): Record<string, PveChapterRecord> {
@@ -669,6 +729,20 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
     }
   }
   const playedPvpModes = MATCH_MODE_IDS.filter((m) => playedSet.has(m));
+  const wonSet = new Set<PvpMatchModeId>();
+  if (Array.isArray(raw.wonPvpModes)) {
+    for (const m of raw.wonPvpModes) {
+      if (typeof m === 'string' && isMatchModeId(m)) {
+        wonSet.add(m);
+      }
+    }
+  }
+  for (const item of history) {
+    if (item.outcome === 'win' && isMatchModeId(item.mode)) {
+      wonSet.add(item.mode);
+    }
+  }
+  const wonPvpModes = MATCH_MODE_IDS.filter((m) => wonSet.has(m));
   const unlockedHeroes = HERO_IDS.filter((h) => unlockedHeroSet.has(h));
   const rawPreferred = parseModeChoice(raw.preferredMode);
   const preferredMode: LobbyModeChoice =
@@ -882,6 +956,7 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
     equippedTitle,
     preferredMode,
     playedPvpModes,
+    wonPvpModes,
     seenHeroes: HERO_IDS.filter((h) => seenHeroSet.has(h)),
     seenPvpChoices: PVP_CHOICE_UNLOCK_ORDER.filter((c) => seenChoiceSet.has(c)),
     seenChapters: CAMPAIGN_CHAPTER_IDS.filter((c) => seenChapterSet.has(c)),
@@ -889,7 +964,10 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
     history,
     lastSettledMatchId: typeof raw.lastSettledMatchId === 'string' ? raw.lastSettledMatchId : '',
     pveRecords,
-    dailyBounties: parseDailyBounties(raw.dailyBounties),
+    dailyBounties: parseDailyBounties(
+      raw.dailyBounties,
+      bountyEligibilityFor(unlockedHeroes, playedPvpModes, pveRecords),
+    ),
     kofLineup: normalizeKofLineup(
       Array.isArray(raw.kofLineup) ? raw.kofLineup : undefined,
       unlockedHeroes,
@@ -1264,6 +1342,9 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     currentArena: () => arenaForTrophies(state.trophies),
     isPvpUnlocked,
     isPveUnlocked,
+    hasWonPvpMode: (mode) => !isMatchModeId(mode) || state.wonPvpModes.includes(mode),
+    isPvpModeFirstWinProtected: (mode) =>
+      isMatchModeId(mode) && !state.wonPvpModes.includes(mode),
     isPvpChoiceUnlocked,
     isPvpChoiceNew,
     markPvpChoiceSeen(choice) {
@@ -1415,134 +1496,341 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         waxGranted: drop.waxGranted,
       };
     },
+    dailyBountyBoard(nowMs = Date.now()) {
+      const elig = bountyEligibilityFor(state.unlockedHeroes, state.playedPvpModes, state.pveRecords);
+      return buildDailyBountyBoardView(ensureDailyBountyState(state.dailyBounties, nowMs, elig));
+    },
     dailyBounties(nowMs = Date.now()) {
-      return buildDailyBountyViews(ensureDailyBountyState(state.dailyBounties, nowMs));
+      const elig = bountyEligibilityFor(state.unlockedHeroes, state.playedPvpModes, state.pveRecords);
+      return buildDailyBountyBoardView(ensureDailyBountyState(state.dailyBounties, nowMs, elig)).quests;
     },
     claimableDailyBountyCount(nowMs = Date.now()) {
-      return buildDailyBountyViews(ensureDailyBountyState(state.dailyBounties, nowMs)).filter(
-        (b) => b.claimable,
-      ).length;
+      const elig = bountyEligibilityFor(state.unlockedHeroes, state.playedPvpModes, state.pveRecords);
+      return buildDailyBountyBoardView(ensureDailyBountyState(state.dailyBounties, nowMs, elig))
+        .claimableStageCount;
     },
-    claimDailyBounty(id, nowMs = Date.now()) {
-      const curDaily = ensureDailyBountyState(state.dailyBounties, nowMs);
-      const questIdx = curDaily.quests.findIndex((q) => q.id === id);
-      if (questIdx < 0) {
+    claimDailyBountyStage(stageId, nowMs = Date.now()) {
+      const elig = bountyEligibilityFor(state.unlockedHeroes, state.playedPvpModes, state.pveRecords);
+      const curDaily = ensureDailyBountyState(state.dailyBounties, nowMs, elig);
+      const board = buildDailyBountyBoardView(curDaily);
+      const stageView = board.stages.find((s) => s.id === stageId);
+      if (!stageView) {
         return {
           ok: false,
-          message: '该悬赏不在今日列表中',
+          message: '未知的悬赏阶段',
+          claimedStageIds: [],
           goldGranted: 0,
           goldAfter: state.gold,
+          waxGranted: 0,
+          voucherGranted: 0,
           speedupAppliedSec: 0,
-          spedUpChestSlot: null,
-          chestBecameReady: false,
+          spedUpChestSlots: [],
+          chestsBecameReady: 0,
         };
       }
-      const q = curDaily.quests[questIdx]!;
-      const tpl = ALL_DAILY_BOUNTY_TEMPLATES[q.id];
-      if (q.claimed) {
+      if (stageView.claimed) {
         return {
           ok: false,
-          message: '该悬赏奖励已领取',
+          message: `「${stageView.title}」阶段奖励已领取`,
+          claimedStageIds: [],
           goldGranted: 0,
           goldAfter: state.gold,
+          waxGranted: 0,
+          voucherGranted: 0,
           speedupAppliedSec: 0,
-          spedUpChestSlot: null,
-          chestBecameReady: false,
+          spedUpChestSlots: [],
+          chestsBecameReady: 0,
         };
       }
-      if (q.progress < tpl.target) {
+      if (!stageView.reached) {
         return {
           ok: false,
-          message: `悬赏尚未完成（进度 ${q.progress}/${tpl.target}）`,
+          message: `悬赏进度不足（需 ${stageView.threshold} 进度，当前 ${board.points}/${board.maxPoints}）`,
+          claimedStageIds: [],
           goldGranted: 0,
           goldAfter: state.gold,
+          waxGranted: 0,
+          voucherGranted: 0,
           speedupAppliedSec: 0,
-          spedUpChestSlot: null,
-          chestBecameReady: false,
+          spedUpChestSlots: [],
+          chestsBecameReady: 0,
         };
       }
 
-      let targetSlot: number | null = null;
-      for (let i = 0; i < CHEST_SLOT_COUNT; i += 1) {
-        if (chestSlotStatus(i, nowMs).state === 'unlocking') {
-          targetSlot = i;
-          break;
+      const nextSlots = state.chestSlots.map((c) => (c ? { ...c } : null));
+      const statusOfSlot = (idx: number): { state: 'empty' | 'sealed' | 'unlocking' | 'ready'; remainSec: number } => {
+        const chest = nextSlots[idx];
+        if (!chest) {
+          return { state: 'empty', remainSec: 0 };
         }
-      }
-      if (targetSlot === null) {
+        if (chest.unlockStartedAt === null) {
+          return { state: 'sealed', remainSec: chest.durationSec };
+        }
+        const elapsedMs = Math.max(0, nowMs - chest.unlockStartedAt);
+        const totalMs = Math.max(1, chest.durationSec * 1000);
+        if (elapsedMs >= totalMs) {
+          return { state: 'ready', remainSec: 0 };
+        }
+        return { state: 'unlocking', remainSec: Math.max(1, Math.ceil((totalMs - elapsedMs) / 1000)) };
+      };
+
+      let remainSpeedupSec = Math.max(0, Math.floor(stageView.chestSpeedupSec));
+      let speedupAppliedSec = 0;
+      const spedUpChestSlots: number[] = [];
+      let chestsBecameReady = 0;
+
+      while (remainSpeedupSec > 0) {
+        let targetIdx = -1;
         for (let i = 0; i < CHEST_SLOT_COUNT; i += 1) {
-          if (chestSlotStatus(i, nowMs).state === 'sealed') {
-            targetSlot = i;
+          if (statusOfSlot(i).state === 'unlocking') {
+            targetIdx = i;
             break;
           }
         }
-      }
-
-      const nextSlots = [...state.chestSlots];
-      let speedupAppliedSec = 0;
-      let chestBecameReady = false;
-      let targetChestName = '';
-      if (targetSlot !== null) {
-        const stBefore = chestSlotStatus(targetSlot, nowMs);
-        const chest = stBefore.chest;
-        if (chest) {
-          targetChestName = chest.chestName;
-          const speedupMs = tpl.chestSpeedupSec * 1000;
-          const baseStart = chest.unlockStartedAt !== null ? chest.unlockStartedAt : nowMs;
-          const nextStart = Math.max(0, baseStart - speedupMs);
-          speedupAppliedSec = Math.min(stBefore.remainSec, tpl.chestSpeedupSec);
-          nextSlots[targetSlot] = {
-            ...chest,
-            unlockStartedAt: nextStart,
-          };
-          const elapsedAfter = Math.max(0, nowMs - nextStart);
-          chestBecameReady = elapsedAfter >= chest.durationSec * 1000;
+        if (targetIdx < 0) {
+          for (let i = 0; i < CHEST_SLOT_COUNT; i += 1) {
+            if (statusOfSlot(i).state === 'sealed') {
+              targetIdx = i;
+              break;
+            }
+          }
+        }
+        if (targetIdx < 0) {
+          break;
+        }
+        const stBefore = statusOfSlot(targetIdx);
+        const chest = nextSlots[targetIdx]!;
+        const consumeSec = Math.min(stBefore.remainSec, remainSpeedupSec);
+        const baseStart = chest.unlockStartedAt !== null ? chest.unlockStartedAt : nowMs;
+        const nextStart =
+          consumeSec >= stBefore.remainSec
+            ? Math.max(0, nowMs - chest.durationSec * 1000)
+            : Math.max(0, baseStart - consumeSec * 1000);
+        nextSlots[targetIdx] = {
+          ...chest,
+          unlockStartedAt: nextStart,
+        };
+        speedupAppliedSec += consumeSec;
+        remainSpeedupSec -= consumeSec;
+        if (!spedUpChestSlots.includes(targetIdx)) {
+          spedUpChestSlots.push(targetIdx);
+        }
+        if (statusOfSlot(targetIdx).state === 'ready') {
+          chestsBecameReady += 1;
         } else {
-          targetSlot = null;
+          break;
         }
       }
 
-      const nextQuests = curDaily.quests.map((item, idx) =>
-        idx === questIdx ? { ...item, claimed: true } : item,
+      const nextClaimed = DAILY_BOUNTY_STAGE_IDS.filter(
+        (id) => id === stageView.id || curDaily.claimedStages.includes(id),
       );
-      const nextGold = state.gold + tpl.goldReward;
-      const waxGranted = 1;
+      const nextGold = state.gold + stageView.goldReward;
+      const waxGranted = stageView.waxReward;
+      const nextVouchers = state.doubleVoucherCount + stageView.doubleVoucher;
       const ok = persist({
         ...state,
         gold: nextGold,
         reforgeWax: state.reforgeWax + waxGranted,
+        doubleVoucherCount: nextVouchers,
         chestSlots: nextSlots,
         dailyBounties: {
-          dateKey: curDaily.dateKey,
-          quests: nextQuests,
+          ...curDaily,
+          claimedStages: nextClaimed,
         },
       });
       if (!ok) {
         return {
           ok: false,
           message: statusMessage || '保存失败',
+          claimedStageIds: [],
           goldGranted: 0,
           goldAfter: state.gold,
+          waxGranted: 0,
+          voucherGranted: 0,
           speedupAppliedSec: 0,
-          spedUpChestSlot: null,
-          chestBecameReady: false,
+          spedUpChestSlots: [],
+          chestsBecameReady: 0,
         };
       }
-      const mins = Math.max(1, Math.round(tpl.chestSpeedupSec / 60));
-      const message =
-        targetSlot !== null && chestBecameReady
-          ? `领取「${tpl.title}」：+${tpl.goldReward} 金币 · 火漆 +1 · 「${targetChestName}」加速完成，可立即开启！`
-          : targetSlot !== null
-            ? `领取「${tpl.title}」：+${tpl.goldReward} 金币 · 火漆 +1 · 「${targetChestName}」解锁加速 ${mins} 分钟！`
-            : `领取「${tpl.title}」：+${tpl.goldReward} 金币 · 重铸火漆 +1（当前暂无待解锁宝箱）`;
+      const rewardParts: string[] = [`+${stageView.goldReward} 金币`];
+      if (waxGranted > 0) {
+        rewardParts.push(`火漆 +${waxGranted}`);
+      }
+      if (stageView.doubleVoucher > 0) {
+        rewardParts.push(`双倍奖杯券 ×${stageView.doubleVoucher}`);
+      }
+      const mins = Math.max(1, Math.round(stageView.chestSpeedupSec / 60));
+      if (spedUpChestSlots.length === 0) {
+        rewardParts.push('当前暂无待解锁宝箱');
+      } else if (chestsBecameReady > 0 && spedUpChestSlots.length > chestsBecameReady) {
+        rewardParts.push(`秒开 ${chestsBecameReady} 箱并顺延加速下 1 箱`);
+      } else if (chestsBecameReady > 0) {
+        rewardParts.push(`加速完成 ${chestsBecameReady} 个宝箱，可立即开启！`);
+      } else {
+        rewardParts.push(`宝箱解锁加速 ${mins} 分钟`);
+      }
       return {
         ok: true,
-        message,
-        goldGranted: tpl.goldReward,
+        message: `领取 ${stageView.threshold} 进度「${stageView.title}」：${rewardParts.join(' · ')}`,
+        claimedStageIds: [stageView.id],
+        goldGranted: stageView.goldReward,
         goldAfter: nextGold,
+        waxGranted,
+        voucherGranted: stageView.doubleVoucher,
         speedupAppliedSec,
-        spedUpChestSlot: targetSlot,
-        chestBecameReady,
+        spedUpChestSlots,
+        chestsBecameReady,
+      };
+    },
+    claimAllDailyBountyStages(nowMs = Date.now()) {
+      const elig = bountyEligibilityFor(state.unlockedHeroes, state.playedPvpModes, state.pveRecords);
+      const curDaily = ensureDailyBountyState(state.dailyBounties, nowMs, elig);
+      const board = buildDailyBountyBoardView(curDaily);
+      const targets = board.stages.filter((s) => s.claimable);
+      if (targets.length === 0) {
+        return {
+          ok: false,
+          message: '当前暂无可领取的悬赏阶段奖励',
+          claimedStageIds: [],
+          goldGranted: 0,
+          goldAfter: state.gold,
+          waxGranted: 0,
+          voucherGranted: 0,
+          speedupAppliedSec: 0,
+          spedUpChestSlots: [],
+          chestsBecameReady: 0,
+        };
+      }
+
+      const totalGold = targets.reduce((acc, s) => acc + s.goldReward, 0);
+      const totalWax = targets.reduce((acc, s) => acc + s.waxReward, 0);
+      const totalVoucher = targets.reduce((acc, s) => acc + s.doubleVoucher, 0);
+      const totalSpeedup = targets.reduce((acc, s) => acc + s.chestSpeedupSec, 0);
+      const nextSlots = state.chestSlots.map((c) => (c ? { ...c } : null));
+      const statusOfSlot = (idx: number): { state: 'empty' | 'sealed' | 'unlocking' | 'ready'; remainSec: number } => {
+        const chest = nextSlots[idx];
+        if (!chest) {
+          return { state: 'empty', remainSec: 0 };
+        }
+        if (chest.unlockStartedAt === null) {
+          return { state: 'sealed', remainSec: chest.durationSec };
+        }
+        const elapsedMs = Math.max(0, nowMs - chest.unlockStartedAt);
+        const totalMs = Math.max(1, chest.durationSec * 1000);
+        if (elapsedMs >= totalMs) {
+          return { state: 'ready', remainSec: 0 };
+        }
+        return { state: 'unlocking', remainSec: Math.max(1, Math.ceil((totalMs - elapsedMs) / 1000)) };
+      };
+
+      let remainSpeedupSec = Math.max(0, Math.floor(totalSpeedup));
+      let speedupAppliedSec = 0;
+      const spedUpChestSlots: number[] = [];
+      let chestsBecameReady = 0;
+
+      while (remainSpeedupSec > 0) {
+        let targetIdx = -1;
+        for (let i = 0; i < CHEST_SLOT_COUNT; i += 1) {
+          if (statusOfSlot(i).state === 'unlocking') {
+            targetIdx = i;
+            break;
+          }
+        }
+        if (targetIdx < 0) {
+          for (let i = 0; i < CHEST_SLOT_COUNT; i += 1) {
+            if (statusOfSlot(i).state === 'sealed') {
+              targetIdx = i;
+              break;
+            }
+          }
+        }
+        if (targetIdx < 0) {
+          break;
+        }
+        const stBefore = statusOfSlot(targetIdx);
+        const chest = nextSlots[targetIdx]!;
+        const consumeSec = Math.min(stBefore.remainSec, remainSpeedupSec);
+        const baseStart = chest.unlockStartedAt !== null ? chest.unlockStartedAt : nowMs;
+        const nextStart =
+          consumeSec >= stBefore.remainSec
+            ? Math.max(0, nowMs - chest.durationSec * 1000)
+            : Math.max(0, baseStart - consumeSec * 1000);
+        nextSlots[targetIdx] = {
+          ...chest,
+          unlockStartedAt: nextStart,
+        };
+        speedupAppliedSec += consumeSec;
+        remainSpeedupSec -= consumeSec;
+        if (!spedUpChestSlots.includes(targetIdx)) {
+          spedUpChestSlots.push(targetIdx);
+        }
+        if (statusOfSlot(targetIdx).state === 'ready') {
+          chestsBecameReady += 1;
+        } else {
+          break;
+        }
+      }
+
+      const claimedIds = targets.map((t) => t.id);
+      const nextClaimed = DAILY_BOUNTY_STAGE_IDS.filter(
+        (id) => claimedIds.includes(id) || curDaily.claimedStages.includes(id),
+      );
+      const nextGold = state.gold + totalGold;
+      const nextVouchers = state.doubleVoucherCount + totalVoucher;
+      const ok = persist({
+        ...state,
+        gold: nextGold,
+        reforgeWax: state.reforgeWax + totalWax,
+        doubleVoucherCount: nextVouchers,
+        chestSlots: nextSlots,
+        dailyBounties: {
+          ...curDaily,
+          claimedStages: nextClaimed,
+        },
+      });
+      if (!ok) {
+        return {
+          ok: false,
+          message: statusMessage || '保存失败',
+          claimedStageIds: [],
+          goldGranted: 0,
+          goldAfter: state.gold,
+          waxGranted: 0,
+          voucherGranted: 0,
+          speedupAppliedSec: 0,
+          spedUpChestSlots: [],
+          chestsBecameReady: 0,
+        };
+      }
+      const parts: string[] = [`+${totalGold} 金币`];
+      if (totalWax > 0) {
+        parts.push(`火漆 +${totalWax}`);
+      }
+      if (totalVoucher > 0) {
+        parts.push(`双倍奖杯券 ×${totalVoucher}`);
+      }
+      if (spedUpChestSlots.length === 0) {
+        parts.push('当前暂无待解锁宝箱');
+      } else if (chestsBecameReady > 0 && spedUpChestSlots.length > chestsBecameReady) {
+        parts.push(`秒开 ${chestsBecameReady} 箱并顺延加速下 1 箱`);
+      } else if (chestsBecameReady > 0) {
+        parts.push(`加速完成 ${chestsBecameReady} 个宝箱！`);
+      } else {
+        parts.push(`宝箱加速 ${Math.max(1, Math.round(totalSpeedup / 60))} 分钟`);
+      }
+      const lastStage = dailyBountyStageById(claimedIds[claimedIds.length - 1]!);
+      return {
+        ok: true,
+        message: `一键领取 ${targets.length} 档悬赏奖励（至 ${lastStage.threshold} 进度）：${parts.join(' · ')}`,
+        claimedStageIds: claimedIds,
+        goldGranted: totalGold,
+        goldAfter: nextGold,
+        waxGranted: totalWax,
+        voucherGranted: totalVoucher,
+        speedupAppliedSec,
+        spedUpChestSlots,
+        chestsBecameReady,
       };
     },
     getKofLineup(primaryHero) {
@@ -1895,6 +2183,11 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         playedSet.add(input.mode);
       }
       const nextPlayed = MATCH_MODE_IDS.filter((m) => playedSet.has(m));
+      const wonSet = new Set<PvpMatchModeId>(state.wonPvpModes);
+      if (outcome === 'win' && isMatchModeId(input.mode)) {
+        wonSet.add(input.mode);
+      }
+      const nextWon = MATCH_MODE_IDS.filter((m) => wonSet.has(m));
       const newlyUnlockedPve = !wasPveUnlocked && pveUnlockedWith(nextPlayed, state.pveRecords);
       let newlyUnlockedPvpChoice: PvpUnlockChoice | undefined;
       for (const c of PVP_CHOICE_UNLOCK_ORDER) {
@@ -1965,10 +2258,17 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       };
       const bountyAdvance = advanceDailyBountiesOnPvp(state.dailyBounties, {
         mode: input.mode,
+        hero: input.hero,
         outcome,
         crownEarned,
         scoreText: input.scoreText,
+        kills: input.kills,
+        damage: input.damage,
+        deaths: input.deaths,
+        isMvp: input.isMvp,
+        winStreakAfter: trophy.nextWinStreak,
         nowMs,
+        eligibility: bountyEligibilityFor(state.unlockedHeroes, state.playedPvpModes, state.pveRecords),
       });
       // 若上一局残留未领的翻牌，先静默收编最高品，确保战利品永不丢失
       let carryingInventory = [...state.gearInventory];
@@ -2007,6 +2307,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         crownProgress: nextCrown,
         doubleVoucherCount: nextVouchers,
         playedPvpModes: nextPlayed,
+        wonPvpModes: nextWon,
         seenHeroes: nextSeenHeroes,
         seenPvpChoices: nextSeenChoices,
         seenLobbyTabs: nextSeenTabs,
@@ -2048,8 +2349,10 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       } else if (newlyUnlockedPvpChoice) {
         parts.push(`已解锁新模式「${pvpChoiceLabel(newlyUnlockedPvpChoice)}」`);
       }
-      if (bountyAdvance.newlyCompleted > 0) {
-        parts.push(`每日悬赏达成 +${bountyAdvance.newlyCompleted}`);
+      if (bountyAdvance.newlyReachedStages > 0) {
+        parts.push(`悬赏阶段奖励可领 +${bountyAdvance.newlyReachedStages}`);
+      } else if (bountyAdvance.pointsGained > 0) {
+        parts.push(`悬赏进度 +${bountyAdvance.pointsGained}`);
       }
 
       return {
@@ -2127,7 +2430,12 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       const nextUnlockedHeroes = HERO_IDS.filter((h) => nextHeroSet.has(h));
       const pveBountyAdvance = advanceDailyBountiesOnPve(state.dailyBounties, {
         cleared: input.cleared,
+        grade: input.grade,
+        hero: input.hero ?? chapter.hero,
+        kills: input.kills,
+        damage: input.damage,
         nowMs: input.nowMs,
+        eligibility: bountyEligibilityFor(state.unlockedHeroes, state.playedPvpModes, state.pveRecords),
       });
       let carryingInventory = [...state.gearInventory];
       let carryingWax = state.reforgeWax;
