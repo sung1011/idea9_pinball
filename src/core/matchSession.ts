@@ -22,6 +22,7 @@ import {
   ALTAR_RAIL_HALF_SPAN,
   ASSIST_SCORE,
   ASSIST_WINDOW_SEC,
+  BALL_RADIUS,
   BLUE_SPAWNS,
   BOUNTY_SHUTDOWN_SPEED_SEC,
   BOUNTY_SHUTDOWN_ULT,
@@ -35,6 +36,7 @@ import {
   facingTowardControl,
   MAP_HEIGHT,
   MAP_WIDTH,
+  MAX_HP,
   MATCH_COUNTDOWN_SEC,
   MATCH_OVERTIME_SEC,
   MATCH_PLAY_SEC,
@@ -56,12 +58,29 @@ import {
   isControlPointMode,
   isEightKill,
   isFourTeamsMode,
+  isIronRallyMode,
+  isIronRoyaleMode,
   isKofDuelMode,
   isLargeMapMode,
   isPveMode,
   isRoyalPoloMode,
   type MatchModeId,
 } from './matchMode';
+import {
+  createIronRoyaleController,
+  ROYALE_PLAY_MAX_SEC,
+  type RoyaleFieldSnapshot,
+} from './ironRoyale';
+import {
+  createIronRallyController,
+  RALLY_PLAY_SEC,
+  RALLY_START_GRID,
+  type RallyFieldSnapshot,
+  type RallyGhostPoint,
+  type RallySoundEvent,
+} from './ironRally';
+import { setIronRallyTrackEnabled } from './wallBounce';
+import { royalePerkCount, type RoyalePerkDef } from './royalePerks';
 import {
   buildOpponentKofLineup,
   formatKofRelayBanner,
@@ -231,6 +250,11 @@ export type StandingEntry = {
   kills: number;
   bountyGold?: number;
   bountyStars?: number;
+  eliminated?: boolean;
+  perkCount?: number;
+  rallyLap?: number;
+  rallyFinished?: boolean;
+  rallyFinishSec?: number;
   isPlayerTeam: boolean;
   rank: number;
 };
@@ -240,6 +264,7 @@ export type FireRingSnapshot = {
   cy: number;
   radius: number;
   maxRadius: number;
+  nextRadius?: number;
   active: boolean;
 };
 
@@ -337,6 +362,8 @@ export type MatchSnapshot = {
   poloBurst?: PoloGoalBurst | null;
   arenaBrawl?: ArenaBrawlSnapshot | null;
   kofDuel?: KofDuelSnapshot | null;
+  ironRoyale?: RoyaleFieldSnapshot | null;
+  ironRally?: RallyFieldSnapshot | null;
   rift: RiftSnapshot | null;
   standings?: readonly StandingEntry[];
   fireRing?: FireRingSnapshot | null;
@@ -642,7 +669,31 @@ export function createRosterForMode(
     return out;
   }
 
-  // 八骑赏金（bounty8）：8 骑沿大地图椭圆八门环列，齐朝皇庭中心，每骑开局初始头顶 100 赏金
+  // 铁蹄狂飙（ironRally）：8 骑按 2×4 错位发车格排布于南直道，齐朝正东，玩家默认第 5 位（下标 4）开局超车拼枪
+  if (isIronRallyMode(mode)) {
+    const slotOrder = [4, 0, 1, 2, 3, 5, 6, 7];
+    return BOUNTY8_TEAM_IDS.map((team, idx) => {
+      const grid = RALLY_START_GRID[slotOrder[idx] ?? idx] ?? RALLY_START_GRID[0]!;
+      const meta = TEAM_META[team];
+      return createRosterBall({
+        x: grid.x,
+        y: grid.y,
+        facingX: 1,
+        facingY: 0,
+        color: meta.main,
+        label: `${meta.short}骑`,
+        team,
+        teamSlot: idx + 1,
+        hero: idx === 0 ? playerHero : botAt(idx - 1),
+        bountyGold: 0,
+        bountyRank: 0,
+        bountyStars: 0,
+      });
+    });
+  }
+
+  // 八骑赏金（bounty8）与铁骑吃鸡（ironRoyale）：8 骑沿大地图椭圆八门环列，齐朝皇庭中心
+  const isBounty = isBounty8Mode(mode);
   const rx = 33.5;
   const ry = 17.2;
   return BOUNTY8_TEAM_IDS.map((team, idx) => {
@@ -661,9 +712,9 @@ export function createRosterForMode(
       team,
       teamSlot: idx + 1,
       hero: idx === 0 ? playerHero : botAt(idx - 1),
-      bountyGold: BOUNTY8_INIT_GOLD,
-      bountyRank: idx + 1,
-      bountyStars: BOUNTY8_BASE_STARS,
+      bountyGold: isBounty ? BOUNTY8_INIT_GOLD : 0,
+      bountyRank: isBounty ? idx + 1 : 0,
+      bountyStars: isBounty ? BOUNTY8_BASE_STARS : 0,
     });
   });
 }
@@ -710,6 +761,12 @@ function allocMatchId(): string {
 
 function resetBall(ball: BallBody, openingInvincible: number, roster: readonly BallBody[], mode: MatchModeId): void {
   breakHookBrakeConvoyFor(ball, roster);
+  if (ball.royalePerks) {
+    ball.royalePerks = undefined;
+    ball.radius = BALL_RADIUS;
+    ball.maxHp = MAX_HP;
+  }
+  ball.rallyBuff = undefined;
   ball.x = ball.spawnX;
   ball.y = ball.spawnY;
   ball.vx = 0;
@@ -736,7 +793,12 @@ function resetBall(ball: BallBody, openingInvincible: number, roster: readonly B
   if (ball.gearMods && ball.gearMods.startUlt > 0) {
     ball.ultEnergy = Math.max(ball.ultEnergy, ball.gearMods.startUlt);
   }
-  if (isLargeMapMode(mode)) {
+  if (isIronRallyMode(mode)) {
+    ball.facingX = 1;
+    ball.facingY = 0;
+    ball.aimX = 1;
+    ball.aimY = 0;
+  } else if (isLargeMapMode(mode)) {
     const c = arenaCenter();
     const face = facingTowardPoint(ball.x, ball.y, c.x, c.y);
     ball.facingX = face.x;
@@ -800,6 +862,12 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     if (isBounty8Mode(mode)) {
       return BOUNTY8_PLAY_SEC;
     }
+    if (isIronRoyaleMode(mode)) {
+      return ROYALE_PLAY_MAX_SEC;
+    }
+    if (isIronRallyMode(mode)) {
+      return RALLY_PLAY_SEC;
+    }
     return MATCH_PLAY_SEC;
   };
   const multiScoreLimitOf = (): number => {
@@ -816,6 +884,8 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   const rift = createRiftHazard(rng);
   const polo = createPoloField();
   const brawl = createArenaBrawlField(rng);
+  const royale = createIronRoyaleController(rng);
+  const rally = createIronRallyController();
   const pitExecutions = new Set<number>();
   const pveCh1 = createPveChapter1Controller();
   const pveCh2 = createPveChapter2Controller();
@@ -1003,7 +1073,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     if (list.length === 0) {
       return isFourTeamsMode(mode)
         ? [...FOUR_TEAM_IDS]
-        : isBounty8Mode(mode)
+        : isBounty8Mode(mode) || isIronRoyaleMode(mode) || isIronRallyMode(mode)
           ? [...BOUNTY8_TEAM_IDS]
           : ['red', 'blue'];
     }
@@ -1012,6 +1082,73 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
 
   const computeStandings = (): StandingEntry[] => {
     const teams = activeTeamsInMatch();
+    if (isIronRallyMode(mode)) {
+      const entries = teams.map((team, idx) => {
+        const member = balls.find((b) => b.team === team);
+        const st = rally.riderStatusOf(team);
+        return {
+          team,
+          label: member?.label ?? TEAM_META[team].armyName,
+          score: st?.passedSteps ?? 0,
+          kills: teamKills[team] ?? st?.kills ?? 0,
+          rallyLap: st?.lap ?? 1,
+          rallyFinished: st?.finished ?? false,
+          rallyFinishSec: st?.finishSec ?? 0,
+          isPlayerTeam: team === 'red',
+          rank: st?.rank ?? idx + 1,
+        };
+      });
+      entries.sort((a, b) => a.rank - b.rank);
+      return entries;
+    }
+    if (isIronRoyaleMode(mode)) {
+      const entries = teams.map((team) => {
+        const member = balls.find((b) => b.team === team);
+        const eliminated = royale.isTeamEliminated(team);
+        const placement = royale.placementOf(team);
+        const kills = teamKills[team] ?? 0;
+        const perks = member ? royalePerkCount(member) : 0;
+        return {
+          team,
+          label: member?.label ?? TEAM_META[team].armyName,
+          score: kills,
+          kills,
+          eliminated,
+          placement,
+          perkCount: perks,
+          isPlayerTeam: team === 'red',
+          hp: teamHp(team),
+        };
+      });
+      entries.sort((a, b) => {
+        if (a.eliminated !== b.eliminated) {
+          return a.eliminated ? 1 : -1;
+        }
+        if (a.eliminated && b.eliminated && a.placement !== b.placement) {
+          return a.placement - b.placement;
+        }
+        if (b.kills !== a.kills) {
+          return b.kills - a.kills;
+        }
+        if (b.perkCount !== a.perkCount) {
+          return b.perkCount - a.perkCount;
+        }
+        if (b.hp !== a.hp) {
+          return b.hp - a.hp;
+        }
+        return a.team === 'red' ? -1 : b.team === 'red' ? 1 : 0;
+      });
+      return entries.map((item, idx) => ({
+        team: item.team,
+        label: item.label,
+        score: item.score,
+        kills: item.kills,
+        eliminated: item.eliminated,
+        perkCount: item.perkCount,
+        isPlayerTeam: item.isPlayerTeam,
+        rank: item.eliminated ? item.placement : idx + 1,
+      }));
+    }
     const entries = teams.map((team) => {
       const member = balls.find((b) => b.team === team);
       const label = isBounty8Mode(mode)
@@ -1083,6 +1220,18 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   };
 
   const computeFireRing = (): FireRingSnapshot | null => {
+    if (isIronRoyaleMode(mode)) {
+      const rr = royale.computeFireRing(elapsedSec);
+      const active = (phase === 'playing' || phase === 'overtime') && rr.active;
+      return {
+        cx: rr.cx,
+        cy: rr.cy,
+        radius: rr.radius,
+        maxRadius: rr.maxRadius,
+        nextRadius: rr.nextRadius,
+        active,
+      };
+    }
     if (!isFourTeamsMode(mode)) {
       return null;
     }
@@ -1109,11 +1258,12 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         grantInvincible(ball, 60);
       }
     }
-    const who = isBounty8Mode(mode)
-      ? `${TEAM_META[team].short}骑夺魁`
-      : isFourTeamsMode(mode)
-        ? `${TEAM_META[team].armyName}胜`
-        : `${team === 'red' ? '红' : '蓝'}方胜`;
+    const who =
+      isBounty8Mode(mode) || isIronRoyaleMode(mode) || isIronRallyMode(mode)
+        ? `${TEAM_META[team].short}骑夺魁`
+        : isFourTeamsMode(mode)
+          ? `${TEAM_META[team].armyName}胜`
+          : `${team === 'red' ? '红' : '蓝'}方胜`;
     pushEvent({ kind: 'phase', text: `${who} · ${reason}`, team });
   };
 
@@ -1448,7 +1598,9 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       ball.ultEnergy = Math.max(ball.ultEnergy, ball.gearMods.startUlt);
     }
     grantInvincible(ball, SPAWN_INVINCIBLE_SEC);
-    if (isLargeMapMode(mode)) {
+    if (isIronRallyMode(mode)) {
+      rally.onRespawned(ball);
+    } else if (isLargeMapMode(mode)) {
       const c = arenaCenter();
       const face = facingTowardPoint(ball.x, ball.y, c.x, c.y);
       ball.facingX = face.x;
@@ -1591,6 +1743,129 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         (isBounty8Mode(mode) ? isBountyLeaderHunt : victimStreak >= BOUNTY_STREAK_MIN),
     );
     parkOut(victim);
+    if (isIronRallyMode(mode)) {
+      const validKiller =
+        source && killerTeam && victimTeam && killerTeam !== victimTeam ? source : null;
+      if (validKiller && killerTeam) {
+        validKiller.killStreak += 1;
+        teamKills[killerTeam] = (teamKills[killerTeam] ?? 0) + 1;
+        if (killerTeam === 'red') {
+          redKills += 1;
+          redScore = redKills;
+        }
+      }
+      const outcome = rally.handleKnockout(victim, validKiller);
+      if (validKiller && outcome.killerHealed > 0) {
+        potionHeals.push({
+          unitId: validKiller.id,
+          amount: outcome.killerHealed,
+          x: validKiller.x,
+          y: validKiller.y,
+          sourceId: validKiller.id,
+        });
+      }
+      if (validKiller) {
+        bountyFloats.push({
+          x: validKiller.x,
+          y: validKiller.y - 0.9,
+          text: '击破狂飙! +45HP',
+          color: 0xfde047,
+          scaleMul: 1.18,
+        });
+      }
+      knockouts.push({
+        victimId: victim.id,
+        victimLabel: victim.label,
+        victimTeam: victim.team,
+        x: koX,
+        y: koY,
+        sourceId: validKiller ? validKiller.id : -1,
+        sourceLabel: validKiller ? validKiller.label : '',
+        sourceTeam: validKiller?.team,
+        bountyShutdown: false,
+        killerStreak: validKiller?.killStreak ?? 0,
+      });
+      victim.spawnX = outcome.respawnX;
+      victim.spawnY = outcome.respawnY;
+      respawns[victim.id] = outcome.delaySec;
+      pushEvent({
+        kind: 'knockout',
+        team: validKiller?.team,
+        text: validKiller
+          ? `${validKiller.label}击破${victim.label}（3s 回档检查点 · 击破者狂飙）`
+          : `${victim.label}遭熔岩击破（3s 回档检查点）`,
+      });
+      return;
+    }
+    if (isIronRoyaleMode(mode)) {
+      const validKiller =
+        source && killerTeam && victimTeam && killerTeam !== victimTeam ? source : null;
+      if (validKiller && killerTeam) {
+        validKiller.killStreak += 1;
+        teamKills[killerTeam] = (teamKills[killerTeam] ?? 0) + 1;
+        if (killerTeam === 'red') {
+          redKills += 1;
+          redScore = redKills;
+        }
+      }
+      const outcome = royale.handleKnockout(victim, validKiller, balls, elapsedSec);
+      if (validKiller && outcome.killerHealed > 0) {
+        potionHeals.push({
+          unitId: validKiller.id,
+          amount: outcome.killerHealed,
+          x: validKiller.x,
+          y: validKiller.y,
+          sourceId: validKiller.id,
+        });
+      }
+      knockouts.push({
+        victimId: victim.id,
+        victimLabel: victim.label,
+        victimTeam: victim.team,
+        x: koX,
+        y: koY,
+        sourceId: validKiller ? validKiller.id : -1,
+        sourceLabel: validKiller ? validKiller.label : '',
+        sourceTeam: validKiller?.team,
+        bountyShutdown: false,
+        killerStreak: validKiller?.killStreak ?? 0,
+      });
+      if (outcome.action === 'revive') {
+        const pt = royale.pickSafeRevivePoint(elapsedSec);
+        victim.spawnX = pt.x;
+        victim.spawnY = pt.y;
+        respawns[victim.id] = outcome.delaySec ?? 3.0;
+        pushEvent({
+          kind: 'knockout',
+          team: validKiller?.team,
+          text: validKiller
+            ? `${validKiller.label}击破${victim.label}（断鞍救急 3s 返场 · 词条保留）`
+            : `${victim.label}断鞍救急 3s 返场（词条保留）`,
+        });
+      } else {
+        delete respawns[victim.id];
+        const place = outcome.placement ?? 8;
+        pushEvent({
+          kind: 'knockout',
+          team: validKiller?.team,
+          text: validKiller
+            ? `${validKiller.label}淘汰${victim.label}（第${place}名 · 剩余 ${outcome.aliveAfter} 骑）`
+            : `${victim.label}被烈焰淘汰（第${place}名 · 剩余 ${outcome.aliveAfter} 骑）`,
+        });
+        const sole = royale.lastSurvivorTeam();
+        if (sole) {
+          finish(sole, sole === 'red' ? '铁骑夺魁 · 最终生还吃鸡！' : '最终生还夺魁');
+        } else if (victim.team === 'red') {
+          const board = computeStandings();
+          const leader = board.find((s) => !s.eliminated)?.team ?? board[0]?.team ?? 'blue';
+          finish(
+            leader,
+            place <= 3 ? `止步第 ${place} 名（前 3 登榜胜出）` : `已淘汰 · 最终第 ${place} 名`,
+          );
+        }
+      }
+      return;
+    }
     if (!source) {
       knockouts.push({
         victimId: victim.id,
@@ -2010,6 +2285,9 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   };
 
   const tickFireRing = (dt: number): CollisionHit[] => {
+    if (isIronRoyaleMode(mode)) {
+      return [];
+    }
     const ring = computeFireRing();
     if (!ring || !ring.active || dt <= 0) {
       fireRingAcc = 0;
@@ -2275,6 +2553,24 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   };
 
   const beginCharge = (): void => {
+    if (isIronRallyMode(mode)) {
+      openingChargeRemain = 0;
+      const playerBall = balls.find((b) => b.team === 'red') ?? balls[0] ?? null;
+      for (const ball of balls) {
+        if (!ball.inPlay || ball.pveRole) {
+          continue;
+        }
+        ball.invincibleRemain = Math.max(ball.invincibleRemain, 0.8);
+        ball.facingX = 1;
+        ball.facingY = 0;
+      }
+      const startFloats = rally.onRaceStart(balls, playerBall);
+      if (startFloats.length > 0) {
+        bountyFloats.push(...startFloats);
+      }
+      pushEvent({ kind: 'phase', text: '铁蹄开闸 · 顺时针全速冲刺 3 圈！' });
+      return;
+    }
     openingChargeRemain = OPENING_CHARGE_SEC;
     for (const ball of balls) {
       if (!ball.inPlay || ball.pveRole) {
@@ -2347,6 +2643,15 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     }
     if (phase === 'playing') {
       if (isLargeMapMode(mode)) {
+        if (isIronRallyMode(mode)) {
+          finish(rally.leaderTeam() ?? 'red', '时间到 · 按赛道名次结算');
+          return;
+        }
+        if (isIronRoyaleMode(mode)) {
+          const board = computeStandings();
+          finish(board[0]?.team ?? 'red', '时间到 · 按存活顺位结算');
+          return;
+        }
         const board = computeStandings();
         if (board.length >= 2 && board[0].score > board[1].score) {
           finishByTime();
@@ -2427,6 +2732,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
 
   const applyReset = (): void => {
     setLargeArenaEnabled(isLargeMapMode(mode));
+    setIronRallyTrackEnabled(isIronRallyMode(mode));
     matchId = allocMatchId();
     clearHookBleeds();
     const effCountdown = mode === 'pveTutorial' ? 0 : countdownSec;
@@ -2530,6 +2836,12 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       for (const ball of balls) {
         resetBall(ball, openingInvincible, balls, mode);
       }
+      if (isIronRoyaleMode(mode)) {
+        royale.reset(balls);
+      }
+      if (isIronRallyMode(mode)) {
+        rally.reset(balls);
+      }
     }
     syncBountyBalls();
   };
@@ -2537,7 +2849,12 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   applyReset();
 
   return {
-    tick(dt: number, hits: readonly CollisionHit[], bellRamIds: readonly number[] = []): MatchEvent[] {
+    tick(
+      dt: number,
+      hits: readonly CollisionHit[],
+      bellRamIds: readonly number[] = [],
+      wallHitIds: readonly number[] = [],
+    ): MatchEvent[] {
       if (phase === 'result') {
         return [];
       }
@@ -2712,7 +3029,8 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       }
 
       const fieldOn =
-        (isEightKill(mode) || isLargeMapMode(mode)) && (phase === 'playing' || phase === 'overtime');
+        (isEightKill(mode) || (isLargeMapMode(mode) && !isIronRallyMode(mode))) &&
+        (phase === 'playing' || phase === 'overtime');
       const riftOn = isEightKill(mode) && fieldOn && EIGHT_KILL_RIFT_ENABLED;
       if (fieldOn) {
         for (const grab of potions.tick(balls, elapsedSec, true)) {
@@ -2771,6 +3089,62 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         processKnockouts(fireHits);
       }
 
+      if (isIronRoyaleMode(mode) && (phase === 'playing' || phase === 'overtime')) {
+        const playerId = balls.find((b) => b.team === 'red')?.id ?? (balls[0]?.id ?? -1);
+        const post = royale.applyPostCombatHits(hits, balls, playerId);
+        if (post.heals.length > 0) {
+          potionHeals.push(...post.heals);
+        }
+        if (post.floats.length > 0) {
+          bountyFloats.push(...post.floats);
+        }
+        if (post.extraHits.length > 0) {
+          extraHits.push(...post.extraHits);
+          processKnockouts(post.extraHits);
+        }
+        const royOut = royale.tick(clockDt, elapsedSec, balls, playerId, wallHitIds);
+        if (royOut.heals.length > 0) {
+          potionHeals.push(...royOut.heals);
+        }
+        if (royOut.floats.length > 0) {
+          bountyFloats.push(...royOut.floats);
+        }
+        if (royOut.toast) {
+          pushEvent({ kind: 'phase', text: royOut.toast });
+        }
+        if (royOut.hits.length > 0) {
+          extraHits.push(...royOut.hits);
+          processKnockouts(royOut.hits);
+        }
+      }
+
+      if (isIronRallyMode(mode)) {
+        const playerBall = balls.find((b) => b.team === 'red') ?? balls[0] ?? null;
+        if (phase === 'countdown') {
+          rally.tickCountdown(clockDt, Math.max(0, timeLeft - clockDt), playerBall);
+        } else if (phase === 'playing' || phase === 'overtime') {
+          const playerId = playerBall?.id ?? -1;
+          const huntFloats = rally.applyPostCombatHits(hits, balls, playerId);
+          if (huntFloats.length > 0) {
+            bountyFloats.push(...huntFloats);
+          }
+          const rallyOut = rally.tick(clockDt, elapsedSec, balls, playerId);
+          if (rallyOut.floats.length > 0) {
+            bountyFloats.push(...rallyOut.floats);
+          }
+          if (rallyOut.toast) {
+            pushEvent({ kind: 'phase', text: rallyOut.toast });
+          }
+          if (rallyOut.hits.length > 0) {
+            extraHits.push(...rallyOut.hits);
+            processKnockouts(rallyOut.hits);
+          }
+          if (rallyOut.finishedWinner) {
+            finish(rallyOut.finishedWinner, rallyOut.finishReason);
+          }
+        }
+      }
+
       const riftHits = rift.tick(clockDt, balls, elapsedSec, now, riftOn);
       extraHits.push(...riftHits);
       processKnockouts(riftHits);
@@ -2782,6 +3156,54 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     },
     skipOpening,
     poloField: () => polo,
+    setRallyBestGhost(ghost: readonly RallyGhostPoint[] | null): void {
+      rally.setBestGhost(ghost);
+    },
+    takeRallySoundEvents(): RallySoundEvent[] {
+      return isIronRallyMode(mode) ? rally.takeSoundEvents() : [];
+    },
+    getRallyPlayerTelemetry(): {
+      finishSec: number | null;
+      bestLapSec: number | null;
+      ghost: RallyGhostPoint[];
+    } {
+      return rally.getPlayerRunTelemetry();
+    },
+    chooseRoyaleDraft(index: 0 | 1 | 2): RoyalePerkDef | null {
+      if (!isIronRoyaleMode(mode)) {
+        return null;
+      }
+      const playerBall = balls.find((b) => b.team === 'red') ?? balls[0] ?? null;
+      const chosen = royale.chooseDraftOption(index, playerBall);
+      if (chosen && playerBall) {
+        bountyFloats.push({
+          x: playerBall.x,
+          y: playerBall.y - 1.0,
+          text: `进化·${chosen.name}!`,
+          color: chosen.rarity === 'legendary' ? 0xfbbf24 : chosen.rarity === 'epic' ? 0xc084fc : 0x60a5fa,
+          scaleMul: chosen.rarity === 'legendary' ? 1.35 : 1.18,
+        });
+      }
+      return chosen;
+    },
+    tickRoyaleDraft(rawDt: number): RoyalePerkDef | null {
+      if (!isIronRoyaleMode(mode) || phase === 'result') {
+        return null;
+      }
+      const playerBall = balls.find((b) => b.team === 'red') ?? balls[0] ?? null;
+      const autoChosen = royale.tickDraftTimer(rawDt, playerBall);
+      if (autoChosen && playerBall) {
+        bountyFloats.push({
+          x: playerBall.x,
+          y: playerBall.y - 1.0,
+          text: `自动进化·${autoChosen.name}`,
+          color: autoChosen.rarity === 'legendary' ? 0xfbbf24 : autoChosen.rarity === 'epic' ? 0xc084fc : 0x60a5fa,
+          scaleMul: 1.16,
+        });
+      }
+      return autoChosen;
+    },
+    isRoyaleSlowMo: (): boolean => isIronRoyaleMode(mode) && phase !== 'result' && royale.isDraftSlowMoActive(),
     pveGateBarrierX: () => (isPveMode(mode) ? activePve().gateBarrierX() : null),
     debugForcePveAct: (nextAct: PveActId) => {
       if (isPveMode(mode)) {
@@ -2819,6 +3241,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     setMode(next: MatchModeId): void {
       mode = next;
       setLargeArenaEnabled(isLargeMapMode(next));
+      setIronRallyTrackEnabled(isIronRallyMode(next));
     },
     setKofLineups(
       red: readonly [HeroId, HeroId, HeroId],
@@ -2856,11 +3279,19 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
           phase === 'overtime');
       const board = pveOn ? [] : syncBountyBalls();
       const topScore = board[0]?.score ?? 0;
+      const rallyPlayerId = balls.find((b) => b.team === 'red')?.id ?? (balls[0]?.id ?? -1);
+      const rallySnap = isIronRallyMode(mode) ? rally.snapshot(balls, rallyPlayerId, elapsedSec) : null;
       const isMultiMp =
         !pveOn &&
+        !isIronRallyMode(mode) &&
+        !isIronRoyaleMode(mode) &&
         isLargeMapMode(mode) &&
         phase === 'playing' &&
         topScore >= multiScoreLimitOf() - (isBounty8Mode(mode) ? 40 : 2);
+      const isRallyMp =
+        Boolean(rallySnap) &&
+        phase === 'playing' &&
+        (rallySnap!.graceActive || rallySnap!.riders.some((r) => r.lap >= rallySnap!.totalLaps));
       const isControlMp =
         isControlPointMode(mode) &&
         (phase === 'playing' || phase === 'overtime') &&
@@ -2900,7 +3331,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
               bellPulseTeam,
             }
           : null,
-        matchPoint: isEightMp || isPoloMp || isMultiMp || isControlMp,
+        matchPoint: isEightMp || isPoloMp || isMultiMp || isRallyMp || isControlMp,
         winner,
         events: [...recent],
         respawns: { ...respawns },
@@ -2926,6 +3357,10 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
               bannerRemain: kofBannerRemain,
             }
           : null,
+        ironRoyale: isIronRoyaleMode(mode)
+          ? royale.snapshot(balls, rallyPlayerId, elapsedSec)
+          : null,
+        ironRally: rallySnap,
         rift: rift.snapshot(),
         standings: pveOn ? undefined : board,
         fireRing: computeFireRing(),

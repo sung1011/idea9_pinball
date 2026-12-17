@@ -190,9 +190,9 @@ export function verifyGm(): void {
   assert(!!unlockPvpBtn && unlockPvpBtn.textContent === '解锁全部PvP', 'GM：应有解锁全部PvP按钮');
   assert(
     uiMeta.isPvpUnlocked() &&
-      uiMeta.unlockedPvpChoices().join('/') === 'arenaBrawl' &&
+      uiMeta.unlockedPvpChoices().join('/') === 'arenaBrawl/ironRoyale/ironRally' &&
       !uiMeta.isPveUnlocked(),
-    'GM：新档未点解锁全部PvP前仅初始解锁破阵擂台且 PvE 锁定',
+    'GM：新档未点解锁全部PvP前仅初始解锁开放 PvP 且 PvE 锁定',
   );
   unlockPvpBtn?.click();
   assert(
@@ -200,7 +200,7 @@ export function verifyGm(): void {
       uiMeta.isPveUnlocked() &&
       PVP_CHOICE_UNLOCK_ORDER.every((c) => uiMeta.isPvpChoiceUnlocked(c)) &&
       uiMeta.unlockedPvpChoices().join('/') ===
-        'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/kofDuel/random' &&
+        'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/kofDuel/ironRoyale/ironRally/random' &&
       uiMeta.unlockedHeroes().join('/') === 'hook' &&
       !uiMeta.isChapterCleared('ch1_hook') &&
       uiMeta.getState().tutorialCompleted === true &&
@@ -272,7 +272,7 @@ export function verifyGm(): void {
   assert(failMeta.getState().trophies === 0, 'GM：写入失败奖杯不变');
   failHost.querySelector<HTMLButtonElement>('[data-gm-grant="unlock-all-pvp"]')?.click();
   assert(
-    failMeta.unlockedPvpChoices().join('/') === 'arenaBrawl' && !failMeta.isPveUnlocked(),
+    failMeta.unlockedPvpChoices().join('/') === 'arenaBrawl/ironRoyale/ironRally' && !failMeta.isPveUnlocked(),
     'GM：写入失败 PvP 与 PvE 解锁态不变',
   );
   failHost.querySelector<HTMLButtonElement>('[data-gm-grant="clear-all-campaigns"]')?.click();
@@ -346,7 +346,7 @@ export function verifyGm(): void {
     resetMeta.getState().trophies === 0 &&
       resetMeta.unlockedHeroes().join('/') === 'hook' &&
       !resetMeta.isHeroUnlocked('ring') &&
-      resetMeta.unlockedPvpChoices().join('/') === 'arenaBrawl' &&
+      resetMeta.unlockedPvpChoices().join('/') === 'arenaBrawl/ironRoyale/ironRally' &&
       !resetMeta.isPveUnlocked() &&
       !resetMeta.isChapterUnlocked('ch1_hook') &&
       !resetMeta.isTechUnlocked('hookBrake') &&

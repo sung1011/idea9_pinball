@@ -6,6 +6,8 @@ export const MATCH_MODE_IDS = [
   'bounty8',
   'eightKill',
   'kofDuel',
+  'ironRoyale',
+  'ironRally',
 ] as const;
 
 export type PvpMatchModeId = (typeof MATCH_MODE_IDS)[number];
@@ -32,6 +34,8 @@ export const MATCH_MODE_LABEL: Record<MatchModeId, string> = {
   fourTeams: '四军争霸',
   bounty8: '八骑赏金',
   kofDuel: '三骑车轮擂',
+  ironRoyale: '铁骑吃鸡',
+  ironRally: '铁蹄狂飙',
   pveCh1: '战役·第一章',
   pveCh2: '战役·第二章',
   pveCh3: '战役·第三章',
@@ -52,7 +56,9 @@ export function isMatchModeId(value: string): value is PvpMatchModeId {
     value === 'royalPolo' ||
     value === 'fourTeams' ||
     value === 'bounty8' ||
-    value === 'kofDuel'
+    value === 'kofDuel' ||
+    value === 'ironRoyale' ||
+    value === 'ironRally'
   );
 }
 
@@ -84,6 +90,14 @@ export function isKofDuelMode(mode: MatchModeId): boolean {
   return mode === 'kofDuel';
 }
 
+export function isIronRoyaleMode(mode: MatchModeId): boolean {
+  return mode === 'ironRoyale';
+}
+
+export function isIronRallyMode(mode: MatchModeId): boolean {
+  return mode === 'ironRally';
+}
+
 export function isTutorialMode(mode: MatchModeId): boolean {
   return mode === 'pveTutorial';
 }
@@ -108,6 +122,8 @@ export function isLargeMapMode(mode: MatchModeId): boolean {
   return (
     mode === 'fourTeams' ||
     mode === 'bounty8' ||
+    mode === 'ironRoyale' ||
+    mode === 'ironRally' ||
     mode === 'pveCh1' ||
     mode === 'pveCh2' ||
     mode === 'pveCh3' ||

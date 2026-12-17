@@ -1,5 +1,6 @@
 import { floorSpeedOf, resetWarhorseGait, speedCapOf, type BallBody } from './ballBody';
 import { REST_SPEED, STRONG_STEER_RAD_PER_SEC } from './constants';
+import { royaleAccelMul } from './royalePerks';
 
 const EPS = 1e-8;
 const DEG = Math.PI / 180;
@@ -198,7 +199,8 @@ export function stepWarhorseGait(ball: BallBody, input: WarhorseGaitInput): void
     if (nextSpeed < cap) {
       const strideCurve =
         (WARHORSE_GAIT.accelBase + WARHORSE_GAIT.accelMidSurge * Math.sin(Math.PI * Math.pow(u, 0.82))) *
-        accelGearScale;
+        accelGearScale *
+        royaleAccelMul(ball);
       const springBoost = ball.haunchSpring > 0 ? ball.haunchSpring * WARHORSE_GAIT.haunchLaunchAccel : 0;
       const alignKeep = Math.max(0.78, Math.cos(absDelta * 1.25));
       nextSpeed = Math.min(cap, nextSpeed + (strideCurve + springBoost) * alignKeep * dt);

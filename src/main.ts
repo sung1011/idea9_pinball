@@ -10,6 +10,7 @@ import {
   isArenaBrawlMode,
   isControlPointMode,
   isEightKill,
+  isIronRallyMode,
   isKofDuelMode,
   isLargeMapMode,
   isMatchModeId,
@@ -29,6 +30,7 @@ import { createMatchSession, createRosterForMode, pickMatchRosterKits } from './
 import {
   setArenaPillarsEnabled,
   setEightKillPostsEnabled,
+  setIronRallyTrackEnabled,
   setRoyalPoloPostsEnabled,
 } from './core/wallBounce';
 import { stepPhysics } from './core/physicsStep';
@@ -85,6 +87,10 @@ import { createBallView, type BallView } from './render/ballView';
 import { createBattleCamera } from './render/battleCamera';
 import { createPoloView } from './render/poloView';
 import { createPveStageView } from './render/pveStageView';
+import { createRoyaleLootView } from './render/royaleLootView';
+import { createRallyTrackView } from './render/rallyTrackView';
+import { ROYALE_DRAFT_TIME_SCALE } from './core/ironRoyale';
+import { createRoyaleDraftHud } from './ui/royaleDraftHud';
 import {
   ensureHeroRiderPacks,
   loadHeroRiderArts,
@@ -269,6 +275,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     setArenaPillarsEnabled(isControlPointMode(mode));
     setEightKillPostsEnabled(isEightKill(mode) || isKofDuelMode(mode));
     setRoyalPoloPostsEnabled(isRoyalPoloMode(mode));
+    setIronRallyTrackEnabled(isIronRallyMode(mode));
     arena.syncMode(mode);
     poloView.syncMode(mode);
   };
@@ -286,6 +293,8 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     match.debugForcePveAct(act);
   };
   poloView.sync(match.snapshot().poloBall ?? null, match.snapshot().poloBurst ?? null);
+  const rallyTrackView = createRallyTrackView();
+  world.addChild(rallyTrackView.under);
   const hoofDust = createHoofDustView();
   world.addChild(hoofDust.root);
   const hookSkillFx = createHookSkillFxView();
@@ -296,6 +305,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   const wellSkillFx = createWellSkillFxView();
   const mirrorSkillFx = createMirrorSkillFxView();
   const newHeroesFx = createNewHeroesFxView();
+  const royaleLootView = createRoyaleLootView();
   const knockoutSpectacle = createKnockoutSpectacleView();
   world.addChild(hookSkillFx.under);
   world.addChild(ringSkillFx.under);
@@ -305,6 +315,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   world.addChild(wellSkillFx.under);
   world.addChild(mirrorSkillFx.under);
   world.addChild(newHeroesFx.under);
+  world.addChild(royaleLootView.under);
   world.addChild(knockoutSpectacle.under);
   world.addChild(poloView.over);
   world.addChild(pveStageView.over);
@@ -329,6 +340,8 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   world.addChild(wellSkillFx.over);
   world.addChild(mirrorSkillFx.over);
   world.addChild(newHeroesFx.over);
+  world.addChild(royaleLootView.over);
+  world.addChild(rallyTrackView.over);
   const aimPreview = createAimPreview();
   world.addChild(aimPreview.root);
   const combatHitFx = createCombatHitFxView();
@@ -570,6 +583,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
 
   const syncRosterForMode = (mode: MatchModeId, botHeroes?: readonly HeroId[]): void => {
     setLargeArenaEnabled(isLargeMapMode(mode));
+    setIronRallyTrackEnabled(isIronRallyMode(mode));
     if (
       mode !== rosterMode ||
       isKofDuelMode(mode) ||
@@ -629,6 +643,9 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   combatStatsPanel.sync(balls, player.id);
 
   const battleRadarHud = createBattleRadarHud(host);
+  const royaleDraftHud = createRoyaleDraftHud(host, (idx) => {
+    match.chooseRoyaleDraft(idx);
+  });
   const pveHud = createPveHud(host);
   const tutorialHud = createTutorialHud(host, {
     onSkip: () => {
@@ -727,6 +744,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     combatStats.reset();
     combatStatsPanel.sync(isPveMode(matchMode) ? [player] : balls, player.id);
     match.setPractice(practice);
+    match.setRallyBestGhost(isIronRallyMode(matchMode) ? metaStore.getRallyRecord().bestGhost : null);
     match.reset();
     if (isKofDuelMode(matchMode) && control.getCaster().getHero() !== player.hero) {
       control.setHero(player, player.hero);
@@ -1104,6 +1122,24 @@ async function boot(bootLoader: BootLoader): Promise<void> {
 
   window.addEventListener('keydown', (ev) => {
     combatAudio.unlock();
+    if (appScene === 'battle' && !settings.isOpen() && !help.isOpen() && match.isRoyaleSlowMo()) {
+      const k = ev.key.toLowerCase();
+      if (k === 'q' || k === ' ') {
+        ev.preventDefault();
+        match.chooseRoyaleDraft(0);
+        return;
+      }
+      if (k === 'e') {
+        ev.preventDefault();
+        match.chooseRoyaleDraft(1);
+        return;
+      }
+      if (k === 'r') {
+        ev.preventDefault();
+        match.chooseRoyaleDraft(2);
+        return;
+      }
+    }
     if (ev.key !== 'Escape') {
       return;
     }
@@ -1176,6 +1212,11 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       poloView.over.visible = false;
       pveStageView.under.visible = false;
       pveStageView.over.visible = false;
+      royaleLootView.under.visible = false;
+      royaleLootView.over.visible = false;
+      rallyTrackView.under.visible = false;
+      rallyTrackView.over.visible = false;
+      royaleDraftHud.sync(null, false);
       knockoutSpectacle.under.visible = false;
       knockoutSpectacle.over.visible = false;
       for (let i = 0; i < viewHandles.length; i += 1) {
@@ -1219,8 +1260,9 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     for (let i = 0; i < viewHandles.length; i += 1) {
       viewHandles[i].view.root.visible = true;
     }
+    match.tickRoyaleDraft(rawDt);
     const { simDt, shakeX, shakeY } = combatFeel.tick(rawDt);
-    const dt = simDt;
+    const dt = match.isRoyaleSlowMo() ? simDt * ROYALE_DRAFT_TIME_SCALE : simDt;
     const snap = match.snapshot();
     if (snap.phase === 'playing' || snap.phase === 'overtime') {
       freezeCombatTechs();
@@ -1250,6 +1292,20 @@ async function boot(bootLoader: BootLoader): Promise<void> {
             altar: snap.altar,
             brawlOrbs: snap.arenaBrawl?.orbs,
             brawlPits: snap.arenaBrawl?.pits,
+            royale: snap.ironRoyale
+              ? {
+                  stage: snap.ironRoyale.stage,
+                  crates: snap.ironRoyale.crates,
+                  orbs: snap.ironRoyale.orbs,
+                  airdropWarns: snap.ironRoyale.airdropWarns,
+                }
+              : null,
+            rally: snap.ironRally
+              ? {
+                  lavaPhase: snap.ironRally.lava.phase,
+                  riders: snap.ironRally.riders,
+                }
+              : null,
           }),
         );
       }
@@ -1292,7 +1348,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
         }
       }
       const frameHits = [...step.hits, ...skillHits];
-      match.tick(dt, frameHits, step.bellRamIds);
+      match.tick(dt, frameHits, step.bellRamIds, step.wallHitIds);
       if (isKofDuelMode(matchMode) && control.getCaster().getHero() !== player.hero) {
         const keepHp = player.hp;
         const keepUlt = player.ultEnergy;
@@ -1340,6 +1396,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       combatFeel.trackSpearReady(balls);
       combatAudio.playHits(allHits, balls, player.id);
       combatAudio.playKnockouts(knockouts, player.id, { x: player.x, y: player.y });
+      combatAudio.playRallyEvents(match.takeRallySoundEvents());
 
       trackUnitSkillAudio(player, control.getSkillCds());
       for (const { ball, ai } of botHandles) {
@@ -1465,6 +1522,9 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       playerWon: next.winner === 'red' || Boolean(next.pve?.cleared),
       matchId: next.matchId,
     });
+    if (next.phase === 'playing' && next.ironRally?.playerWrongWay) {
+      combatAudio.playRallyEvent('wrongWay');
+    }
     knockoutSpectacle.tick(balls, next.respawns, rawDt);
     const camSnap = battleCamera.step({
       mode: next.mode,
@@ -1540,13 +1600,15 @@ async function boot(bootLoader: BootLoader): Promise<void> {
         };
         settledMatchId = next.matchId;
       } else {
-        const scoreText = isLargeMapMode(next.mode)
-          ? `第${next.playerRank ?? 1}名 (${next.redScore}分)`
-          : next.mode === 'eightKill' || next.mode === 'arenaBrawl' || next.mode === 'kofDuel'
-            ? `${next.redKills}:${next.blueKills}`
-            : next.mode === 'royalPolo'
-              ? `${next.redGoals ?? 0}:${next.blueGoals ?? 0}`
-              : `${next.redScore}%:${next.blueScore}%`;
+        const scoreText = isIronRallyMode(next.mode)
+          ? `第${next.playerRank ?? 1}名 (${next.ironRally?.playerLap ?? 1}/${next.ironRally?.totalLaps ?? 3}圈)`
+          : isLargeMapMode(next.mode)
+            ? `第${next.playerRank ?? 1}名 (${next.redScore}分)`
+            : next.mode === 'eightKill' || next.mode === 'arenaBrawl' || next.mode === 'kofDuel'
+              ? `${next.redKills}:${next.blueKills}`
+              : next.mode === 'royalPolo'
+                ? `${next.redGoals ?? 0}:${next.blueGoals ?? 0}`
+                : `${next.redScore}%:${next.blueScore}%`;
         const settledHero = isKofDuelMode(next.mode)
           ? metaStore.isHeroUnlocked(next.kofDuel?.redLineup[0] ?? savedPvpHero)
             ? (next.kofDuel?.redLineup[0] ?? savedPvpHero)
@@ -1587,10 +1649,41 @@ async function boot(bootLoader: BootLoader): Promise<void> {
           deaths: selfTotals.deaths,
           isMvp: Boolean(selfRow?.isMvp),
         });
+        let rallyRecord: ResultTechInfo['rallyRecord'] = null;
+        if (isIronRallyMode(next.mode)) {
+          const tel = match.getRallyPlayerTelemetry();
+          if (next.practice) {
+            const prevRec = metaStore.getRallyRecord();
+            rallyRecord = {
+              finishSec: tel.finishSec,
+              bestLapSec: tel.bestLapSec,
+              bestFinishSec: prevRec.bestFinishSec,
+              bestEverLapSec: prevRec.bestLapSec,
+              isNewFinishRecord: false,
+              isNewLapRecord: false,
+            };
+          } else {
+            const recRes = metaStore.recordRallyRun({
+              finishSec: tel.finishSec,
+              bestLapSec: tel.bestLapSec,
+              hero: settledHero,
+              ghost: tel.ghost,
+            });
+            rallyRecord = {
+              finishSec: tel.finishSec,
+              bestLapSec: tel.bestLapSec,
+              bestFinishSec: recRes.record.bestFinishSec,
+              bestEverLapSec: recRes.record.bestLapSec,
+              isNewFinishRecord: recRes.isNewFinishRecord,
+              isNewLapRecord: recRes.isNewLapRecord,
+            };
+          }
+        }
         lastTechReward = {
           practice: next.practice,
           rank,
           lootDraft: rank.lootDraft ?? null,
+          rallyRecord,
         };
         if (rank.settled || rank.duplicate || rank.practice) {
           settledMatchId = next.matchId;
@@ -1604,6 +1697,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     const aimHint = control.getAimHint();
     matchHud.sync(next, balls, player.id);
     battleRadarHud.sync(next, balls, player, camSnap, true);
+    royaleDraftHud.sync(next.ironRoyale, next.phase !== 'result');
     pveHud.sync(next, true);
     tutorialHud.sync({
       snap: next,
@@ -1627,6 +1721,8 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     poloView.syncMode(next.mode);
     poloView.sync(next.poloBall ?? null, next.poloBurst ?? null, dt);
     pveStageView.sync(next.pve ?? null, balls, dt);
+    royaleLootView.sync(next.ironRoyale, balls, dt);
+    rallyTrackView.sync(next.ironRally, balls, dt);
     const ultBlocked =
       !player.inPlay ||
       next.skillsLocked ||

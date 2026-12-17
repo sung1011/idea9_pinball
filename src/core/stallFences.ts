@@ -1,7 +1,7 @@
 import { arenaHeight, arenaWidth, isLargeArenaEnabled } from './arenaBounds';
 import type { BallBody, TeamId } from './ballBody';
 import { BALL_RADIUS, MAP_HEIGHT, MAP_WIDTH, STALL_DEPTH, STALL_Y_PAD } from './constants';
-import { bounceAlongInwardNormal } from './wallBounce';
+import { bounceAlongInwardNormal, ironRallyTrackEnabled } from './wallBounce';
 
 export type StallFence = {
   minX: number;
@@ -56,8 +56,9 @@ export function stallsForBalls(balls: readonly BallBody[]): StallFence[] {
 
   const mapW = arenaWidth();
   const mapH = arenaHeight();
-  const padX = 2.8;
-  const padY = 2.7;
+  const rallyOn = ironRallyTrackEnabled();
+  const padX = rallyOn ? 1.55 : 2.8;
+  const padY = rallyOn ? 1.9 : 2.7;
   for (const ball of balls) {
     const team = ball.team;
     if (!team || seen.has(team)) {
@@ -82,7 +83,7 @@ export function stallsForBalls(balls: readonly BallBody[]): StallFence[] {
       minY: Math.max(0.6, minSY - padY),
       maxY: Math.min(mapH - 0.6, maxSY + padY),
       team,
-      openToward: avgX <= mapW * 0.5 ? 1 : -1,
+      openToward: rallyOn ? 1 : avgX <= mapW * 0.5 ? 1 : -1,
     });
   }
   return out;

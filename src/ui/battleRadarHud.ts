@@ -1,6 +1,19 @@
 import { LARGE_MAP_HEIGHT, LARGE_MAP_POSTS, LARGE_MAP_WIDTH } from '../core/arenaBounds';
 import type { BallBody } from '../core/ballBody';
-import { isBounty8Mode, isLargeMapMode, isPveMode } from '../core/matchMode';
+import {
+  RALLY_BOOST_PADS,
+  RALLY_CENTER_ISLAND,
+  RALLY_CHECKPOINTS,
+  RALLY_NORTH_DIVIDER,
+  RALLY_WEST_POST,
+} from '../core/ironRally';
+import {
+  isBounty8Mode,
+  isIronRallyMode,
+  isIronRoyaleMode,
+  isLargeMapMode,
+  isPveMode,
+} from '../core/matchMode';
 import type { MatchSnapshot } from '../core/matchSession';
 import { teamMetaOf } from '../core/teamMeta';
 import type { BattleCameraSnapshot } from '../render/battleCamera';
@@ -321,15 +334,77 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
       ctx.fill();
     }
 
-    // 四座石墩掩体
-    ctx.fillStyle = 'rgba(216, 204, 176, 0.72)';
-    for (const p of LARGE_MAP_POSTS) {
+    // 四座石墩掩体（铁蹄狂飙改为绘制环形赛道中央主岛、北分道壁、西弯石墩、加速带与目标检查点）
+    if (isIronRallyMode(snap.mode)) {
+      ctx.fillStyle = 'rgba(202, 174, 120, 0.34)';
+      ctx.fillRect(1, 1, MINIMAP_W - 2, MINIMAP_H - 2);
+      ctx.fillStyle = 'rgba(46, 38, 29, 0.92)';
+      ctx.strokeStyle = 'rgba(223, 190, 116, 0.72)';
+      ctx.lineWidth = 1;
+      const ix = RALLY_CENTER_ISLAND.minX * sx;
+      const iy = RALLY_CENTER_ISLAND.minY * sy;
+      const iw = (RALLY_CENTER_ISLAND.maxX - RALLY_CENTER_ISLAND.minX) * sx;
+      const ih = (RALLY_CENTER_ISLAND.maxY - RALLY_CENTER_ISLAND.minY) * sy;
+      ctx.fillRect(ix, iy, iw, ih);
+      ctx.strokeRect(ix, iy, iw, ih);
+      ctx.fillStyle = 'rgba(130, 114, 92, 0.92)';
+      ctx.fillRect(
+        RALLY_NORTH_DIVIDER.minX * sx,
+        RALLY_NORTH_DIVIDER.minY * sy,
+        (RALLY_NORTH_DIVIDER.maxX - RALLY_NORTH_DIVIDER.minX) * sx,
+        Math.max(2, (RALLY_NORTH_DIVIDER.maxY - RALLY_NORTH_DIVIDER.minY) * sy),
+      );
+      ctx.fillStyle = 'rgba(216, 178, 72, 0.9)';
       ctx.beginPath();
-      ctx.arc(p.x * sx, p.y * sy, 1.9, 0, Math.PI * 2);
+      ctx.arc(RALLY_WEST_POST.x * sx, RALLY_WEST_POST.y * sy, 2.2, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
+      for (const pad of RALLY_BOOST_PADS) {
+        ctx.fillRect(
+          pad.minX * sx,
+          pad.minY * sy,
+          Math.max(3, (pad.maxX - pad.minX) * sx),
+          Math.max(2.2, (pad.maxY - pad.minY) * sy),
+        );
+      }
+      const nextIdx = snap.ironRally?.playerNextCpIndex ?? 1;
+      const nextCp = RALLY_CHECKPOINTS[nextIdx];
+      if (nextCp) {
+        const pulse = 0.5 + 0.5 * Math.sin(pulseClock * 8);
+        const cpx = (nextCp.axis === 'x' ? nextCp.pos : (nextCp.minSpan + nextCp.maxSpan) * 0.5) * sx;
+        const cpy = (nextCp.axis === 'y' ? nextCp.pos : (nextCp.minSpan + nextCp.maxSpan) * 0.5) * sy;
+        ctx.beginPath();
+        ctx.arc(cpx, cpy, 3.0 + pulse * 2.2, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(253, 224, 71, ${(0.6 + pulse * 0.4).toFixed(2)})`;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(cpx, cpy, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const gp = snap.ironRally?.ghostPose;
+      if (gp && gp.active) {
+        const gpx = gp.x * sx;
+        const gpy = gp.y * sy;
+        ctx.beginPath();
+        ctx.arc(gpx, gpy, 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(103, 232, 249, 0.88)';
+        ctx.fill();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+      }
+    } else {
+      ctx.fillStyle = 'rgba(216, 204, 176, 0.72)';
+      for (const p of LARGE_MAP_POSTS) {
+        ctx.beginPath();
+        ctx.arc(p.x * sx, p.y * sy, 1.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
-    // 战鼓烈焰缩圈（圈外暗红警示 + 亮橙火环）
+    // 战鼓烈焰缩圈（圈外暗红警示 + 亮橙火环 + 吃鸡下一缩圈白虚线）
     if (snap.fireRing && snap.fireRing.active) {
       const rx = snap.fireRing.cx * sx;
       const ry = snap.fireRing.cy * sy;
@@ -345,7 +420,46 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
       ctx.strokeStyle = '#ff7b29';
       ctx.lineWidth = 1.5;
       ctx.stroke();
+      if (snap.fireRing.nextRadius && snap.fireRing.nextRadius < snap.fireRing.radius - 0.5) {
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.arc(rx, ry, snap.fireRing.nextRadius * sx, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(248, 250, 252, 0.72)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
       ctx.restore();
+    }
+
+    // 铁骑吃鸡：军械箱/铁箱/圣王金箱空投光点
+    if (isIronRoyaleMode(snap.mode) && snap.ironRoyale) {
+      const pulse = 0.5 + 0.5 * Math.sin(pulseClock * 7);
+      for (const crate of snap.ironRoyale.crates) {
+        const cxm = crate.x * sx;
+        const cym = crate.y * sy;
+        if (crate.kind === 'airdrop') {
+          ctx.beginPath();
+          ctx.arc(cxm, cym, 4.2 + pulse * 2.2, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(253, 224, 71, ${(0.55 + pulse * 0.4).toFixed(2)})`;
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillRect(cxm - 2.3, cym - 2.3, 4.6, 4.6);
+        } else {
+          ctx.fillStyle = crate.kind === 'iron' ? '#93c5fd' : '#d97706';
+          ctx.fillRect(cxm - 1.5, cym - 1.5, 3.0, 3.0);
+        }
+      }
+      for (const warn of snap.ironRoyale.airdropWarns) {
+        const wx = warn.x * sx;
+        const wy = warn.y * sy;
+        ctx.beginPath();
+        ctx.arc(wx, wy, 3.6 + pulse * 3.0, 0, Math.PI * 2);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
     }
 
     // 圣物/黄金赏金匣位置
@@ -627,6 +741,14 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
       }
       if (isPveMode(snap.mode)) {
         tag.textContent = snap.pve ? `${snap.pve.chapterTitle}` : '战役·第一章';
+      } else if (isIronRallyMode(snap.mode) && snap.ironRally) {
+        const rr = snap.ironRally;
+        const graceStr = rr.graceActive ? ` · 收官${Math.max(1, Math.ceil(rr.graceRemain))}s` : '';
+        tag.textContent = `铁蹄狂飙 第${rr.playerRank}/8 · ${rr.playerLap}/${rr.totalLaps}圈${graceStr}`;
+      } else if (isIronRoyaleMode(snap.mode) && snap.ironRoyale) {
+        const ringStr =
+          snap.fireRing && snap.fireRing.active ? ` · 焰圈${Math.round(snap.fireRing.radius)}` : '';
+        tag.textContent = `铁骑吃鸡 存${snap.ironRoyale.aliveCount}/${snap.ironRoyale.totalCount}${ringStr}`;
       } else {
         const rankStr = snap.playerRank ? `第${snap.playerRank}名` : '';
         const ringStr =

@@ -4,7 +4,7 @@ import { WELL_STAKE } from '../heroes/wellKit';
 import { applySkillDamage } from './skillHits';
 import { unitVec } from './skillQuery';
 import type { TechBranch } from './techIds';
-import { bounceAlongInwardNormal } from './wallBounce';
+import { bounceAlongInwardNormal, ironRallyTrackEnabled } from './wallBounce';
 import { spawnStakeBounce } from './wellSkillFx';
 
 export type RopeStake = {
@@ -113,7 +113,9 @@ export function placeStake(
     x,
     y,
     radius: WELL_STAKE.radius,
-    remain: WELL_STAKE.duration + (branch === 'a' ? 2.5 : 0),
+    remain:
+      (WELL_STAKE.duration + (branch === 'a' ? 2.5 : 0)) *
+      (ironRallyTrackEnabled() ? 0.75 : 1),
     branch,
     allyRefundIcd: 0,
     enemyHitIcds: new Map(),
@@ -136,6 +138,9 @@ export function resolveStakeHit(
   riders: readonly BallBody[] = [],
   outHits?: CollisionHit[],
 ): boolean {
+  if (!isStakeAlly(ball, stake) && ironRallyTrackEnabled() && ball.invincibleRemain > 0) {
+    return false;
+  }
   const dx = ball.x - stake.x;
   const dy = ball.y - stake.y;
   let dist = Math.hypot(dx, dy);

@@ -2,6 +2,7 @@ import { NAIL_ARMOR } from '../heroes/nailKit';
 import { outgoingDamageMul, type BallBody } from './ballBody';
 import type { CollisionHit } from './collisionDamage';
 import { applyHpLoss, type HpLossOpts } from './hpLoss';
+import { royaleSkillDamageMul } from './royalePerks';
 
 export type SkillDamageOpts = HpLossOpts & {
   /** 裂镜自伤：允许打自己，仍走无敌 / 击破 / 回场。 */
@@ -50,7 +51,11 @@ export function applySkillDamage(
   const armorSkillMul = 1 - (1 - rawArmorSkillMul) * (1 - pen);
   const applied = applyHpLoss(
     victim,
-    damage * shieldMul * armorSkillMul * outgoingDamageMul(source),
+    damage *
+      shieldMul *
+      armorSkillMul *
+      outgoingDamageMul(source) *
+      (selfHit ? 1 : royaleSkillDamageMul(source, victim)),
     pen > 0 ? { ...opts, penetrateRefractRatio: pen } : opts,
   );
   if (applied <= 0) {

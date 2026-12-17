@@ -115,6 +115,19 @@ export function absorbWithShieldLayers(victim: BallBody, incoming: number): { ap
       },
     });
   }
+  if (victim.royalePerks && victim.royalePerks.aegisHp > 0) {
+    const rp = victim.royalePerks;
+    layers.push({
+      remain: 999,
+      getHp: () => rp.aegisHp,
+      setHp: (hp) => {
+        rp.aegisHp = hp;
+      },
+      clear: () => {
+        rp.aegisHp = 0;
+      },
+    });
+  }
   layers.sort((a, b) => a.remain - b.remain);
   for (const layer of layers) {
     if (applied <= 0) {

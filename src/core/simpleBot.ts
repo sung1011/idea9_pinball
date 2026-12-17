@@ -33,6 +33,13 @@ import { createSkillCaster, type SkillCaster, type SkillCds } from './skillCaste
 import { applyOpeningCharge } from './openingCharge';
 import { stepWarhorseGait } from './warhorseGait';
 import { clearUltEnergy, tickUltEnergy } from './ultEnergy';
+import {
+  RALLY_LAVA_VENT,
+  RALLY_WAYPOINTS_LOWER,
+  RALLY_WAYPOINTS_UPPER,
+  RALLY_WEST_POST,
+  rallyForwardDirAt,
+} from './ironRally';
 import { ARENA_TIERS } from './rankSystem';
 
 export type SimpleBotTickContext = {
@@ -50,6 +57,16 @@ export type SimpleBotTickContext = {
   } | null;
   brawlOrbs?: readonly { x: number; y: number; kind: 'mega' | 'spark' }[];
   brawlPits?: readonly { x: number; y: number; radius: number; side: 'north' | 'south' }[];
+  royale?: {
+    stage: 'loot' | 'shrink' | 'showdown';
+    crates: readonly { x: number; y: number; kind: 'wood' | 'iron' | 'airdrop' }[];
+    orbs: readonly { x: number; y: number; tier: 'wood' | 'iron' | 'kill' | 'airdrop' }[];
+    airdropWarns: readonly { x: number; y: number; remain: number }[];
+  } | null;
+  rally?: {
+    lavaPhase: 'idle' | 'warn' | 'burst';
+    riders: readonly { ballId: number; nextCpIndex: number; finished: boolean }[];
+  } | null;
 };
 
 export type BotBehaviorProfile = {
@@ -794,6 +811,151 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
           }
         }
       }
+      if (ctx?.royale) {
+        const ring = ctx.fireRing;
+        const outsideRing =
+          Boolean(ring?.active) &&
+          Math.hypot(bot.x - ring!.cx, bot.y - ring!.cy) > Math.max(4.5, ring!.radius - 2.6);
+        if (!outsideRing) {
+          const hpRatio = bot.maxHp > 0 ? bot.hp / bot.maxHp : 1;
+          let targetPos: { x: number; y: number } | null = null;
+          // 1) 优先拾取近距掉落战利品印记
+          let bestOrbDist = 11.5;
+          for (const orb of ctx.royale.orbs) {
+            const d = Math.hypot(orb.x - bot.x, orb.y - bot.y);
+            if (d < bestOrbDist) {
+              bestOrbDist = d;
+              targetPos = orb;
+            }
+          }
+          // 2) 血量健康时争夺圣王金箱空投
+          if (!targetPos && hpRatio > 0.52) {
+            const dropCrate = ctx.royale.crates.find(
+              (c) => c.kind === 'airdrop' && Math.hypot(c.x - bot.x, c.y - bot.y) <= 26,
+            );
+            if (dropCrate) {
+              targetPos = dropCrate;
+            } else {
+              const dropWarn = ctx.royale.airdropWarns.find(
+                (w) => w.remain <= 5 && Math.hypot(w.x - bot.x, w.y - bot.y) <= 24,
+              );
+              if (dropWarn) {
+                targetPos = dropWarn;
+              }
+            }
+          }
+          // 3) 发育期（或无近敌时）主动寻箱破箱进化
+          if (!targetPos && (ctx.royale.stage === 'loot' || !enemy || approach.enemyD > 11)) {
+            let bestCrateScore = Number.POSITIVE_INFINITY;
+            const maxCrateRange = ctx.royale.stage === 'loot' ? 28 : 16;
+            for (const c of ctx.royale.crates) {
+              const d = Math.hypot(c.x - bot.x, c.y - bot.y);
+              if (d > maxCrateRange) {
+                continue;
+              }
+              if (ring?.active && Math.hypot(c.x - ring.cx, c.y - ring.cy) > ring.radius - 1.5) {
+                continue;
+              }
+              const sc = d - (c.kind === 'airdrop' ? 8 : c.kind === 'iron' ? 3.5 : 0);
+              if (sc < bestCrateScore) {
+                bestCrateScore = sc;
+                targetPos = c;
+              }
+            }
+          }
+          if (targetPos && (!enemy || approach.enemyD > 5.2 || ctx.royale.stage === 'loot')) {
+            const rdx = targetPos.x - bot.x;
+            const rdy = targetPos.y - bot.y;
+            const rlen = Math.hypot(rdx, rdy);
+            if (rlen > 1e-6) {
+              aimX = rdx / rlen;
+              aimY = rdy / rlen;
+            }
+          }
+        }
+      }
+      let rallySkillAllowed = true;
+      let rallySkillAimX = aimX;
+      let rallySkillAimY = aimY;
+      if (ctx?.rally) {
+        if (phase === 'countdown') {
+          aimX = 1;
+          aimY = 0;
+        } else {
+          const selfInfo = ctx.rally.riders.find((r) => r.ballId === bot.id);
+          const nextCp = selfInfo?.nextCpIndex ?? 1;
+          const useLower = bot.id % 3 === 2 && ctx.rally.lavaPhase === 'idle';
+          const route = useLower ? RALLY_WAYPOINTS_LOWER : RALLY_WAYPOINTS_UPPER;
+          const gateIdxs: number[] = [];
+          for (let i = 0; i < route.length; i++) {
+            if (route[i]!.cpGate === nextCp) {
+              gateIdxs.push(i);
+            }
+          }
+          let targetWp = route[gateIdxs[gateIdxs.length - 1] ?? 0]!;
+          for (let k = 0; k < gateIdxs.length; k++) {
+            const idx = gateIdxs[k]!;
+            const wp = route[idx]!;
+            const nextWp = route[(idx + 1) % route.length]!;
+            const segDx = nextWp.x - wp.x;
+            const segDy = nextWp.y - wp.y;
+            const segLen = Math.hypot(segDx, segDy) || 1;
+            const toWpDot = ((wp.x - bot.x) * segDx + (wp.y - bot.y) * segDy) / segLen;
+            if (toWpDot > 1.6 || k === gateIdxs.length - 1) {
+              targetWp = wp;
+              break;
+            }
+          }
+          // 加一点轻度横向分道偏移避免 8 骑完全叠在同一像素线上
+          const laneShift = ((bot.id % 4) - 1.5) * 0.75;
+          const fwd = rallyForwardDirAt(bot.x, bot.y);
+          let tx = targetWp.x - fwd.y * laneShift;
+          let ty = targetWp.y + fwd.x * laneShift;
+          // 规避西侧弯心石墩
+          const dPost = Math.hypot(bot.x - RALLY_WEST_POST.x, bot.y - RALLY_WEST_POST.y);
+          if (dPost < RALLY_WEST_POST.radius + 3.2) {
+            const px = bot.x - RALLY_WEST_POST.x;
+            const py = bot.y - RALLY_WEST_POST.y;
+            const pLen = Math.hypot(px, py) || 1;
+            tx += (px / pLen) * 3.5;
+            ty += (py / pLen) * 3.5;
+          }
+          // 预警/喷发期间规避熔岩喷口
+          if (ctx.rally.lavaPhase !== 'idle') {
+            const dLava = Math.hypot(bot.x - RALLY_LAVA_VENT.x, bot.y - RALLY_LAVA_VENT.y);
+            if (dLava < RALLY_LAVA_VENT.radius + 3.5) {
+              tx += (bot.x - RALLY_LAVA_VENT.x) * 1.4;
+              ty += (bot.y < RALLY_LAVA_VENT.y ? -3.0 : 3.0);
+            }
+          }
+          const rdx = tx - bot.x;
+          const rdy = ty - bot.y;
+          const rlen = Math.hypot(rdx, rdy);
+          if (rlen > 1e-6) {
+            aimX = rdx / rlen;
+            aimY = rdy / rlen;
+          }
+          // 竞速模式技能仅针对前方或紧贴身后的对手，不回头缠斗
+          rallySkillAimX = aimX;
+          rallySkillAimY = aimY;
+          rallySkillAllowed = false;
+          if (enemy && approach.enemyD <= 9.2) {
+            const edx = enemy.x - bot.x;
+            const edy = enemy.y - bot.y;
+            const eLen = Math.hypot(edx, edy) || 1;
+            const dotAlong = (edx * fwd.x + edy * fwd.y) / eLen;
+            if ((dotAlong > 0.32 && approach.enemyD >= 1.6) || approach.enemyD <= 3.6) {
+              rallySkillAllowed = true;
+              rallySkillAimX = edx / eLen;
+              rallySkillAimY = edy / eLen;
+            }
+          }
+          // 疾风/铁钉/震锤/链锤自带增速或护身位移技能可在直道主动释放
+          if (!rallySkillAllowed && (bot.hero === 'gale' || bot.hero === 'nail' || bot.hero === 'ring' || bot.hero === 'quake')) {
+            rallySkillAllowed = true;
+          }
+        }
+      }
       if (ctx?.brawlPits && ctx.brawlPits.length > 0 && pitAvoidPad > 0) {
         for (const pit of ctx.brawlPits) {
           const d = Math.hypot(bot.x - pit.x, bot.y - pit.y);
@@ -806,7 +968,7 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
           }
         }
       }
-      if (steerWobbleRad > 0 && dt > 0) {
+      if (steerWobbleRad > 0 && dt > 0 && !ctx?.rally) {
         wobblePhase += dt * 1.9;
         const wOff = Math.sin(wobblePhase) * steerWobbleRad;
         const cosW = Math.cos(wOff);
@@ -850,12 +1012,14 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
       let sample = idleSample(aimX, aimY, pointerX, pointerY);
       const cds = caster.getCds();
       const speed = Math.hypot(bot.vx, bot.vy);
-      const canAct = wait <= 0 && !caster.isHardBusy() && !skillsBlocked(bot);
+      const canAct = wait <= 0 && !caster.isHardBusy() && !skillsBlocked(bot) && rallySkillAllowed;
 
       if (canAct) {
         wait = nextWait(random, intervalScale);
         const jitter = (random() - 0.5) * 2 * BOT_AIM_JITTER_RAD * jitterScale;
-        const ang = Math.atan2(aimY, aimX) + jitter;
+        const baseAimX = ctx?.rally ? rallySkillAimX : aimX;
+        const baseAimY = ctx?.rally ? rallySkillAimY : aimY;
+        const ang = Math.atan2(baseAimY, baseAimX) + jitter;
         const jx = Math.cos(ang);
         const jy = Math.sin(ang);
         const picked =

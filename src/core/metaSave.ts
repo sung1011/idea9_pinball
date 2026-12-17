@@ -21,6 +21,11 @@ import {
   type DailyBountyView,
 } from './dailyBounties';
 import {
+  RALLY_GHOST_MAX_POINTS,
+  type RallyGhostPoint,
+  type RallyPersonalRecord,
+} from './ironRally';
+import {
   cycleKofSlotHero,
   normalizeKofLineup,
   type KofSlotIndex,
@@ -208,6 +213,7 @@ export type MetaState = {
   gearPityCounter: number;
   /** 待翻开/领取的战后火漆战利品翻牌 */
   pendingLootDraft: PendingLootDraft | null;
+  rallyRecord: RallyPersonalRecord;
 };
 
 export type MetaActionResult = {
@@ -269,6 +275,19 @@ export type RecordPveInput = {
   kills?: number;
   damage?: number;
   nowMs?: number;
+};
+
+export type RecordRallyRunInput = {
+  finishSec: number | null;
+  bestLapSec: number | null;
+  hero: HeroId;
+  ghost: readonly RallyGhostPoint[];
+};
+
+export type RecordRallyRunResult = {
+  isNewFinishRecord: boolean;
+  isNewLapRecord: boolean;
+  record: RallyPersonalRecord;
 };
 
 export type MetaMatchSettlement = {
@@ -362,6 +381,8 @@ export type MetaStore = {
   openCrownChest: () => OpenChestResult;
   recordMatch: (input: RecordMatchInput) => MetaMatchSettlement;
   recordPveRun: (input: RecordPveInput) => PveRunSettlement;
+  getRallyRecord: () => RallyPersonalRecord;
+  recordRallyRun: (input: RecordRallyRunInput) => RecordRallyRunResult;
   completeTutorial: () => MetaActionResult;
   /** 骑士战具三件套与皇家铁匠铺 */
   getHeroGear: (hero: HeroId) => Record<GearSlot, OwnedGearItem | null>;
@@ -431,10 +452,20 @@ type RawMetaSave = {
   reforgeWax?: unknown;
   gearPityCounter?: unknown;
   pendingLootDraft?: unknown;
+  rallyRecord?: unknown;
 };
 
 function emptyChestSlots(): (BattleChest | null)[] {
   return Array.from({ length: CHEST_SLOT_COUNT }, () => null);
+}
+
+function defaultRallyRecord(): RallyPersonalRecord {
+  return {
+    bestFinishSec: null,
+    bestLapSec: null,
+    bestHero: null,
+    bestGhost: [],
+  };
 }
 
 function defaultMetaState(): MetaState {
@@ -463,7 +494,7 @@ function defaultMetaState(): MetaState {
     playedPvpModes: [],
     wonPvpModes: [],
     seenHeroes: ['hook'],
-    seenPvpChoices: ['arenaBrawl'],
+    seenPvpChoices: ['arenaBrawl', 'ironRoyale', 'ironRally'],
     seenChapters: [],
     seenLobbyTabs: [],
     history: [],
@@ -478,6 +509,7 @@ function defaultMetaState(): MetaState {
     reforgeWax: 3,
     gearPityCounter: 0,
     pendingLootDraft: null,
+    rallyRecord: defaultRallyRecord(),
   };
 }
 
@@ -506,6 +538,61 @@ export function memoryMetaStorage(
 
 function nonNegInt(v: unknown, fallback = 0): number {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : fallback;
+}
+
+function parseRallyRecord(raw: unknown): RallyPersonalRecord {
+  if (!raw || typeof raw !== 'object') {
+    return defaultRallyRecord();
+  }
+  const r = raw as Record<string, unknown>;
+  const bestFinishSec =
+    typeof r.bestFinishSec === 'number' &&
+    Number.isFinite(r.bestFinishSec) &&
+    r.bestFinishSec >= 1 &&
+    r.bestFinishSec <= 3600
+      ? Math.round(r.bestFinishSec * 100) / 100
+      : null;
+  const bestLapSec =
+    typeof r.bestLapSec === 'number' &&
+    Number.isFinite(r.bestLapSec) &&
+    r.bestLapSec >= 0.5 &&
+    r.bestLapSec <= 1800
+      ? Math.round(r.bestLapSec * 100) / 100
+      : null;
+  const bestHero = typeof r.bestHero === 'string' && isHeroId(r.bestHero) ? r.bestHero : null;
+  const bestGhost: RallyGhostPoint[] = [];
+  if (Array.isArray(r.bestGhost)) {
+    for (const pt of r.bestGhost) {
+      if (bestGhost.length >= RALLY_GHOST_MAX_POINTS) {
+        break;
+      }
+      if (
+        Array.isArray(pt) &&
+        pt.length >= 4 &&
+        typeof pt[0] === 'number' &&
+        Number.isFinite(pt[0]) &&
+        typeof pt[1] === 'number' &&
+        Number.isFinite(pt[1]) &&
+        typeof pt[2] === 'number' &&
+        Number.isFinite(pt[2]) &&
+        typeof pt[3] === 'number' &&
+        Number.isFinite(pt[3])
+      ) {
+        bestGhost.push([
+          Math.max(0, Math.round(pt[0])),
+          Math.round(pt[1]),
+          Math.round(pt[2]),
+          Math.round(pt[3]),
+        ]);
+      }
+    }
+  }
+  return {
+    bestFinishSec,
+    bestLapSec,
+    bestHero,
+    bestGhost,
+  };
 }
 
 const TACTICAL_BOUNTY_MODES: readonly PvpMatchModeId[] = [
@@ -640,12 +727,18 @@ function choiceUnlockedWith(
   if (heroes.length === 0 || !isPvpUnlockChoice(choice)) {
     return false;
   }
+  if (choice === 'ironRoyale' || choice === 'ironRally') {
+    return true;
+  }
   const idx = PVP_CHOICE_UNLOCK_ORDER.indexOf(choice);
   if (idx < 0) {
     return false;
   }
   for (let i = 0; i < idx; i += 1) {
     const req = PVP_CHOICE_UNLOCK_ORDER[i];
+    if (req === 'ironRoyale' || req === 'ironRally') {
+      continue;
+    }
     if (req === 'random' || !playedModes.includes(req)) {
       return false;
     }
@@ -780,9 +873,13 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
     }
     if (playedPvpModes.length === 0) {
       seenChoiceSet.add('arenaBrawl');
+      seenChoiceSet.add('ironRoyale');
+      seenChoiceSet.add('ironRally');
     }
   } else {
     seenChoiceSet.add('arenaBrawl');
+    seenChoiceSet.add('ironRoyale');
+    seenChoiceSet.add('ironRally');
     for (const m of playedPvpModes) {
       if (choiceUnlockedWith(unlockedHeroes, playedPvpModes, m)) {
         seenChoiceSet.add(m);
@@ -980,6 +1077,7 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
     reforgeWax: nonNegInt(raw.reforgeWax, 3),
     gearPityCounter: nonNegInt(raw.gearPityCounter, 0),
     pendingLootDraft,
+    rallyRecord: parseRallyRecord(raw.rallyRecord),
   };
 }
 
@@ -1249,20 +1347,21 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     PVP_CHOICE_UNLOCK_ORDER.filter((c) => isPvpChoiceUnlocked(c));
 
   const pvpChoicePrerequisite = (choice: LobbyModeChoice): PvpMatchModeId | null => {
-    if (!isPvpUnlockChoice(choice)) {
+    if (!isPvpUnlockChoice(choice) || choice === 'ironRoyale' || choice === 'ironRally') {
       return null;
     }
     const idx = PVP_CHOICE_UNLOCK_ORDER.indexOf(choice);
     if (idx <= 0) {
       return null;
     }
-    const directPrev = PVP_CHOICE_UNLOCK_ORDER[idx - 1];
-    if (directPrev !== 'random' && !state.playedPvpModes.includes(directPrev)) {
-      return directPrev;
-    }
-    for (let i = 0; i < idx; i += 1) {
+    for (let i = idx - 1; i >= 0; i -= 1) {
       const req = PVP_CHOICE_UNLOCK_ORDER[i];
-      if (req !== 'random' && !state.playedPvpModes.includes(req)) {
+      if (
+        req !== 'random' &&
+        req !== 'ironRoyale' &&
+        req !== 'ironRally' &&
+        !state.playedPvpModes.includes(req)
+      ) {
         return req;
       }
     }
@@ -2121,7 +2220,10 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         input.winner === input.playerTeam ? 'win' : input.winner === 'draw' || input.winner === null ? 'draw' : 'loss';
       if (input.mode === 'fourTeams' && input.placement !== undefined) {
         outcome = input.placement <= 1 ? 'win' : input.placement === 2 ? 'draw' : 'loss';
-      } else if (input.mode === 'bounty8' && input.placement !== undefined) {
+      } else if (
+        (input.mode === 'bounty8' || input.mode === 'ironRoyale' || input.mode === 'ironRally') &&
+        input.placement !== undefined
+      ) {
         outcome = input.placement <= 3 ? 'win' : input.placement === 4 ? 'draw' : 'loss';
       }
       if (input.practice || isPveMode(input.mode)) {
@@ -3017,6 +3119,61 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       return ok
         ? { ok: true, message: `已满段位（${maxCups} 荣耀杯，全骑士、全部 PvP 模式与全 36 槽双流派强化已解锁）` }
         : { ok: false, message: statusMessage || '保存失败' };
+    },
+    getRallyRecord() {
+      return state.rallyRecord;
+    },
+    recordRallyRun(input) {
+      const prev = state.rallyRecord;
+      const finishSec =
+        typeof input.finishSec === 'number' &&
+        Number.isFinite(input.finishSec) &&
+        input.finishSec >= 1 &&
+        input.finishSec <= 3600
+          ? Math.round(input.finishSec * 100) / 100
+          : null;
+      const bestLapSec =
+        typeof input.bestLapSec === 'number' &&
+        Number.isFinite(input.bestLapSec) &&
+        input.bestLapSec >= 0.5 &&
+        input.bestLapSec <= 1800
+          ? Math.round(input.bestLapSec * 100) / 100
+          : null;
+      const isNewFinishRecord =
+        finishSec !== null && (prev.bestFinishSec === null || finishSec < prev.bestFinishSec - 0.005);
+      const isNewLapRecord =
+        bestLapSec !== null && (prev.bestLapSec === null || bestLapSec < prev.bestLapSec - 0.005);
+      if (!isNewFinishRecord && !isNewLapRecord) {
+        return {
+          isNewFinishRecord: false,
+          isNewLapRecord: false,
+          record: prev,
+        };
+      }
+      const nextGhost: RallyGhostPoint[] =
+        isNewFinishRecord && input.ghost.length >= 2
+          ? input.ghost.slice(0, RALLY_GHOST_MAX_POINTS).map((pt) => [
+              Math.max(0, Math.round(pt[0])),
+              Math.round(pt[1]),
+              Math.round(pt[2]),
+              Math.round(pt[3]),
+            ])
+          : [...prev.bestGhost];
+      const nextRecord: RallyPersonalRecord = {
+        bestFinishSec: isNewFinishRecord && finishSec !== null ? finishSec : prev.bestFinishSec,
+        bestLapSec: isNewLapRecord && bestLapSec !== null ? bestLapSec : prev.bestLapSec,
+        bestHero: isNewFinishRecord ? input.hero : (prev.bestHero ?? (isNewLapRecord ? input.hero : null)),
+        bestGhost: nextGhost,
+      };
+      persist({
+        ...state,
+        rallyRecord: nextRecord,
+      });
+      return {
+        isNewFinishRecord,
+        isNewLapRecord,
+        record: nextRecord,
+      };
     },
     resetToNewSave() {
       const fresh = defaultMetaState();

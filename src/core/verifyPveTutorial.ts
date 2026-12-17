@@ -53,7 +53,7 @@ export function verifyPveTutorial(): void {
       freshMeta.isHeroUnlocked('hook') &&
       !freshMeta.isHeroUnlocked('ring') &&
       freshMeta.isPvpUnlocked() &&
-      freshMeta.unlockedPvpChoices().join('/') === 'arenaBrawl' &&
+      freshMeta.unlockedPvpChoices().join('/') === 'arenaBrawl/ironRoyale/ironRally' &&
       !freshMeta.isPveUnlocked(),
     '全新初始号默认应标记 tutorialCompleted=false 且 isTutorialNew=true，初始解锁【钩刺】与「破阵擂台」',
   );
@@ -63,7 +63,7 @@ export function verifyPveTutorial(): void {
   assert(
     freshMeta.getState().tutorialCompleted === true &&
       !freshMeta.isTutorialNew() &&
-      freshMeta.unlockedPvpChoices().join('/') === 'arenaBrawl' &&
+      freshMeta.unlockedPvpChoices().join('/') === 'arenaBrawl/ironRoyale/ironRally' &&
       !freshMeta.isPveUnlocked(),
     '完成引导后应持久化 tutorialCompleted=true，且须完成 1 局「破阵擂台」才开启 PvE 与皇家马球',
   );
@@ -75,7 +75,7 @@ export function verifyPveTutorial(): void {
     freshMeta.getState().tutorialCompleted === false &&
       freshMeta.isTutorialNew() &&
       freshMeta.unlockedHeroes().join('/') === 'hook' &&
-      freshMeta.unlockedPvpChoices().join('/') === 'arenaBrawl' &&
+      freshMeta.unlockedPvpChoices().join('/') === 'arenaBrawl/ironRoyale/ironRally' &&
       !freshMeta.isPveUnlocked(),
     'GM 初始化回到初始号后应重置 tutorialCompleted=false、恢复新手引导 New 提示并仅解锁钩刺与破阵擂台',
   );
@@ -102,7 +102,7 @@ export function verifyPveTutorial(): void {
       resetOldMeta.getState().gold === 0 &&
       resetOldMeta.unlockedHeroes().join('/') === 'hook' &&
       !resetOldMeta.isHeroUnlocked('ring') &&
-      resetOldMeta.unlockedPvpChoices().join('/') === 'arenaBrawl' &&
+      resetOldMeta.unlockedPvpChoices().join('/') === 'arenaBrawl/ironRoyale/ironRally' &&
       !resetOldMeta.isPveUnlocked() &&
       resetOldMeta.getState().tutorialCompleted === false &&
       resetOldMeta.isTutorialNew(),

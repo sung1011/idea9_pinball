@@ -3,6 +3,13 @@ import { outgoingDamageMul, type BallBody } from './ballBody';
 import { applyHpLoss } from './hpLoss';
 import { applyNailReflect, applyPinRamBonus } from './nailCombat';
 import { gainUltEnergy } from './ultEnergy';
+import {
+  royaleIsJuggernautActive,
+  royaleKnockbackMul,
+  royaleSpearCdOf,
+  royaleSpearDamageMul,
+  royaleSpearRangeMul,
+} from './royalePerks';
 import { QUAKE_ROAR } from '../heroes/quakeKit';
 import {
   ACTIVE_RAM_DAMAGE_CAP,
@@ -64,7 +71,9 @@ const EPS = 1e-8;
 /** 枪刃有效穿刺胶囊起点距圆心（格）；与枪尖 2.24 形成 0.82 格枪刃前段，根治贴身穿模漏判 */
 export const SPEAR_BLADE_START = 1.42;
 
-export type SpearAim = Pick<BallBody, 'x' | 'y' | 'facingX' | 'facingY' | 'aimX' | 'aimY' | 'hasAim'>;
+export type SpearAim = Pick<BallBody, 'x' | 'y' | 'facingX' | 'facingY' | 'aimX' | 'aimY' | 'hasAim'> & {
+  royalePerks?: BallBody['royalePerks'];
+};
 export type SpearVictim = Pick<BallBody, 'x' | 'y' | 'radius'>;
 
 /** 擦伤刃等技能门槛；枪尖普攻不再读这个。 */
@@ -89,18 +98,20 @@ export function spearAimDir(ball: SpearAim): { x: number; y: number } {
 
 export function spearTipPos(ball: SpearAim): { x: number; y: number } {
   const dir = spearAimDir(ball);
+  const tipDist = SPEAR_TIP_DIST * royaleSpearRangeMul(ball);
   return {
-    x: ball.x + dir.x * SPEAR_TIP_DIST,
-    y: ball.y + dir.y * SPEAR_TIP_DIST,
+    x: ball.x + dir.x * tipDist,
+    y: ball.y + dir.y * tipDist,
   };
 }
 
-/** 攻击方枪刃前段胶囊（1.42..2.24）是否碰到受击方身体圆：兼顾中距穿刺与贴身防穿模。 */
+/** 攻击方枪刃前段胶囊（1.42..2.24，受雷霆贯枪延伸）是否碰到受击方身体圆：兼顾中距穿刺与贴身防穿模。 */
 export function spearTipHitsBody(attacker: SpearAim, victim: SpearVictim): boolean {
   const dir = spearAimDir(attacker);
+  const tipDist = SPEAR_TIP_DIST * royaleSpearRangeMul(attacker);
   const ax = attacker.x + dir.x * SPEAR_BLADE_START;
   const ay = attacker.y + dir.y * SPEAR_BLADE_START;
-  const segLen = SPEAR_TIP_DIST - SPEAR_BLADE_START;
+  const segLen = Math.max(0.1, tipDist - SPEAR_BLADE_START);
   const vx = victim.x - ax;
   const vy = victim.y - ay;
   const proj = Math.max(0, Math.min(segLen, vx * dir.x + vy * dir.y));
@@ -198,15 +209,24 @@ function hitVictim(
   const base =
     collisionDamage(effectiveSpeed, activeRam) * joustDmgMul * gearDmgMul +
     (crushOn ? QUAKE_ROAR.crushBonusDamage : 0);
-  const incoming = base * shieldMul * armorMul * outgoingDamageMul(source);
+  const incoming =
+    base * shieldMul * armorMul * outgoingDamageMul(source) * royaleSpearDamageMul(source, victim);
   if (incoming <= 0) {
     return null;
   }
-  const shieldBefore = victim.potionShieldHp + victim.hookShoveShieldHp + victim.quakeShieldHp;
+  const shieldBefore =
+    victim.potionShieldHp +
+    victim.hookShoveShieldHp +
+    victim.quakeShieldHp +
+    (victim.royalePerks?.aegisHp ?? 0);
   const damage = applyHpLoss(victim, incoming, pen > 0 ? { penetrateRefractRatio: pen } : undefined);
   const absorbed = Math.max(
     0,
-    shieldBefore - (victim.potionShieldHp + victim.hookShoveShieldHp + victim.quakeShieldHp),
+    shieldBefore -
+      (victim.potionShieldHp +
+        victim.hookShoveShieldHp +
+        victim.quakeShieldHp +
+        (victim.royalePerks?.aegisHp ?? 0)),
   );
   if (damage <= 0 && absorbed <= 0) {
     return null;
@@ -224,7 +244,7 @@ function hitVictim(
       source.quakeCrushPenRatio = 0;
     }
   }
-  source.spearCdRemain = Math.max(0.75, SPEAR_TIP_CD + (srcGear?.spearCdDelta ?? 0));
+  source.spearCdRemain = Math.max(0.75, royaleSpearCdOf(source) + (srcGear?.spearCdDelta ?? 0));
   if (srcGear && srcGear.fineTuneUltGain > 0 && source.fineTuneRemain > 0) {
     gainUltEnergy(source, srcGear.fineTuneUltGain);
   }
@@ -234,7 +254,10 @@ function hitVictim(
     victim.armorBroken = true;
   }
   const kbResist = vicGear?.kbResistPct ?? 0;
-  const kb = Math.min(KNOCKBACK_FEEL_CAP, knockbackSpeed(relSpeed) * joustKbMul * (1 - kbResist));
+  const kb = Math.min(
+    KNOCKBACK_FEEL_CAP,
+    knockbackSpeed(relSpeed) * joustKbMul * (1 - kbResist) * royaleKnockbackMul(source),
+  );
   victim.vx += knockNx * kb;
   victim.vy += knockNy * kb;
   return {
@@ -337,14 +360,18 @@ export function applyCollisionCombat(
   let aJoust: JoustResult | undefined;
   let bJoust: JoustResult | undefined;
   if (canSpearStrike(a, b) && canSpearStrike(b, a)) {
+    const jugA = royaleIsJuggernautActive(a);
+    const jugB = royaleIsJuggernautActive(b);
     const powerA =
       netA +
       (a.activeRamRemain > 0 ? JOUST_RAM_POWER_BONUS : 0) +
-      (a.gallopCharge >= 0.78 ? (a.gearMods?.joustPowerBonus ?? 0) : 0);
+      (a.gallopCharge >= 0.78 ? (a.gearMods?.joustPowerBonus ?? 0) : 0) +
+      (jugA && !jugB ? 100 : 0);
     const powerB =
       netB +
       (b.activeRamRemain > 0 ? JOUST_RAM_POWER_BONUS : 0) +
-      (b.gallopCharge >= 0.78 ? (b.gearMods?.joustPowerBonus ?? 0) : 0);
+      (b.gallopCharge >= 0.78 ? (b.gearMods?.joustPowerBonus ?? 0) : 0) +
+      (jugB && !jugA ? 100 : 0);
     if (powerA - powerB >= JOUST_WIN_MARGIN) {
       bDmgMul = JOUST_LOSER_DAMAGE_MUL;
       bVictimKbMul = 1.3;

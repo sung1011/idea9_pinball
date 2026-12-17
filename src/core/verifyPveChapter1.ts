@@ -18,8 +18,8 @@ export function verifyPveChapter1(): void {
   // 1. 章节英雄指定与 PvP 列表隔离校验：第一章钩刺、第二章磁环、第三章钉壳
   assert(
     MATCH_MODE_IDS.join('/') ===
-      'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/kofDuel',
-    'MATCH_MODE_IDS 应包含 7 个按解锁顺序排列的 PvP 匹配模式',
+      'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/kofDuel/ironRoyale/ironRally',
+    'MATCH_MODE_IDS 应包含全部 PvP 匹配模式',
   );
   assert(isPveMode('pveCh1') && isLargeMapMode('pveCh1'), 'pveCh1 应识别为大地图 PvE 模式');
   assert(
@@ -39,15 +39,15 @@ export function verifyPveChapter1(): void {
     '英雄战役全 9 章文案应保持精炼（副标题 <= 20 字、目标 <= 18 字、要点 <= 32 字）',
   );
 
-  // 新档初始仅解锁钩刺与破阵擂台、锁定 PvE；打过 1 局破阵擂台（不论胜负）后开启 PvE 第一章与皇家马球
+  // 新档初始仅解锁钩刺与破阵擂台（及默认开放的铁骑吃鸡、铁蹄狂飙）、锁定 PvE
   const meta = createMetaStore(memoryMetaStorage());
   assert(
     meta.unlockedHeroes().join('/') === 'hook' &&
       !meta.isHeroUnlocked('ring') &&
-      meta.unlockedPvpChoices().join('/') === 'arenaBrawl' &&
+      meta.unlockedPvpChoices().join('/') === 'arenaBrawl/ironRoyale/ironRally' &&
       !meta.isPveUnlocked() &&
       !meta.isChapterUnlocked('ch1_hook'),
-    '新档默认应仅解锁【钩刺】与「破阵擂台」，PvE 英雄战役初始锁定',
+    '新档默认应仅解锁【钩刺】与初始开放 PvP 玩法，PvE 英雄战役初始锁定',
   );
   meta.recordMatch({
     matchId: 'pve-ch1-unlock-gate',

@@ -5,7 +5,12 @@ import { spawnMirrorRefractAbsorb, spawnMirrorWallBounce } from './mirrorSkillFx
 import { applySkillDamage } from './skillHits';
 import { distToSegment, unitVec } from './skillQuery';
 import type { TechBranch } from './techIds';
-import { bounceAlongInwardNormal } from './wallBounce';
+import {
+  ensureRallyBuff,
+  RALLY_MIRROR_WALL_BOOST_SEC,
+  RALLY_MIRROR_WALL_BOOST_SPEED,
+} from './ironRally';
+import { bounceAlongInwardNormal, ironRallyTrackEnabled } from './wallBounce';
 
 export type MirrorWall = {
   ownerId: number;
@@ -93,7 +98,9 @@ export function placeMirrorWall(
     x1,
     y1,
     halfWidth,
-    remain: MIRROR_WALL.duration + (branch === 'b' ? 1.8 : 0),
+    remain:
+      (MIRROR_WALL.duration + (branch === 'b' ? 1.8 : 0)) *
+      (ironRallyTrackEnabled() ? 0.75 : 1),
     branch,
     enemyHitIcds: new Map(),
   };
@@ -119,6 +126,10 @@ export function resolveMirrorWallHit(
   riders: readonly BallBody[] = [],
   outHits?: CollisionHit[],
 ): boolean {
+  const ally = isWallAlly(ball, wall);
+  if (!ally && ironRallyTrackEnabled() && ball.invincibleRemain > 0) {
+    return false;
+  }
   const minDist = ball.radius + wall.halfWidth;
   const dist = distToSegment(ball.x, ball.y, wall.x0, wall.y0, wall.x1, wall.y1);
   if (dist >= minDist) {
@@ -152,10 +163,16 @@ export function resolveMirrorWallHit(
   ball.x = closestX + nx * minDist;
   ball.y = closestY + ny * minDist;
   bounceAlongInwardNormal(ball, nx, ny);
-  const ally = isWallAlly(ball, wall);
   if (ally) {
     openActiveRam(ball);
-    const boostTarget = wall.branch === 'b' ? 9.2 : MIRROR_WALL.allyBoostSpeed;
+    const boostTarget = ironRallyTrackEnabled()
+      ? Math.max(RALLY_MIRROR_WALL_BOOST_SPEED, wall.branch === 'b' ? 9.2 : 0)
+      : wall.branch === 'b'
+        ? 9.2
+        : MIRROR_WALL.allyBoostSpeed;
+    if (ironRallyTrackEnabled()) {
+      ensureRallyBuff(ball).mirrorBoostRemain = RALLY_MIRROR_WALL_BOOST_SEC;
+    }
     const spd = Math.hypot(ball.vx, ball.vy);
     if (spd > 0.2 && spd < boostTarget) {
       const dir = unitVec(ball.vx, ball.vy);

@@ -4,6 +4,8 @@ import {
   isBounty8Mode,
   isEightKill,
   isFourTeamsMode,
+  isIronRallyMode,
+  isIronRoyaleMode,
   isKofDuelMode,
   isPveMode,
   isRoyalPoloMode,
@@ -42,6 +44,10 @@ export const HELP_FOUR_TEAMS_LINE =
   '四军争霸：大地图 4 队混战（视角不缩放），战鼓烈焰缩圈，击破与圣物先夺 12 分获胜。';
 export const HELP_BOUNTY8_LINE =
   '八骑赏金：8 骑各自为战（开局头顶 100 赏金），按双方赏金差 Elo 猎杀掠金并回血充能，先达 300 夺魁（前 3 获胜）。';
+export const HELP_IRON_ROYALE_LINE =
+  '铁骑吃鸡：8 骑大地图开箱/猎杀掉落战利品印记触发三选一进化（5 流派 21 词条，含铁蒺藜绊/重锚锁域反机动克制，选卡自动 0.18× 缓时保护，可点选或按 Q/E/R）；前 35 秒享 1 次断鞍复活，随后烈焰缩圈并空投圣王金箱，最后 1 骑夺魁（前 3 获胜）。';
+export const HELP_IRON_RALLY_LINE =
+  '铁蹄狂飙：8 骑大地图顺时针环形赛道竞速 3 圈！贴金铆弯道弹墙触发 0.95 高弹加速与漂移出弯，踩青岚顺风带飙至 10.2 速，紧跟前车吃尾流破风；重装/控场骑吃尾流更快，攻击靠前对手触发猎追加速，且自动记录最快圈速与历史最佳残影，先完赛夺魁（前 3 获胜）！';
 export const HELP_PVE_CH1_LINE =
   '战役·第一章（铁索断关）：指定满强化钩刺出战，冲阵撞飞步卒，依次拔除 3 座帅旗、推爆炎火油车轰开玄铁营门，诱使重锤督军撞柱或钩矛扯断铁链破防斩首！';
 export const HELP_PVE_CH2_LINE =
@@ -76,8 +82,12 @@ export function helpLines(mode: MatchModeId): readonly [string, string, string, 
             ? HELP_FOUR_TEAMS_LINE
             : isBounty8Mode(mode)
               ? HELP_BOUNTY8_LINE
-              : mode === 'pveTutorial'
-                ? HELP_PVE_TUTORIAL_LINE
+              : isIronRoyaleMode(mode)
+                ? HELP_IRON_ROYALE_LINE
+                : isIronRallyMode(mode)
+                  ? HELP_IRON_RALLY_LINE
+                  : mode === 'pveTutorial'
+                    ? HELP_PVE_TUTORIAL_LINE
                 : mode === 'pveCh2'
                   ? HELP_PVE_CH2_LINE
                   : mode === 'pveCh3'

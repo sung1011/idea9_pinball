@@ -43,8 +43,14 @@ import {
   arenaPillarsEnabled,
   bounceAlongInwardNormal,
   eightKillPostsEnabled,
+  ironRallyTrackEnabled,
   royalPoloPostsEnabled,
 } from './wallBounce';
+import {
+  RALLY_CENTER_ISLAND,
+  RALLY_NORTH_DIVIDER,
+  RALLY_WEST_POST,
+} from './ironRally';
 
 const EPS = 1e-8;
 const TIME_EPS = 1e-7;
@@ -144,7 +150,8 @@ export function placeNailAnchor(
 ): NailAnchorHazard {
   const pos = clampArenaPos(x, y, 1.1);
   const radius = NAIL_PIN.hazardRadius + (branch === 'a' ? 0.35 : 0);
-  const duration = branch === 'a' ? Math.max(NAIL_PIN.hazardDuration, 7.0) : NAIL_PIN.hazardDuration;
+  const baseDur = branch === 'a' ? Math.max(NAIL_PIN.hazardDuration, 7.0) : NAIL_PIN.hazardDuration;
+  const duration = ironRallyTrackEnabled() ? baseDur * 0.75 : baseDur;
   const anchor: NailAnchorHazard = {
     ownerId: owner.id,
     ownerTeam: owner.team,
@@ -438,7 +445,27 @@ function pointHitsObstacle(x: number, y: number): boolean {
       }
     }
   }
-  if (isLargeArenaEnabled()) {
+  if (ironRallyTrackEnabled()) {
+    if (Math.hypot(x - RALLY_WEST_POST.x, y - RALLY_WEST_POST.y) <= RALLY_WEST_POST.radius + 0.08) {
+      return true;
+    }
+    if (
+      x >= RALLY_CENTER_ISLAND.minX &&
+      x <= RALLY_CENTER_ISLAND.maxX &&
+      y >= RALLY_CENTER_ISLAND.minY &&
+      y <= RALLY_CENTER_ISLAND.maxY
+    ) {
+      return true;
+    }
+    if (
+      x >= RALLY_NORTH_DIVIDER.minX &&
+      x <= RALLY_NORTH_DIVIDER.maxX &&
+      y >= RALLY_NORTH_DIVIDER.minY &&
+      y <= RALLY_NORTH_DIVIDER.maxY
+    ) {
+      return true;
+    }
+  } else if (isLargeArenaEnabled()) {
     for (const post of LARGE_MAP_POSTS) {
       if (Math.hypot(x - post.x, y - post.y) <= LARGE_MAP_POST_RADIUS + 0.08) {
         return true;

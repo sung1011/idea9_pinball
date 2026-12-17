@@ -39,6 +39,16 @@ export type WarhorseFoleyInput = {
   wallRebound?: boolean;
 };
 
+export type RallyAudioEventKind =
+  | 'bumper'
+  | 'pad'
+  | 'lap'
+  | 'finalLap'
+  | 'finish'
+  | 'perfectStart'
+  | 'huntBoost'
+  | 'wrongWay';
+
 export type CombatAudio = {
   unlock: () => void;
   setMuted: (muted: boolean) => void;
@@ -65,6 +75,8 @@ export type CombatAudio = {
   playLavaSinge: (pos?: WorldPoint, isPlayer?: boolean) => void;
   playHookFarPull: (pos?: WorldPoint, isPlayer?: boolean) => void;
   playModeEvent: (kind: 'goal' | 'midpoint' | 'respawn', isAlly?: boolean) => void;
+  playRallyEvent: (kind: RallyAudioEventKind) => void;
+  playRallyEvents: (events: readonly RallyAudioEventKind[]) => void;
   dispose: () => void;
 };
 
@@ -1516,6 +1528,98 @@ export function createCombatAudio(initialPrefs?: Partial<AudioPrefs>): CombatAud
       if (graph) {
         void graph.ac.close().catch(() => {});
         graph = null;
+      }
+    },
+    playRallyEvent(kind) {
+      if (!prefs.sfxEnabled) {
+        return;
+      }
+      const g = ensureGraph();
+      if (!g) {
+        return;
+      }
+      if (kind === 'bumper') {
+        if (throttled('rally-bumper', 120)) {
+          return;
+        }
+        // 金铆弹墙清脆双金属共鸣“叮铛！”
+        playSample(g, g.samples.steelClash, { vol: 0.22, rate: 1.48, maxDur: 0.16, wet: 0.35, priority: true });
+        playTone(g, { type: 'triangle', f0: 1180, f1: 1660, dur: 0.14, vol: 0.11, wet: 0.3 });
+        playTone(g, { type: 'sine', f0: 2360, f1: 1980, dur: 0.18, vol: 0.075, delay: 0.015, wet: 0.35 });
+        return;
+      }
+      if (kind === 'pad') {
+        if (throttled('rally-pad', 180)) {
+          return;
+        }
+        // 青岚顺风加速带风啸升调
+        playTone(g, { type: 'sine', f0: 420, f1: 880, dur: 0.22, vol: 0.095, wet: 0.35 });
+        playTone(g, { type: 'triangle', f0: 630, f1: 1120, dur: 0.18, vol: 0.07, delay: 0.04, wet: 0.35 });
+        return;
+      }
+      if (kind === 'perfectStart') {
+        if (throttled('rally-start', 300)) {
+          return;
+        }
+        // 完美起步战鼓跃蹄爆发 + 金铃鸣响
+        playSample(g, g.samples.warDrumLow, { vol: 0.28, rate: 1.05, bus: g.fanfareBus, priority: true });
+        playTone(g, { type: 'triangle', f0: 880, f1: 1320, dur: 0.16, vol: 0.095, delay: 0.02, bus: g.fanfareBus, wet: 0.35 });
+        playTone(g, { type: 'sine', f0: 1320, f1: 1760, dur: 0.24, vol: 0.085, delay: 0.08, bus: g.fanfareBus, wet: 0.4 });
+        return;
+      }
+      if (kind === 'huntBoost') {
+        if (throttled('rally-hunt', 180)) {
+          return;
+        }
+        // 追猎提速轻锐疾风音
+        playTone(g, { type: 'triangle', f0: 520, f1: 960, dur: 0.15, vol: 0.08, wet: 0.3 });
+        playTone(g, { type: 'sine', f0: 780, f1: 1240, dur: 0.12, vol: 0.055, delay: 0.03, wet: 0.25 });
+        return;
+      }
+      if (kind === 'lap') {
+        if (throttled('rally-lap', 300)) {
+          return;
+        }
+        // 过圈铜钟双鸣
+        playTone(g, { type: 'triangle', f0: 880, f1: 870, dur: 0.26, vol: 0.11, bus: g.fanfareBus, wet: 0.45 });
+        playTone(g, { type: 'sine', f0: 1320, f1: 1310, dur: 0.34, vol: 0.09, delay: 0.11, bus: g.fanfareBus, wet: 0.5 });
+        return;
+      }
+      if (kind === 'finalLap') {
+        if (throttled('rally-lap', 300)) {
+          return;
+        }
+        // 最后一圈急促三连高音钟
+        playTone(g, { type: 'triangle', f0: 988, f1: 980, dur: 0.2, vol: 0.12, bus: g.fanfareBus, wet: 0.45 });
+        playTone(g, { type: 'triangle', f0: 1318, f1: 1310, dur: 0.22, vol: 0.11, delay: 0.1, bus: g.fanfareBus, wet: 0.45 });
+        playTone(g, { type: 'sine', f0: 1760, f1: 1745, dur: 0.38, vol: 0.11, delay: 0.2, bus: g.fanfareBus, wet: 0.55 });
+        return;
+      }
+      if (kind === 'finish') {
+        if (throttled('rally-finish', 600)) {
+          return;
+        }
+        // 冲线凯旋号角大三和弦
+        duck(0.55, 0.5);
+        playSample(g, g.samples.warDrumLow, { vol: 0.3, rate: 0.9, bus: g.fanfareBus, priority: true });
+        playSample(g, g.samples.brassHornNote, { vol: 0.24, rate: semi(0), maxDur: 0.24, bus: g.fanfareBus, wet: 0.45, priority: true });
+        playSample(g, g.samples.brassHornNote, { vol: 0.26, rate: semi(4), delay: 0.11, maxDur: 0.24, bus: g.fanfareBus, wet: 0.5, priority: true });
+        playSample(g, g.samples.brassHornNote, { vol: 0.3, rate: semi(7), delay: 0.22, maxDur: 0.48, bus: g.fanfareBus, wet: 0.55, priority: true });
+        playTone(g, { type: 'triangle', f0: 880, f1: 885, dur: 0.46, vol: 0.1, delay: 0.3, bus: g.fanfareBus, wet: 0.5 });
+        return;
+      }
+      if (kind === 'wrongWay') {
+        if (throttled('rally-wrongway', 950)) {
+          return;
+        }
+        // 逆行轻短低沉双嘀警示
+        playTone(g, { type: 'square', f0: 250, f1: 190, dur: 0.1, vol: 0.05 });
+        playTone(g, { type: 'square', f0: 220, f1: 175, dur: 0.11, vol: 0.045, delay: 0.14 });
+      }
+    },
+    playRallyEvents(events) {
+      for (const ev of events) {
+        this.playRallyEvent(ev);
       }
     },
   };

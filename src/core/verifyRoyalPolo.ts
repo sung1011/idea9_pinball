@@ -41,8 +41,8 @@ function assert(cond: boolean, message: string): void {
 export function verifyRoyalPolo(): void {
   assert(
     MATCH_MODE_IDS.join('/') ===
-      'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/kofDuel',
-    '皇家马球：玩法列表应含破阵擂台/皇家马球/四军争霸/圣坛/八骑赏金/八杀/三骑车轮擂',
+      'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/kofDuel/ironRoyale/ironRally',
+    '皇家马球：玩法列表应包含全部 PvP 匹配模式',
   );
   assert(MATCH_MODE_LABEL.royalPolo === '皇家马球' && isRoyalPoloMode('royalPolo'), '皇家马球：文案与模式断言');
   assert(

@@ -6,6 +6,8 @@ import {
   isBounty8Mode,
   isControlPointMode,
   isEightKill,
+  isIronRallyMode,
+  isIronRoyaleMode,
   isKofDuelMode,
   isLargeMapMode,
   isPveMode,
@@ -50,15 +52,31 @@ function formatClock(snap: MatchSnapshot): string {
       return snap.practice ? '练习 结束' : '结束';
     }
     if (snap.winner) {
-      const tag = isBounty8Mode(snap.mode)
-        ? `${teamMetaOf(snap.winner).armyName}夺魁`
-        : `${teamMetaOf(snap.winner).armyName}胜`;
+      const tag =
+        isBounty8Mode(snap.mode) || isIronRoyaleMode(snap.mode) || isIronRallyMode(snap.mode)
+          ? `${teamMetaOf(snap.winner).armyName}夺魁`
+          : `${teamMetaOf(snap.winner).armyName}胜`;
       return snap.practice ? `练习 ${tag}` : tag;
     }
     return snap.practice ? '练习 结束' : '结束';
   }
   if (snap.phase === 'overtime' && snap.suddenDeath) {
     return isRoyalPoloMode(snap.mode) ? '黄金入球' : '下次击破';
+  }
+  if (isIronRoyaleMode(snap.mode) && snap.ironRoyale) {
+    const rr = snap.ironRoyale;
+    if (rr.stage === 'loot') {
+      const sec = Math.max(1, Math.ceil(rr.reviveWindowRemain));
+      return `护命 ${String(sec).padStart(2, '0')}s`;
+    }
+    if (rr.stage === 'shrink') {
+      return `缩圈 存${rr.aliveCount}`;
+    }
+    return `决死 存${rr.aliveCount}`;
+  }
+  if (isIronRallyMode(snap.mode) && snap.ironRally?.graceActive) {
+    const sec = Math.max(1, Math.ceil(snap.ironRally.graceRemain));
+    return `收官 ${String(sec).padStart(2, '0')}s`;
   }
   const total = Math.max(0, Math.ceil(snap.timeLeft));
   const m = Math.floor(total / 60);
@@ -148,33 +166,45 @@ export function createMatchHud(host: HTMLElement): MatchHud {
       root.hidden = snap.mode === 'pveTutorial';
       cluster.hidden = snap.mode === 'pveTutorial';
       const large = isLargeMapMode(snap.mode);
-      let redVal: number;
-      let blueVal: number;
-      if (isPveMode(snap.mode)) {
-        redVal = snap.pve ? snap.pve.kills : snap.redKills;
-        blueVal = snap.pve ? snap.pve.livesLeft : snap.blueScore;
-      } else if (large && snap.standings && snap.standings.length > 0) {
-        const myEntry = snap.standings.find((s) => s.isPlayerTeam);
-        const topRival = snap.standings.find((s) => !s.isPlayerTeam);
-        redVal = myEntry ? myEntry.score : snap.redScore;
-        blueVal = topRival ? topRival.score : snap.blueScore;
+      let redText = '';
+      let blueText = '';
+      if (isIronRallyMode(snap.mode) && snap.ironRally) {
+        redText = `#${snap.ironRally.playerRank}`;
+        blueText = `${snap.ironRally.playerLap}/${snap.ironRally.totalLaps}圈`;
       } else {
-        redVal =
-          isEightKill(snap.mode) || isArenaBrawlMode(snap.mode) || isKofDuelMode(snap.mode)
-            ? snap.redKills
-            : isRoyalPoloMode(snap.mode)
-              ? (snap.redGoals ?? 0)
-              : snap.redScore;
-        blueVal =
-          isEightKill(snap.mode) || isArenaBrawlMode(snap.mode) || isKofDuelMode(snap.mode)
-            ? snap.blueKills
-            : isRoyalPoloMode(snap.mode)
-              ? (snap.blueGoals ?? 0)
-              : snap.blueScore;
+        let redVal: number;
+        let blueVal: number;
+        if (isPveMode(snap.mode)) {
+          redVal = snap.pve ? snap.pve.kills : snap.redKills;
+          blueVal = snap.pve ? snap.pve.livesLeft : snap.blueScore;
+        } else if (isIronRoyaleMode(snap.mode) && snap.ironRoyale) {
+          redVal = snap.redKills;
+          blueVal = snap.ironRoyale.aliveCount;
+        } else if (large && snap.standings && snap.standings.length > 0) {
+          const myEntry = snap.standings.find((s) => s.isPlayerTeam);
+          const topRival = snap.standings.find((s) => !s.isPlayerTeam);
+          redVal = myEntry ? myEntry.score : snap.redScore;
+          blueVal = topRival ? topRival.score : snap.blueScore;
+        } else {
+          redVal =
+            isEightKill(snap.mode) || isArenaBrawlMode(snap.mode) || isKofDuelMode(snap.mode)
+              ? snap.redKills
+              : isRoyalPoloMode(snap.mode)
+                ? (snap.redGoals ?? 0)
+                : snap.redScore;
+          blueVal =
+            isEightKill(snap.mode) || isArenaBrawlMode(snap.mode) || isKofDuelMode(snap.mode)
+              ? snap.blueKills
+              : isRoyalPoloMode(snap.mode)
+                ? (snap.blueGoals ?? 0)
+                : snap.blueScore;
+        }
+        redText = String(redVal);
+        blueText = String(blueVal);
       }
       const controlTug = isControlPointMode(snap.mode);
-      red.value.textContent = String(redVal);
-      blue.value.textContent = String(blueVal);
+      red.value.textContent = redText;
+      blue.value.textContent = blueText;
       clock.textContent = formatClock(snap);
       clock.classList.toggle('isOvertime', snap.phase === 'overtime');
       clock.classList.toggle('isResult', snap.phase === 'result');
@@ -272,13 +302,22 @@ export function createMatchHud(host: HTMLElement): MatchHud {
           dot.className = 'matchHudRankDot';
           dot.style.background = teamMetaOf(item.team).css;
           const text = document.createElement('span');
-          const name = isBounty8Mode(snap.mode)
-            ? item.isPlayerTeam
-              ? '我'
-              : teamMetaOf(item.team).short
-            : teamMetaOf(item.team).short;
-          const crown = isBounty8Mode(snap.mode) && item.rank === 1 && item.score >= 135 ? '👑' : '';
-          text.textContent = `#${item.rank} ${crown}${name} ${item.score}`;
+          const name =
+            isBounty8Mode(snap.mode) || isIronRoyaleMode(snap.mode) || isIronRallyMode(snap.mode)
+              ? item.isPlayerTeam
+                ? '我'
+                : teamMetaOf(item.team).short
+              : teamMetaOf(item.team).short;
+          const crown =
+            (isBounty8Mode(snap.mode) && item.rank === 1 && item.score >= 135) ||
+            (isIronRallyMode(snap.mode) && item.rank === 1)
+              ? '👑'
+              : '';
+          text.textContent = isIronRoyaleMode(snap.mode)
+            ? `#${item.rank} ${name} ${item.eliminated ? '✕' : `Lv.${item.perkCount ?? 0}`}`
+            : isIronRallyMode(snap.mode)
+              ? `#${item.rank} ${crown}${name} ${item.rallyFinished ? '完赛' : `${item.rallyLap ?? 1}圈`}`
+              : `#${item.rank} ${crown}${name} ${item.score}`;
           chip.append(dot, text);
           standingsRow.appendChild(chip);
         }
@@ -304,9 +343,13 @@ export function createMatchHud(host: HTMLElement): MatchHud {
           event.kind === 'potion' ||
           (event.kind === 'phase' && !charging),
       );
+      const rallyWrongWay = isIronRallyMode(snap.mode) && Boolean(snap.ironRally?.playerWrongWay);
+      toast.classList.toggle('isRallyWarn', rallyWrongWay);
       toast.textContent =
+        (rallyWrongWay ? '⚠ 逆行！请沿顺时针调转方向' : '') ||
         (snap.kofDuel?.bannerText ? snap.kofDuel.bannerText : '') ||
         tip?.text ||
+        (isIronRallyMode(snap.mode) && snap.ironRally?.playerDrafting ? '💨 破风尾流加速中' : '') ||
         (waiting.length > 0 ? waiting.join(' · ') : '');
 
       const counting = snap.phase === 'countdown';
@@ -319,12 +362,18 @@ export function createMatchHud(host: HTMLElement): MatchHud {
       if (counting) {
         opening.dataset.kind = 'stall';
         openingNum.textContent = formatHudCount(snap.timeLeft);
-        openingHint.textContent = '栏内待命 · Esc / 点空白跳过';
+        openingHint.textContent = isIronRallyMode(snap.mode)
+          ? snap.ironRally?.playerPerfectStartReady
+            ? '★ 完美起步就绪！保持朝东冲刺！'
+            : '朝东瞄准触发完美起步 · Esc / 点空白跳过'
+          : '栏内待命 · Esc / 点空白跳过';
       } else if (selfRespawn) {
         opening.dataset.kind = 'respawn';
         openingNum.textContent = isKofDuelMode(snap.mode)
           ? `下一骑披挂登场 ${formatHudCount(selfRemain)} 秒`
-          : formatRespawnNeed(selfRemain);
+          : isIronRallyMode(snap.mode)
+            ? `检查点回档 ${formatHudCount(selfRemain)} 秒`
+            : formatRespawnNeed(selfRemain);
         openingHint.textContent = '';
       } else {
         delete opening.dataset.kind;

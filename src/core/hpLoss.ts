@@ -2,6 +2,7 @@ import type { BallBody } from './ballBody';
 import type { HealPulse } from './combatFloat';
 import { absorbWithShieldLayers } from './hookShield';
 import { spawnMirrorRefractAbsorb } from './mirrorSkillFx';
+import { royaleIncomingDamageMul } from './royalePerks';
 
 export type HpLossOpts = {
   /** 裂镜自伤：不吃折光，避免和「自伤 24 入账」双算 */
@@ -32,9 +33,10 @@ export function applyHpLoss(victim: BallBody, incoming: number, opts: HpLossOpts
   if (incoming <= 0 || !victim.inPlay) {
     return 0;
   }
+  const mitigatedIncoming = opts.skipRefract ? incoming : incoming * royaleIncomingDamageMul(victim);
   const before = victim.hp;
   const vulnMul = victim.vulnRemain && victim.vulnRemain > 0 ? (victim.vulnMul ?? 1.2) : 1;
-  const scaledIncoming = incoming * vulnMul;
+  const scaledIncoming = mitigatedIncoming * vulnMul;
   const wouldLose = Math.min(before, scaledIncoming);
   let applied = scaledIncoming;
   if (!opts.skipRefract && victim.refractRemain > 0) {

@@ -22,6 +22,15 @@ import {
   WALL_RESTITUTION,
 } from './constants';
 import { spawnWallRailSpark } from './ringSkillFx';
+import {
+  applyRallyBumperBounce,
+  isRallyBumperWallHit,
+  RALLY_CENTER_CORE,
+  RALLY_CENTER_ISLAND,
+  RALLY_NORTH_DIVIDER,
+  RALLY_WEST_POST,
+  resolveRoundedRectObstacle,
+} from './ironRally';
 
 const EPS = 1e-8;
 
@@ -59,19 +68,24 @@ export function bounceAlongInwardNormal(ball: BallBody, nx: number, ny: number):
     const tx = ball.vx - vn * nx;
     const ty = ball.vy - vn * ny;
     const impactSin = speed > EPS ? Math.min(1, -vn / speed) : 1;
+    const nailRallyGuard = rallyTrackEnabled && ball.hero === 'nail' && ball.armorRemain > 0;
     if (impactSin <= 0.28) {
       // 极浅角（≤16°）擦栏：顺势轻弹并磨损一部分马速，避免无惩罚贴墙滑行
       const rest = 0.36;
-      ball.vx = tx * 0.86 - rest * vn * nx;
-      ball.vy = ty * 0.86 - rest * vn * ny;
-      ball.gallopCharge *= 0.72;
+      const keep = nailRallyGuard ? 0.93 : 0.86;
+      ball.vx = tx * keep - rest * vn * nx;
+      ball.vy = ty * keep - rest * vn * ny;
+      ball.gallopCharge *= nailRallyGuard ? 0.86 : 0.72;
     } else {
-      // 常规/迎头撞栏：重骑撞栏显著断掉冲锋势头并弹开，保留走位失误惩罚
-      const rest = 0.62;
-      ball.vx = tx * 0.78 - rest * vn * nx;
-      ball.vy = ty * 0.78 - rest * vn * ny;
-      ball.gallopCharge *= 0.2;
-      ball.haunchSpring = 0;
+      // 常规/迎头撞栏：重骑撞栏显著断掉冲锋势头并弹开；钉壳甲垒在竞速模式掉速惩罚减半
+      const rest = nailRallyGuard ? 0.81 : 0.62;
+      const keep = nailRallyGuard ? 0.89 : 0.78;
+      ball.vx = tx * keep - rest * vn * nx;
+      ball.vy = ty * keep - rest * vn * ny;
+      ball.gallopCharge *= nailRallyGuard ? 0.6 : 0.2;
+      if (!nailRallyGuard) {
+        ball.haunchSpring = 0;
+      }
     }
     const gm = ball.gearMods;
     if (gm) {
@@ -188,7 +202,12 @@ export function resolveArenaWall(ball: BallBody): boolean {
   if (nlen < EPS) {
     return false;
   }
-  return bounceAlongInwardNormal(ball, nx / nlen, ny / nlen);
+  const unx = nx / nlen;
+  const uny = ny / nlen;
+  if (rallyTrackEnabled && !ball.slideWalls && isRallyBumperWallHit(ball.x, ball.y, unx, uny)) {
+    return applyRallyBumperBounce(ball, unx, uny);
+  }
+  return bounceAlongInwardNormal(ball, unx, uny);
 }
 
 /**
@@ -255,6 +274,7 @@ export function resolveRoundPostWall(
 let pillarsEnabled = true;
 let joustPostsEnabled = false;
 let poloPostsEnabled = false;
+let rallyTrackEnabled = false;
 
 export function setArenaPillarsEnabled(on: boolean): void {
   pillarsEnabled = on;
@@ -280,12 +300,38 @@ export function royalPoloPostsEnabled(): boolean {
   return poloPostsEnabled;
 }
 
+export function setIronRallyTrackEnabled(on: boolean): void {
+  rallyTrackEnabled = on;
+}
+
+export function ironRallyTrackEnabled(): boolean {
+  return rallyTrackEnabled;
+}
+
 export function resolveArenaObstacles(ball: BallBody): boolean {
-  const hitWall = resolveArenaWall(ball);
-  if (ball.airborneRemain > 0) {
-    return hitWall;
+  let hit = resolveArenaWall(ball);
+  if (rallyTrackEnabled) {
+    if (ball.airborneRemain > 0) {
+      // 震锤踏岳腾空期间可跨越主岛外角矮垛、分道矮石墙与西侧石墩，仅实心核心区仍作屏障
+      if (resolveRoundedRectObstacle(ball, RALLY_CENTER_CORE, bounceAlongInwardNormal)) {
+        hit = true;
+      }
+      return hit;
+    }
+    if (resolveRoundedRectObstacle(ball, RALLY_CENTER_ISLAND, bounceAlongInwardNormal)) {
+      hit = true;
+    }
+    if (resolveRoundedRectObstacle(ball, RALLY_NORTH_DIVIDER, bounceAlongInwardNormal)) {
+      hit = true;
+    }
+    if (resolveRoundPostWall(ball, RALLY_WEST_POST, RALLY_WEST_POST.radius)) {
+      hit = true;
+    }
+    return hit;
   }
-  let hit = hitWall;
+  if (ball.airborneRemain > 0) {
+    return hit;
+  }
   if (pillarsEnabled) {
     const left = resolvePillarWall(ball, LEFT_PILLAR);
     const right = resolvePillarWall(ball, RIGHT_PILLAR);

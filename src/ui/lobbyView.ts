@@ -361,6 +361,21 @@ function modeEmblemSvg(choice: LobbyModeChoice): string {
       <rect x="4.5" y="18.8" width="17" height="3" rx="1.3" fill="#E5A51D" stroke="#24150B" stroke-width="1.7"/>
     </svg>`;
   }
+  if (choice === 'ironRoyale') {
+    return `<svg viewBox="0 0 26 26" width="20" height="20" aria-hidden="true">
+      <path d="M13 2.6 L15.8 7.8 L21.4 6.2 L19.2 12.2 L22.2 18.2 L16.2 18.8 L13 23.4 L9.8 18.8 L3.8 18.2 L6.8 12.2 L4.6 6.2 L10.2 7.8 Z" fill="#F59E0B" stroke="#24150B" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M9.4 15.6 L10.8 10 L13 12.5 L15.2 10 L16.6 15.6 Z" fill="#FFF3BF" stroke="#24150B" stroke-width="1.4" stroke-linejoin="round"/>
+    </svg>`;
+  }
+  if (choice === 'ironRally') {
+    return `<svg viewBox="0 0 26 26" width="20" height="20" aria-hidden="true">
+      <path d="M5.5 22 V5.5" stroke="#24150B" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M5.5 22 V5.5" stroke="#FFE07D" stroke-width="1.4" stroke-linecap="round"/>
+      <path d="M6.8 5.5 C10.5 3.6 15.5 7.4 21.5 5.2 V14.6 C15.5 16.8 10.5 13.0 6.8 14.9 Z" fill="#FFF8E7" stroke="#24150B" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M7.6 6.2 L11.4 5.9 V9.9 L7.6 10.2 Z M15.2 6.8 L19.2 6.0 V10.0 L15.2 10.8 Z M11.4 10.1 L15.2 10.6 V14.3 L11.4 13.8 Z" fill="#24150B"/>
+      <path d="M14.5 19.5 L22.5 19.5 M18.5 17.2 L22.5 19.5 L18.5 21.8" fill="none" stroke="#38BDF8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+  }
   return `<svg viewBox="0 0 26 26" width="20" height="20" aria-hidden="true">
     <rect x="4" y="4" width="18" height="18" rx="4" fill="#FFF3C4" stroke="#24150B" stroke-width="2.3"/>
     <circle cx="9.2" cy="9.2" r="1.8" fill="#24150B"/>
@@ -1880,11 +1895,27 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       PVP_CHOICE_UNLOCK_ORDER.map((id) => ({
         id,
         label: pvpChoiceLabel(id),
-        multiKind: id === 'fourTeams' ? ('fourTeams' as const) : id === 'bounty8' ? ('bounty8' as const) : undefined,
+        multiKind:
+          id === 'fourTeams'
+            ? ('fourTeams' as const)
+            : id === 'bounty8' || id === 'ironRoyale' || id === 'ironRally'
+              ? ('bounty8' as const)
+              : undefined,
       }));
     const anyModeIsNew = choices.some(
       (item) => opts.meta.isPvpChoiceUnlocked(item.id) && opts.meta.isPvpChoiceNew(item.id),
     );
+
+    const formatRallySec = (sec: number): string => {
+      const s = Math.max(0, sec);
+      if (s >= 60) {
+        const mins = Math.floor(s / 60);
+        const rem = s - mins * 60;
+        return `${mins}:${rem.toFixed(1).padStart(4, '0')}`;
+      }
+      return `${s.toFixed(1)}s`;
+    };
+    const rallyRec = opts.meta.getRallyRecord();
 
     const modeSelectorWrap = el('div', 'lobbyModeSelectorWrapA');
 
@@ -1896,13 +1927,15 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const emblemBox = el('span', `lobbyModeEmblemA is-${activeChoice}`);
     emblemBox.innerHTML = modeEmblemSvg(activeChoice);
     const modeTitles = el('span', 'lobbyModeTitlesA');
+    const activeMetaText =
+      activeChoice === 'ironRally' && rallyRec.bestFinishSec !== null
+        ? `最佳 3 圈 ${formatRallySec(rallyRec.bestFinishSec)}`
+        : cardBrief
+          ? `${cardBrief.scaleTag} · ${cardBrief.goalTag}`
+          : '已解锁池 · 随机轮换';
     modeTitles.append(
       el('strong', 'lobbyModeNameA', pvpChoiceLabel(activeChoice)),
-      el(
-        'span',
-        'lobbyModeMetaA',
-        cardBrief ? `${cardBrief.scaleTag} · ${cardBrief.goalTag}` : '已解锁池 · 随机轮换',
-      ),
+      el('span', 'lobbyModeMetaA', activeMetaText),
     );
     modeLeft.append(emblemBox, modeTitles);
 
@@ -1920,7 +1953,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       render();
     });
 
-    // 7 玩法弹出抽屉（默认收起保持主屏极简清爽，点击「切换 ▾」展开）
+    // 分组玩法弹出抽屉（经典对决 1v1/2v2 + 荒原大地图 8人）
     const modeDrawer = el('div', modeDrawerOpen ? 'lobbyModeDrawer isOpen' : 'lobbyModeDrawer');
     modeDrawer.hidden = !modeDrawerOpen;
     modeDrawer.setAttribute('role', 'dialog');
@@ -1939,7 +1972,6 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     });
     drawerHead.appendChild(drawerClose);
 
-    const modeRow = el('div', 'lobbyTurfModeRow isDrawerGridA');
     const multiIconSvg = (kind: 'fourTeams' | 'bounty8'): string =>
       kind === 'fourTeams'
         ? `<svg viewBox="0 0 20 18" width="14" height="13" aria-hidden="true">
@@ -1960,10 +1992,34 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
             <path d="M5.4 16 C5.4 12.6 7.3 10.8 10 10.8 C12.7 10.8 14.6 12.6 14.6 16 Z" fill="currentColor"/>
           </svg>`;
 
-    for (const [choiceIdx, item] of choices.entries()) {
+    const choiceById = new Map(choices.map((c) => [c.id, c]));
+    const modeGroups: readonly {
+      id: 'classic' | 'large';
+      title: string;
+      tag: string;
+      rowClass: string;
+      ids: readonly PvpUnlockChoice[];
+    }[] = [
+      {
+        id: 'classic',
+        title: '经典对决',
+        tag: '1v1 / 2v2',
+        rowClass: 'lobbyTurfModeRow isDrawerGridA',
+        ids: ['arenaBrawl', 'royalPolo', 'controlPoint', 'eightKill', 'kofDuel', 'random'],
+      },
+      {
+        id: 'large',
+        title: '荒原大地图',
+        tag: '8人激战',
+        rowClass: 'lobbyTurfModeRow isDrawerGridA isLargeGroupA',
+        ids: ['ironRoyale', 'ironRally', 'bounty8', 'fourTeams'],
+      },
+    ];
+
+    const buildModePill = (item: (typeof choices)[number]): HTMLButtonElement => {
       const choiceUnlocked = opts.meta.isPvpChoiceUnlocked(item.id);
       const modeIsNew = choiceUnlocked && opts.meta.isPvpChoiceNew(item.id);
-      const directPrev = choiceIdx > 0 ? choices[choiceIdx - 1]!.id : null;
+      const prereq = opts.meta.pvpChoicePrerequisite(item.id);
       const itemBrief = pvpModeBrief(item.id);
       const isSelectedActive = choiceUnlocked && activeChoice === item.id;
       const pill = el('button', 'lobbyModePill isDrawerPillA');
@@ -1976,8 +2032,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       pill.classList.toggle('isPvpLocked', !choiceUnlocked);
       const lockReason = !pvpUnlocked
         ? '已锁定 · 先通关战役第一章解锁【钩刺】开启破阵擂台'
-        : directPrev
-          ? `已锁定 · 完成 1 局「${pvpChoiceLabel(directPrev)}」（不论胜负）解锁`
+        : prereq
+          ? `已锁定 · 完成 1 局「${pvpChoiceLabel(prereq)}」（不论胜负）解锁`
           : '已解锁';
       pill.title = !choiceUnlocked
         ? `${item.label}（${lockReason}）· ${itemBrief.summary}`
@@ -2013,8 +2069,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         }
         if (!choiceUnlocked) {
           inspectModeChoice = item.id;
-          const prereq = directPrev ?? opts.meta.pvpChoicePrerequisite(item.id) ?? 'arenaBrawl';
-          showToast(`「${item.label}」未解锁 · 完成 1 局「${pvpChoiceLabel(prereq)}」（不论胜负）即可解锁！`);
+          const req = prereq ?? 'arenaBrawl';
+          showToast(`「${item.label}」未解锁 · 完成 1 局「${pvpChoiceLabel(req)}」（不论胜负）即可解锁！`);
           render();
           return;
         }
@@ -2025,7 +2081,27 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         modeDrawerOpen = false;
         render();
       });
-      modeRow.appendChild(pill);
+      return pill;
+    };
+
+    const groupNodes: HTMLElement[] = [];
+    for (const grp of modeGroups) {
+      const sec = el('div', 'lobbyModeGroup');
+      sec.dataset.modeGroup = grp.id;
+      const gHead = el('div', 'lobbyModeGroupHead');
+      gHead.append(
+        el('span', 'lobbyModeGroupTitle', grp.title),
+        el('span', 'lobbyModeGroupTag', grp.tag),
+      );
+      const gRow = el('div', grp.rowClass);
+      for (const id of grp.ids) {
+        const item = choiceById.get(id);
+        if (item) {
+          gRow.appendChild(buildModePill(item));
+        }
+      }
+      sec.append(gHead, gRow);
+      groupNodes.push(sec);
     }
 
     const modeBriefCard = el(
@@ -2045,8 +2121,25 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     }
     const briefDesc = el('p', 'lobbyModeBriefDesc', activeBrief.summary);
     modeBriefCard.append(briefHead, briefDesc);
+    if (
+      shownBriefChoice === 'ironRally' &&
+      (rallyRec.bestFinishSec !== null || rallyRec.bestLapSec !== null)
+    ) {
+      const parts: string[] = [];
+      if (rallyRec.bestFinishSec !== null) {
+        const heroTag = rallyRec.bestHero ? `(${heroZh(rallyRec.bestHero)})` : '';
+        parts.push(`最佳3圈 ${formatRallySec(rallyRec.bestFinishSec)}${heroTag}`);
+      }
+      if (rallyRec.bestLapSec !== null) {
+        parts.push(`最快单圈 ${formatRallySec(rallyRec.bestLapSec)}`);
+      }
+      if (rallyRec.bestGhost.length >= 2) {
+        parts.push('残影就绪');
+      }
+      modeBriefCard.appendChild(el('div', 'lobbyModeRecordLine', `🏁 个人纪录 · ${parts.join(' · ')}`));
+    }
 
-    modeDrawer.append(drawerHead, modeRow, modeBriefCard);
+    modeDrawer.append(drawerHead, ...groupNodes, modeBriefCard);
     modeSelectorWrap.append(modeCardBtn, modeDrawer);
 
     const startFrame = el(

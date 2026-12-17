@@ -11,6 +11,13 @@ import {
   SPEED_CAP,
 } from './constants';
 import { applyHpLoss } from './hpLoss';
+import {
+  royaleGlobalOutgoingMul,
+  royaleSpeedCapAdd,
+  royaleSpeedSlowMul,
+  type RoyalePerkState,
+} from './royalePerks';
+import { rallyAdjustedSpeedCap, type RallyRiderBuff } from './ironRally';
 import type { TeamId } from './teamMeta';
 
 export type { TeamId } from './teamMeta';
@@ -262,6 +269,10 @@ export type BallBody = {
   gearUltBuffRemain?: number;
   /** 不屈荆棘章：当前生命周期是否已触发应急护盾 */
   gearAegisUsed?: boolean;
+  /** 铁骑吃鸡模式局内战利品进化词条运行时状态（非吃鸡模式恒为 undefined） */
+  royalePerks?: RoyalePerkState;
+  /** 铁蹄狂飙竞速模式赛道增益/减速运行时状态（非竞速模式恒为 undefined） */
+  rallyBuff?: RallyRiderBuff;
 };
 
 export function createBallBody(init: {
@@ -393,13 +404,13 @@ export function createBallBody(init: {
 export function outgoingDamageMul(source: BallBody): number {
   const potionMul = source.potionDamageRemain > 0 ? POTION_DAMAGE_MUL : 1;
   const scale = Number.isFinite(source.combatDamageScale) && source.combatDamageScale > 0 ? source.combatDamageScale : 1;
-  return potionMul * scale;
+  return potionMul * scale * royaleGlobalOutgoingMul(source);
 }
 
 export function speedCapOf(ball: BallBody): number {
-  const base = ball.potionSpeedRemain > 0 ? POTION_SPEED_CAP : SPEED_CAP;
+  const base = (ball.potionSpeedRemain > 0 ? POTION_SPEED_CAP : SPEED_CAP) + royaleSpeedCapAdd(ball);
   const scale = Number.isFinite(ball.combatSpeedCapScale) && ball.combatSpeedCapScale > 0 ? ball.combatSpeedCapScale : 1;
-  return base * scale;
+  return rallyAdjustedSpeedCap(ball, base * scale * royaleSpeedSlowMul(ball));
 }
 
 export function floorSpeedOf(ball: BallBody): number {

@@ -68,6 +68,8 @@ import { verifyUpdatesACB } from './verifyUpdatesACB';
 import { verifyCombatAudio } from './verifyCombatAudio';
 import { verifyHeroPlaystyles } from './verifyHeroPlaystyles';
 import { verifyKnightGear } from './verifyKnightGear';
+import { verifyIronRoyale } from './verifyIronRoyale';
+import { verifyIronRally } from './verifyIronRally';
 import { verifyBootLoader } from '../ui/bootLoader';
 
 /**
@@ -144,6 +146,8 @@ export function runCoreBootVerifies(): void {
   verifyCombatAudio();
   verifyHeroPlaystyles();
   verifyKnightGear();
+  verifyIronRoyale();
+  verifyIronRally();
 }
 
 export function runHookRiderRunVerify(): void {

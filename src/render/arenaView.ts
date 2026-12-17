@@ -34,6 +34,8 @@ import {
   isControlPointMode,
   isEightKill,
   isFourTeamsMode,
+  isIronRallyMode,
+  isIronRoyaleMode,
   isKofDuelMode,
   isLargeMapMode,
   isRoyalPoloMode,
@@ -2058,6 +2060,8 @@ export function createArenaView(): ArenaView {
     royalPolo: drawPerimeterWall('royalPolo'),
     fourTeams: drawPerimeterWall('fourTeams'),
     bounty8: drawPerimeterWall('bounty8'),
+    ironRoyale: drawPerimeterWall('ironRoyale'),
+    ironRally: drawPerimeterWall('ironRally'),
     pveCh1: drawPerimeterWall('pveCh1'),
     pveCh2: drawPerimeterWall('pveCh2'),
     pveCh3: drawPerimeterWall('pveCh3'),
@@ -2077,6 +2081,8 @@ export function createArenaView(): ArenaView {
     outerWalls.royalPolo,
     outerWalls.fourTeams,
     outerWalls.bounty8,
+    outerWalls.ironRoyale,
+    outerWalls.ironRally,
     outerWalls.pveCh1,
     outerWalls.pveCh2,
     outerWalls.pveCh3,
@@ -2101,6 +2107,8 @@ export function createArenaView(): ArenaView {
     royalPolo: drawRoyalPoloTerrain(),
     fourTeams: drawFourTeamsTerrain(),
     bounty8: drawBounty8Terrain(),
+    ironRoyale: drawBounty8Terrain(),
+    ironRally: drawBounty8Terrain(),
     pveCh1: drawPveCh1Terrain(),
     pveCh2: drawPveCh2Terrain(),
     pveCh3: drawPveCh3Terrain(),
@@ -2138,6 +2146,8 @@ export function createArenaView(): ArenaView {
     terrains.royalPolo,
     terrains.fourTeams,
     terrains.bounty8,
+    terrains.ironRoyale,
+    terrains.ironRally,
     terrains.pveCh1,
     terrains.pveCh2,
     terrains.pveCh3,
@@ -2187,6 +2197,8 @@ export function createArenaView(): ArenaView {
     const poloOn = isRoyalPoloMode(mode);
     const fourOn = isFourTeamsMode(mode);
     const bountyOn = isBounty8Mode(mode);
+    const royaleOn = isIronRoyaleMode(mode);
+    const rallyOn = isIronRallyMode(mode);
     const ch1On = mode === 'pveCh1';
     const ch2On = mode === 'pveCh2';
     const ch3On = mode === 'pveCh3';
@@ -2219,6 +2231,8 @@ export function createArenaView(): ArenaView {
     outerWalls.royalPolo.visible = poloOn;
     outerWalls.fourTeams.visible = fourOn;
     outerWalls.bounty8.visible = bountyOn;
+    outerWalls.ironRoyale.visible = royaleOn;
+    outerWalls.ironRally.visible = rallyOn;
     outerWalls.pveCh1.visible = ch1On;
     outerWalls.pveCh2.visible = ch2On;
     outerWalls.pveCh3.visible = ch3On;
@@ -2237,6 +2251,8 @@ export function createArenaView(): ArenaView {
     terrains.royalPolo.visible = poloOn;
     terrains.fourTeams.visible = fourOn;
     terrains.bounty8.visible = bountyOn;
+    terrains.ironRoyale.visible = royaleOn;
+    terrains.ironRally.visible = rallyOn;
     terrains.pveCh1.visible = ch1On;
     terrains.pveCh2.visible = ch2On;
     terrains.pveCh3.visible = ch3On;
@@ -2251,10 +2267,10 @@ export function createArenaView(): ArenaView {
     leftPillar.visible = controlOn;
     rightPillar.visible = controlOn;
     focalPads.visible = eightOn;
-    largeFocalPads.visible = large;
+    largeFocalPads.visible = large && !rallyOn;
     leftJoustPost.visible = eightOn || kofOn;
     rightJoustPost.visible = eightOn || kofOn;
-    largePosts.visible = large;
+    largePosts.visible = large && !rallyOn;
 
     groundInteract.syncMode(mode);
     paintHold(lastHold, lastAfterglow, lastAltar);

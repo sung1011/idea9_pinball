@@ -11,13 +11,29 @@ import {
   type OwnedGearItem,
   type PendingLootDraft,
 } from '../core/knightGear';
-import { isBounty8Mode, isFourTeamsMode, isLargeMapMode, isPveMode } from '../core/matchMode';
+import {
+  isBounty8Mode,
+  isFourTeamsMode,
+  isIronRallyMode,
+  isIronRoyaleMode,
+  isLargeMapMode,
+  isPveMode,
+} from '../core/matchMode';
 import type { MatchSnapshot } from '../core/matchSession';
 import type { MetaMatchSettlement, MetaStore } from '../core/metaSave';
 import { CROWN_CHEST_TARGET, pvpChoiceLabel } from '../core/rankSystem';
 import { teamMetaOf } from '../core/teamMeta';
 import { heroZh, type HeroId } from '../heroes/heroIds';
 import { gearItemSvg, waxSealSvg } from './gearIcons';
+
+export type RallyPersonalRecordSummary = {
+  finishSec: number | null;
+  bestLapSec: number | null;
+  bestFinishSec: number | null;
+  bestEverLapSec: number | null;
+  isNewFinishRecord: boolean;
+  isNewLapRecord: boolean;
+};
 
 export type ResultTechInfo = {
   practice?: boolean;
@@ -27,6 +43,7 @@ export type ResultTechInfo = {
   note?: string;
   rank?: MetaMatchSettlement | null;
   lootDraft?: PendingLootDraft | null;
+  rallyRecord?: RallyPersonalRecordSummary | null;
 };
 
 export type ResultPanelOpts = {
@@ -49,6 +66,13 @@ function formatElapsed(sec: number): string {
   const m = Math.floor(total / 60);
   const s = total % 60;
   return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+function formatPreciseSec(sec: number): string {
+  const safe = Math.max(0, sec);
+  const m = Math.floor(safe / 60);
+  const s = safe - m * 60;
+  return m > 0 ? `${m}:${s.toFixed(1).padStart(4, '0')}` : `${s.toFixed(1)}s`;
 }
 
 function addScoreRow(
@@ -221,7 +245,7 @@ export function createResultPanel(
     scores.appendChild(row);
   };
 
-  const fill = (snap: MatchSnapshot): void => {
+  const fill = (snap: MatchSnapshot, tech?: ResultTechInfo | null): void => {
     if (snap.mode === 'pveTutorial') {
       if (lobbyBtn) {
         lobbyBtn.textContent = '进入比武主大厅';
@@ -279,8 +303,16 @@ export function createResultPanel(
       const isWin = isFourTeamsMode(snap.mode) ? rank === 1 : rank <= 3;
       const isPodium = isFourTeamsMode(snap.mode) ? rank <= 2 : rank <= 4;
 
+      const isRoyale = isIronRoyaleMode(snap.mode);
+      const isRally = isIronRallyMode(snap.mode);
       if (isFourTeamsMode(snap.mode)) {
         title.textContent = rank === 1 ? '夺魁胜利' : rank === 2 ? '次席完赛' : `第 ${rank} 名`;
+      } else if (isRally) {
+        title.textContent =
+          rank === 1 ? '铁蹄夺魁 · 第 1 名!' : rank <= 3 ? `第 ${rank} 名 · 登榜胜` : `第 ${rank} 名`;
+      } else if (isRoyale) {
+        title.textContent =
+          rank === 1 ? '铁骑夺魁 · 吃鸡!' : rank <= 3 ? `第 ${rank} 名 · 登榜胜` : `第 ${rank} 名 · 已淘汰`;
       } else {
         title.textContent =
           rank === 1 ? '赏金魁首' : rank <= 3 ? `第 ${rank} 名 · 登榜胜` : `第 ${rank} 名`;
@@ -291,7 +323,7 @@ export function createResultPanel(
       card.classList.toggle('isLose', !isWin && !isPodium);
 
       const winnerLabel = snap.winner
-        ? isBounty8Mode(snap.mode)
+        ? isBounty8Mode(snap.mode) || isRoyale || isRally
           ? `${teamMetaOf(snap.winner).armyName}夺魁`
           : `${teamMetaOf(snap.winner).armyName}胜`
         : '混战结束';
@@ -301,10 +333,16 @@ export function createResultPanel(
       const head = document.createElement('div');
       head.className = 'resultPanelRow isHead';
       const headName = document.createElement('span');
-      headName.textContent = isBounty8Mode(snap.mode) ? '名次 · 骑士' : '名次 · 军团';
+      headName.textContent = isBounty8Mode(snap.mode) || isRoyale || isRally ? '名次 · 骑士' : '名次 · 军团';
       const headScore = document.createElement('span');
       headScore.className = 'resultPanelRed';
-      headScore.textContent = isBounty8Mode(snap.mode) ? '赏金' : '积分';
+      headScore.textContent = isRally
+        ? '用时·进度'
+        : isRoyale
+          ? '进化'
+          : isBounty8Mode(snap.mode)
+            ? '赏金'
+            : '积分';
       const headKills = document.createElement('span');
       headKills.className = 'resultPanelBlue';
       headKills.textContent = '击破';
@@ -337,7 +375,13 @@ export function createResultPanel(
 
         const scoreEl = document.createElement('span');
         scoreEl.className = 'resultPanelRed';
-        scoreEl.textContent = String(item.score);
+        scoreEl.textContent = isRally
+          ? item.rallyFinished && item.rallyFinishSec
+            ? formatElapsed(item.rallyFinishSec)
+            : `第${item.rallyLap ?? 1}圈`
+          : isRoyale
+            ? `Lv.${item.perkCount ?? 0}`
+            : String(item.score);
 
         const killEl = document.createElement('span');
         killEl.className = 'resultPanelBlue';
@@ -345,6 +389,73 @@ export function createResultPanel(
 
         row.append(nameEl, scoreEl, killEl);
         scores.appendChild(row);
+      }
+
+      if (isRoyale && snap.ironRoyale && snap.ironRoyale.playerPerks.length > 0) {
+        const buildWrap = document.createElement('div');
+        buildWrap.className = 'resultRoyaleBuild';
+        const buildTitle = document.createElement('div');
+        buildTitle.className = 'resultRoyaleBuildTitle';
+        buildTitle.textContent = `本局进化构筑（${snap.ironRoyale.playerPerks.length}/${snap.ironRoyale.playerMaxSlots}）`;
+        const chipRow = document.createElement('div');
+        chipRow.className = 'resultRoyaleBuildChips';
+        for (const p of snap.ironRoyale.playerPerks) {
+          const chip = document.createElement('span');
+          chip.className = `resultRoyalePerkChip is-${p.rarity}`;
+          chip.title = p.desc;
+          chip.textContent = `${p.name} · ${p.rarityLabel}`;
+          chipRow.appendChild(chip);
+        }
+        buildWrap.append(buildTitle, chipRow);
+        scores.appendChild(buildWrap);
+      }
+
+      if (isRally && (tech?.rallyRecord || snap.ironRally)) {
+        const rec = tech?.rallyRecord;
+        const curBestLap = rec?.bestLapSec ?? snap.ironRally?.playerBestLapSec ?? null;
+        const curFinish = rec?.finishSec ?? snap.ironRally?.playerFinishSec ?? null;
+        const pbFinish = rec?.bestFinishSec ?? null;
+        const pbLap = rec?.bestEverLapSec ?? null;
+        const recWrap = document.createElement('div');
+        recWrap.className = 'resultRoyaleBuild resultRallyRecord';
+        const recTitle = document.createElement('div');
+        recTitle.className = 'resultRoyaleBuildTitle';
+        recTitle.textContent =
+          rec?.isNewFinishRecord || rec?.isNewLapRecord
+            ? '★ 刷新个人赛道纪录！（已保存最佳幽灵车轨迹）'
+            : '赛道个人计时纪录';
+        const chipRow = document.createElement('div');
+        chipRow.className = 'resultRoyaleBuildChips';
+        const addBadge = (text: string, highlight = false): void => {
+          const chip = document.createElement('span');
+          chip.className = highlight
+            ? 'resultRoyalePerkChip is-legendary'
+            : 'resultRoyalePerkChip is-rare';
+          chip.textContent = text;
+          chipRow.appendChild(chip);
+        };
+        if (curFinish !== null) {
+          addBadge(
+            `本局完赛 ${formatPreciseSec(curFinish)}${rec?.isNewFinishRecord ? ' ★新纪录' : ''}`,
+            Boolean(rec?.isNewFinishRecord),
+          );
+        }
+        if (curBestLap !== null) {
+          addBadge(
+            `本局最快单圈 ${formatPreciseSec(curBestLap)}${rec?.isNewLapRecord ? ' ★新纪录' : ''}`,
+            Boolean(rec?.isNewLapRecord),
+          );
+        }
+        if (pbFinish !== null) {
+          addBadge(`历史最佳 3 圈 ${formatPreciseSec(pbFinish)}`, false);
+        }
+        if (pbLap !== null) {
+          addBadge(`历史最快单圈 ${formatPreciseSec(pbLap)}`, false);
+        }
+        if (chipRow.childElementCount > 0) {
+          recWrap.append(recTitle, chipRow);
+          scores.appendChild(recWrap);
+        }
       }
 
       elapsed.textContent = `用时 ${formatElapsed(snap.elapsedSec)}`;
@@ -882,7 +993,7 @@ export function createResultPanel(
         return;
       }
       const justOpened = !overlay.classList.contains('isOn');
-      fill(snap);
+      fill(snap, tech);
       fillStatsTable(snap, statsRows);
       fillTech(snap, tech);
       fillLoot(snap, tech);

@@ -2,6 +2,8 @@ import { HERO_IDS, heroZh, type HeroId } from '../heroes/heroIds';
 import {
   isBounty8Mode,
   isFourTeamsMode,
+  isIronRallyMode,
+  isIronRoyaleMode,
   isKofDuelMode,
   MATCH_MODE_LABEL,
   type MatchModeId,
@@ -13,7 +15,7 @@ import type { HookTechId } from './techIds';
 export type LobbyModeChoice = MatchModeId | 'random';
 export type PvpUnlockChoice = PvpMatchModeId | 'random';
 
-/** PvP 玩法按序解锁链：首开破阵擂台 -> 皇家马球 -> 四军争霸 -> 圣坛 -> 八骑赏金 -> 八杀 -> 三骑车轮擂 -> 随机 */
+/** PvP 玩法按序解锁链（铁骑吃鸡、铁蹄狂飙默认即刻解锁） */
 export const PVP_CHOICE_UNLOCK_ORDER: readonly PvpUnlockChoice[] = [
   'arenaBrawl',
   'royalPolo',
@@ -22,6 +24,8 @@ export const PVP_CHOICE_UNLOCK_ORDER: readonly PvpUnlockChoice[] = [
   'bounty8',
   'eightKill',
   'kofDuel',
+  'ironRoyale',
+  'ironRally',
   'random',
 ] as const;
 
@@ -41,7 +45,7 @@ export type PvpModeBrief = {
   summary: string;
 };
 
-/** 7 种大厅 PvP 玩法入口各自独立的简明规则说明 */
+/** 大厅 PvP 玩法入口各自独立的简明规则说明 */
 export const PVP_MODE_BRIEFS: Readonly<Record<PvpUnlockChoice, PvpModeBrief>> = {
   arenaBrawl: {
     choice: 'arenaBrawl',
@@ -91,6 +95,20 @@ export const PVP_MODE_BRIEFS: Readonly<Record<PvpUnlockChoice, PvpModeBrief>> = 
     scaleTag: '1v1 车轮',
     goalTag: '连破 3 骑胜',
     summary: '双方各排先锋、中坚、主将按序 1v1 单挑，胜者残血回气迎战下一骑，连破敌方 3 骑获胜。',
+  },
+  ironRoyale: {
+    choice: 'ironRoyale',
+    title: '铁骑吃鸡',
+    scaleTag: '8人 吃鸡',
+    goalTag: '末骑吃鸡 / 前3胜',
+    summary: '8 骑开箱猎杀触发三选一进化，前 35 秒享 1 次复活，随后烈焰缩圈空投金箱一命决战！',
+  },
+  ironRally: {
+    choice: 'ironRally',
+    title: '铁蹄狂飙',
+    scaleTag: '8人 竞速',
+    goalTag: '3圈冲线 / 前3胜',
+    summary: '8 骑环形赛道竞速 3 圈，贴金铆弹墙漂移加速，技能互坑击破 3 秒检查点回档，率先冲线夺魁！',
   },
   random: {
     choice: 'random',
@@ -706,7 +724,7 @@ export function generateMatchCardRoster(opts: {
     return out;
   }
 
-  if (opts.mode && isBounty8Mode(opts.mode)) {
+  if (opts.mode && (isBounty8Mode(opts.mode) || isIronRoyaleMode(opts.mode) || isIronRallyMode(opts.mode))) {
     const botPool: HeroId[] = [
       opts.allyHero,
       opts.blue1Hero,

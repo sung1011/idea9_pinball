@@ -5,6 +5,7 @@ import { spawnTrapRimSlam } from './ringSkillFx';
 import { applySkillDamage } from './skillHits';
 import { unitVec } from './skillQuery';
 import type { TechBranch } from './techIds';
+import { ironRallyTrackEnabled } from './wallBounce';
 
 const RIM_EPS = 1e-8;
 
@@ -44,6 +45,7 @@ export function setTrapZone(
 ): void {
   zones.set(zone.ownerId, {
     ...zone,
+    remain: ironRallyTrackEnabled() ? zone.remain * 0.75 : zone.remain,
     containedIds: zone.containedIds ?? new Set(),
     shockIcds: new Map(),
     shockCounts: new Map(),
@@ -242,6 +244,9 @@ export function resolveTrapCages(
         continue;
       }
       if (!zone.containedIds.has(ball.id)) {
+        continue;
+      }
+      if (ironRallyTrackEnabled() && ball.invincibleRemain > 0) {
         continue;
       }
       if (clampToRim(ball, zone)) {

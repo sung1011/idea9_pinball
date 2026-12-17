@@ -8,6 +8,8 @@ import {
 import {
   isBounty8Mode,
   isFourTeamsMode,
+  isIronRallyMode,
+  isIronRoyaleMode,
   isKofDuelMode,
   MATCH_MODE_IDS,
   MATCH_MODE_LABEL,
@@ -110,6 +112,8 @@ const MODE_GOAL_TAG: Record<MatchModeId, string> = {
   royalPolo: '战球先入 3 球获胜',
   fourTeams: '大地图四军夺 12 分 · 烈焰缩圈',
   bounty8: '大地图八骑 Elo 猎赏 · 先达 300 夺魁',
+  ironRoyale: '大地图八骑开箱进化 · 烈焰缩圈吃鸡（前 3 胜）',
+  ironRally: '大地图八骑环形竞速 3 圈 · 弹墙漂移冲线（前 3 胜）',
   pveCh1: '英雄战役 · 第一章：铁索断关',
   pveCh2: '英雄战役 · 第二章：星磁双极',
   pveCh3: '英雄战役 · 第三章：玄甲孤城',
@@ -293,12 +297,25 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
       return;
     }
 
-    if (isBounty8Mode(plan.mode)) {
+    if (isBounty8Mode(plan.mode) || isIronRoyaleMode(plan.mode) || isIronRallyMode(plan.mode)) {
       const grid = el('div', 'mmVersusGrid isBounty8');
+      const badge = isIronRallyMode(plan.mode)
+        ? '3圈竞速'
+        : isIronRoyaleMode(plan.mode)
+          ? '开箱进化'
+          : '赏金 100';
       for (const p of plan.roster) {
-        grid.appendChild(makeTeamRow(p, '赏金 100', gearByParticipant.get(p)));
+        grid.appendChild(makeTeamRow(p, badge, gearByParticipant.get(p)));
       }
-      const hint = el('p', 'mmVersusHint', '八门猎场即将开闸 · 点击任意处立刻进场');
+      const hint = el(
+        'p',
+        'mmVersusHint',
+        isIronRallyMode(plan.mode)
+          ? '荒原赛道即将开闸 · 点击任意处立刻进场'
+          : isIronRoyaleMode(plan.mode)
+            ? '荒原吃鸡战场即将开闸 · 点击任意处立刻进场'
+            : '八门猎场即将开闸 · 点击任意处立刻进场',
+      );
       card.append(header, grid, hint);
       return;
     }
