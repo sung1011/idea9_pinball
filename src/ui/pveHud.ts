@@ -47,7 +47,7 @@ export function createPveHud(host: HTMLElement): PveHud {
 
   const goalBox = el('div', 'pveGoalBox');
   const goalTop = el('div', 'pveGoalTop');
-  const goalTag = el('span', 'pveGoalTag', '主目标');
+  const goalTag = el('span', 'pveGoalTag', '目标');
   const goalCount = el('span', 'pveGoalCount');
   goalTop.append(goalTag, goalCount);
   const objTitle = el('div', 'pveObjectiveTitle');
@@ -104,7 +104,7 @@ export function createPveHud(host: HTMLElement): PveHud {
 
       orderCard.dataset.tone = pve.objectiveTone;
       actChip.textContent = pve.actBadge;
-      livesChip.textContent = `战旗 ${'♥'.repeat(Math.max(0, pve.livesLeft))}${'♡'.repeat(Math.max(0, pve.maxLives - pve.livesLeft))}`;
+      livesChip.textContent = `♥${pve.livesLeft}/${pve.maxLives}`;
       objTitle.textContent = pve.objectiveTitle;
       goalCount.textContent = pve.objectiveCountText;
 
@@ -123,13 +123,13 @@ export function createPveHud(host: HTMLElement): PveHud {
         urgentStrip.classList.toggle('isDone', pve.urgent.completed);
         urgentStrip.classList.toggle('isFail', pve.urgent.failed);
         if (pve.urgent.completed) {
-          urgentLabel.textContent = pve.urgent.hudDoneLabel ?? '★ 紧急军令已达成：敌帅断援';
+          urgentLabel.textContent = pve.urgent.hudDoneLabel ?? '★ 紧急达成';
           urgentTimer.textContent = '完成';
         } else if (pve.urgent.failed) {
-          urgentLabel.textContent = pve.urgent.hudFailLabel ?? '紧急军令超时：传令骑脱逃';
+          urgentLabel.textContent = pve.urgent.hudFailLabel ?? '✕ 紧急超时';
           urgentTimer.textContent = '失败';
         } else {
-          urgentLabel.textContent = pve.urgent.hudActiveLabel ?? '⚡紧急：追截赤羽传令骑';
+          urgentLabel.textContent = pve.urgent.hudActiveLabel ?? '⚡ 截杀传令骑';
           urgentTimer.textContent = `${Math.ceil(pve.urgent.remainSec)}s`;
         }
       } else {

@@ -906,46 +906,43 @@ export function createPveChapter7Controller(): PveChapter1Controller {
             active: urgentActive,
             completed: urgentCompleted,
             failed: urgentFailed,
-            title: '截杀巡回的【秘银棱晶信使】',
+            title: '截杀秘银棱晶信使',
             remainSec: urgentRemain,
             totalSec: urgentTotal,
-            hudActiveLabel: '⚡ 紧急军令：截杀【秘银棱晶信使】夺取满账本能量',
-            hudDoneLabel: '★ 紧急军令完成：秘银棱晶已夺取 · 必杀已满',
-            hudFailLabel: '✕ 紧急军令超时：信使已遁走',
-            resultLabel: '紧急军令（截获秘银棱晶信使）',
+            hudActiveLabel: '⚡ 截杀秘银信使',
+            hudDoneLabel: '★ 信使已截 · 必杀满',
+            hudFailLabel: '✕ 信使遁走',
+            resultLabel: '紧急军令·截杀棱晶信使',
           }
         : null;
 
       let actIndex: 1 | 2 | 3 = 1;
-      let actBadge = '第一幕 · 折光化刃';
-      let objectiveTitle = '开启【1·折光】吸收射线记账并以【2·反照/3·裂镜】摧毁 3 座棱晶塔';
+      let actBadge = '一幕 · 折光';
+      let objectiveTitle = '折光摧毁 3 座棱晶塔';
       let objectiveCountText = `${prismsDestroyed} / ${PVE_CH7_PRISM_TARGET}`;
       let objectiveProgress = prismsDestroyed;
       let objectiveTarget = PVE_CH7_PRISM_TARGET;
       let objectiveTone: 'flag' | 'siege' | 'boss' = 'flag';
-      let hookTip =
-        '迎着棱晶塔红线预警开启【1·折光】可减半承伤并直接反震塔体 + 暴涨账本，再用【2·反照】轰杀棱晶塔！';
+      let hookTip = '迎射线开【1·折光】反震，接【2·反照】轰塔';
 
       if (act === 'act2_refract_gate') {
         actIndex = 2;
-        actBadge = '第二幕 · 镜壁折跃';
-        objectiveTitle = '立【4·镜壁】反射激光或对镜壁轰出【2·反照】击碎 2 座魔晶圣盾塔';
+        actBadge = '二幕 · 镜壁';
+        objectiveTitle = '镜壁击碎 2 座圣盾塔';
         objectiveCountText = `${barriersDestroyed} / ${PVE_CH7_BARRIER_TARGET}`;
         objectiveProgress = barriersDestroyed;
         objectiveTarget = PVE_CH7_BARRIER_TARGET;
         objectiveTone = 'siege';
-        hookTip =
-          '在圣盾塔激光路径上架设【4·镜壁】可将激光原路弹回破盾重创，或对着己方镜壁发射【2·反照】触发广域折射！';
+        hookTip = '立【4·镜壁】弹回激光，或对镜壁放【2·反照】';
       } else if (act === 'act3_golem') {
         actIndex = 3;
-        actBadge = '第三幕 · 圣镜棱光';
-        objectiveTitle = '架设【4·镜壁】拦崩魔像冲锋并倾泻【5·圣镜棱光】击败【圣堂审判魔像】';
-        objectiveCountText = cleared ? '已净化' : '决战中';
+        actBadge = '三幕 · 魔像';
+        objectiveTitle = '击败【圣堂审判魔像】';
+        objectiveCountText = cleared ? '已净化' : '决战';
         objectiveProgress = cleared ? 1 : 0;
         objectiveTarget = 1;
         objectiveTone = 'boss';
-        hookTip =
-          '见审判魔像拉出冲锋预警时在身前立【4·镜壁】，魔像撞壁即刻满破防眩晕，趁机释放【5·圣镜棱光】与【2·反照】重创！';
+        hookTip = '冲锋前立【4·镜壁】撞晕破防，倾泻【5·棱光】';
       }
 
       return {

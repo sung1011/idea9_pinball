@@ -256,7 +256,7 @@ export function createResultPanel(
       title.classList.toggle('isLose', !win);
       card.classList.toggle('isWin', win);
       card.classList.toggle('isLose', !win);
-      reason.textContent = `${pve.chapterTitle}（指定英雄：${heroZh(pve.hero)}） · ${snap.finishReason || (win ? '全歼敌帅' : '重整旗鼓')}`;
+      reason.textContent = `${pve.chapterTitle} · ${heroZh(pve.hero)}`;
 
       scores.replaceChildren();
       addTextRow('战功评级', win ? `${pve.grade} 级` : '未通关', true);

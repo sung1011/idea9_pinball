@@ -184,7 +184,7 @@ export function createPveStageView(): PveStageView {
             underGfx.circle(lock.x, lock.y, 0.58);
             underGfx.fill({ color: 0xff922b, alpha: 0.92 });
             if (pve.act === 'act2_siege') {
-              labelIdx = placeLabel(labelIdx, lock.x - 1.6, lock.y - 1.85, '★主目标·营门铁锁', 0xffb84d, 0.0072);
+              labelIdx = placeLabel(labelIdx, lock.x - 1.6, lock.y - 1.85, '★ 营门铁锁', 0xffb84d, 0.0072);
             }
           }
         }
@@ -236,7 +236,7 @@ export function createPveStageView(): PveStageView {
 
             if (pve.act === 'act2_escort') {
               const labelY = pit.y < 23 ? pit.y - pit.radius - 0.58 : pit.y + pit.radius + 0.58;
-              labelIdx = placeLabel(labelIdx, pit.x, labelY, '⚡虚空磁渊·推敌秒杀', 0xd0bfff, 0.0064);
+              labelIdx = placeLabel(labelIdx, pit.x, labelY, '⚡ 虚空磁渊', 0xd0bfff, 0.0064);
             }
           }
         }
@@ -273,7 +273,7 @@ export function createPveStageView(): PveStageView {
           underGfx.circle(esc.goalX, esc.y, 3.2 + pulse * 0.28);
           underGfx.fill({ color: 0x20c997, alpha: 0.1 + pulse * 0.08 });
           underGfx.stroke({ color: 0xffe066, width: 0.14, alpha: 0.78 });
-          labelIdx = placeLabel(labelIdx, esc.goalX, esc.y - 3.85, '★天枢星坛终点', 0xffe066, 0.0074);
+          labelIdx = placeLabel(labelIdx, esc.goalX, esc.y - 3.85, '★ 星坛终点', 0xffe066, 0.0074);
 
           // 司南星盘车周围 4.7 格【1·辉环】超导共鸣圈
           const auraCol = esc.jammed ? 0xda77f2 : esc.boosted ? 0xffe066 : 0x63e6be;
@@ -325,9 +325,9 @@ export function createPveStageView(): PveStageView {
             const kilnTip =
               pve.act === 'act2_kilns'
                 ? kiln.superheated
-                  ? `🔥超温·${kiln.label}（【钉锚】锁槌!）`
-                  : `🔥${kiln.label}·入壕按【4·钉锚】`
-                : '🔥熔火淬甲区·开【1·甲垒】蓄能';
+                  ? `🔥 超温 · 钉锚锁槌`
+                  : `🔥 火壕 · 钉锚`
+                : '🔥 熔火淬甲';
             labelIdx = placeLabel(labelIdx, kiln.x, labelY, kilnTip, rimCol, 0.0065);
           }
         }
@@ -346,7 +346,7 @@ export function createPveStageView(): PveStageView {
               underGfx.circle(pool.x, pool.y, pool.radius * 0.55);
               underGfx.fill({ color: 0x40c057, alpha: 0.38 + pulse * 0.14 });
               const ly = pool.y < 18 ? pool.y + pool.radius + 0.58 : pool.y - pool.radius - 0.58;
-              labelIdx = placeLabel(labelIdx, pool.x, ly, '✨净愈祝福泉·踏入回血提速', 0x96f2d7, 0.0064);
+              labelIdx = placeLabel(labelIdx, pool.x, ly, '✨ 祝福泉', 0x96f2d7, 0.0064);
             } else {
               underGfx.circle(pool.x, pool.y, pool.radius + 0.32 + pulse * 0.16);
               underGfx.stroke({ color: 0xb197fc, width: 0.11, alpha: 0.4 + pulse * 0.25 });
@@ -364,7 +364,7 @@ export function createPveStageView(): PveStageView {
                 underGfx.stroke({ color: 0xda77f2, width: 0.12, cap: 'round', alpha: 0.72 });
               }
               const ly = pool.y < 18 ? pool.y + pool.radius + 0.6 : pool.y - pool.radius - 0.6;
-              labelIdx = placeLabel(labelIdx, pool.x, ly, `☠️${pool.label}·用【3·援勾】拽出圣骑!`, 0xe599f7, 0.0064);
+              labelIdx = placeLabel(labelIdx, pool.x, ly, '☠️ 暗蚀死域', 0xe599f7, 0.0064);
             }
           }
         }
@@ -418,7 +418,7 @@ export function createPveStageView(): PveStageView {
           underGfx.moveTo(ex, 16.5);
           underGfx.lineTo(ex, 29.5);
           underGfx.stroke({ color: 0xff6b6b, width: 0.2, alpha: 0.58 + pulse * 0.28 });
-          labelIdx = placeLabel(labelIdx, ex - 2.6, 15.6, '⚠️东逃亡山口·勿令突围!', 0xff8787, 0.0066);
+          labelIdx = placeLabel(labelIdx, ex - 2.6, 15.6, '⚠️ 东逃亡山口', 0xff8787, 0.0066);
         }
 
         const p0 = balls[0];
@@ -466,9 +466,7 @@ export function createPveStageView(): PveStageView {
             }
 
             const ly = tr.y < 18 ? tr.y + tr.radius + 0.62 : tr.y - tr.radius - 0.62;
-            const tip = tr.armed
-              ? '🪤捕兽铁夹·站此按【2·易位】换敌入夹!'
-              : `⚙️铁夹重装中 (${tr.rearmRemain.toFixed(0)}s)`;
+            const tip = tr.armed ? '🪤 铁夹 · 易位换入' : `⚙️ 重装 ${tr.rearmRemain.toFixed(0)}s`;
             labelIdx = placeLabel(labelIdx, tr.x, ly, tip, tr.armed ? 0xffe066 : 0xadb5bd, 0.0064);
           }
         }
@@ -965,7 +963,7 @@ export function createPveStageView(): PveStageView {
             labelIdx,
             x,
             y - r - 0.78,
-            stunned ? '⚡短路急停! 撞碎它!' : `★贴墙壁行撞爆·${b.label}`,
+            stunned ? '⚡ 短路!' : `★ ${b.label}`,
             stunned ? 0xffe066 : 0x63e6be,
             0.0072,
           );
@@ -1019,12 +1017,12 @@ export function createPveStageView(): PveStageView {
             repairing ? 0xff922b : 0x51cf66,
           );
           const statusText = repairing
-            ? '⚙️星盘自修中...'
+            ? '⚙️ 自修中'
             : jammed
-              ? '⚡受逆磁塔锁死!'
+              ? '⚡ 受锁死'
               : boosted
-                ? '★辉环超导疾驰中!'
-                : '★开【1·辉环】罩车提速→';
+                ? '★ 超导疾驰'
+                : '★ 辉环提速→';
           labelIdx = placeLabel(
             labelIdx,
             x,
@@ -1059,7 +1057,7 @@ export function createPveStageView(): PveStageView {
           }
 
           drawHpStrip(unitGfx, x, y - r - 0.3, 1.32, 0.17, b.hp / b.maxHp, 0xb197fc);
-          labelIdx = placeLabel(labelIdx, x, y - r - 0.66, '推落磁渊秒杀!', 0xd0bfff, 0.0064);
+          labelIdx = placeLabel(labelIdx, x, y - r - 0.66, '推落磁渊', 0xd0bfff, 0.0064);
         } else if (role === 'jammer') {
           // 第二章紧急军令目标：逆磁干扰塔（紫金方尖晶塔 + 旋转逆磁棱晶）
           unitGfx.circle(x, y, r + 0.34 + pulse * 0.18);
@@ -1082,7 +1080,7 @@ export function createPveStageView(): PveStageView {
           unitGfx.fill({ color: 0xffe066 });
 
           drawHpStrip(unitGfx, x, y - r - 0.36, 1.65, 0.2, b.hp / b.maxHp, 0xf06595);
-          labelIdx = placeLabel(labelIdx, x, y - r - 0.78, `⚡紧急·${b.label}`, 0xffe066, 0.0074);
+          labelIdx = placeLabel(labelIdx, x, y - r - 0.78, `⚡ ${b.label}`, 0xffe066, 0.0074);
         } else if (role === 'bastion') {
           // 第三章第一幕友方守护核心：孤城铁砧（八角玄铁重砧座 + 赤金锻炉徽章）
           const fortified = Boolean(pve.bastion?.fortified);
@@ -1112,7 +1110,7 @@ export function createPveStageView(): PveStageView {
             labelIdx,
             x,
             y - r - 0.92,
-            fortified ? '🛡️甲垒护城共鸣 · 自动修缮!' : '★孤城铁砧 · 迎着红毯开【2·刺盾】弹反!',
+            fortified ? '🛡️ 护城共鸣' : '★ 孤城铁砧',
             fortified ? 0xffe066 : 0xffca3a,
             0.0074,
           );
@@ -1153,7 +1151,7 @@ export function createPveStageView(): PveStageView {
             labelIdx,
             x,
             y - r - 0.74,
-            broken ? '⚡绊马破甲(×2)! 【顶冲】碎之!' : '★开【2·刺盾】迎面弹反!',
+            broken ? '⚡ 破甲 ×2' : '★ 刺盾弹反',
             broken ? 0xffe066 : 0xff8787,
             0.0072,
           );
@@ -1202,11 +1200,7 @@ export function createPveStageView(): PveStageView {
           unitGfx.stroke({ color: brittle ? 0xffe066 : 0xd99b26, width: 0.34, cap: 'round' });
 
           drawHpStrip(unitGfx, x, y - r - 0.38, 1.95, 0.21, b.hp / b.maxHp, rimCol);
-          const ramTag = brittle
-            ? '💥熔火脆化(×2.4)! 按【3·顶冲】破锚!'
-            : heated
-              ? '🔥已入火壕! 快按【4·钉锚】锁死!'
-              : `寒铁减伤 · 等入火壕【钉锚】(${b.label})`;
+          const ramTag = brittle ? '💥 脆化 · 顶冲!' : heated ? '🔥 入壕 · 钉锚!' : b.label;
           labelIdx = placeLabel(labelIdx, x, y - r - 0.84, ramTag, brittle ? 0xffe066 : heated ? 0xffb84d : 0xdee2e6, 0.0072);
         } else if (role === 'bellows') {
           // 第三章第二幕紧急军令：淬火鼓风炉（冰蓝涡轮风箱玄铁塔）
@@ -1228,7 +1222,7 @@ export function createPveStageView(): PveStageView {
           unitGfx.fill({ color: 0x22b8cf });
 
           drawHpStrip(unitGfx, x, y - r - 0.36, 1.65, 0.2, b.hp / b.maxHp, 0x66d9e8);
-          labelIdx = placeLabel(labelIdx, x, y - r - 0.78, `⚡紧急·${b.label}`, 0x99e9f2, 0.0074);
+          labelIdx = placeLabel(labelIdx, x, y - r - 0.78, `⚡ ${b.label}`, 0x99e9f2, 0.0074);
         } else if (role === 'oathKnight' || role === 'martyr') {
           // 第四章友方救援/血契核心：誓约圣骑（第一幕）与受缚赎罪骑（第三幕）
           const ratio = b.hp / Math.max(1, b.maxHp);
@@ -1266,12 +1260,12 @@ export function createPveStageView(): PveStageView {
             awakened ? 0x51cf66 : ratio < 0.4 ? 0xff6b6b : 0x69db7c,
           );
           const allyTag = awakened
-            ? '✨圣骑助战 (可【3·援勾】瞬飞)'
+            ? '✨ 圣骑助战'
             : role === 'martyr'
-              ? '⚖️残血祭品·近身开【5·均血】审判首领!'
+              ? '⚖️ 祭品 · 均血'
               : inPool
-                ? '⛓️死域受困! 按【3·援勾】拽出!'
-                : '🌿已脱死域! 按【1·愈链/信标】奶醒!';
+                ? '⛓️ 援勾拽出'
+                : '🌿 愈链奶醒';
           labelIdx = placeLabel(
             labelIdx,
             x,
@@ -1307,7 +1301,7 @@ export function createPveStageView(): PveStageView {
             labelIdx,
             x,
             y - r - 0.82,
-            broken ? '⚡沉默破衣(×2.4)! 速斩!' : `★吟唱中·按【4·扰锋】沉默断咏(${b.label})`,
+            broken ? '⚡ 破衣 ×2.4' : '★ 扰锋断咏',
             broken ? 0xffe066 : 0xe599f7,
             0.0072,
           );
@@ -1326,7 +1320,7 @@ export function createPveStageView(): PveStageView {
           unitGfx.lineTo(x - ca * 1.25, y - sa * 1.25);
           unitGfx.stroke({ color: 0xd0bfff, width: 0.14, cap: 'round' });
 
-          labelIdx = placeLabel(labelIdx, x, y - r - 0.56, '🐎按【2·盾脉】寄生搭车穿雾!', 0xd0bfff, 0.0066);
+          labelIdx = placeLabel(labelIdx, x, y - r - 0.56, '🐎 盾脉搭车', 0xd0bfff, 0.0066);
         } else if (role === 'corruptFont') {
           // 第四章第二幕紧急军令：受蚀圣泉（支持【1·愈链 / 圣链信标 / 4·扰锋】圣光秒净）
           unitGfx.circle(x, y, r + 0.34 + pulse * 0.18);
@@ -1341,7 +1335,7 @@ export function createPveStageView(): PveStageView {
           unitGfx.fill({ color: 0x63e6be });
 
           drawHpStrip(unitGfx, x, y - r - 0.36, 1.65, 0.2, b.hp / b.maxHp, 0x63e6be);
-          labelIdx = placeLabel(labelIdx, x, y - r - 0.78, `⚡紧急·【愈链/扰锋】秒净${b.label}`, 0x96f2d7, 0.0072);
+          labelIdx = placeLabel(labelIdx, x, y - r - 0.78, `⚡ ${b.label}`, 0x96f2d7, 0.0072);
         } else if (role === 'cart') {
           // 爆炎火油滚桶车：车轮 + 铜箍火药巨桶 + 烈焰尾迹
           const blazing = (b.pveBlazeRemain ?? 0) > 0;
@@ -1491,10 +1485,10 @@ export function createPveStageView(): PveStageView {
           drawHpStrip(unitGfx, x, y - r - 0.38, 2.1, 0.22, b.hp / Math.max(1, b.maxHp), themeMain);
           const mulStr = b.shieldMul >= 2.1 ? '×2.25' : '×1.85';
           const twinTag = broken
-            ? `★${isYang ? '阳极(+)' : '阴极(−)'}破防 (${mulStr})!`
+            ? `★ ${isYang ? '阳极(+)' : '阴极(−)'}破防 ${mulStr}`
             : isYang
-              ? '★阳极(+)·推撞阴极湮灭!'
-              : '★阴极(−)·推撞阳极湮灭!';
+              ? '★ 阳极(+)'
+              : '★ 阴极(−)';
           labelIdx = placeLabel(
             labelIdx,
             x,
@@ -1565,7 +1559,7 @@ export function createPveStageView(): PveStageView {
             labelIdx,
             x,
             y - r - 0.62,
-            broken ? '★ 核心崩裂破防 (伤害×2.25)!' : '★破城巨像·玄罡 (迎冲开【刺盾】弹反!)',
+            broken ? '★ 破防 ×2.25' : '★ 巨像·玄罡',
             broken ? 0xffe066 : 0xff922b,
             0.008,
           );
@@ -1627,7 +1621,7 @@ export function createPveStageView(): PveStageView {
             labelIdx,
             x,
             y - r - 0.62,
-            broken ? '★ 血契崩裂破防 (伤害×2.25)!' : '★莫德雷德 (近残血祭品开【5·均血】一击破防!)',
+            broken ? '★ 破防 ×2.25' : '★ 莫德雷德',
             broken ? 0xffe066 : 0xf0abfc,
             0.008,
           );
@@ -1657,7 +1651,7 @@ export function createPveStageView(): PveStageView {
             labelIdx,
             x,
             y - r - 0.68,
-            alerted ? '🚨警报护盾中·稍候潜袭!' : `⚡${b.label}（【虚影】或【信标+侧闪】潜入!）`,
+            alerted ? '🚨 警报护盾' : `⚡ ${b.label}`,
             alerted ? 0xff8787 : 0x99e9f2,
             0.0068,
           );
@@ -1727,7 +1721,7 @@ export function createPveStageView(): PveStageView {
             labelIdx,
             x,
             y - r - 0.74,
-            shieldUp ? '🛡️正面巨盾! 按【1·侧闪】瞬闪车尾破甲!' : '⚡护盾瘫痪 (×2.3) · 【回印+掠刃】连刺!',
+            shieldUp ? '🛡️ 侧闪绕背' : '⚡ 破盾 ×2.3',
             shieldUp ? 0x99e9f2 : 0xffe066,
             0.007,
           );
@@ -1749,7 +1743,7 @@ export function createPveStageView(): PveStageView {
           unitGfx.stroke({ color: 0x3b1f06, width: 0.05 });
 
           drawHpStrip(unitGfx, x, y - r - 0.32, 1.35, 0.18, b.hp / b.maxHp, 0xe599f7);
-          labelIdx = placeLabel(labelIdx, x, y - r - 0.66, '⚡紧急·【1·侧闪】追袭传令骑!', 0xe599f7, 0.0068);
+          labelIdx = placeLabel(labelIdx, x, y - r - 0.66, '⚡ 传令骑', 0xe599f7, 0.0068);
         } else if (role === 'phantomClone') {
           // 第五章第三幕：影刃幻象分身（半透明闪烁紫影残像，脚下无金色雷核真身星芒！）
           const flicker = 0.56 + 0.24 * Math.sin(clock * 13 + b.id * 2.1);
@@ -1837,9 +1831,7 @@ export function createPveStageView(): PveStageView {
             labelIdx,
             x,
             y - r - 0.62,
-            broken
-              ? '★ 影刃崩解破防 (伤害×2.3)!'
-              : '★影牙·真身 (开【5·千雷穿影】或【1·侧闪】背刺破幻!)',
+            broken ? '★ 破防 ×2.3' : '★ 影牙·真身',
             broken ? 0xffe066 : 0x99e9f2,
             0.008,
           );
@@ -1868,7 +1860,7 @@ export function createPveStageView(): PveStageView {
             labelIdx,
             x,
             y - r - 0.68,
-            galloping ? '🐎突围骑(冲势减伤)·横拉【索桩+回索】绊马!' : '⛓️已绊翻破甲(×2.4)·按【1·索爆】!',
+            galloping ? '🐎 突围骑' : '⛓️ 破甲 ×2.4',
             galloping ? 0xffb84d : 0xffe066,
             0.0068,
           );
@@ -1900,7 +1892,7 @@ export function createPveStageView(): PveStageView {
             labelIdx,
             x,
             y - r - 0.74,
-            armored ? '🏰铁障重炮官(90%减伤)·站铁夹按【2·易位】!' : '🪤护障已碎(×2.5)·投桩开【1·索爆】!',
+            armored ? '🏰 重炮官 · 易位换夹' : '🪤 破甲 ×2.5',
             armored ? 0xffd43b : 0xffe066,
             0.007,
           );
@@ -1924,7 +1916,7 @@ export function createPveStageView(): PveStageView {
           }
 
           drawHpStrip(unitGfx, x, y - r - 0.32, 1.35, 0.18, b.hp / b.maxHp, 0xffe066);
-          labelIdx = placeLabel(labelIdx, x, y - r - 0.66, '⚡紧急·【回索/易位】生擒金角灵兽!', 0xffe066, 0.0068);
+          labelIdx = placeLabel(labelIdx, x, y - r - 0.66, '⚡ 金角灵兽', 0xffe066, 0.0068);
         } else if (role === 'boss' && isCh6) {
           // 第六章第三幕主帅：狂暴巨角兽王 · 饕鬃（岩甲荒原巨兽 + 双弯象牙金巨角 + 白色架势环）
           const broken = Boolean(b.pveBossBroken);
@@ -1981,9 +1973,7 @@ export function createPveStageView(): PveStageView {
             labelIdx,
             x,
             y - r - 0.64,
-            broken
-              ? '★ 兽甲崩裂倒地 (伤害×2.35)!'
-              : '★巨角兽王·饕鬃 (【5·天罗锁井】或【索桩+回索】绊翻冲锋!)',
+            broken ? '★ 破防 ×2.35' : '★ 兽王·饕鬃',
             broken ? 0xffe066 : 0xffb84d,
             0.008,
           );
@@ -2055,8 +2045,8 @@ export function createPveStageView(): PveStageView {
             pve.tutorial
               ? '★按[5]+左键必杀贯穿!'
               : broken
-                ? '★ 落马破防 (伤害×2.15)!'
-                : '★主目标·重锤督军 铁屠',
+                ? '★ 破防 ×2.15'
+                : '★ 督军·铁屠',
             pve.tutorial || broken ? 0xffe066 : 0xff6b6b,
             pve.tutorial ? 0.0076 : 0.0082,
           );

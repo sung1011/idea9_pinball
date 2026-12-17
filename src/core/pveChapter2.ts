@@ -1724,12 +1724,12 @@ export function createPveChapter2Controller(): PveChapter1Controller {
           brokenRemain: brokenNow ? Math.max(0.5, twinsBrokenRemain) : 0,
           stateTag:
             twinsBrokenRemain > 0
-              ? `★ 正负湮灭瘫痪 (${twinsBrokenRemain.toFixed(1)}s) · 承受 ×2.25 伤害！`
+              ? `★ 湮灭破防 ${twinsBrokenRemain.toFixed(1)}s · 伤×2.25`
               : !bothAlive
-                ? '★ 孤极失衡瓦解 · 永久破防承受 ×1.85 伤害！'
+                ? '★ 孤极破防 · 伤×1.85'
                 : twinsMode === 'collapseWindup' || twinsMode === 'collapseDash'
-                  ? '⚠️ 异极坍缩对冲中！【壁行】闪开令双子迎头互撞！'
-                  : '⚡ 磁极护罩中：用【斥波 / 沉磁井】推吸双子相撞触发正负湮灭破防！',
+                  ? '异极对冲 · 【壁行】闪开令其互撞'
+                  : '【斥波/沉磁井】令双子相撞破防',
         };
       }
 
@@ -1739,13 +1739,13 @@ export function createPveChapter2Controller(): PveChapter1Controller {
               active: urgentActive,
               completed: urgentCompleted,
               failed: urgentFailed,
-              title: '拔除南北 2 座逆磁干扰塔',
+              title: '拔除 2 座逆磁干扰塔',
               remainSec: urgentRemain,
               totalSec: urgentTotal,
-              hudActiveLabel: '⚡紧急：拔除南北 2 座逆磁干扰塔',
-              hudDoneLabel: '★ 逆磁双塔已破：星盘跃迁 & 满必杀',
-              hudFailLabel: '逆磁干扰超时：双子保留满额磁盾',
-              resultLabel: '紧急军令·拔除逆磁双塔',
+              hudActiveLabel: '⚡ 拔除 2 座干扰塔',
+              hudDoneLabel: '★ 双塔已破 · 必杀满',
+              hudFailLabel: '✕ 干扰塔超时',
+              resultLabel: '紧急军令·拔除干扰塔',
             }
           : null;
 
@@ -1753,34 +1753,34 @@ export function createPveChapter2Controller(): PveChapter1Controller {
       const actIndex: 1 | 2 | 3 = act === 'act1_wallrace' ? 1 : act === 'act2_escort' ? 2 : 3;
       const actBadge =
         act === 'act1_wallrace'
-          ? '第一幕 · 极光壁行'
+          ? '一幕 · 猎车'
           : act === 'act2_escort'
-            ? '第二幕 · 天枢护航'
-            : '第三幕 · 阴阳湮灭';
+            ? '二幕 · 护航'
+            : '三幕 · 双子';
       const objectiveTone = act === 'act1_wallrace' ? 'flag' : act === 'act2_escort' ? 'siege' : 'boss';
       const objectiveTitle =
         act === 'act1_wallrace'
-          ? '贴墙【壁行】追猎 4 列环城磁暴车'
+          ? '追猎 4 列环城磁暴车'
           : act === 'act2_escort'
-            ? '【辉环】护送星盘车抵坛（推敌坠渊秒杀）'
-            : '推吸【阴阳双子】相撞湮灭并击败双子';
+            ? '护送星盘车抵坛'
+            : '撞爆并击败【阴阳双子】';
       const objectiveCountText =
         act === 'act1_wallrace'
-          ? `${cartsDestroyed} / 4 列`
+          ? `${cartsDestroyed} / 4`
           : act === 'act2_escort'
             ? `${escortPct}%`
             : cleared
               ? '已破关'
-              : '双子决战';
+              : '决战';
       const objectiveProgress =
         act === 'act1_wallrace' ? cartsDestroyed : act === 'act2_escort' ? escortPct : cleared ? 1 : 0;
       const objectiveTarget = act === 'act1_wallrace' ? 4 : act === 'act2_escort' ? 100 : 1;
       const hookTip =
         act === 'act1_wallrace'
-          ? '贴外墙磁轨开【壁行】极速撞爆磁暴车，或布【囚环】短路急停！'
+          ? '贴外墙开【壁行】撞爆，【囚环】急停'
           : act === 'act2_escort'
-            ? `开【辉环】罩星盘车提速；【斥波 / 沉磁井】推敌坠入虚空磁渊秒杀（已坠渊 ${pitKills}）！`
-            : '用【斥波】猛推或【沉磁井】强吸，令阳极(+)与阴极(−)相撞湮灭破防！';
+            ? `【辉环】加速，【斥波】推敌坠渊 (${pitKills})`
+            : '【斥波/沉磁井】推吸双子相撞破防';
 
       return {
         chapterId: 'ch2_ring',

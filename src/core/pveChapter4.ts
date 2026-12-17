@@ -1800,12 +1800,12 @@ export function createPveChapter4Controller(): PveChapter1Controller {
             brokenRemain: bossBrokenRemain,
             stateTag:
               bossBrokenRemain > 0
-                ? `★ 血契崩裂瘫痪 (${bossBrokenRemain.toFixed(1)}s) · 承受 ×2.25 伤害！`
+                ? `★ 血契破防 ${bossBrokenRemain.toFixed(1)}s · 伤×2.25`
                 : bossMode === 'darkChant'
-                  ? '⚠️ 暗蚀圣裁吟唱中！速放【4·扰锋】沉默断法（架势 -55）或开【5·均血】审判！'
+                  ? '暗蚀吟唱 · 【4·扰锋】打断'
                   : bossMode === 'slashWindup' || bossMode === 'slashCharge'
-                    ? '⚠️ 堕落冲斩！按【2·盾脉】寄生贴附首领免伤吸血，二段爆裂反打！'
-                    : '⚖️ 站入残血赎罪骑与首领之间开【5·均血】一击破满架势，或【3·援勾】拽人断契！',
+                    ? '堕落冲斩 · 【2·盾脉】寄生'
+                    : '夹站开【5·均血】一击破防',
           };
         }
       }
@@ -1816,38 +1816,38 @@ export function createPveChapter4Controller(): PveChapter1Controller {
               active: urgentActive,
               completed: urgentCompleted,
               failed: urgentFailed,
-              title: '圣光净化中庭 2 座受蚀圣泉',
+              title: '净化 2 座受蚀圣泉',
               remainSec: urgentRemain,
               totalSec: urgentTotal,
-              hudActiveLabel: '⚡紧急：【愈链/信标/扰锋】净化 2 座受蚀圣泉',
-              hudDoneLabel: '★ 双圣泉已净：【5·均血】已满 & 血契削弱',
-              hudFailLabel: '圣泉枯竭：首领保留满额血契',
-              resultLabel: '紧急军令·圣光净化受蚀圣泉',
+              hudActiveLabel: '⚡ 净化 2 座受蚀圣泉',
+              hudDoneLabel: '★ 双泉已净 · 必杀满',
+              hudFailLabel: '✕ 圣泉超时',
+              resultLabel: '紧急军令·净化受蚀圣泉',
             }
           : null;
 
       const actIndex: 1 | 2 | 3 = act === 'act1_redemption' ? 1 : act === 'act2_silence' ? 2 : 3;
       const actBadge =
         act === 'act1_redemption'
-          ? '第一幕 · 圣链救赎'
+          ? '一幕 · 救赎'
           : act === 'act2_silence'
-            ? '第二幕 · 盾脉断咏'
-            : '第三幕 · 血契天平';
+            ? '二幕 · 断咏'
+            : '三幕 · 圣裁';
       const objectiveTone = act === 'act1_redemption' ? 'flag' : act === 'act2_silence' ? 'siege' : 'boss';
       const objectiveTitle =
         act === 'act1_redemption'
-          ? '【援勾】拽出暗蚀死域并用【愈链/信标】唤醒 3 名誓约圣骑'
+          ? '拽救并唤醒 3 名誓约圣骑'
           : act === 'act2_silence'
-            ? '【盾脉】寄生冥驹穿雾，【扰锋】沉默打断并讨伐 3 名禁咒主祭'
-            : '以【均血】天平审判或【扰锋/援勾】断契击败【莫德雷德】';
+            ? '断咏讨伐 3 名禁咒主祭'
+            : '击败【莫德雷德】';
       const objectiveCountText =
         act === 'act1_redemption'
-          ? `${knightsAwakened} / ${PVE_CH4_KNIGHT_TARGET} 骑`
+          ? `${knightsAwakened} / ${PVE_CH4_KNIGHT_TARGET}`
           : act === 'act2_silence'
-            ? `${cantorsDefeated} / ${PVE_CH4_CANTOR_TARGET} 名`
+            ? `${cantorsDefeated} / ${PVE_CH4_CANTOR_TARGET}`
             : cleared
               ? '已破关'
-              : '血契决战';
+              : '决战';
       const objectiveProgress =
         act === 'act1_redemption'
           ? knightsAwakened
@@ -1864,10 +1864,10 @@ export function createPveChapter4Controller(): PveChapter1Controller {
             : 1;
       const hookTip =
         act === 'act1_redemption'
-          ? '对死域内残血圣骑按【3·援勾】一把拽出毒圈，再放【1·愈链 / 圣链信标】奶醒助战（对满血圣骑放【援勾】可隔场瞬飞）！'
+          ? '【3·援勾】拽出毒圈，【1·愈链】奶满助战'
           : act === 'act2_silence'
-            ? `对巡逻暗影冥驹按【2·盾脉】寄生搭车无视暗雾直冲祭坛，趁吟唱放【4·扰锋】沉默触发反噬破衣（已断咏 ${silenceInterrupts}）！`
-            : '冲进残血赎罪骑与莫德雷德中间按【5·均血】一击轰空 100 架势破防，或用【4·扰锋】沉默 /【3·援勾】拽人断契！';
+            ? `【2·盾脉】搭车穿雾，【4·扰锋】断咏 (${silenceInterrupts})`
+            : '站残血友军与首领间【5·均血】破防';
 
       return {
         chapterId: 'ch4_chain',

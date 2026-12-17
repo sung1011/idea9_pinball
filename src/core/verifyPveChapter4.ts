@@ -75,7 +75,7 @@ export function verifyPveChapter4(): void {
       ch4.hero === 'chain' &&
       ch4.available === true &&
       ch4.acts.map((a) => `${a.goalTone}:${a.goal}`).join('|') ===
-        'flag:【援勾】拽出暗蚀死域并用【愈链/信标】唤醒 3 名誓约圣骑|siege:【盾脉】寄生冥驹穿雾，【扰锋】沉默打断并讨伐 3 名禁咒主祭|boss:以【均血】天平审判或【扰锋/援勾】断契击败【莫德雷德】',
+        'flag:拽救并唤醒 3 名誓约圣骑|siege:断咏讨伐 3 名禁咒主祭|boss:击败【莫德雷德】',
     '第四章应为「圣链誓约」且三幕主目标深度契合链生五技特质、与前三章零同质化',
   );
 

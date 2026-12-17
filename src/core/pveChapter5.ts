@@ -1899,19 +1899,19 @@ export function createPveChapter5Controller(): PveChapter1Controller {
 
           const stateTag =
             bossBrokenRemain > 0
-              ? `破防眩晕 ${bossBrokenRemain.toFixed(1)}s (×2.3 易伤)`
+              ? `★ 破防 ${bossBrokenRemain.toFixed(1)}s · 伤×2.3`
               : bossMode === 'mirageSplit'
-                ? '三影分身阵（开【千雷穿影/虚影】或认准雷核真身背刺）'
+                ? '三影分身 · 【5·千雷】横扫破幻'
                 : bossMode === 'dashWindup'
-                  ? '暗夜一闪蓄力（开【4·虚影】无伤穿刃反破）'
+                  ? '一闪蓄力 · 开【4·虚影】穿刃'
                   : bossMode === 'dashSlash'
-                    ? '暗夜一闪疾斩中！'
-                    : '影步游猎（【1·侧闪】绕背 + 【回印+掠刃】破防）';
+                    ? '暗夜疾斩中！'
+                    : '【1·侧闪】绕背破防';
 
           bossHud = {
             ballId: boss.id,
-            name: '暗夜影刃统领 · 影牙',
-            title: urgentCompleted ? '雷频已被识破 · 三影分身主帅' : '夜幕影刃宗主 · 三影分身主帅',
+            name: '暗夜影刃 · 影牙',
+            title: urgentCompleted ? '雷频已破 · 影刃主帅' : '夜幕影刃主帅',
             hp: Math.max(0, Math.round(boss.hp)),
             maxHp: Math.round(boss.maxHp),
             posture: Math.max(0, Math.round(bossPosture)),
@@ -1927,46 +1927,43 @@ export function createPveChapter5Controller(): PveChapter1Controller {
             active: urgentActive,
             completed: urgentCompleted,
             failed: urgentFailed,
-            title: '截杀南北 2 名影刃传令骑（【1·侧闪】追身背刺）',
+            title: '截杀 2 名影刃传令骑',
             remainSec: urgentRemain,
             totalSec: urgentTotal,
-            hudActiveLabel: '⚡ 紧急军令：侧闪截杀 2 名影刃传令骑',
-            hudDoneLabel: '★ 紧急军令完成：双传令骑伏诛 · 【千雷穿影】已满',
-            hudFailLabel: '✕ 紧急军令超时：影刃传令骑已脱逃',
-            resultLabel: '紧急军令（侧闪截杀传令骑）',
+            hudActiveLabel: '⚡ 截杀 2 名传令骑',
+            hudDoneLabel: '★ 传令骑伏诛 · 必杀满',
+            hudFailLabel: '✕ 传令骑脱逃',
+            resultLabel: '紧急军令·截杀传令骑',
           }
         : null;
 
       let actIndex: 1 | 2 | 3 = 1;
-      let actBadge = '第一幕 · 雷影潜袭';
-      let objectiveTitle = '开【虚影】穿雷网或【信标+侧闪】折跃拔除 3 座暗哨雷烽台';
+      let actBadge = '一幕 · 潜袭';
+      let objectiveTitle = '潜袭拔除 3 座雷烽台';
       let objectiveCountText = `${beaconsDestroyed} / ${PVE_CH5_BEACON_TARGET}`;
       let objectiveProgress = beaconsDestroyed;
       let objectiveTarget = PVE_CH5_BEACON_TARGET;
       let objectiveTone: 'flag' | 'siege' | 'boss' = 'flag';
-      let hookTip =
-        '按【4·虚影】无伤穿过雷网扫射扇与滚雷球，或朝阵内空地放【3·回印】立雷影信标接【1·侧闪】远距折跃拔哨！';
+      let hookTip = '【4·虚影】穿雷网，或【3·信标+1·侧闪】折跃';
 
       if (act === 'act2_backstab') {
         actIndex = 2;
-        actBadge = '第二幕 · 绕背破盾';
-        objectiveTitle = '【1·侧闪】瞬移绕背并【3·回印+2·掠刃】摧毁 3 辆玄盾连弩车';
+        actBadge = '二幕 · 绕背';
+        objectiveTitle = '绕背摧毁 3 辆玄盾弩车';
         objectiveCountText = `${ballistasDestroyed} / ${PVE_CH5_BALLISTA_TARGET}`;
         objectiveProgress = ballistasDestroyed;
         objectiveTarget = PVE_CH5_BALLISTA_TARGET;
         objectiveTone = 'siege';
-        hookTip =
-          '正面巨盾减伤 88%！对连弩车放【1·侧闪】瞬移车尾震瘫护盾（×2.3 易伤），衔接【3·回印 + 2·掠刃】重置枪尖连刺爆印！';
+        hookTip = '【1·侧闪】绕背破甲，【3·回印+2·掠刃】连刺';
       } else if (act === 'act3_phantom') {
         actIndex = 3;
-        actBadge = '第三幕 · 千雷破幻';
-        objectiveTitle = '看穿真身背刺或开【5·千雷穿影 / 4·虚影】破幻击败【影牙】';
-        objectiveCountText = cleared ? '已讨伐' : '决战中';
+        actBadge = '三幕 · 影牙';
+        objectiveTitle = '破幻击败【影牙】';
+        objectiveCountText = cleared ? '已讨伐' : '决战';
         objectiveProgress = cleared ? 1 : 0;
         objectiveTarget = 1;
         objectiveTone = 'boss';
-        hookTip =
-          '三影分身时冲入阵心开【5·千雷穿影】三连全收一击满破防，或开【4·虚影】滑破假身、认准脚下雷核真身【1·侧闪】背刺！';
+        hookTip = '【5·千雷】横扫破幻，【1·侧闪】背刺雷核真身';
       }
 
       return {

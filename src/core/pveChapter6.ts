@@ -1620,17 +1620,17 @@ export function createPveChapter6Controller(): PveChapter1Controller {
 
           const stateTag =
             bossBrokenRemain > 0
-              ? `破防倒地 ${bossBrokenRemain.toFixed(1)}s (×2.35 易伤 · 贴桩开【索爆】!)`
+              ? `★ 破防 ${bossBrokenRemain.toFixed(1)}s · 伤×2.35`
               : bossMode === 'stampedeWindup'
-                ? '巨角冲锋蓄势（横投【3·索桩】按【4·回索】一击绊翻满破!）'
+                ? '冲锋蓄势 · 【索桩+回索】绊翻'
                 : bossMode === 'stampedeCharge'
-                  ? '狂奔冲撞中（【4·回索】绊马或【5·天罗锁井】困锁!）'
-                  : '荒原游猎（投【5·天罗锁井】或站铁夹坑按【2·易位】换夹!）';
+                  ? '狂奔中 · 【回索】绊马或【天罗】'
+                  : '【天罗】或铁夹坑【易位】换夹';
 
           bossHud = {
             ballId: boss.id,
-            name: '狂暴巨角兽王 · 饕鬃',
-            title: urgentCompleted ? '灵兽已驯 · 断崖霸主（受挫）' : '荒原万兽之主 · 重甲巨兽',
+            name: '巨角兽王 · 饕鬃',
+            title: urgentCompleted ? '灵兽已驯 · 断崖霸主' : '荒原重甲巨兽',
             hp: Math.max(0, Math.round(boss.hp)),
             maxHp: Math.round(boss.maxHp),
             posture: Math.max(0, Math.round(bossPosture)),
@@ -1646,46 +1646,43 @@ export function createPveChapter6Controller(): PveChapter1Controller {
             active: urgentActive,
             completed: urgentCompleted,
             failed: urgentFailed,
-            title: '生擒 2 头荒原金角灵兽（【索桩+回索】或【易位】入夹）',
+            title: '生擒 2 头金角灵兽',
             remainSec: urgentRemain,
             totalSec: urgentTotal,
-            hudActiveLabel: '⚡ 紧急军令：套索生擒 2 头荒原金角灵兽',
-            hudDoneLabel: '★ 紧急军令完成：灵兽已擒 · 【天罗锁井】已满',
-            hudFailLabel: '✕ 紧急军令超时：金角灵兽已遁走',
-            resultLabel: '紧急军令（套索生擒金角灵兽）',
+            hudActiveLabel: '⚡ 生擒 2 头金角灵兽',
+            hudDoneLabel: '★ 灵兽已擒 · 必杀满',
+            hudFailLabel: '✕ 灵兽遁走',
+            resultLabel: '紧急军令·生擒金角灵兽',
           }
         : null;
 
       let actIndex: 1 | 2 | 3 = 1;
-      let actBadge = '第一幕 · 绊马锁峡';
-      let objectiveTitle = '横投【3·索桩】拉紧【4·回索】绊马线拦截全歼 6 骑突围掠夺骑';
+      let actBadge = '一幕 · 绊马';
+      let objectiveTitle = '绊马拦截 6 骑突围骑';
       let objectiveCountText = `${outlawsIntercepted} / ${PVE_CH6_OUTLAW_TARGET}`;
       let objectiveProgress = outlawsIntercepted;
       let objectiveTarget = PVE_CH6_OUTLAW_TARGET;
       let objectiveTone: 'flag' | 'siege' | 'boss' = 'flag';
-      let hookTip =
-        '突围骑东逃且冲势减伤 80%！朝峡道对侧投【3·索桩】，待敌骑过线按【4·回索】一把绊翻破甲，接【1·索爆】双心共振清场！';
+      let hookTip = '跨道【3·索桩+4·回索】绊翻，【1·索爆】清场';
 
       if (act === 'act2_swaptrap') {
         actIndex = 2;
-        actBadge = '第二幕 · 易位诱捕';
-        objectiveTitle = '踏上捕兽铁夹坑施放【2·易位】诱捕拔除 3 名铁障重炮官';
+        actBadge = '二幕 · 诱捕';
+        objectiveTitle = '铁夹诱捕 3 名重炮官';
         objectiveCountText = `${cannonsDefeated} / ${PVE_CH6_CANNON_TARGET}`;
         objectiveProgress = cannonsDefeated;
         objectiveTarget = PVE_CH6_CANNON_TARGET;
         objectiveTone = 'siege';
-        hookTip =
-          '重炮官驻守堡圈减伤 90%！骑马站上堡外捕兽铁夹坑按【2·易位】与他互换坐标，将其直接换进巨夹咬碎护甲（×2.5 易伤）！';
+        hookTip = '踩堡外铁夹坑放【2·易位】互换破甲';
       } else if (act === 'act3_beastking') {
         actIndex = 3;
-        actBadge = '第三幕 · 天罗缚兽';
-        objectiveTitle = '投【5·天罗锁井】、【4·回索】绊翻冲锋或【2·易位】换夹击败【饕鬃】';
-        objectiveCountText = cleared ? '已降伏' : '围猎中';
+        actBadge = '三幕 · 饕鬃';
+        objectiveTitle = '击败【巨角兽王·饕鬃】';
+        objectiveCountText = cleared ? '已降伏' : '决战';
         objectiveProgress = cleared ? 1 : 0;
         objectiveTarget = 1;
         objectiveTone = 'boss';
-        hookTip =
-          '投【5·天罗锁井】巨网锁王满破防，或趁兽王直线冲撞横拉【3·索桩+4·回索】将其当场绊翻满破，再开【1·索爆】双心轰杀！';
+        hookTip = '【5·天罗】或【4·回索】绊翻破防，接【1·索爆】';
       }
 
       return {

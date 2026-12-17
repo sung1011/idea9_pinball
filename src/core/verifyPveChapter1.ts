@@ -27,8 +27,16 @@ export function verifyPveChapter1(): void {
       CAMPAIGN_CHAPTERS.map((c) => c.hero).join('/') === 'hook/ring/nail/chain/arc/well/mirror/quake/gale' &&
       CAMPAIGN_CHAPTERS[0]?.available === true &&
       CAMPAIGN_CHAPTERS[0]?.acts.map((a) => `${a.goalTone}:${a.goal}`).join('|') ===
-        'flag:拔除 3 座敌营帅旗|siege:猛推爆炎火油滚桶车轰碎玄铁营门|boss:击败主帅【重锤督军·铁屠】',
+        'flag:拔除 3 座敌营帅旗|siege:推火油车轰碎玄铁营门|boss:击败主帅【铁屠】',
     '战役九章应对应九位骑士，且第一章三幕主目标与分色标签简洁醒目',
+  );
+  assert(
+    CAMPAIGN_CHAPTERS.every(
+      (c) =>
+        c.subtitle.length <= 20 &&
+        c.acts.every((a) => a.goal.length <= 18 && a.desc.length <= 32),
+    ),
+    '英雄战役全 9 章文案应保持精炼（副标题 <= 20 字、目标 <= 18 字、要点 <= 32 字）',
   );
 
   // 新档初始仅解锁钩刺与破阵擂台、锁定 PvE；打过 1 局破阵擂台（不论胜负）后开启 PvE 第一章与皇家马球
@@ -113,7 +121,7 @@ export function verifyPveChapter1(): void {
   const snap2 = session.snapshot();
   assert(
     snap2.pve?.act === 'act2_siege' &&
-      snap2.pve.objectiveTitle === '猛推爆炎火油滚桶车轰碎玄铁营门' &&
+      snap2.pve.objectiveTitle === '推火油车轰碎玄铁营门' &&
       snap2.pve.objectiveTone === 'siege' &&
       snap2.pve.objectiveTarget === 2,
     `拔除 3 旗后应进入第二幕爆炎轰门，实际 ${snap2.pve?.act}`,
@@ -158,7 +166,7 @@ export function verifyPveChapter1(): void {
   const snap3 = session.snapshot();
   assert(
     snap3.pve?.act === 'act3_boss' &&
-      snap3.pve.objectiveTitle === '击败主帅【重锤督军·铁屠】' &&
+      snap3.pve.objectiveTitle === '击败主帅【铁屠】' &&
       snap3.pve.objectiveTone === 'boss' &&
       snap3.pve.gateIntact === false &&
       session.pveGateBarrierX() === null &&

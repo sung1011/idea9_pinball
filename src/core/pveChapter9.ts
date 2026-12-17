@@ -808,46 +808,43 @@ export function createPveChapter9Controller(): PveChapter1Controller {
             active: urgentActive,
             completed: urgentCompleted,
             failed: urgentFailed,
-            title: '铺风轨追猎【苍岚金羽灵鹿】',
+            title: '截获金羽灵鹿',
             remainSec: urgentRemain,
             totalSec: urgentTotal,
-            hudActiveLabel: '⚡ 紧急军令：铺【风轨】极速截获【苍岚金羽灵鹿】',
-            hudDoneLabel: '★ 紧急军令完成：金羽灵鹿已获 · 【飓风眼】已满',
-            hudFailLabel: '✕ 紧急军令超时：金羽灵鹿已遁走',
-            resultLabel: '紧急军令（追获苍岚金羽灵鹿）',
+            hudActiveLabel: '⚡ 截获金羽灵鹿',
+            hudDoneLabel: '★ 灵鹿已获 · 必杀满',
+            hudFailLabel: '✕ 灵鹿遁走',
+            resultLabel: '紧急军令·追获金羽灵鹿',
           }
         : null;
 
       let actIndex: 1 | 2 | 3 = 1;
-      let actBadge = '第一幕 · 顺风掠峡';
-      let objectiveTitle = '铺开【2·风轨】破限加速，投【1·旋镰】截杀 3 骑风峡疾风传令骑';
+      let actBadge = '一幕 · 掠峡';
+      let objectiveTitle = '风轨截杀 3 骑传令骑';
       let objectiveCountText = `${ridersIntercepted} / ${PVE_CH9_RIDER_TARGET}`;
       let objectiveProgress = ridersIntercepted;
       let objectiveTarget = PVE_CH9_RIDER_TARGET;
       let objectiveTone: 'flag' | 'siege' | 'boss' = 'flag';
-      let hookTip =
-        '风峡快马移速极高！铺开【2·风轨】顺风飙速追击，投出【1·旋镰】去回双斩拉拽敌骑并骑马接刀重置步态！';
+      let hookTip = '铺【2·风轨】飙速追击，【1·旋镰】拉拽接刃';
 
       if (act === 'act2_cyclone_towers') {
         actIndex = 2;
-        actBadge = '第二幕 · 燕返穿岚';
-        objectiveTitle = '以【1·旋镰 / 3·燕返 / 4·风眼】撕裂逆风护罩，拔除 2 座风暴风眼塔';
+        actBadge = '二幕 · 风塔';
+        objectiveTitle = '破盾拔除 2 座风眼塔';
         objectiveCountText = `${towersDestroyed} / ${PVE_CH9_TOWER_TARGET}`;
         objectiveProgress = towersDestroyed;
         objectiveTarget = PVE_CH9_TOWER_TARGET;
         objectiveTone = 'siege';
-        hookTip =
-          '风眼塔周身有逆风斥力场！先在圈外射出【3·燕返】破风刃、【1·旋镰】或【4·风眼】破除逆风罩，再贴身斩碎塔核！';
+        hookTip = '圈外【3·燕返/1·旋镰/4·风眼】破罩，贴身碎核';
       } else if (act === 'act3_stormlord') {
         actIndex = 3;
-        actBadge = '第三幕 · 暴风骑阵';
-        objectiveTitle = '开启【5·飓风眼】三柄环身风镰持续绞杀，击败【苍岚飓风领主】';
-        objectiveCountText = cleared ? '已斩落' : '决战中';
+        actBadge = '三幕 · 领主';
+        objectiveTitle = '击败【苍岚飓风领主】';
+        objectiveCountText = cleared ? '已斩落' : '决战';
         objectiveProgress = cleared ? 1 : 0;
         objectiveTarget = 1;
         objectiveTone = 'boss';
-        hookTip =
-          '开启【5·飓风眼】贴近飓风领主让三柄公转巨镰高速切割风罡，并用【3·燕返】滑步躲开其直线突刺预警！';
+        hookTip = '开【5·飓风眼】贴身绞杀，【3·燕返】躲突刺';
       }
 
       return {

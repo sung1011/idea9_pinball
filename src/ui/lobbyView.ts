@@ -3299,9 +3299,9 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     const board = el('div', 'lobbyOakBoard');
     const sheet = el('div', 'lobbyParchmentInner isCampaign');
 
-    // 左列：英雄列传 9 章目录（完成首局破阵擂台后开启，须按章节顺序逐章破关推进，不可跳章）
+    // 左列：英雄战役 9 章目录（单行极简信息，状态交给右侧徽章）
     const listCol = el('aside', 'campaignListCol');
-    listCol.appendChild(el('div', 'armoryColTitle', '英雄战役 · 九骑列传试炼'));
+    listCol.appendChild(el('div', 'armoryColTitle', '英雄战役'));
 
     const chList = el('div', 'campaignChapterList');
     for (const item of CAMPAIGN_CHAPTERS) {
@@ -3310,6 +3310,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       const itemUnlocked = opts.meta.isChapterUnlocked(item.id);
       const itemIsNew = itemUnlocked && opts.meta.isChapterNew(item.id);
       const itemCleared = (itemRec?.clears ?? 0) > 0;
+      const itemHeroOwned = opts.meta.isHeroUnlocked(item.hero);
       const row = el('button', 'campaignChapterItem');
       row.type = 'button';
       row.dataset.campaignChapter = item.id;
@@ -3321,23 +3322,16 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       const avWrap = el('span', 'armoryAvatarWrap');
       avWrap.appendChild(makeImg(heroAvatarUrl(item.hero), 'armoryAvatarImg', heroZh(item.hero)));
 
-      const subLabel = !item.available
-        ? `解锁：${heroZh(item.hero)} · 试炼筹备中`
-        : !pveUnlocked
-          ? item.id === 'ch1_hook'
-            ? '需先完成 1 局「破阵擂台」（不论胜负）开启'
-            : `解锁：${heroZh(item.hero)} · 先打 1 局破阵擂台开启战役`
-          : itemPrereq
-            ? `解锁：${heroZh(item.hero)} · 需先完成${itemPrereq.chapterNum}`
-            : itemCleared
-              ? `已解锁骑士：${heroZh(item.hero)}`
-              : item.id === 'ch1_hook'
-                ? '通关开启第二章（磁环试炼）'
-                : `通关解锁骑士：${heroZh(item.hero)}`;
+      const subLabel =
+        item.id === 'ch1_hook'
+          ? `出战：${heroZh(item.hero)}`
+          : itemCleared || itemHeroOwned
+            ? `已解锁：${heroZh(item.hero)}`
+            : `解锁：${heroZh(item.hero)}`;
 
       const meta = el('span', 'campaignItemMeta');
       meta.append(
-        el('strong', 'campaignItemTitle', `${item.chapterNum} · ${item.title}`),
+        el('strong', 'campaignItemTitle', `${item.chapterIndex}·${item.title}`),
         el('span', 'campaignItemSub', subLabel),
       );
 
@@ -3351,9 +3345,9 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       const chipText = !item.available
         ? '筹备中'
         : !pveUnlocked
-          ? '先打破阵擂台'
+          ? '先打1局'
           : itemPrereq
-            ? '先破前章'
+            ? '需前章'
             : itemCleared && itemRec?.bestGrade
               ? `${itemRec.bestGrade}级`
               : '可出征';
@@ -3390,63 +3384,68 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     topLine.append(
       el('span', 'campaignChapterBadge', chapter.chapterNum),
       el('h2', 'campaignDetailTitle', chapter.title),
-      el('span', 'campaignHeroDesignation', `指定出战：${heroZh(chapter.hero)}`),
+      el('span', 'campaignHeroDesignation', `出战：${heroZh(chapter.hero)}`),
       el(
         'span',
         heroOwned ? 'campaignUnlockChip isOwned' : 'campaignUnlockChip',
-        heroOwned
-          ? `★ 已解锁骑士：${heroZh(chapter.hero)}`
-          : `★ 通关本章解锁骑士：${heroZh(chapter.hero)}`,
+        heroOwned ? '已解锁' : '通关解锁',
       ),
     );
 
     const subtitleEl = el('p', 'campaignDetailSub', chapter.subtitle);
-    const traitBanner = el('div', 'campaignTraitRibbon', `★ ${chapter.traitNote}`);
 
     const recLine = el(
       'div',
       !pveUnlocked ? 'campaignRecordRow isFirstGate' : 'campaignRecordRow',
       !chapter.available
-        ? '章节状态：试炼关卡筹备中（敬请期待）'
+        ? '试炼筹备中'
         : !pveUnlocked
-          ? '★ 开启条件：先完成 1 局 PvP「破阵擂台」（不论胜负）即可开启英雄战役，逐章通关解锁其余骑士！'
+          ? '先打 1 局「破阵擂台」开启'
           : rec && rec.clears > 0
-            ? `最佳评级：${rec.bestGrade} 级 · 最快用时 ${formatClearSec(rec.bestTimeSec)} · 累计破关 ${rec.clears} 次`
+            ? `最佳 ${rec.bestGrade} 级 · ${formatClearSec(rec.bestTimeSec)} · 破关 ${rec.clears} 次`
             : prereq
-              ? `挑战条件：需先完成${prereq.chapterNum}「${prereq.title}」挑战后开启`
+              ? `先通关${prereq.chapterNum}开启`
               : chapter.id === 'ch1_hook'
-                ? '最佳战绩：尚未破关（通关开启第二章【磁环】试炼，皇冠宝箱 +1）'
-                : `最佳战绩：尚未破关（通关永久解锁骑士【${heroZh(chapter.hero)}】，皇冠宝箱 +1）`,
+                ? '未破关 · 通关皇冠 +1'
+                : `未破关 · 通关解锁${heroZh(chapter.hero)} · 皇冠 +1`,
     );
 
-    headInfo.append(topLine, subtitleEl, traitBanner, recLine);
+    headInfo.append(topLine, subtitleEl, recLine);
     heroHeader.append(standeeBox, headInfo);
+
+    const appendSkillRichText = (target: HTMLElement, raw: string): void => {
+      const parts = raw.split(/(【[^】]+】)/g);
+      for (const part of parts) {
+        if (!part) continue;
+        if (part.startsWith('【') && part.endsWith('】')) {
+          target.appendChild(el('span', 'campaignSkillHl', part));
+        } else {
+          target.appendChild(document.createTextNode(part));
+        }
+      }
+    };
 
     const actsGrid = el('div', 'campaignActsGrid');
     for (const act of chapter.acts) {
       const actCard = el('div', `campaignActCard is-tone-${act.goalTone}`);
-      const goalBanner = el('div', `campaignActGoal is-${act.goalTone}`);
-      goalBanner.append(
-        el('span', 'campaignActGoalTag', '主目标'),
-        el('strong', 'campaignActGoalText', act.goal),
-      );
-      actCard.append(
+      const actHead = el('div', 'campaignActHead');
+      actHead.append(
         el('span', 'campaignActBadge', act.badge),
         el('strong', 'campaignActTitle', act.title),
-        goalBanner,
-        el('p', 'campaignActDesc', act.desc),
       );
+      const goalBanner = el('div', `campaignActGoal is-${act.goalTone}`);
+      goalBanner.append(
+        el('span', 'campaignActGoalTag', '目标'),
+        el('strong', 'campaignActGoalText', act.goal),
+      );
+      const descEl = el('p', 'campaignActDesc');
+      appendSkillRichText(descEl, act.desc);
+      actCard.append(actHead, goalBanner, descEl);
       actsGrid.appendChild(actCard);
     }
 
     const loadoutBar = el('div', 'campaignLoadoutStrip');
-    loadoutBar.appendChild(
-      el(
-        'span',
-        'campaignLoadoutLabel',
-        `本章特配战技（${heroZh(chapter.hero)} · 关卡内满强化出战）：`,
-      ),
-    );
+    loadoutBar.appendChild(el('span', 'campaignLoadoutLabel', '满强化战技'));
     const loadoutPills = el('div', 'campaignLoadoutPills');
     const cSlots: readonly SkillSlot[] = [1, 2, 3, 4, 5];
     for (const sNum of cSlots) {
@@ -3464,10 +3463,10 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       );
       pill.append(
         chipIconWrap,
-        el('strong', 'campaignSkillChipName', `${sNum === 5 ? '必杀' : `${sNum}技`}·${ov.name}`),
+        el('strong', 'campaignSkillChipName', `${sNum === 5 ? '大' : sNum}·${ov.name}`),
       );
       if (hasRoadBoost) {
-        pill.appendChild(el('span', 'campaignSkillChipStar', '★满强化'));
+        pill.appendChild(el('span', 'campaignSkillChipStar', '★'));
       }
       loadoutPills.appendChild(pill);
     }
@@ -3482,24 +3481,24 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     launchBtn.dataset.lobbyAction = 'start-campaign';
     launchBtn.dataset.campaignId = chapter.id;
     launchBtn.textContent = canLaunch
-      ? `单骑出征 · ${chapter.chapterNum}（${heroZh(chapter.hero)}）`
+      ? `出征 · ${chapter.chapterNum}（${heroZh(chapter.hero)}）`
       : !chapter.available
-        ? `${chapter.chapterNum}（${heroZh(chapter.hero)}篇）筹备中`
+        ? `${chapter.chapterNum}筹备中`
         : !pveUnlocked
-          ? '需先完成 1 局「破阵擂台」（不论胜负）开启英雄战役'
-          : `需先完成${prereq!.chapterNum}「${prereq!.title}」挑战`;
+          ? '先打 1 局「破阵擂台」开启'
+          : `先通关${prereq!.chapterNum}开启`;
     launchBtn.addEventListener('click', (ev) => {
       ev.preventDefault();
       if (!chapter.available) {
-        showToast(`${chapter.chapterNum}「${chapter.title}」正在筹备中，请按章节顺序推进！`);
+        showToast(`${chapter.chapterNum}筹备中`);
         return;
       }
       if (!pveUnlocked) {
-        showToast('「英雄战役」未解锁 · 请先完成 1 局「破阵擂台」（不论胜负）开启英雄战役！');
+        showToast('请先完成 1 局「破阵擂台」开启英雄战役');
         return;
       }
       if (prereq) {
-        showToast(`请先完成${prereq.chapterNum}「${prereq.title}」挑战，再挑战${chapter.chapterNum}！`);
+        showToast(`请先通关${prereq.chapterNum}「${prereq.title}」`);
         return;
       }
       opts.meta.markChapterSeen(chapter.id);

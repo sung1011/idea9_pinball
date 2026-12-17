@@ -97,7 +97,7 @@ export function verifyPveChapter5(): void {
       ch5.hero === 'arc' &&
       ch5.available === true &&
       ch5.acts.map((a) => `${a.goalTone}:${a.goal}`).join('|') ===
-        'flag:开【虚影】或【雷影信标+侧闪】潜入拔除 3 座暗哨雷烽台|siege:【侧闪】瞬移绕背并【回印+掠刃】连刺摧毁 3 辆玄盾连弩车|boss:看穿真身背刺或开【千雷穿影/虚影】破幻击败【影牙】',
+        'flag:潜袭拔除 3 座雷烽台|siege:绕背摧毁 3 辆玄盾弩车|boss:破幻击败【影牙】',
     '第五章应为「暗夜惊雷」且三幕主目标深度契合闪弧潜袭背刺特质、与前四章零同质化',
   );
 

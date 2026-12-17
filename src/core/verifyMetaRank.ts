@@ -1051,7 +1051,7 @@ export function verifyMetaRank(): void {
     assert(
       !(host.textContent ?? '').includes('训练') &&
         !(host.textContent ?? '').includes('科技') &&
-        (host.textContent ?? '').includes('解锁骑士'),
+        (host.textContent ?? '').includes('通关解锁'),
       '英雄战役页应标注通关解锁对应骑士，且不残留训练或科技文案',
     );
 

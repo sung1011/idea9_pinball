@@ -82,7 +82,7 @@ export function verifyPveChapter6(): void {
       ch6.hero === 'well' &&
       ch6.available === true &&
       ch6.acts.map((a) => `${a.goalTone}:${a.goal}`).join('|') ===
-        'flag:架设【索桩+回索】绊马线拦截全歼 6 骑突围掠夺骑|siege:踏入捕兽铁夹坑放【易位】诱捕拔除 3 名铁障重炮官|boss:以【天罗锁井】、【回索】绊倒冲锋或【易位】换夹击败【饕鬃】',
+        'flag:绊马拦截 6 骑突围骑|siege:铁夹诱捕 3 名重炮官|boss:击败【巨角兽王·饕鬃】',
     '第六章应为「荒原猎阵」且三幕主目标深度契合井绳立桩绊马、移形易位与天罗巨网特质、与前五章零同质化',
   );
 

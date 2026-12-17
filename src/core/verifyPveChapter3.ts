@@ -59,7 +59,7 @@ export function verifyPveChapter3(): void {
       ch3.hero === 'nail' &&
       ch3.available === true &&
       ch3.acts.map((a) => `${a.goalTone}:${a.goal}`).join('|') ===
-        'flag:护卫孤城铁砧，【刺盾/钉锚】反震击溃 6 骑破城狼骑|siege:在赤焰火壕内【钉锚】锁住并轰碎 3 辆重型攻城槌|boss:【刺盾】弹反碾冲或【钉锚+顶冲】破甲击败【破城巨像·玄罡】',
+        'flag:弹反击溃 6 骑破城狼骑|siege:火壕锁毁 3 辆攻城槌|boss:击败【破城巨像·玄罡】',
     '第三章应为「玄甲孤城」且三幕主目标贴合钉壳特质、与第一/二章零同质化',
   );
 

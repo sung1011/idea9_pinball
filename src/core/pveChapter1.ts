@@ -1763,11 +1763,11 @@ export function createPveChapter1Controller(): PveChapter1Controller {
             y: boss.y,
             urgent: true,
           });
-          let stateTag = '玄铁霸体 · 引诱撞柱或钩断铁链破防';
+          let stateTag = '霸体 · 撞柱或【钩矛】断链破防';
           if (bossMode === 'broken') {
-            stateTag = `★ 落马破防 ${bossBrokenRemain.toFixed(1)}s · 伤害 ×2.15！`;
+            stateTag = `★ 破防 ${bossBrokenRemain.toFixed(1)}s · 伤×2.15`;
           } else if (bossMode === 'bullWindup') {
-            stateTag = '蛮牛蓄力 · 速躲石柱后诱其撞柱！';
+            stateTag = '蛮牛蓄力 · 躲柱后诱撞';
             const progress = clamp(1 - bossTimer / 1.75, 0, 1);
             telegraphs.push({
               kind: 'corridor',
@@ -1779,9 +1779,9 @@ export function createPveChapter1Controller(): PveChapter1Controller {
               progress,
             });
           } else if (bossMode === 'bullCharge') {
-            stateTag = '蛮牛裂地狂冲中！';
+            stateTag = '蛮牛狂冲中！';
           } else if (bossMode === 'chainRitual') {
-            stateTag = '锁魂铁链护体 · 速用【钩矛】直接扯断铁链破防！';
+            stateTag = '铁链护体 · 【钩矛】扯断破防';
             const progress = clamp(1 - bossTimer / 6.2, 0, 1);
             telegraphs.push({
               kind: 'quake',
@@ -1791,7 +1791,7 @@ export function createPveChapter1Controller(): PveChapter1Controller {
               progress,
             });
           } else if (bossMode === 'stagger') {
-            stateTag = '撞柱震眩僵直中！';
+            stateTag = '撞柱僵直！';
           }
 
           for (let i = 1; i < roster.length; i += 1) {
@@ -1818,7 +1818,7 @@ export function createPveChapter1Controller(): PveChapter1Controller {
           bossHud = {
             ballId: boss.id,
             name: '重锤督军 · 铁屠',
-            title: '赤壁铁索关主帅',
+            title: '铁索关主帅',
             hp: Math.max(0, Math.round(boss.hp)),
             maxHp: boss.maxHp,
             posture: Math.max(0, Math.round(bossPosture)),
@@ -1833,18 +1833,18 @@ export function createPveChapter1Controller(): PveChapter1Controller {
       const actIndex: 1 | 2 | 3 = act === 'act1_flags' ? 1 : act === 'act2_siege' ? 2 : 3;
       const actBadge =
         act === 'act1_flags'
-          ? '第一幕 · 越阵拔旗'
+          ? '一幕 · 拔旗'
           : act === 'act2_siege'
-            ? '第二幕 · 爆炎轰门'
-            : '第三幕 · 主帅决战';
+            ? '二幕 · 轰门'
+            : '三幕 · 铁屠';
       const objectiveTone: PveSnapshot['objectiveTone'] =
         act === 'act1_flags' ? 'flag' : act === 'act2_siege' ? 'siege' : 'boss';
       const objectiveTitle =
         act === 'act1_flags'
           ? '拔除 3 座敌营帅旗'
           : act === 'act2_siege'
-            ? '猛推爆炎火油滚桶车轰碎玄铁营门'
-            : '击败主帅【重锤督军·铁屠】';
+            ? '推火油车轰碎玄铁营门'
+            : '击败主帅【铁屠】';
       const objectiveCountText =
         act === 'act1_flags'
           ? `${flagsDestroyed} / 3`
@@ -1852,16 +1852,16 @@ export function createPveChapter1Controller(): PveChapter1Controller {
             ? `${brokenLocks} / 2`
             : cleared
               ? '已斩首'
-              : '主帅决战';
+              : '决战';
       const objectiveProgress =
         act === 'act1_flags' ? flagsDestroyed : act === 'act2_siege' ? brokenLocks : cleared ? 1 : 0;
       const objectiveTarget = act === 'act1_flags' ? 3 : act === 'act2_siege' ? 2 : 1;
       const hookTip =
         act === 'act1_flags'
-          ? '冲阵撞飞步卒 · 【钩矛】越盾勾出鼓官 · 【盾冲】破重盾'
+          ? '【钩矛】越盾勾鼓官，【盾冲】破重盾'
           : act === 'act2_siege'
-            ? '对准火油车放【盾冲 / 蓄势】轰破东门铁锁 · 【钩矛】拉回逃骑'
-            : '【蓄势】诱撞石柱 或 用【钩矛】一键扯断铁链破防！';
+            ? '【盾冲/蓄势】推火油车轰破门锁'
+            : '诱撞石柱，或【钩矛】扯断护法铁链';
 
       const urgentSnap: PveUrgentState | null =
         urgentTriggered && (urgentActive || urgentCompleted || urgentFailed)
@@ -1869,9 +1869,12 @@ export function createPveChapter1Controller(): PveChapter1Controller {
               active: urgentActive,
               completed: urgentCompleted,
               failed: urgentFailed,
-              title: '【紧急军令】追截赤羽传令快马（断敌援军）',
+              title: '截杀赤羽传令骑',
               remainSec: urgentRemain,
               totalSec: urgentTotal,
+              hudActiveLabel: '⚡ 截杀赤羽传令骑',
+              hudDoneLabel: '★ 传令骑伏诛 · 断援',
+              hudFailLabel: '✕ 传令骑脱逃',
             }
           : null;
 

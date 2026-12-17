@@ -887,46 +887,43 @@ export function createPveChapter8Controller(): PveChapter1Controller {
             active: urgentActive,
             completed: urgentCompleted,
             failed: urgentFailed,
-            title: '拦截西进的【黑曜重甲冲车】',
+            title: '轰碎黑曜冲车',
             remainSec: urgentRemain,
             totalSec: urgentTotal,
-            hudActiveLabel: '⚡ 紧急军令：轰碎西进的【黑曜重甲冲车】',
-            hudDoneLabel: '★ 紧急军令完成：冲车已毁 · 【陨星狂飙】已满',
-            hudFailLabel: '✕ 紧急军令失败：冲车已突围',
-            resultLabel: '紧急军令（摧毁黑曜重甲冲车）',
+            hudActiveLabel: '⚡ 轰碎黑曜冲车',
+            hudDoneLabel: '★ 冲车已毁 · 必杀满',
+            hudFailLabel: '✕ 冲车突围',
+            resultLabel: '紧急军令·摧毁黑曜冲车',
           }
         : null;
 
       let actIndex: 1 | 2 | 3 = 1;
-      let actBadge = '第一幕 · 裂地震障';
-      let objectiveTitle = '以【2·裂地】岩裂震波或高速【1·横扫】震塌 3 座玄铁拒马垒';
+      let actBadge = '一幕 · 裂地';
+      let objectiveTitle = '震塌 3 座玄铁拒马垒';
       let objectiveCountText = `${bastionsDestroyed} / ${PVE_CH8_BASTION_TARGET}`;
       let objectiveProgress = bastionsDestroyed;
       let objectiveTarget = PVE_CH8_BASTION_TARGET;
       let objectiveTone: 'flag' | 'siege' | 'boss' = 'flag';
-      let hookTip =
-        '借战马冲刺动量挥出【1·横扫】重锤抽飞护卫，并用【2·裂地】砸向拒马垒与边墙触发大范围碎石余震！';
+      let hookTip = '【2·裂地】砸拒马与边墙余震，【1·横扫】清卫';
 
       if (act === 'act2_trench_leap') {
         actIndex = 2;
-        actBadge = '第二幕 · 踏岳越壕';
-        objectiveTitle = '施展【3·踏岳】凌空跨越陷马深壕落地破盾，摧毁 2 座投石巨台';
+        actBadge = '二幕 · 越壕';
+        objectiveTitle = '越壕摧毁 2 座投石巨台';
         objectiveCountText = `${catapultsDestroyed} / ${PVE_CH8_CATAPULT_TARGET}`;
         objectiveProgress = catapultsDestroyed;
         objectiveTarget = PVE_CH8_CATAPULT_TARGET;
         objectiveTone = 'siege';
-        hookTip =
-          '投石台外围环绕减速深壕！直接对准投石台按【3·踏岳】飞跃深壕落地重踏破甲，接【4·战吼】贯甲重击粉碎巨台！';
+        hookTip = '【3·踏岳】飞跃深壕破甲，接【4·战吼】重击';
       } else if (act === 'act3_warlord') {
         actIndex = 3;
-        actBadge = '第三幕 · 陨星贯阵';
-        objectiveTitle = '发动【5·陨星狂飙】或【1·横扫】顶推熔岩督军撞上城垣石柱击败主帅';
-        objectiveCountText = cleared ? '已击溃' : '决战中';
+        actBadge = '三幕 · 督军';
+        objectiveTitle = '击败【黑曜熔岩督军】';
+        objectiveCountText = cleared ? '已击溃' : '决战';
         objectiveProgress = cleared ? 1 : 0;
         objectiveTarget = 1;
         objectiveTone = 'boss';
-        hookTip =
-          '对准城墙或四象限石柱方向发动【5·陨星狂飙】将熔岩督军一路顶撞上墙，即可触发巨额碎壁破防与长眩晕！';
+        hookTip = '【5·陨星】顶撞城墙或石柱触发碎壁破防';
       }
 
       return {

@@ -1916,14 +1916,14 @@ export function createPveChapter3Controller(): PveChapter1Controller {
             brokenRemain: bossBrokenRemain,
             stateTag:
               bossBrokenRemain > 0
-                ? `★ 核心崩裂瘫痪 (${bossBrokenRemain.toFixed(1)}s) · 承受 ×2.25 伤害！`
+                ? `★ 核心破防 ${bossBrokenRemain.toFixed(1)}s · 伤×2.25`
                 : bossMode === 'overdriveWindup' || bossMode === 'overdriveCharge'
-                  ? '⚠️ 巨像狂暴碾冲！迎面开启【2·刺盾】硬撼弹反崩甲（披【甲垒】直接破满架势）！'
+                  ? '狂暴碾冲 · 开【2·刺盾】弹反'
                   : bossMode === 'stompWindup'
-                    ? '⚠️ 熔炉重踏蓄力！开【1·甲垒】在圈内硬抗反震 -45 架势！'
+                    ? '熔炉重踏 · 开【1·甲垒】硬抗'
                     : bossMode === 'ventWindow'
-                      ? '🔥 活塞过热散热中！速放【4·钉锚】接【3·顶冲】破锚碎甲！'
-                      : '🛡️ 玄铁重甲护体：诱其碾冲用【刺盾】正面弹反，或【钉锚+顶冲】削空架势！',
+                      ? '过热散热 · 【钉锚+顶冲】碎核'
+                      : '重甲 · 诱冲【刺盾】弹反',
           };
         }
       }
@@ -1934,48 +1934,48 @@ export function createPveChapter3Controller(): PveChapter1Controller {
               active: urgentActive,
               completed: urgentCompleted,
               failed: urgentFailed,
-              title: '拔除南翼 2 座淬火鼓风炉',
+              title: '轰碎 2 座鼓风炉',
               remainSec: urgentRemain,
               totalSec: urgentTotal,
-              hudActiveLabel: '⚡紧急：轰碎南翼 2 座淬火鼓风炉',
-              hudDoneLabel: '★ 鼓风双炉已破：全火壕超温 & 满必杀',
-              hudFailLabel: '鼓风炉撤离：巨像保留满额重甲',
-              resultLabel: '紧急军令·拔除淬火鼓风炉',
+              hudActiveLabel: '⚡ 轰碎 2 座鼓风炉',
+              hudDoneLabel: '★ 双炉已破 · 必杀满',
+              hudFailLabel: '✕ 鼓风炉超时',
+              resultLabel: '紧急军令·轰碎鼓风炉',
             }
           : null;
 
       const actIndex: 1 | 2 | 3 = act === 'act1_anvil' ? 1 : act === 'act2_kilns' ? 2 : 3;
       const actBadge =
         act === 'act1_anvil'
-          ? '第一幕 · 铁砧迎锋'
+          ? '一幕 · 迎锋'
           : act === 'act2_kilns'
-            ? '第二幕 · 熔壕断槌'
-            : '第三幕 · 破城巨像';
+            ? '二幕 · 熔壕'
+            : '三幕 · 玄罡';
       const objectiveTone = act === 'act1_anvil' ? 'flag' : act === 'act2_kilns' ? 'siege' : 'boss';
       const objectiveTitle =
         act === 'act1_anvil'
-          ? '护卫孤城铁砧，【刺盾/钉锚】反震击溃 6 骑破城狼骑'
+          ? '弹反击溃 6 骑破城狼骑'
           : act === 'act2_kilns'
-            ? '在赤焰火壕内【钉锚】锁住并轰碎 3 辆重型攻城槌'
-            : '【刺盾】弹反碾冲或【钉锚+顶冲】破甲击败【破城巨像·玄罡】';
+            ? '火壕锁毁 3 辆攻城槌'
+            : '击败【破城巨像·玄罡】';
       const objectiveCountText =
         act === 'act1_anvil'
-          ? `${wolvesDefeated} / ${PVE_CH3_WOLF_TARGET} 骑`
+          ? `${wolvesDefeated} / ${PVE_CH3_WOLF_TARGET}`
           : act === 'act2_kilns'
-            ? `${ramsDestroyed} / ${PVE_CH3_RAM_TARGET} 辆`
+            ? `${ramsDestroyed} / ${PVE_CH3_RAM_TARGET}`
             : cleared
               ? '已破关'
-              : '巨像决战';
+              : '决战';
       const objectiveProgress =
         act === 'act1_anvil' ? wolvesDefeated : act === 'act2_kilns' ? ramsDestroyed : cleared ? 1 : 0;
       const objectiveTarget =
         act === 'act1_anvil' ? PVE_CH3_WOLF_TARGET : act === 'act2_kilns' ? PVE_CH3_RAM_TARGET : 1;
       const hookTip =
         act === 'act1_anvil'
-          ? `站在红毯冲锋线上开【2·刺盾】正面弹反秒崩狼骑（已弹反 ${parriesCount}），或投【4·钉锚】绊马接【3·顶冲】！`
+          ? `红毯开【2·刺盾】弹反 (${parriesCount})，【4·钉锚】绊马`
           : act === 'act2_kilns'
-            ? '开【1·甲垒】入火壕获熔火淬甲；等攻城槌进火壕按【4·钉锚 / 5·铁壁撼地】烧脆，接【3·顶冲】破锚巨爆！'
-            : '迎着巨像碾冲开【2·刺盾】（配合【1·甲垒】一击满破防），或重踏散热时【4·钉锚 + 3·顶冲】碎核！';
+            ? '【1·甲垒】入壕，【4·钉锚】锁槌接【3·顶冲】'
+            : '碾冲【2·刺盾】弹反，散热【4·钉锚+3·顶冲】';
 
       return {
         chapterId: 'ch3_nail',

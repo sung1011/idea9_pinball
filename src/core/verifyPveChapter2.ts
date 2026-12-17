@@ -27,7 +27,7 @@ export function verifyPveChapter2(): void {
       ch2.hero === 'ring' &&
       ch2.available === true &&
       ch2.acts.map((a) => `${a.goalTone}:${a.goal}`).join('|') ===
-        'flag:贴墙【壁行】追猎 4 列环城磁暴车|siege:【辉环】护送星盘车抵坛（推敌坠渊秒杀）|boss:推吸【阴阳双子】相撞湮灭并击败双子',
+        'flag:追猎 4 列环城磁暴车|siege:护送星盘车抵坛|boss:撞爆并击败【阴阳双子】',
     '第二章应为「星磁双极」且三幕主目标全面重构无同质化',
   );
 
@@ -83,12 +83,12 @@ export function verifyPveChapter2(): void {
     assert(
       snap1.pve?.chapterId === 'ch2_ring' &&
         snap1.pve.act === 'act1_wallrace' &&
-        snap1.pve.objectiveTitle === '贴墙【壁行】追猎 4 列环城磁暴车' &&
+        snap1.pve.objectiveTitle === '追猎 4 列环城磁暴车' &&
         snap1.pve.objectiveTone === 'flag' &&
         snap1.pve.objectiveTarget === 4 &&
         snap1.pve.gateIntact === false &&
         snap1.pve.voidPits?.length === 4,
-      '第二章第一幕主目标应为「贴墙【壁行】追猎 4 列环城磁暴车」且包含 4 座虚空磁渊',
+      '第二章第一幕主目标应为「追猎 4 列环城磁暴车」且包含 4 座虚空磁渊',
     );
 
     const initialCarts = balls.filter((b) => b.inPlay && b.pveRole === 'railCart');
@@ -144,7 +144,7 @@ export function verifyPveChapter2(): void {
     const snap2 = session.snapshot();
     assert(
       snap2.pve?.act === 'act2_escort' &&
-        snap2.pve.objectiveTitle === '【辉环】护送星盘车抵坛（推敌坠渊秒杀）' &&
+        snap2.pve.objectiveTitle === '护送星盘车抵坛' &&
         snap2.pve.objectiveTone === 'siege' &&
         Boolean(snap2.pve.escort),
       `撞毁 4 列磁暴车后应进入第二幕天枢护航，实际 ${snap2.pve?.act}`,
@@ -265,7 +265,7 @@ export function verifyPveChapter2(): void {
     const snap3 = session.snapshot();
     assert(
       snap3.pve?.act === 'act3_twins' &&
-        snap3.pve.objectiveTitle === '推吸【阴阳双子】相撞湮灭并击败双子' &&
+        snap3.pve.objectiveTitle === '撞爆并击败【阴阳双子】' &&
         snap3.pve.objectiveTone === 'boss' &&
         Boolean(snap3.pve.boss),
       `星盘车抵达东侧天枢星坛后应进入第三幕阴阳双子决战，实际 ${snap3.pve?.act}`,
