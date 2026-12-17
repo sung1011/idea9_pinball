@@ -410,6 +410,82 @@ function battleChestSvg(arenaIndex: number, empty = false): string {
   </svg>`;
 }
 
+type BountyChestVisual = 'locked' | 'ready' | 'open';
+
+const BOUNTY_CHEST_PALETTES: readonly {
+  lid: string;
+  body: string;
+  band: string;
+  gem: string;
+  glow: string;
+}[] = [
+  { lid: '#BA7B3E', body: '#855123', band: '#D9A74A', gem: '#8FE06C', glow: '#FFE066' },
+  { lid: '#7E96AE', body: '#52687E', band: '#E4EEF7', gem: '#7CD4FF', glow: '#9BE2FF' },
+  { lid: '#CC4E2C', body: '#8E2E17', band: '#F5C445', gem: '#FFE278', glow: '#FFD43B' },
+  { lid: '#E3AA1C', body: '#A56F0C', band: '#FFF0A0', gem: '#7CF8FF', glow: '#FFF08A' },
+];
+
+/** 每日悬赏进度条四档里程碑宝箱（锁住 / 可领高亮 / 已打开）。 */
+function bountyMilestoneChestSvg(
+  stageIdx: number,
+  visual: BountyChestVisual,
+  size = 36,
+): string {
+  const pal =
+    BOUNTY_CHEST_PALETTES[Math.max(0, Math.min(BOUNTY_CHEST_PALETTES.length - 1, stageIdx))];
+  const isGrand = stageIdx >= 3;
+  const h = Math.round((size * 40) / 44);
+
+  if (visual === 'open') {
+    // 打开的宝箱：盒盖向左上方掀起 22°，清晰露出敞开的中空箱口与底部箱身
+    return `<svg viewBox="0 0 44 40" width="${size}" height="${h}" aria-hidden="true">
+      <g transform="rotate(-22 10 17.5)">
+        <path d="M9 17.2 C9 11.4 13.2 9.4 22 9.4 C30.8 9.4 35 11.4 35 17.2 Z" fill="${pal.lid}" stroke="#23140A" stroke-width="2.1" stroke-linejoin="round"/>
+        <rect x="18.8" y="9.5" width="6.4" height="7.8" fill="${pal.band}" stroke="#23140A" stroke-width="1.5"/>
+        <path d="M9.4 17.2 H34.6 L33.2 20 H10.8 Z" fill="#4A2B14" stroke="#23140A" stroke-width="1.5" stroke-linejoin="round"/>
+      </g>
+      <path d="M7.5 22.4 L10.2 16.8 H33.8 L36.5 22.4 Z" fill="#1E1006" stroke="#23140A" stroke-width="2.1" stroke-linejoin="round"/>
+      <path d="M11.6 21.1 L13.2 18.2 H30.8 L32.4 21.1 Z" fill="#5A371B" opacity="0.72"/>
+      <rect x="7" y="22" width="30" height="13.5" rx="2.8" fill="${pal.body}" stroke="#23140A" stroke-width="2.2"/>
+      <rect x="18.6" y="22" width="6.8" height="13.5" fill="${pal.band}" stroke="#23140A" stroke-width="1.6"/>
+      <rect x="7" y="21.4" width="30" height="3" fill="${pal.band}" stroke="#23140A" stroke-width="1.6"/>
+      <rect x="19.6" y="22.6" width="4.8" height="3.2" rx="1" fill="#23140A"/>
+    </svg>`;
+  }
+
+  const crownCrest = isGrand
+    ? `<path d="M15.6 9.5 L17 4.8 L19.8 7.4 L22 3.6 L24.2 7.4 L27 4.8 L28.4 9.5 Z" fill="#FFD43B" stroke="#23140A" stroke-width="1.7" stroke-linejoin="round"/>`
+    : '';
+
+  if (visual === 'ready') {
+    return `<svg viewBox="0 0 44 40" width="${size}" height="${h}" aria-hidden="true">
+      <ellipse cx="22" cy="22" rx="19" ry="14" fill="${pal.glow}" opacity="0.26"/>
+      ${crownCrest}
+      <path d="M7 18.5 C7 11.8 11.5 8.8 22 8.8 C32.5 8.8 37 11.8 37 18.5 Z" fill="${pal.lid}" stroke="#23140A" stroke-width="2.2" stroke-linejoin="round"/>
+      <rect x="7" y="18.5" width="30" height="15.5" rx="3" fill="${pal.body}" stroke="#23140A" stroke-width="2.2"/>
+      <rect x="18.5" y="8.8" width="7" height="25.2" fill="${pal.band}" stroke="#23140A" stroke-width="1.7"/>
+      <rect x="7" y="17" width="30" height="3.6" fill="${pal.band}" stroke="#23140A" stroke-width="1.6"/>
+      <circle cx="22" cy="19.4" r="3.4" fill="${pal.gem}" stroke="#23140A" stroke-width="1.6"/>
+      <circle cx="20.9" cy="18.3" r="1.1" fill="#FFFFFF" opacity="0.92"/>
+      <path d="M5.5 7 L6.6 9.6 L9.2 10.7 L6.6 11.8 L5.5 14.4 L4.4 11.8 L1.8 10.7 L4.4 9.6 Z" fill="#FFF3B0"/>
+      <path d="M38.5 6.5 L39.4 8.6 L41.5 9.5 L39.4 10.4 L38.5 12.5 L37.6 10.4 L35.5 9.5 L37.6 8.6 Z" fill="#FFF3B0"/>
+    </svg>`;
+  }
+
+  return `<svg viewBox="0 0 44 40" width="${size}" height="${h}" aria-hidden="true">
+    ${crownCrest}
+    <path d="M7 18.5 C7 11.8 11.5 8.8 22 8.8 C32.5 8.8 37 11.8 37 18.5 Z" fill="${pal.lid}" stroke="#23140A" stroke-width="2.2" stroke-linejoin="round"/>
+    <rect x="7" y="18.5" width="30" height="15.5" rx="3" fill="${pal.body}" stroke="#23140A" stroke-width="2.2"/>
+    <rect x="18.5" y="8.8" width="7" height="25.2" fill="${pal.band}" stroke="#23140A" stroke-width="1.7"/>
+    <rect x="7" y="17" width="30" height="3.6" fill="${pal.band}" stroke="#23140A" stroke-width="1.6"/>
+    <path d="M18.6 19.6 V16.4 C18.6 13.8 20.1 12.3 22 12.3 C23.9 12.3 25.4 13.8 25.4 16.4 V19.6" fill="none" stroke="#23140A" stroke-width="4" stroke-linecap="round"/>
+    <path d="M18.6 19.6 V16.4 C18.6 13.8 20.1 12.3 22 12.3 C23.9 12.3 25.4 13.8 25.4 16.4 V19.6" fill="none" stroke="#DFE7EE" stroke-width="1.9" stroke-linecap="round"/>
+    <rect x="15.8" y="19" width="12.4" height="10.2" rx="2.3" fill="#B8C4CE" stroke="#23140A" stroke-width="2"/>
+    <circle cx="22" cy="23.1" r="1.4" fill="#23140A"/>
+    <path d="M22 24.1 V26.6" stroke="#23140A" stroke-width="1.8" stroke-linecap="round"/>
+  </svg>`;
+}
+
 function formatChestCountdown(remainSec: number): string {
   const safe = Math.max(0, Math.ceil(remainSec));
   const mins = Math.floor(safe / 60);
@@ -425,6 +501,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
   let inspectModeChoice: PvpUnlockChoice | null = null;
   let modeDrawerOpen = false;
   let bountyDrawerOpen = false;
+  let inspectBountyStageId: DailyBountyStageId | null = null;
   let selectedChapterId: CampaignChapterId = 'ch1_hook';
   let openSkillSlot: SkillSlot | null = null;
   let openRoadMilestoneId: string | null = null;
@@ -632,6 +709,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         (target.closest('.lobbyBountyModal') || target.closest('.lobbyBountyToggleBtn'));
       if (!keepBounty) {
         bountyDrawerOpen = false;
+        inspectBountyStageId = null;
         render();
         return;
       }
@@ -692,9 +770,16 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       return;
     }
     if (activeTab === 'play') {
+      if (inspectBountyStageId !== null) {
+        ev.preventDefault();
+        inspectBountyStageId = null;
+        render();
+        return;
+      }
       if (bountyDrawerOpen || modeDrawerOpen || openSkillSlot !== null) {
         ev.preventDefault();
         bountyDrawerOpen = false;
+        inspectBountyStageId = null;
         modeDrawerOpen = false;
         openSkillSlot = null;
         render();
@@ -1453,6 +1538,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       ev.stopPropagation();
       openSkillSlot = null;
       modeDrawerOpen = false;
+      inspectBountyStageId = null;
       bountyDrawerOpen = !bountyDrawerOpen;
       render();
     });
@@ -1474,6 +1560,10 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       }, 1500);
     };
 
+    if (!bountyDrawerOpen) {
+      inspectBountyStageId = null;
+    }
+
     const bountyModalOverlay = el(
       'div',
       bountyDrawerOpen ? 'lobbyBountyModalOverlay isOpen' : 'lobbyBountyModalOverlay',
@@ -1488,25 +1578,10 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     bountyModal.setAttribute('aria-label', '每日骑士悬赏');
 
     const bountyHead = el('div', 'lobbyBountyModalHead');
-    const bountyTitleCol = el('div', 'lobbyBountyTitleCol');
     const titleRow = el('div', 'lobbyBountyTitleRow');
     titleRow.append(
-      el('strong', 'lobbyBountyTitle', '📜 每日骑士悬赏'),
-      el(
-        'span',
-        bountyBoard.points >= bountyBoard.maxPoints
-          ? 'lobbyBountyPointsPill isFull'
-          : 'lobbyBountyPointsPill',
-        `今日进度 ${bountyBoard.points} / ${bountyBoard.maxPoints}`,
-      ),
-    );
-    bountyTitleCol.append(
-      titleRow,
-      el(
-        'span',
-        'lobbyBountySub',
-        `每日零点刷新 · 6 项悬赏共提供 ${bountyBoard.maxPossiblePoints} 进度，任选喜欢的任务凑满 ${bountyBoard.maxPoints} 即可拿齐全部大奖`,
-      ),
+      el('strong', 'lobbyBountyTitle', '📜 每日悬赏'),
+      el('span', 'lobbyBountySub', `零点刷新 · 任选凑满 ${bountyBoard.maxPoints}`),
     );
 
     const headRight = el('div', 'lobbyBountyHeadRight');
@@ -1517,6 +1592,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       claimAllBtn.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
+        inspectBountyStageId = null;
         const res = opts.meta.claimAllDailyBountyStages();
         showToast(res.message);
         if (res.ok) {
@@ -1534,13 +1610,27 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       ev.preventDefault();
       ev.stopPropagation();
       bountyDrawerOpen = false;
+      inspectBountyStageId = null;
       render();
     });
     headRight.appendChild(bountyClose);
-    bountyHead.append(bountyTitleCol, headRight);
+    bountyHead.append(titleRow, headRight);
 
-    // 顶部 0~100 四档阶段进度轨（25 / 50 / 75 / 100）
+    // 顶部精简 0~100 进度条：4 档宝箱节点直接挂在进度条上（锁住→点击看详情；可领→高亮点击直领；已领→打开的宝箱）
     const trackCard = el('div', 'lobbyBountyTrackCard');
+    const scorePill = el(
+      'div',
+      bountyBoard.points >= bountyBoard.maxPoints
+        ? 'lobbyBountyScorePill isFull'
+        : 'lobbyBountyScorePill',
+    );
+    scorePill.append(
+      el('strong', 'lobbyBountyScoreVal', String(bountyBoard.points)),
+      el('span', 'lobbyBountyScoreMax', `/${bountyBoard.maxPoints}`),
+    );
+
+    const barZone = el('div', 'lobbyBountyBarZone');
+    const trackAxis = el('div', 'lobbyBountyTrackAxis');
     const trackRail = el('div', 'lobbyBountyTrackRail');
     const trackFill = el('div', 'lobbyBountyTrackFill');
     const fillPct = Math.max(
@@ -1549,84 +1639,141 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     );
     trackFill.style.width = `${fillPct}%`;
     trackRail.appendChild(trackFill);
+    trackAxis.appendChild(trackRail);
 
-    const stagesRow = el('div', 'lobbyBountyStagesRow');
-    for (const st of bountyBoard.stages) {
+    for (let stageIdx = 0; stageIdx < bountyBoard.stages.length; stageIdx += 1) {
+      const st = bountyBoard.stages[stageIdx]!;
       const stageState: 'claimed' | 'claimable' | 'locked' = st.claimed
         ? 'claimed'
         : st.claimable
           ? 'claimable'
           : 'locked';
+      const chestVisual: BountyChestVisual =
+        stageState === 'claimed' ? 'open' : stageState === 'claimable' ? 'ready' : 'locked';
+      const isInspected = bountyDrawerOpen && inspectBountyStageId === st.id;
+
       const stageBtn = el(
         'button',
-        `lobbyBountyStageNode is-${stageState}${st.doubleVoucher > 0 ? ' isGrand' : ''}`,
+        [
+          'lobbyBountyStageNode',
+          `is-${stageState}`,
+          st.doubleVoucher > 0 ? 'isGrand' : '',
+          isInspected ? 'isInspected' : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
       );
       stageBtn.type = 'button';
+      stageBtn.style.left = `${st.threshold}%`;
       stageBtn.dataset.bountyStage = st.id;
       stageBtn.dataset.stageThreshold = String(st.threshold);
       stageBtn.dataset.stageState = stageState;
-
-      const stageTop = el('div', 'lobbyBountyStageTop');
-      stageTop.append(
-        el('span', 'lobbyBountyStagePts', `${st.threshold} 进度`),
-        el('strong', 'lobbyBountyStageName', st.title),
-        el(
-          'span',
-          'lobbyBountyStageIcon',
-          stageState === 'claimed' ? '✓' : stageState === 'claimable' ? '🎁' : st.doubleVoucher > 0 ? '👑' : '🔒',
-        ),
+      stageBtn.dataset.chestVisual = chestVisual;
+      stageBtn.setAttribute(
+        'aria-label',
+        stageState === 'claimable'
+          ? `${st.threshold} 进度「${st.title}」宝箱可领取，点击领奖`
+          : stageState === 'claimed'
+            ? `${st.threshold} 进度「${st.title}」宝箱已打开，点击查看奖励`
+            : `${st.threshold} 进度「${st.title}」宝箱已锁住，点击查看奖励`,
       );
+      stageBtn.title =
+        stageState === 'claimable'
+          ? `点击领取「${st.title}」宝箱`
+          : `点击查看「${st.title}」宝箱奖励`;
 
-      const stageRewards = el('div', 'lobbyBountyStageRewards');
-      stageRewards.append(
-        el('span', 'lobbyBountyRewardTag isGold', `+${st.goldReward}金`),
-        el('span', 'lobbyBountyRewardTag isSpeed', `⏳-${Math.round(st.chestSpeedupSec / 60)}分`),
+      const chestIconWrap = el('span', 'lobbyBountyChestIcon');
+      chestIconWrap.innerHTML = bountyMilestoneChestSvg(
+        stageIdx,
+        chestVisual,
+        stageIdx === 3 ? 38 : 34,
       );
-      if (st.waxReward > 0) {
-        stageRewards.appendChild(el('span', 'lobbyBountyRewardTag isWax', `+${st.waxReward}火漆`));
-      }
-      if (st.doubleVoucher > 0) {
-        stageRewards.appendChild(el('span', 'lobbyBountyRewardTag isVoucher', `🎫双倍券×${st.doubleVoucher}`));
-      }
-
-      const stageFoot = el(
-        'span',
-        `lobbyBountyStageFoot is-${stageState}`,
-        stageState === 'claimed'
-          ? '已领取'
-          : stageState === 'claimable'
-            ? '点击领取'
-            : `还差 ${Math.max(1, st.threshold - bountyBoard.points)} 进度`,
-      );
-      stageBtn.append(stageTop, stageRewards, stageFoot);
+      const stageMark = el('span', 'lobbyBountyStageMark', String(st.threshold));
+      stageBtn.append(chestIconWrap, stageMark);
 
       stageBtn.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
-        if (stageState === 'claimed') {
-          showToast(`「${st.title}」（${st.threshold} 进度）今日奖励已领取`);
+        if (stageState === 'claimable') {
+          inspectBountyStageId = null;
+          const res = opts.meta.claimDailyBountyStage(st.id as DailyBountyStageId);
+          showToast(res.message);
+          if (res.ok) {
+            triggerGoldPulse();
+            opts.onChanged?.();
+            render();
+          }
           return;
         }
-        if (stageState === 'locked') {
-          const need = Math.max(1, st.threshold - bountyBoard.points);
-          showToast(
-            `再获得 ${need} 悬赏进度即可领取「${st.title}」（+${st.goldReward} 金币${st.waxReward > 0 ? ` · 火漆 +${st.waxReward}` : ''} · 宝箱加速 ${Math.round(st.chestSpeedupSec / 60)} 分钟${st.doubleVoucher > 0 ? ' · 双倍奖杯券 ×1' : ''}）`,
-          );
-          return;
-        }
-        const res = opts.meta.claimDailyBountyStage(st.id as DailyBountyStageId);
-        showToast(res.message);
-        if (res.ok) {
-          triggerGoldPulse();
-          opts.onChanged?.();
-          render();
-        }
+        inspectBountyStageId =
+          inspectBountyStageId === st.id ? null : (st.id as DailyBountyStageId);
+        render();
       });
-      stagesRow.appendChild(stageBtn);
+      trackAxis.appendChild(stageBtn);
     }
-    trackCard.append(trackRail, stagesRow);
 
-    // 下方 2 × 3 六宫格任务卡（2 简单 + 2 普通 + 2 困难，达成自动加进度）
+    if (bountyDrawerOpen && inspectBountyStageId !== null) {
+      const inspectedStage = bountyBoard.stages.find((s) => s.id === inspectBountyStageId);
+      if (inspectedStage) {
+        const pop = el('div', `lobbyBountyChestPop is-pos-${inspectedStage.threshold}`);
+        pop.dataset.bountyChestPop = inspectedStage.id;
+        pop.setAttribute('role', 'tooltip');
+
+        const popHead = el('div', 'lobbyBountyChestPopHead');
+        popHead.append(
+          el('strong', 'lobbyBountyChestPopTitle', `${inspectedStage.title} · ${inspectedStage.threshold} 进度`),
+          el(
+            'span',
+            inspectedStage.claimed
+              ? 'lobbyBountyPopStatus isClaimed'
+              : 'lobbyBountyPopStatus isLocked',
+            inspectedStage.claimed
+              ? '已领取'
+              : `差 ${Math.max(1, inspectedStage.threshold - bountyBoard.points)} 进度`,
+          ),
+        );
+
+        const popRewards = el('div', 'lobbyBountyChestPopRewards');
+        const goldChip = el('span', 'lobbyBountyRewardTag isGold');
+        goldChip.innerHTML = `${goldCoinSvg(12)}<span>+${inspectedStage.goldReward} 金币</span>`;
+        popRewards.appendChild(goldChip);
+
+        if (inspectedStage.waxReward > 0) {
+          const waxChip = el('span', 'lobbyBountyRewardTag isWax');
+          waxChip.innerHTML = `${waxSealSvg(12)}<span>+${inspectedStage.waxReward} 火漆</span>`;
+          popRewards.appendChild(waxChip);
+        }
+
+        popRewards.appendChild(
+          el(
+            'span',
+            'lobbyBountyRewardTag isSpeed',
+            `⏳ 加速 ${Math.round(inspectedStage.chestSpeedupSec / 60)}分`,
+          ),
+        );
+
+        if (inspectedStage.doubleVoucher > 0) {
+          popRewards.appendChild(
+            el(
+              'span',
+              'lobbyBountyRewardTag isVoucher',
+              `🎫 双倍券 ×${inspectedStage.doubleVoucher}`,
+            ),
+          );
+        }
+
+        pop.append(popHead, popRewards);
+        pop.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+        });
+        trackAxis.appendChild(pop);
+      }
+    }
+
+    barZone.appendChild(trackAxis);
+    trackCard.append(scorePill, barZone);
+
+    // 下方精简 2 × 3 任务卡（去冗余标签，以左侧色条 + 右上分值区分难度）
     const bountyGridEl = el('div', 'lobbyBountyGrid');
     for (const q of bountyBoard.quests) {
       const card = el(
@@ -1639,17 +1786,15 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       card.dataset.completed = q.completed ? '1' : '0';
 
       const cardTop = el('div', 'lobbyBountyCardHead');
-      const cardTitleLeft = el('div', 'lobbyBountyCardTitleLeft');
-      cardTitleLeft.append(
-        el('span', `lobbyBountyDiffChip is-${q.difficulty}`, DAILY_BOUNTY_DIFFICULTY_LABEL[q.difficulty]),
-        el('strong', 'lobbyBountyQuestName', q.title),
-      );
       const ptsChip = el(
         'span',
-        q.completed ? 'lobbyBountyPtsChip isDone' : 'lobbyBountyPtsChip',
-        q.completed ? `✓ +${q.points} 进度` : `+${q.points} 进度`,
+        q.completed
+          ? 'lobbyBountyPtsChip isDone'
+          : `lobbyBountyPtsChip is-diff-${q.difficulty}`,
+        q.completed ? `✓ +${q.points}` : `+${q.points}`,
       );
-      cardTop.append(cardTitleLeft, ptsChip);
+      ptsChip.title = `${DAILY_BOUNTY_DIFFICULTY_LABEL[q.difficulty]}悬赏 · 达成自动 +${q.points} 进度`;
+      cardTop.append(el('strong', 'lobbyBountyQuestName', q.title), ptsChip);
 
       const descLine = el('p', 'lobbyBountyQuestDesc', q.desc);
 
@@ -1671,12 +1816,27 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     }
 
     bountyModal.append(bountyHead, trackCard, bountyGridEl);
+    bountyModal.addEventListener('click', (ev) => {
+      if (inspectBountyStageId === null) {
+        return;
+      }
+      const target = ev.target;
+      if (
+        target instanceof Element &&
+        (target.closest('.lobbyBountyStageNode') || target.closest('.lobbyBountyChestPop'))
+      ) {
+        return;
+      }
+      inspectBountyStageId = null;
+      render();
+    });
     bountyModalOverlay.appendChild(bountyModal);
     bountyModalOverlay.addEventListener('click', (ev) => {
       if (ev.target === bountyModalOverlay) {
         ev.preventDefault();
         ev.stopPropagation();
         bountyDrawerOpen = false;
+        inspectBountyStageId = null;
         render();
       }
     });

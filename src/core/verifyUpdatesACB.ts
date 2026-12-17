@@ -415,7 +415,7 @@ export function verifyUpdatesACB(): void {
         `领取 50 进度阶段奖（15 分钟加速）应秒开槽 2 并将剩余 10 分钟顺延砍掉槽 3 白银纹箱（剩余应为 300s，实际=${slot3After50.remainSec}s）`,
       );
 
-      // 验证居中宽幅「骑士悬赏榜」弹窗 UI：展示剩余 2 档（75/100）可领角标与一键全领按钮，点击后合并领金(+230) + 双倍奖杯券×1 并秒开槽 3
+      // 验证精简居中「每日悬赏」弹窗 UI：进度条 4 宝箱节点（已领=打开宝箱 / 可领=高亮直领 / 锁住=点击显示奖励气泡）与 6 张任务卡
       const uiHost = document.createElement('div');
       uiHost.style.cssText = 'position:fixed;left:-9999px;top:0;width:1280px;height:720px;';
       document.body.appendChild(uiHost);
@@ -439,28 +439,93 @@ export function verifyUpdatesACB(): void {
         toggleBtn!.click();
         const modal = uiHost.querySelector<HTMLElement>('.lobbyBountyModal');
         const overlay = uiHost.querySelector<HTMLElement>('.lobbyBountyModalOverlay');
+        const st25Btn = modal?.querySelector<HTMLButtonElement>('[data-bounty-stage="stage_25"]');
+        const st50Btn = modal?.querySelector<HTMLButtonElement>('[data-bounty-stage="stage_50"]');
+        const st75Btn = modal?.querySelector<HTMLButtonElement>('[data-bounty-stage="stage_75"]');
+        const st100Btn = modal?.querySelector<HTMLButtonElement>('[data-bounty-stage="stage_100"]');
         assert(
           modal !== null &&
             overlay !== null &&
             overlay.hidden === false &&
             modal.querySelectorAll('[data-bounty-stage]').length === 4 &&
+            st25Btn?.dataset.chestVisual === 'open' &&
+            st50Btn?.dataset.chestVisual === 'open' &&
+            st75Btn?.dataset.chestVisual === 'ready' &&
+            st100Btn?.dataset.chestVisual === 'ready' &&
             modal.querySelectorAll('.lobbyBountyCard').length === 6 &&
             modal.querySelector('[data-claim-all-bounty-stages="1"]') !== null &&
             !(modal.textContent ?? '').includes('科技') &&
             !(modal.textContent ?? '').includes('训练'),
-          '点击悬赏按钮应打开居中宽幅悬赏榜弹窗，展示 4 档阶段节点、6 张难度任务卡与一键全领按钮，且不含禁用旧词',
+          '悬赏弹窗进度条应以打开/高亮宝箱展示 4 档节点、6 张清爽任务卡与一键全领按钮，且不含禁用旧词',
         );
 
-        const vouchersBefore = bountyMeta.getState().doubleVoucherCount;
-        const goldBeforeAll = bountyMeta.getState().gold;
-        modal!.querySelector<HTMLButtonElement>('[data-claim-all-bounty-stages="1"]')?.click();
+        // 点击已打开的 25 进度宝箱应弹出该箱具体内容气泡（含已领取与 +50 金币）
+        st25Btn!.click();
+        const pop25 = uiHost.querySelector<HTMLElement>('[data-bounty-chest-pop="stage_25"]');
         assert(
-          bountyMeta.getState().gold === goldBeforeAll + 90 + 140 &&
+          pop25 !== null &&
+            (pop25.textContent ?? '').includes('已领取') &&
+            (pop25.textContent ?? '').includes('+50 金币'),
+          '点击已打开宝箱应展示该节点奖励详情气泡',
+        );
+
+        // 点击高亮可领的 75 进度宝箱应直接领奖（+90 金币），节点立即翻转为打开的宝箱
+        const goldBefore75 = bountyMeta.getState().gold;
+        uiHost.querySelector<HTMLButtonElement>('[data-bounty-stage="stage_75"]')?.click();
+        const st75After = uiHost.querySelector<HTMLButtonElement>('[data-bounty-stage="stage_75"]');
+        assert(
+          bountyMeta.getState().gold === goldBefore75 + 90 &&
+            st75After?.dataset.stageState === 'claimed' &&
+            st75After?.dataset.chestVisual === 'open' &&
+            uiHost.querySelector('[data-bounty-chest-pop]') === null,
+          '点击高亮可领的 75 进度宝箱应直接发放 +90 金币并将节点切换为打开的宝箱',
+        );
+
+        // 点击高亮可领的 100 进度终极宝箱应直接领奖（+140 金币 + 双倍奖杯券×1）并秒开 3 号白银纹箱
+        const vouchersBefore = bountyMeta.getState().doubleVoucherCount;
+        const goldBefore100 = bountyMeta.getState().gold;
+        uiHost.querySelector<HTMLButtonElement>('[data-bounty-stage="stage_100"]')?.click();
+        const st100After = uiHost.querySelector<HTMLButtonElement>('[data-bounty-stage="stage_100"]');
+        assert(
+          bountyMeta.getState().gold === goldBefore100 + 140 &&
             bountyMeta.getState().doubleVoucherCount === vouchersBefore + 1 &&
             bountyMeta.chestSlotStatus(3).state === 'ready' &&
-            bountyMeta.claimableDailyBountyCount() === 0,
-          '点击一键全领应合并发放剩余 2 档金币（+230）与 100 进度终极大奖双倍奖杯券×1，并秒开 3 号白银纹箱',
+            bountyMeta.claimableDailyBountyCount() === 0 &&
+            st100After?.dataset.stageState === 'claimed' &&
+            st100After?.dataset.chestVisual === 'open',
+          '点击高亮可领的 100 进度宝箱应发放 +140 金币与双倍奖杯券×1、秒开 3 号白银纹箱并切换为打开的宝箱',
         );
+
+        // 验证 0 进度新号：4 档节点均为锁住的宝箱，点击 100 进度锁箱应弹出具体奖励内容气泡
+        lobby.dispose();
+        const freshMeta = createMetaStore(memoryMetaStorage());
+        const freshLobby = createLobbyView(uiHost, {
+          meta: freshMeta,
+          getHero: () => 'hook',
+          onPickHero: () => {},
+          onStartMatch: () => {},
+          onOpenHelp: () => {},
+          onOpenSettings: () => {},
+        });
+        freshLobby.show('play');
+        uiHost.querySelector<HTMLButtonElement>('[data-lobby-action="toggle-bounties"]')?.click();
+        const lockedNodes = Array.from(
+          uiHost.querySelectorAll<HTMLButtonElement>('[data-bounty-stage]'),
+        );
+        assert(
+          lockedNodes.length === 4 &&
+            lockedNodes.every((n) => n.dataset.stageState === 'locked' && n.dataset.chestVisual === 'locked'),
+          '0 进度时进度条 4 个节点应全部显示为锁住的宝箱',
+        );
+        uiHost.querySelector<HTMLButtonElement>('[data-bounty-stage="stage_100"]')?.click();
+        const pop100 = uiHost.querySelector<HTMLElement>('[data-bounty-chest-pop="stage_100"]');
+        assert(
+          pop100 !== null &&
+            (pop100.textContent ?? '').includes('+140 金币') &&
+            (pop100.textContent ?? '').includes('双倍券 ×1'),
+          '点击锁住的宝箱应弹出气泡显示该宝箱具体奖励内容',
+        );
+        freshLobby.dispose();
 
         // 验证跨日零点刷新：已解锁多英雄与战役后次日应重置为 6 题 0 进度且 4 档阶段未领
         const realNow = Date.now();
@@ -474,7 +539,6 @@ export function verifyUpdatesACB(): void {
             nextDayBoard.quests.every((q) => q.progress === 0 && !q.completed),
           '跨日后每日骑士悬赏应自动刷新重置为 6 项全新 0 进度任务与 4 档未领阶段奖',
         );
-        lobby.dispose();
       } finally {
         uiHost.remove();
       }
