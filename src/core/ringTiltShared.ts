@@ -20,6 +20,13 @@ export const RING_TILT_DRIFT_COS = Math.cos((35 * Math.PI) / 180);
 export const RING_TILT_STREAK_WINDOW_SEC = 6.0;
 export const RING_TILT_MAX_SPEED_CAP = 11.0;
 
+/** 娱乐互坑击破参数：3 秒极速返场 + 击破断连掠分回血充能 */
+export const RING_TILT_REVIVE_DELAY_SEC = 3.0;
+export const RING_TILT_KILL_BONUS_SCORE = 150;
+export const RING_TILT_VICTIM_LOSE_SCORE = 80;
+export const RING_TILT_KILL_HEAL = 60;
+export const RING_TILT_KILL_ULT = 20;
+
 export const RING_TILT_TEAM_IDS: readonly TeamId[] = ['red', 'blue', 'gold', 'jade'];
 
 /** 4 骑对称发车位（经典 43.45×20 晴朗草场，全员齐朝中央开环区） */
@@ -140,6 +147,7 @@ export type TiltRiderStatus = {
   arcSweeps: number;
   streak: number;
   maxStreak: number;
+  kills: number;
   rank: number;
   isPlayer: boolean;
 };
@@ -217,6 +225,21 @@ export type RingTiltController = {
   };
   takeSoundEvents: () => RingTiltSoundEvent[];
   toBotContext: () => RingTiltBotContext;
+  handleKnockout: (
+    victim: BallBody,
+    killer: BallBody | null,
+    roster: readonly BallBody[],
+  ) => {
+    reviveX: number;
+    reviveY: number;
+    reviveFacingX: number;
+    reviveFacingY: number;
+    delaySec: number;
+    killerHealed: number;
+    killerBonus: number;
+    victimLost: number;
+    floats: RingTiltFloatTag[];
+  };
   getPlayerRunTelemetry: () => {
     score: number;
     rank: number;

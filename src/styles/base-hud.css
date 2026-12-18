@@ -456,7 +456,6 @@ canvas {
 
 .helpCardClose,
 .settingsClose,
-.resultPanelClose,
 .techClose {
   width: 32px;
   height: 32px;
@@ -474,21 +473,12 @@ canvas {
 .helpCardClose:active,
 .settingsClose:hover,
 .settingsClose:active,
-.resultPanelClose:hover,
-.resultPanelClose:active,
 .techClose:hover,
 .techClose:active {
   background: var(--button-pressed);
   border-color: var(--wood-frame-dark);
   color: var(--ink);
   box-shadow: 0 1px 2px rgba(47, 36, 26, 0.22);
-}
-
-.resultPanelClose {
-  position: absolute;
-  right: 12px;
-  top: 12px;
-  z-index: 2;
 }
 
 .helpCardBlock {

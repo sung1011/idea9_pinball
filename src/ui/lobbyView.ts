@@ -1424,7 +1424,10 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     bottomLeftDock.append(chestTray, navDock);
 
     // ========== 右下黄金出战区：单张「当前玩法切换卡（点击展开 7 玩法抽屉）」+ 巨型鎏金【开始对战】 ==========
-    const bottomRightCol = el('section', 'lobbyRightMatch lobbyBottomRightA');
+    const bottomRightCol = el(
+      'section',
+      modeDrawerOpen ? 'lobbyRightMatch lobbyBottomRightA isModeOpen' : 'lobbyRightMatch lobbyBottomRightA',
+    );
 
     const activeChoice: LobbyModeChoice = opts.meta.isPvpChoiceUnlocked(state.preferredMode)
       ? state.preferredMode
@@ -1562,14 +1565,14 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         title: '八骑乱斗',
         tag: '8人激战',
         rowClass: 'lobbyTurfModeRow isDrawerGridA isLargeGroupA',
-        ids: ['bombTag', 'ironRoyale', 'ironRally', 'bounty8', 'fourTeams'],
+        ids: ['bombTag', 'ironRoyale', 'bounty8', 'fourTeams'],
       },
       {
         id: 'festive',
-        title: '皇家庆典',
-        tag: '非战斗 · 不扣杯',
+        title: '娱乐玩法',
+        tag: '趣味互坑 · 不扣杯',
         rowClass: 'lobbyTurfModeRow isDrawerGridA isFestiveGroupA',
-        ids: ['royalPinball', 'ringTilt'],
+        ids: ['ironRally', 'ringTilt', 'royalPinball'],
       },
     ];
 
@@ -1635,7 +1638,6 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         inspectModeChoice = item.id;
         opts.meta.markPvpChoiceSeen(item.id);
         opts.meta.setPreferredMode(item.id);
-        modeDrawerOpen = false;
         render();
       });
       return pill;
@@ -1727,11 +1729,18 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     startFrame.dataset.pvpLocked = pvpUnlocked ? '0' : '1';
     const goldPlate = el('span', 'lobbyGoldMatchPlate isDirectGoldA');
     if (pvpUnlocked) {
-      const isFestive = activeChoice === 'royalPinball' || activeChoice === 'ringTilt';
-      if (isFestive) {
+      const isEntertainment =
+        activeChoice === 'ironRally' || activeChoice === 'royalPinball' || activeChoice === 'ringTilt';
+      if (isEntertainment) {
+        const titleTxt =
+          activeChoice === 'ironRally'
+            ? '开始铁蹄竞速'
+            : activeChoice === 'royalPinball'
+              ? '开始弹珠乱斗'
+              : '开始挑金环';
         goldPlate.append(
-          el('span', 'lobbyMatchBtnTitle', activeChoice === 'royalPinball' ? '开始弹珠冲榜' : '开始挑金环'),
-          el('span', 'lobbyMatchBtnStake', '休闲非战斗 · 不扣荣耀杯 · 照常赚奖励'),
+          el('span', 'lobbyMatchBtnTitle', titleTxt),
+          el('span', 'lobbyMatchBtnStake', '娱乐玩法 · 不扣荣耀杯 · 照常赚奖励'),
         );
       } else {
         const stakeLose =
@@ -1944,6 +1953,11 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       savedCampaignScrollTop = prevCampaignList.scrollTop;
     }
     root.dataset.lobbyTab = activeTab;
+    root.classList.toggle(
+      'hasPopupOpen',
+      chestDropModal !== null ||
+        (activeTab === 'play' && (modeDrawerOpen || bountyDrawerOpen || openSkillSlot !== null)),
+    );
     renderTopBeam();
     if (activeTab !== 'knights') {
       opts.skillDemo?.unmount();
@@ -2080,7 +2094,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       roadState.focusedMilestoneId = null;
       opts.skillDemo?.unmount();
       visible = false;
-      root.classList.remove('isOn');
+      root.classList.remove('isOn', 'hasPopupOpen');
     },
     isVisible: () => visible,
     setTab(tab) {

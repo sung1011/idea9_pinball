@@ -334,10 +334,11 @@ export function verifyUiTheme(): void {
   const resultRed = host.querySelector<HTMLElement>('.resultPanelRed');
   const resultBlue = host.querySelector<HTMLElement>('.resultPanelBlue');
   const resultShard = host.querySelector<HTMLElement>('.resultPanelShard');
-  if (!resultOverlay || !resultPanel || !resultTitle || !resultClose || !resultAgain || !resultReason || !resultRed || !resultBlue || !resultShard) {
+  if (!resultOverlay || !resultPanel || !resultTitle || !resultAgain || !resultReason || !resultRed || !resultBlue || !resultShard) {
     host.remove();
-    throw new Error('结算板换皮：应有标题、关闭、再来一局、比分与金矛碎片');
+    throw new Error('结算板换皮：应有标题、再来一局、比分与金矛碎片');
   }
+  assert(resultClose === null, '结算板：不允许存在关闭按钮');
   resultOverlay.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
   resultOverlay.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
   assert(resultOverlay.classList.contains('isOn'), '结算板：点击弹框外侧遮罩不得关闭结算弹框');
@@ -361,10 +362,6 @@ export function verifyUiTheme(): void {
       sameCssColor(shardCs.backgroundColor, UI_THEME.goldSpearHighlight),
     `结算板碎片：gold_spear（实际 ${shardCs.backgroundColor}）`,
   );
-  const resultCloseCs = getComputedStyle(resultClose);
-  assert(sameCssColor(resultCloseCs.backgroundColor, UI_THEME.buttonIdle), '结算板关闭：button_idle');
-  assert(sameCssColor(resultCloseCs.color, UI_THEME.ink), '结算板关闭：ink');
-  assert(sameCssColor(resultCloseCs.borderTopColor, UI_THEME.woodFrame), '结算板关闭：木框');
   assert(sameCssColor(color(resultAgain, 'backgroundColor'), UI_THEME.buttonIdle), '结算板再来一局：button_idle');
   assert(sameCssColor(getComputedStyle(resultAgain).borderTopColor, UI_THEME.woodFrame), '结算板再来一局：木框');
   assert(sameCssColor(color(resultAgain, 'color'), UI_THEME.ink), '结算板再来一局：ink');

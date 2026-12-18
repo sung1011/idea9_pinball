@@ -32,8 +32,8 @@ import {
 } from './kofDuel';
 import { LAST_MODE_STORAGE_KEY } from './lastModeId';
 import {
+  isEntertainmentMode,
   isMatchModeId,
-  isNonCombatMode,
   isPveMode,
   MATCH_MODE_IDS,
   type MatchModeId,
@@ -2382,7 +2382,14 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       let outcome: 'win' | 'loss' | 'draw' =
         input.winner === input.playerTeam ? 'win' : input.winner === 'draw' || input.winner === null ? 'draw' : 'loss';
       if (input.mode === 'royalPinball') {
-        outcome = input.winner === input.playerTeam ? 'win' : 'draw';
+        outcome =
+          input.placement !== undefined
+            ? input.placement <= 2
+              ? 'win'
+              : 'loss'
+            : input.winner === input.playerTeam
+              ? 'win'
+              : 'draw';
       } else if (input.mode === 'ringTilt' && input.placement !== undefined) {
         outcome = input.placement <= 2 ? 'win' : 'loss';
       } else if (input.mode === 'fourTeams' && input.placement !== undefined) {
@@ -2438,9 +2445,9 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       }
 
       const prevClaimable = claimableMilestones().length;
-      const nonCombat = isNonCombatMode(input.mode);
+      const entertainment = isEntertainmentMode(input.mode);
       const curArena = arenaForTrophies(state.trophies);
-      const trophy = nonCombat
+      const trophy = entertainment
         ? {
             before: state.trophies,
             after: state.trophies,
@@ -2614,8 +2621,8 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       const newlyClaimable = Math.max(0, nextClaimable - prevClaimable);
 
       const parts: string[] = [];
-      if (nonCombat) {
-        parts.push('皇家庆典休闲模式 · 不扣荣耀杯');
+      if (entertainment) {
+        parts.push('娱乐玩法 · 不扣荣耀杯');
       } else {
         const sign = trophy.delta > 0 ? `+${trophy.delta}` : `${trophy.delta}`;
         parts.push(`荣耀杯 ${sign}（当前 ${trophy.after}）`);

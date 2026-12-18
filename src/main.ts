@@ -1616,6 +1616,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
               : null,
             bombTag: match.bombTagBotContext(),
             ringTilt: match.ringTiltBotContext(),
+            royalPinball: match.royalPinballBotContext(),
           }),
         );
       }
@@ -1836,7 +1837,9 @@ async function boot(bootLoader: BootLoader): Promise<void> {
         ? (next.bombTag?.playerRank ?? next.playerRank ?? 8) <= 3
         : isRingTiltMode(next.mode)
           ? (next.ringTilt?.playerRank ?? next.playerRank ?? 4) <= 2
-          : next.winner === 'red' || Boolean(next.pve?.cleared),
+          : isRoyalPinballMode(next.mode)
+            ? (next.royalPinball?.playerRank ?? next.playerRank ?? 4) <= 2
+            : next.winner === 'red' || Boolean(next.pve?.cleared),
       matchId: next.matchId,
     });
     if (next.phase === 'playing' && next.ironRally?.playerWrongWay) {
@@ -1918,7 +1921,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
         settledMatchId = next.matchId;
       } else {
         const scoreText = isRoyalPinballMode(next.mode)
-          ? `${(next.royalPinball?.score ?? 0).toLocaleString()}分 (${next.royalPinball?.grade ?? 'C'})`
+          ? `第${next.royalPinball?.playerRank ?? 1}名 · ${(next.royalPinball?.score ?? 0).toLocaleString()}分 (${next.royalPinball?.grade ?? 'C'})`
           : isRingTiltMode(next.mode)
             ? `第${next.ringTilt?.playerRank ?? 1}名 (${next.ringTilt?.playerScore ?? 0}分)`
             : isBombTagMode(next.mode)
@@ -1945,8 +1948,14 @@ async function boot(bootLoader: BootLoader): Promise<void> {
         const selfTotals = combatStats.totalsOf(player.id);
         const prevStreak = metaStore.getState().winStreak;
         let featReason = '';
-        if (isRoyalPinballMode(next.mode) && (next.royalPinball?.score ?? 0) >= 16000) {
-          featReason = `弹珠 ${next.royalPinball?.grade ?? 'S'} 级高分`;
+        if (
+          isRoyalPinballMode(next.mode) &&
+          ((next.royalPinball?.playerRank ?? 4) === 1 || (next.royalPinball?.score ?? 0) >= 16000)
+        ) {
+          featReason =
+            (next.royalPinball?.playerRank ?? 4) === 1
+              ? `弹珠夺魁 · ${next.royalPinball?.grade ?? 'S'} 级`
+              : `弹珠 ${next.royalPinball?.grade ?? 'S'} 级高分`;
         } else if (
           isRingTiltMode(next.mode) &&
           ((next.ringTilt?.playerRank ?? 4) === 1 || (next.ringTilt?.playerDriftTilts ?? 0) >= 2)

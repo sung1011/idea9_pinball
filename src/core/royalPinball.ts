@@ -27,25 +27,34 @@ import {
   PINBALL_FINE_TUNE_SEC,
   PINBALL_GHOST_MAX_POINTS,
   PINBALL_GHOST_SAMPLE_SEC,
+  PINBALL_KILL_BONUS_SCORE,
+  PINBALL_KILL_FEVER_BONUS,
+  PINBALL_KILL_HEAL,
+  PINBALL_KILL_ULT,
   PINBALL_LAYOUTS,
   PINBALL_MAX_TIME_SEC,
   PINBALL_MULTIBALL_RADIUS,
   PINBALL_ORB_RADIUS,
   PINBALL_PLAY_SEC,
   PINBALL_RAMP_TARGET_SPEED,
+  PINBALL_REVIVE_DELAY_SEC,
   PINBALL_SAME_BUMPER_ICD,
   PINBALL_SHRINE_RADIUS,
+  PINBALL_SPAWNS,
   PINBALL_SPEED_CAP,
   PINBALL_TARGET_RADIUS,
   pinballDailySeedKey,
   pinballGradeForScore,
   pinballLayoutIndexForSeed,
   pinballMultiplierForCombo,
+  type PinballBotContext,
   type PinballFloatTag,
+  type PinballRiderStatus,
   type PinballSnapshot,
   type PinballSoundEvent,
   type RoyalPinballController,
 } from './royalPinballShared';
+import { teamMetaOf, type TeamId } from './teamMeta';
 import { resolveTrapCages } from './trapZones';
 import { gainUltEnergy } from './ultEnergy';
 
@@ -62,8 +71,24 @@ type BumperInternal = {
   isLead: boolean;
   hitFlash: number;
   hitCount: number;
-  riderIcd: number;
+  riderIcds: Map<number, number>;
   multiIcd: number;
+};
+
+type PinballRiderInternal = {
+  ballId: number;
+  team: TeamId;
+  score: number;
+  combo: number;
+  maxCombo: number;
+  comboRemain: number;
+  bankClears: number;
+  jackpots: number;
+  crossLoops: number;
+  lastRampId: number;
+  lastRampAt: number;
+  kills: number;
+  rank: number;
 };
 
 type DropTargetInternal = {
@@ -97,7 +122,7 @@ type RampInternal = {
   dirY: number;
   len: number;
   activeFlash: number;
-  triggerCd: number;
+  riderTriggerCds: Map<number, number>;
   orbs: RampOrbInternal[];
 };
 
@@ -208,22 +233,16 @@ export function createRoyalPinballController(
   let layoutIndex: 0 | 1 | 2 = pinballLayoutIndexForSeed(seedKey);
   let layoutName = PINBALL_LAYOUTS[layoutIndex].name;
 
-  let score = 0;
-  let combo = 0;
-  let maxCombo = 0;
-  let comboRemain = 0;
   let feverCharge = 0;
   let feverActive = false;
   let feverRemain = 0;
   let feverCount = 0;
-  let bankClears = 0;
-  let jackpots = 0;
-  let crossLoops = 0;
   let timeBonusSec = 0;
-  let lastRampId = -1;
-  let lastRampAt = -99;
   let nextOrbId = 1;
   let shrineProgress = 0;
+
+  let riders = new Map<number, PinballRiderInternal>();
+  let lastRoster: readonly BallBody[] = [];
 
   let bumpers: BumperInternal[] = [];
   let targets: DropTargetInternal[] = [];
@@ -267,12 +286,60 @@ export function createRoyalPinballController(
   let activePlayer: BallBody | null = null;
   let clockSec = 0;
 
+  const ensureRider = (ball: BallBody): PinballRiderInternal => {
+    let st = riders.get(ball.id);
+    if (!st) {
+      st = {
+        ballId: ball.id,
+        team: ball.team ?? 'red',
+        score: 0,
+        combo: 0,
+        maxCombo: 0,
+        comboRemain: 0,
+        bankClears: 0,
+        jackpots: 0,
+        crossLoops: 0,
+        lastRampId: -1,
+        lastRampAt: -99,
+        kills: 0,
+        rank: 1,
+      };
+      riders.set(ball.id, st);
+    }
+    return st;
+  };
+
+  const playerState = (): PinballRiderInternal | undefined => {
+    if (activePlayer) {
+      return riders.get(activePlayer.id);
+    }
+    return [...riders.values()].find((r) => r.team === 'red');
+  };
+
+  const recomputeRanks = (): void => {
+    const list = [...riders.values()].sort((a, b) => {
+      if (b.score !== a.score) {
+        return b.score - a.score;
+      }
+      if (b.maxCombo !== a.maxCombo) {
+        return b.maxCombo - a.maxCombo;
+      }
+      if (b.kills !== a.kills) {
+        return b.kills - a.kills;
+      }
+      return a.team === 'red' ? -1 : b.team === 'red' ? 1 : a.ballId - b.ballId;
+    });
+    list.forEach((r, idx) => {
+      r.rank = idx + 1;
+    });
+  };
+
   const currentComboWindow = (): number =>
     feverActive ? PINBALL_FEVER_COMBO_WINDOW_SEC : PINBALL_COMBO_WINDOW_SEC;
 
   const pushSpark = (x: number, y: number, color: number, radius = 1.6, life = 0.36): void => {
     sparks.push({ x, y, color, radius, remain: life, life });
-    if (sparks.length > 36) {
+    if (sparks.length > 42) {
       sparks.shift();
     }
   };
@@ -281,7 +348,8 @@ export function createRoyalPinballController(
     pendingFloats.push({ x, y, text, color, scaleMul });
   };
 
-  const addScore = (
+  const addScoreFor = (
+    scorer: BallBody | null | undefined,
     basePoints: number,
     x: number,
     y: number,
@@ -292,32 +360,42 @@ export function createRoyalPinballController(
       label?: string;
       color?: number;
       scaleMul?: number;
+      important?: boolean;
     } = {},
   ): number => {
-    if (opts.incrementCombo !== false) {
-      combo += 1;
-      if (combo > maxCombo) {
-        maxCombo = combo;
-      }
-      comboRemain = currentComboWindow();
-    } else if (combo > 0) {
-      comboRemain = Math.max(comboRemain, currentComboWindow() * 0.75);
+    const target = scorer ?? activePlayer;
+    if (!target) {
+      return 0;
     }
-    const mult = pinballMultiplierForCombo(combo) * (feverActive ? 2 : 1);
+    const st = ensureRider(target);
+    const isMe = target.team === 'red';
+    if (opts.incrementCombo !== false) {
+      st.combo += 1;
+      if (st.combo > st.maxCombo) {
+        st.maxCombo = st.combo;
+      }
+      st.comboRemain = currentComboWindow();
+    } else if (st.combo > 0) {
+      st.comboRemain = Math.max(st.comboRemain, currentComboWindow() * 0.75);
+    }
+    const mult = pinballMultiplierForCombo(st.combo) * (feverActive ? 2 : 1);
     const gained = Math.round(basePoints * mult);
-    score += gained;
+    st.score += gained;
 
-    if (opts.feverGain && opts.feverGain > 0 && !feverActive) {
+    if (isMe && opts.feverGain && opts.feverGain > 0 && !feverActive) {
       feverCharge = Math.min(PINBALL_FEVER_CHARGE_MAX, feverCharge + opts.feverGain);
       if (feverCharge >= PINBALL_FEVER_CHARGE_MAX) {
         triggerFever();
       }
     }
-    if (opts.ultGain && opts.ultGain > 0 && activePlayer) {
-      gainUltEnergy(activePlayer, opts.ultGain);
+    if (opts.ultGain && opts.ultGain > 0 && target.inPlay) {
+      gainUltEnergy(target, opts.ultGain);
     }
-    const text = opts.label ? `${opts.label} +${gained}` : `+${gained}`;
-    pushFloat(x, y, text, opts.color ?? (feverActive ? 0xffe46b : 0xffd252), opts.scaleMul ?? 1);
+    if (isMe || opts.important) {
+      const prefix = !isMe && opts.label ? `${target.label}·${opts.label}` : opts.label;
+      const text = prefix ? `${prefix} +${gained}` : `+${gained}`;
+      pushFloat(x, y, text, opts.color ?? (feverActive ? 0xffe46b : 0xffd252), opts.scaleMul ?? (isMe ? 1 : 0.92));
+    }
     return gained;
   };
 
@@ -360,7 +438,10 @@ export function createRoyalPinballController(
     feverRemain = PINBALL_FEVER_DURATION_SEC;
     feverCharge = PINBALL_FEVER_CHARGE_MAX;
     feverCount += 1;
-    comboRemain = PINBALL_FEVER_COMBO_WINDOW_SEC;
+    const pSt = playerState();
+    if (pSt) {
+      pSt.comboRemain = PINBALL_FEVER_COMBO_WINDOW_SEC;
+    }
     for (const b of bumpers) {
       b.isLead = true;
       b.hitFlash = 0.5;
@@ -428,23 +509,24 @@ export function createRoyalPinballController(
     hitter: 'rider' | 'multiball' | 'skill',
     rider?: BallBody,
   ): void => {
-    if (hitter === 'rider' && bumper.riderIcd > 0) {
+    const actor = rider ?? activePlayer ?? undefined;
+    if (hitter === 'rider' && actor && (bumper.riderIcds.get(actor.id) ?? 0) > 0) {
       return;
     }
     if (hitter === 'multiball' && bumper.multiIcd > 0) {
       return;
     }
-    if (hitter === 'rider') {
-      bumper.riderIcd = PINBALL_SAME_BUMPER_ICD;
+    if (hitter === 'rider' && actor) {
+      bumper.riderIcds.set(actor.id, PINBALL_SAME_BUMPER_ICD);
     } else if (hitter === 'multiball') {
       bumper.multiIcd = 0.22;
     }
     const wasLead = bumper.isLead || feverActive;
     bumper.hitFlash = 0.42;
     bumper.hitCount += 1;
-    const heavyBonus = Boolean(rider?.pinballBuff?.heavyBonus);
+    const heavyBonus = Boolean(actor?.pinballBuff?.heavyBonus);
     const base = Math.round((wasLead ? 250 : 100) * (heavyBonus ? 1.2 : 1));
-    addScore(base, bumper.x, bumper.y - 0.9, {
+    addScoreFor(actor, base, bumper.x, bumper.y - 0.9, {
       incrementCombo: true,
       feverGain: wasLead ? 12 : 8,
       ultGain: wasLead ? 10 : 7,
@@ -452,14 +534,17 @@ export function createRoyalPinballController(
       color: wasLead ? 0xffe46b : 0xffbe55,
       scaleMul: wasLead ? 1.15 : 1,
     });
-    soundQueue.push({ kind: 'bumper', combo, lead: wasLead });
+    if (!actor || actor.team === 'red' || hitter === 'multiball') {
+      const pCombo = playerState()?.combo ?? 1;
+      soundQueue.push({ kind: 'bumper', combo: pCombo, lead: wasLead });
+    }
     pushSpark(bumper.x, bumper.y, wasLead ? 0xffe46b : 0xffb347, heavyBonus ? 2.6 : 1.9, 0.38);
 
     // 重装骑士重锤余震：撞钟顺带震倒 3.6 格内邻近翻牌
     if (heavyBonus && hitter === 'rider') {
       for (const t of targets) {
         if (!t.down && Math.hypot(t.x - bumper.x, t.y - bumper.y) <= 3.6) {
-          hitDropTarget(t, 'skill');
+          hitDropTarget(t, 'skill', actor);
         }
       }
     }
@@ -468,14 +553,20 @@ export function createRoyalPinballController(
     }
   };
 
-  const hitDropTarget = (target: DropTargetInternal, _source: 'rider' | 'multiball' | 'skill'): void => {
+  const hitDropTarget = (
+    target: DropTargetInternal,
+    _source: 'rider' | 'multiball' | 'skill',
+    rider?: BallBody,
+  ): void => {
     if (target.down) {
       return;
     }
+    const actor = rider ?? activePlayer ?? undefined;
+    const isMe = !actor || actor.team === 'red';
     target.down = true;
     target.flash = 0.42;
     const base = target.gilded ? 300 : 150;
-    addScore(base, target.x, target.y - 0.7, {
+    addScoreFor(actor, base, target.x, target.y - 0.7, {
       incrementCombo: true,
       feverGain: 7,
       ultGain: 6,
@@ -483,13 +574,17 @@ export function createRoyalPinballController(
       color: target.gilded ? 0xffe67a : 0x7ef2c8,
     });
     target.gilded = false;
-    soundQueue.push({ kind: 'target' });
+    if (isMe) {
+      soundQueue.push({ kind: 'target' });
+    }
     pushSpark(target.x, target.y, 0x7ef2c8, 1.35, 0.3);
 
     // 检查同组是否全部击倒（Bank Clear）
     const bankTargets = targets.filter((t) => t.bankIndex === target.bankIndex);
     if (bankTargets.every((t) => t.down)) {
-      bankClears += 1;
+      if (actor) {
+        ensureRider(actor).bankClears += 1;
+      }
       shrineProgress += 1;
       const canAddTime = Math.max(0, MAX_EXTRA_TIME_SEC - timeBonusSec);
       const timeAdd = Math.min(PINBALL_BANK_CLEAR_TIME_BONUS, canAddTime);
@@ -498,19 +593,21 @@ export function createRoyalPinballController(
         pendingExtraTime += timeAdd;
       }
       const bankLabel = PINBALL_LAYOUTS[layoutIndex].banks[target.bankIndex]?.name ?? '圣徽翻牌';
-      addScore(800, target.x, target.y - 1.4, {
+      addScoreFor(actor, 800, target.x, target.y - 1.4, {
         incrementCombo: false,
         feverGain: 20,
         ultGain: 18,
         label: timeAdd > 0 ? `清组 +${timeAdd}s` : '清组满分',
         color: 0x62f5a8,
         scaleMul: 1.25,
+        important: true,
       });
       soundQueue.push({ kind: 'bankClear' });
+      const who = actor && actor.team !== 'red' ? `${actor.label}` : '';
       pendingToast =
         timeAdd > 0
-          ? `🎯 ${bankLabel} 全清！续时 +${timeAdd}s`
-          : `🎯 ${bankLabel} 全清！分数狂飙`;
+          ? `🎯 ${who}${bankLabel} 全清！全场续时 +${timeAdd}s`
+          : `🎯 ${who}${bankLabel} 全清！分数狂飙`;
       for (const bt of bankTargets) {
         bt.resetCd = 0.85;
       }
@@ -520,10 +617,11 @@ export function createRoyalPinballController(
     }
   };
 
-  const hitShrine = (x: number, y: number, heavy = false): void => {
+  const hitShrine = (x: number, y: number, heavy = false, rider?: BallBody): void => {
     if (!shrine.active || shrine.hitCd > 0) {
       return;
     }
+    const actor = rider ?? activePlayer ?? undefined;
     shrine.hitCd = 0.25;
     shrine.hits += heavy ? 2 : 1;
     shrine.flash = 0.4;
@@ -531,21 +629,25 @@ export function createRoyalPinballController(
       shrine.active = false;
       shrine.remain = 0;
       shrine.hits = 0;
-      jackpots += 1;
-      addScore(2500, shrine.x, shrine.y - 1.2, {
+      if (actor) {
+        ensureRider(actor).jackpots += 1;
+      }
+      addScoreFor(actor, 2500, shrine.x, shrine.y - 1.2, {
         incrementCombo: true,
         feverGain: 25,
         ultGain: 24,
         label: '👑 JACKPOT',
         color: 0xfff078,
         scaleMul: 1.42,
+        important: true,
       });
       spawnCoinBurst(shrine.x, shrine.y, 8, 120);
       soundQueue.push({ kind: 'jackpot' });
       pushSpark(shrine.x, shrine.y, 0xfff078, 3.8, 0.55);
-      pendingToast = `👑 圣殿 JACKPOT！喷射 8 枚皇家金币珠！`;
+      const who = actor && actor.team !== 'red' ? `${actor.label}轰开` : '圣殿';
+      pendingToast = `👑 ${who} JACKPOT！喷射 8 枚皇家金币珠！`;
     } else {
-      addScore(320, x, y - 0.8, {
+      addScoreFor(actor, 320, x, y - 0.8, {
         incrementCombo: true,
         feverGain: 8,
         ultGain: 8,
@@ -553,7 +655,9 @@ export function createRoyalPinballController(
         color: 0xffe46b,
         scaleMul: 1.12,
       });
-      soundQueue.push({ kind: 'shrineHit' });
+      if (!actor || actor.team === 'red') {
+        soundQueue.push({ kind: 'shrineHit' });
+      }
       pushSpark(x, y, 0xffe46b, 2.2, 0.35);
     }
   };
@@ -576,7 +680,7 @@ export function createRoyalPinballController(
       let hit = 0;
       for (const t of targets) {
         if (!t.down && Math.hypot(t.x - cx, t.y - cy) <= radius) {
-          hitDropTarget(t, 'skill');
+          hitDropTarget(t, 'skill', caster);
           hit += 1;
           if (hit >= maxCount) {
             break;
@@ -617,7 +721,7 @@ export function createRoyalPinballController(
         const dy = t.y - caster.y;
         const d = Math.hypot(dx, dy);
         if (d > EPS && d <= range + PINBALL_TARGET_RADIUS && (dx * ux + dy * uy) / d >= cosMin) {
-          hitDropTarget(t, 'skill');
+          hitDropTarget(t, 'skill', caster);
         }
       }
       if (shrine.active) {
@@ -625,7 +729,7 @@ export function createRoyalPinballController(
         const dy = shrine.y - caster.y;
         const d = Math.hypot(dx, dy);
         if (d > EPS && d <= range + shrine.radius && (dx * ux + dy * uy) / d >= cosMin) {
-          hitShrine(shrine.x, shrine.y, false);
+          hitShrine(shrine.x, shrine.y, false, caster);
         }
       }
       if (multiball.active) {
@@ -650,11 +754,11 @@ export function createRoyalPinballController(
       }
       for (const t of targets) {
         if (!t.down && distPointToSeg(t.x, t.y, caster.x, caster.y, x1, y1).dist <= PINBALL_TARGET_RADIUS + halfWidth) {
-          hitDropTarget(t, 'skill');
+          hitDropTarget(t, 'skill', caster);
         }
       }
       if (shrine.active && distPointToSeg(shrine.x, shrine.y, caster.x, caster.y, x1, y1).dist <= shrine.radius + halfWidth) {
-        hitShrine(shrine.x, shrine.y, false);
+        hitShrine(shrine.x, shrine.y, false, caster);
       }
     };
 
@@ -662,8 +766,15 @@ export function createRoyalPinballController(
       for (let i = orbs.length - 1; i >= 0; i -= 1) {
         const o = orbs[i]!;
         if (Math.hypot(o.x - cx, o.y - cy) <= radius) {
-          addScore(o.value, o.x, o.y, { incrementCombo: false, feverGain: 3, ultGain: 3, color: 0xffe46b });
-          soundQueue.push({ kind: 'orb' });
+          addScoreFor(caster, o.value, o.x, o.y, {
+            incrementCombo: false,
+            feverGain: 3,
+            ultGain: 3,
+            color: 0xffe46b,
+          });
+          if (caster.team === 'red') {
+            soundQueue.push({ kind: 'orb' });
+          }
           orbs.splice(i, 1);
         }
       }
@@ -733,7 +844,7 @@ export function createRoyalPinballController(
           triggerTargetsInCircle(cx, cy, 4.6);
           collectOrbsInCircle(cx, cy, 8.5);
           if (shrine.active && Math.hypot(shrine.x - cx, shrine.y - cy) <= 5.5) {
-            hitShrine(shrine.x, shrine.y, true);
+            hitShrine(shrine.x, shrine.y, true, caster);
           }
           if (multiball.active) {
             const dx = cx - multiball.x;
@@ -801,7 +912,7 @@ export function createRoyalPinballController(
           triggerBumpersInCircle(caster.x, caster.y, 5.0);
           triggerTargetsInCircle(caster.x, caster.y, 5.0);
           if (shrine.active && Math.hypot(shrine.x - caster.x, shrine.y - caster.y) <= 5.5) {
-            hitShrine(shrine.x, shrine.y, true);
+            hitShrine(shrine.x, shrine.y, true, caster);
           }
         }
         break;
@@ -883,7 +994,7 @@ export function createRoyalPinballController(
           triggerBumpersInCircle(lx, ly, 3.4);
           triggerTargetsInCircle(lx, ly, 3.4);
           if (shrine.active && Math.hypot(shrine.x - lx, shrine.y - ly) <= 3.8) {
-            hitShrine(shrine.x, shrine.y, true);
+            hitShrine(shrine.x, shrine.y, true, caster);
           }
         } else if (slot === 5) {
           // 陨星贯阵：全屏震荡波震响全部金钟与沿线靶牌
@@ -892,7 +1003,7 @@ export function createRoyalPinballController(
           }
           triggerBeam(9.5, 1.8);
           if (shrine.active) {
-            hitShrine(shrine.x, shrine.y, true);
+            hitShrine(shrine.x, shrine.y, true, caster);
           }
         }
         break;
@@ -933,7 +1044,7 @@ export function createRoyalPinballController(
       isLead: idx === 0,
       hitFlash: 0,
       hitCount: 0,
-      riderIcd: 0,
+      riderIcds: new Map(),
       multiIcd: 0,
     }));
 
@@ -979,7 +1090,7 @@ export function createRoyalPinballController(
         dirY,
         len,
         activeFlash: 0,
-        triggerCd: 0,
+        riderTriggerCds: new Map(),
         orbs: rampOrbs,
       };
     });
@@ -1104,9 +1215,8 @@ export function createRoyalPinballController(
       if (t.down) {
         continue;
       }
-      const d = Math.hypot(multiball.x - t.x, multiball.y - t.y);
-      if (d <= multiball.radius + PINBALL_TARGET_RADIUS + 0.12) {
-        hitDropTarget(t, 'multiball');
+      if (Math.hypot(multiball.x - t.x, multiball.y - t.y) <= multiball.radius + PINBALL_TARGET_RADIUS + 0.12) {
+        hitDropTarget(t, 'multiball', player ?? undefined);
       }
     }
 
@@ -1126,7 +1236,7 @@ export function createRoyalPinballController(
           multiball.vx -= 1.9 * vn * nx;
           multiball.vy -= 1.9 * vn * ny;
         }
-        hitShrine(multiball.x, multiball.y, false);
+        hitShrine(multiball.x, multiball.y, false, player ?? undefined);
       }
     }
 
@@ -1168,20 +1278,13 @@ export function createRoyalPinballController(
   return {
     reset(roster, opts) {
       buildLayout(opts?.seedKey ?? pinballDailySeedKey());
-      score = 0;
-      combo = 0;
-      maxCombo = 0;
-      comboRemain = 0;
+      riders.clear();
+      lastRoster = roster;
       feverCharge = 0;
       feverActive = false;
       feverRemain = 0;
       feverCount = 0;
-      bankClears = 0;
-      jackpots = 0;
-      crossLoops = 0;
       timeBonusSec = 0;
-      lastRampId = -1;
-      lastRampAt = -99;
       shrineProgress = 0;
       orbs = [];
       sparks = [];
@@ -1203,12 +1306,14 @@ export function createRoyalPinballController(
         riderTouchCd: 0,
         trail: [],
       };
-      activePlayer = roster[0] ?? null;
+      activePlayer = roster.find((b) => b.team === 'red') ?? roster[0] ?? null;
       for (const ball of roster) {
-        ball.nonCombatNoDamage = true;
+        ball.nonCombatNoDamage = undefined;
         const isHeavy = heroArchetypeOf(ball.hero).id === 'heavy';
         ball.pinballBuff = createPinballRiderBuff(isHeavy);
+        ensureRider(ball);
       }
+      recomputeRanks();
       registerNonCombatSkillHandler(skillHandler);
     },
 
@@ -1219,50 +1324,45 @@ export function createRoyalPinballController(
     tick(dt, elapsedSec, roster, wallHitIds) {
       const step = Math.max(0, dt);
       clockSec = elapsedSec;
+      lastRoster = roster;
       pendingFloats = [];
       pendingToast = null;
       pendingExtraTime = 0;
 
-      const player = roster[0] ?? null;
+      const player = roster.find((b) => b.team === 'red') ?? roster[0] ?? null;
       activePlayer = player;
-      if (player) {
-        player.nonCombatNoDamage = true;
-        if (!player.pinballBuff) {
-          player.pinballBuff = createPinballRiderBuff(heroArchetypeOf(player.hero).id === 'heavy');
+
+      // 推进所有骑手 buff、短控上限与连击窗口
+      for (const ball of roster) {
+        const st = ensureRider(ball);
+        if (st.combo > 0) {
+          st.comboRemain -= step;
+          if (st.comboRemain <= 0) {
+            st.combo = 0;
+            st.comboRemain = 0;
+          }
         }
-        player.pinballBuff.bumperBoostRemain = Math.max(0, player.pinballBuff.bumperBoostRemain - step);
-        player.pinballBuff.rampBoostRemain = Math.max(0, player.pinballBuff.rampBoostRemain - step);
-        player.pinballBuff.skillSurgeRemain = Math.max(0, player.pinballBuff.skillSurgeRemain - step);
-        player.pinballBuff.feverActive = feverActive;
+        if (!ball.pinballBuff) {
+          ball.pinballBuff = createPinballRiderBuff(heroArchetypeOf(ball.hero).id === 'heavy');
+        }
+        ball.pinballBuff.bumperBoostRemain = Math.max(0, ball.pinballBuff.bumperBoostRemain - step);
+        ball.pinballBuff.rampBoostRemain = Math.max(0, ball.pinballBuff.rampBoostRemain - step);
+        ball.pinballBuff.skillSurgeRemain = Math.max(0, ball.pinballBuff.skillSurgeRemain - step);
+        ball.pinballBuff.feverActive = feverActive && ball.team === 'red';
+        if (ball.inPlay) {
+          if (ball.stunRemain > 0.55) {
+            ball.stunRemain = 0.55;
+          }
+          if (ball.silenceRemain > 0.6) {
+            ball.silenceRemain = 0.6;
+          }
+          if (ball.pinRemain > 0.55) {
+            ball.pinRemain = 0.55;
+            ball.pinLocked = false;
+          }
+        }
       }
 
-      // 外墙金铆反弹火花与轻分
-      if (player && wallHitIds.includes(player.id)) {
-        const cornerNear =
-          (player.x <= 4.2 || player.x >= MAP_WIDTH - 4.2) &&
-          (player.y <= 4.2 || player.y >= MAP_HEIGHT - 4.2);
-        pushSpark(player.x, player.y, cornerNear ? 0xffe46b : 0xf4c46d, cornerNear ? 1.7 : 1.15, 0.28);
-        soundQueue.push({ kind: 'wallRivet' });
-        if (cornerNear) {
-          addScore(60, player.x, player.y - 0.7, {
-            incrementCombo: false,
-            feverGain: 3,
-            ultGain: 3,
-            label: '金角折弹',
-            color: 0xffd252,
-            scaleMul: 0.92,
-          });
-        }
-      }
-
-      // 冷却与视觉倒计时
-      if (combo > 0) {
-        comboRemain -= step;
-        if (comboRemain <= 0) {
-          combo = 0;
-          comboRemain = 0;
-        }
-      }
       if (feverActive) {
         feverRemain -= step;
         feverCharge = Math.max(0, (feverRemain / PINBALL_FEVER_DURATION_SEC) * PINBALL_FEVER_CHARGE_MAX);
@@ -1280,10 +1380,17 @@ export function createRoyalPinballController(
           });
         }
       }
+
       for (const b of bumpers) {
         b.hitFlash = Math.max(0, b.hitFlash - step);
-        b.riderIcd = Math.max(0, b.riderIcd - step);
         b.multiIcd = Math.max(0, b.multiIcd - step);
+        for (const [rid, rem] of b.riderIcds) {
+          if (rem - step <= 0) {
+            b.riderIcds.delete(rid);
+          } else {
+            b.riderIcds.set(rid, rem - step);
+          }
+        }
       }
       for (const t of targets) {
         t.flash = Math.max(0, t.flash - step);
@@ -1297,7 +1404,13 @@ export function createRoyalPinballController(
       }
       for (const r of ramps) {
         r.activeFlash = Math.max(0, r.activeFlash - step);
-        r.triggerCd = Math.max(0, r.triggerCd - step);
+        for (const [rid, rem] of r.riderTriggerCds) {
+          if (rem - step <= 0) {
+            r.riderTriggerCds.delete(rid);
+          } else {
+            r.riderTriggerCds.set(rid, rem - step);
+          }
+        }
         for (const orb of r.orbs) {
           if (orb.taken) {
             orb.respawnRemain -= step;
@@ -1323,50 +1436,75 @@ export function createRoyalPinballController(
         }
       }
 
-      // 玩家与五大机关交互
-      if (player && player.inPlay) {
-        const pr = player.radius || BALL_RADIUS;
-        const tip = spearTipPos(player);
+      // 全场 4 骑共同与台面机关交互
+      for (const rider of roster) {
+        if (!rider.inPlay) {
+          continue;
+        }
+        const pr = rider.radius || BALL_RADIUS;
+        const tip = spearTipPos(rider);
+        const st = ensureRider(rider);
+        const isMe = rider.team === 'red';
+
+        // 0. 外墙金铆反弹火花与金角折弹
+        if (wallHitIds.includes(rider.id)) {
+          const cornerNear =
+            (rider.x <= 4.2 || rider.x >= MAP_WIDTH - 4.2) &&
+            (rider.y <= 4.2 || rider.y >= MAP_HEIGHT - 4.2);
+          pushSpark(rider.x, rider.y, cornerNear ? 0xffe46b : 0xf4c46d, cornerNear ? 1.7 : 1.15, 0.28);
+          if (isMe) {
+            soundQueue.push({ kind: 'wallRivet' });
+          }
+          if (cornerNear) {
+            addScoreFor(rider, 60, rider.x, rider.y - 0.7, {
+              incrementCombo: false,
+              feverGain: 3,
+              ultGain: 3,
+              label: '金角折弹',
+              color: 0xffd252,
+              scaleMul: 0.92,
+            });
+          }
+        }
 
         // 1. 皇家金钟物理碰撞 + 高弹性弹射
         for (const b of bumpers) {
-          const dx = player.x - b.x;
-          const dy = player.y - b.y;
+          const dx = rider.x - b.x;
+          const dy = rider.y - b.y;
           const d = Math.hypot(dx, dy);
           const minD = pr + b.radius;
-          if (d < minD && player.airborneRemain <= 0) {
+          if (d < minD && rider.airborneRemain <= 0) {
             const nx = d > EPS ? dx / d : 1;
             const ny = d > EPS ? dy / d : 0;
-            player.x = b.x + nx * minD;
-            player.y = b.y + ny * minD;
-            const vn = player.vx * nx + player.vy * ny;
+            rider.x = b.x + nx * minD;
+            rider.y = b.y + ny * minD;
+            const vn = rider.vx * nx + rider.vy * ny;
             if (vn < 0) {
-              const tx = player.vx - vn * nx;
-              const ty = player.vy - vn * ny;
-              player.vx = tx * 0.99 - 0.96 * vn * nx;
-              player.vy = ty * 0.99 - 0.96 * vn * ny;
+              const tx = rider.vx - vn * nx;
+              const ty = rider.vy - vn * ny;
+              rider.vx = tx * 0.99 - 0.96 * vn * nx;
+              rider.vy = ty * 0.99 - 0.96 * vn * ny;
             }
-            const curSpd = Math.hypot(player.vx, player.vy);
+            const curSpd = Math.hypot(rider.vx, rider.vy);
             const floorSpd = feverActive ? PINBALL_FEVER_MIN_BOUNCE_SPEED : PINBALL_BUMPER_MIN_BOUNCE_SPEED;
             const targetSpd = Math.min(PINBALL_SPEED_CAP, Math.max(floorSpd, curSpd + PINBALL_BUMPER_BOOST_ADD));
             if (curSpd > EPS) {
-              player.vx = (player.vx / curSpd) * targetSpd;
-              player.vy = (player.vy / curSpd) * targetSpd;
+              rider.vx = (rider.vx / curSpd) * targetSpd;
+              rider.vy = (rider.vy / curSpd) * targetSpd;
             } else {
-              player.vx = nx * targetSpd;
-              player.vy = ny * targetSpd;
+              rider.vx = nx * targetSpd;
+              rider.vy = ny * targetSpd;
             }
-            player.allowOverCap = true;
-            player.fineTuneRemain = Math.max(player.fineTuneRemain, PINBALL_FINE_TUNE_SEC);
-            player.wallReboundReady = true;
-            openActiveRam(player);
-            if (player.pinballBuff) {
-              player.pinballBuff.bumperBoostRemain = Math.max(player.pinballBuff.bumperBoostRemain, 0.95);
+            rider.allowOverCap = true;
+            rider.fineTuneRemain = Math.max(rider.fineTuneRemain, PINBALL_FINE_TUNE_SEC);
+            rider.wallReboundReady = true;
+            openActiveRam(rider);
+            if (rider.pinballBuff) {
+              rider.pinballBuff.bumperBoostRemain = Math.max(rider.pinballBuff.bumperBoostRemain, 0.95);
             }
-            hitBumper(b, 'rider', player);
+            hitBumper(b, 'rider', rider);
           } else if (Math.hypot(tip.x - b.x, tip.y - b.y) <= b.radius + SPEAR_TIP_RADIUS + 0.14) {
-            // 枪尖远程轻敲金钟也计分！
-            hitBumper(b, 'rider', player);
+            hitBumper(b, 'rider', rider);
           }
         }
 
@@ -1375,41 +1513,44 @@ export function createRoyalPinballController(
           if (t.down) {
             continue;
           }
-          const segDist = distPointToSeg(t.x, t.y, player.x, player.y, tip.x, tip.y).dist;
-          const bodyDist = Math.hypot(player.x - t.x, player.y - t.y);
+          const segDist = distPointToSeg(t.x, t.y, rider.x, rider.y, tip.x, tip.y).dist;
+          const bodyDist = Math.hypot(rider.x - t.x, rider.y - t.y);
           if (
             segDist <= PINBALL_TARGET_RADIUS + SPEAR_TIP_RADIUS + 0.22 ||
             bodyDist <= pr + PINBALL_TARGET_RADIUS + 0.08
           ) {
-            hitDropTarget(t, 'rider');
+            hitDropTarget(t, 'rider', rider);
           }
         }
 
         // 3. 青岚弹射轨（顺向破限飙速 + 星辉珠 + 交替双环共振）
-        const pSpd = Math.hypot(player.vx, player.vy);
+        const rSpd = Math.hypot(rider.vx, rider.vy);
         for (const r of ramps) {
-          const proj = distPointToSeg(player.x, player.y, r.x0, r.y0, r.x1, r.y1);
+          const proj = distPointToSeg(rider.x, rider.y, r.x0, r.y0, r.x1, r.y1);
           if (proj.dist <= r.halfWidth + pr * 0.45) {
-            const align = pSpd > EPS ? (player.vx * r.dirX + player.vy * r.dirY) / pSpd : 1;
+            const align = rSpd > EPS ? (rider.vx * r.dirX + rider.vy * r.dirY) / rSpd : 1;
             if (align >= 0.35) {
-              const targetSpd = Math.min(PINBALL_SPEED_CAP, Math.max(pSpd, PINBALL_RAMP_TARGET_SPEED));
-              player.vx = r.dirX * targetSpd;
-              player.vy = r.dirY * targetSpd;
-              player.allowOverCap = true;
-              player.fineTuneRemain = Math.max(player.fineTuneRemain, PINBALL_FINE_TUNE_SEC);
-              if (player.pinballBuff) {
-                player.pinballBuff.rampBoostRemain = Math.max(player.pinballBuff.rampBoostRemain, 1.15);
+              const targetSpd = Math.min(PINBALL_SPEED_CAP, Math.max(rSpd, PINBALL_RAMP_TARGET_SPEED));
+              rider.vx = r.dirX * targetSpd;
+              rider.vy = r.dirY * targetSpd;
+              rider.allowOverCap = true;
+              rider.fineTuneRemain = Math.max(rider.fineTuneRemain, PINBALL_FINE_TUNE_SEC);
+              if (rider.pinballBuff) {
+                rider.pinballBuff.rampBoostRemain = Math.max(rider.pinballBuff.rampBoostRemain, 1.15);
               }
               r.activeFlash = 0.45;
-              if (r.triggerCd <= 0) {
-                r.triggerCd = 1.25;
-                const isCrossLoop = lastRampId >= 0 && lastRampId !== r.id && elapsedSec - lastRampAt <= 9.0;
-                lastRampId = r.id;
-                lastRampAt = elapsedSec;
-                soundQueue.push({ kind: 'ramp', crossLoop: isCrossLoop });
+              if ((r.riderTriggerCds.get(rider.id) ?? 0) <= 0) {
+                r.riderTriggerCds.set(rider.id, 1.25);
+                const isCrossLoop =
+                  st.lastRampId >= 0 && st.lastRampId !== r.id && elapsedSec - st.lastRampAt <= 9.0;
+                st.lastRampId = r.id;
+                st.lastRampAt = elapsedSec;
+                if (isMe) {
+                  soundQueue.push({ kind: 'ramp', crossLoop: isCrossLoop });
+                }
                 if (isCrossLoop) {
-                  crossLoops += 1;
-                  addScore(600, player.x, player.y - 1.1, {
+                  st.crossLoops += 1;
+                  addScoreFor(rider, 600, rider.x, rider.y - 1.1, {
                     incrementCombo: true,
                     feverGain: 15,
                     ultGain: 14,
@@ -1423,107 +1564,207 @@ export function createRoyalPinballController(
           }
           // 吃轨上星辉珠
           for (const orb of r.orbs) {
-            if (!orb.taken && Math.hypot(player.x - orb.x, player.y - orb.y) <= pr + PINBALL_ORB_RADIUS + 0.35) {
+            if (!orb.taken && Math.hypot(rider.x - orb.x, rider.y - orb.y) <= pr + PINBALL_ORB_RADIUS + 0.35) {
               orb.taken = true;
               orb.respawnRemain = 4.2;
-              addScore(80, orb.x, orb.y - 0.5, {
+              addScoreFor(rider, 80, orb.x, orb.y - 0.5, {
                 incrementCombo: false,
                 feverGain: 3.5,
                 ultGain: 3,
                 color: 0x7ef2ff,
                 scaleMul: 0.9,
               });
-              soundQueue.push({ kind: 'orb' });
+              if (isMe) {
+                soundQueue.push({ kind: 'orb' });
+              }
             }
           }
         }
 
         // 4. 中央圣殿宝箱轮盘
         if (shrine.active) {
-          const dx = player.x - shrine.x;
-          const dy = player.y - shrine.y;
+          const dx = rider.x - shrine.x;
+          const dy = rider.y - shrine.y;
           const d = Math.hypot(dx, dy);
           const minD = pr + shrine.radius;
           const tipD = Math.hypot(tip.x - shrine.x, tip.y - shrine.y);
           if (d < minD) {
             const nx = d > EPS ? dx / d : 1;
             const ny = d > EPS ? dy / d : 0;
-            player.x = shrine.x + nx * minD;
-            player.y = shrine.y + ny * minD;
-            const vn = player.vx * nx + player.vy * ny;
+            rider.x = shrine.x + nx * minD;
+            rider.y = shrine.y + ny * minD;
+            const vn = rider.vx * nx + rider.vy * ny;
             if (vn < 0) {
-              player.vx -= 1.9 * vn * nx;
-              player.vy -= 1.9 * vn * ny;
+              rider.vx -= 1.9 * vn * nx;
+              rider.vy -= 1.9 * vn * ny;
             }
-            const curS = Math.hypot(player.vx, player.vy);
+            const curS = Math.hypot(rider.vx, rider.vy);
             if (curS > EPS && curS < 7.2) {
-              player.vx = (player.vx / curS) * 7.2;
-              player.vy = (player.vy / curS) * 7.2;
+              rider.vx = (rider.vx / curS) * 7.2;
+              rider.vy = (rider.vy / curS) * 7.2;
             }
-            player.fineTuneRemain = Math.max(player.fineTuneRemain, PINBALL_FINE_TUNE_SEC);
-            hitShrine(shrine.x + nx * shrine.radius, shrine.y + ny * shrine.radius, player.activeRamRemain > 0);
+            rider.fineTuneRemain = Math.max(rider.fineTuneRemain, PINBALL_FINE_TUNE_SEC);
+            hitShrine(shrine.x + nx * shrine.radius, shrine.y + ny * shrine.radius, rider.activeRamRemain > 0, rider);
           } else if (tipD <= shrine.radius + SPEAR_TIP_RADIUS + 0.15) {
-            hitShrine(tip.x, tip.y, false);
+            hitShrine(tip.x, tip.y, false, rider);
           }
         }
+      }
 
-        // 5. 散落金币珠运动与磁吸拾取
-        for (let i = orbs.length - 1; i >= 0; i -= 1) {
-          const o = orbs[i]!;
-          o.remain -= step;
-          if (o.remain <= 0) {
-            orbs.splice(i, 1);
+      // 5. 散落金币珠运动与最近活骑磁吸拾取
+      for (let i = orbs.length - 1; i >= 0; i -= 1) {
+        const o = orbs[i]!;
+        o.remain -= step;
+        if (o.remain <= 0) {
+          orbs.splice(i, 1);
+          continue;
+        }
+        const damp = Math.exp(-2.2 * step);
+        o.vx *= damp;
+        o.vy *= damp;
+        o.x += o.vx * step;
+        o.y += o.vy * step;
+        const clamped = clampInsideArena(o.x, o.y, PINBALL_ORB_RADIUS);
+        o.x = clamped.x;
+        o.y = clamped.y;
+
+        let nearest: BallBody | null = null;
+        let bestD = Infinity;
+        for (const r of roster) {
+          if (!r.inPlay) {
             continue;
           }
-          const damp = Math.exp(-2.2 * step);
-          o.vx *= damp;
-          o.vy *= damp;
-          o.x += o.vx * step;
-          o.y += o.vy * step;
-          const clamped = clampInsideArena(o.x, o.y, PINBALL_ORB_RADIUS);
-          o.x = clamped.x;
-          o.y = clamped.y;
-
-          const dx = player.x - o.x;
-          const dy = player.y - o.y;
-          const d = Math.hypot(dx, dy);
-          if (d <= pr + PINBALL_ORB_RADIUS + 0.5) {
-            addScore(o.value, o.x, o.y - 0.5, {
+          const d = Math.hypot(r.x - o.x, r.y - o.y);
+          if (d < bestD) {
+            bestD = d;
+            nearest = r;
+          }
+        }
+        if (nearest) {
+          const nr = nearest.radius || BALL_RADIUS;
+          if (bestD <= nr + PINBALL_ORB_RADIUS + 0.5) {
+            addScoreFor(nearest, o.value, o.x, o.y - 0.5, {
               incrementCombo: false,
               feverGain: 2.5,
               ultGain: 3,
               color: 0xffe46b,
               scaleMul: 0.92,
             });
-            soundQueue.push({ kind: 'orb' });
+            if (nearest.team === 'red') {
+              soundQueue.push({ kind: 'orb' });
+            }
             orbs.splice(i, 1);
-          } else if (d <= 4.2 && d > EPS) {
-            // 近距轻微磁吸金币
-            const pull = (1 - d / 4.2) * 14.0 * step;
-            o.vx += (dx / d) * pull;
-            o.vy += (dy / d) * pull;
+          } else if (bestD <= 4.2 && bestD > EPS) {
+            const pull = (1 - bestD / 4.2) * 14.0 * step;
+            o.vx += ((nearest.x - o.x) / bestD) * pull;
+            o.vy += ((nearest.y - o.y) / bestD) * pull;
           }
-        }
-
-        // 幽灵车采样
-        if (elapsedSec >= nextGhostSampleAt && runGhost.length < PINBALL_GHOST_MAX_POINTS) {
-          const deg = Math.round((Math.atan2(player.facingY, player.facingX) * 180) / Math.PI);
-          runGhost.push([
-            Math.round(elapsedSec * 10),
-            Math.round(player.x * 10),
-            Math.round(player.y * 10),
-            deg,
-          ]);
-          nextGhostSampleAt = elapsedSec + PINBALL_GHOST_SAMPLE_SEC;
         }
       }
 
+      // 玩家幽灵车采样
+      if (player && player.inPlay && elapsedSec >= nextGhostSampleAt && runGhost.length < PINBALL_GHOST_MAX_POINTS) {
+        const deg = Math.round((Math.atan2(player.facingY, player.facingX) * 180) / Math.PI);
+        runGhost.push([
+          Math.round(elapsedSec * 10),
+          Math.round(player.x * 10),
+          Math.round(player.y * 10),
+          deg,
+        ]);
+        nextGhostSampleAt = elapsedSec + PINBALL_GHOST_SAMPLE_SEC;
+      }
+
       stepMultiball(step, player);
+      recomputeRanks();
 
       return {
         floats: pendingFloats,
         toast: pendingToast,
         extraTimeSec: pendingExtraTime,
+      };
+    },
+
+    handleKnockout(victim, killer, roster) {
+      const floats: PinballFloatTag[] = [];
+      const vSt = ensureRider(victim);
+      const hadCombo = vSt.combo >= 3;
+      vSt.combo = 0;
+      vSt.comboRemain = 0;
+      if (hadCombo) {
+        floats.push({
+          x: victim.x,
+          y: victim.y - 0.85,
+          text: '连击中断!',
+          color: 0xff7b7b,
+          scaleMul: 1.06,
+        });
+      }
+
+      let killerHealed = 0;
+      let killerBonus = 0;
+      if (killer && killer.id !== victim.id && killer.inPlay) {
+        const kSt = ensureRider(killer);
+        kSt.kills += 1;
+        killerBonus = PINBALL_KILL_BONUS_SCORE;
+        kSt.score += killerBonus;
+        const beforeHp = killer.hp;
+        killer.hp = Math.min(killer.maxHp, killer.hp + PINBALL_KILL_HEAL);
+        killerHealed = Math.max(0, killer.hp - beforeHp);
+        gainUltEnergy(killer, PINBALL_KILL_ULT);
+        if (killer.team === 'red' && !feverActive) {
+          feverCharge = Math.min(PINBALL_FEVER_CHARGE_MAX, feverCharge + PINBALL_KILL_FEVER_BONUS);
+          if (feverCharge >= PINBALL_FEVER_CHARGE_MAX) {
+            triggerFever();
+          }
+        }
+        floats.push({
+          x: killer.x,
+          y: killer.y - 1.15,
+          text: `撞飞掠分 +${PINBALL_KILL_BONUS_SCORE}!`,
+          color: 0xffe46b,
+          scaleMul: 1.26,
+        });
+      }
+
+      let bestSpawn = PINBALL_SPAWNS[0]!;
+      let bestMinDist = -1;
+      for (const sp of PINBALL_SPAWNS) {
+        let minD = 999;
+        for (const other of roster) {
+          if (other.id === victim.id || !other.inPlay) {
+            continue;
+          }
+          const d = Math.hypot(other.x - sp.x, other.y - sp.y);
+          if (d < minD) {
+            minD = d;
+          }
+        }
+        if (minD > bestMinDist) {
+          bestMinDist = minD;
+          bestSpawn = sp;
+        }
+      }
+
+      recomputeRanks();
+      return {
+        reviveX: bestSpawn.x,
+        reviveY: bestSpawn.y,
+        reviveFacingX: bestSpawn.facingX,
+        reviveFacingY: bestSpawn.facingY,
+        delaySec: PINBALL_REVIVE_DELAY_SEC,
+        killerHealed,
+        killerBonus,
+        floats,
+      };
+    },
+
+    toBotContext(): PinballBotContext {
+      return {
+        bumpers: bumpers.map((b) => ({ x: b.x, y: b.y, isLead: b.isLead || feverActive })),
+        targets: targets.map((t) => ({ x: t.x, y: t.y, down: t.down, gilded: t.gilded })),
+        ramps: ramps.map((r) => ({ x0: r.x0, y0: r.y0, dirX: r.dirX, dirY: r.dirY })),
+        shrine: { x: shrine.x, y: shrine.y, active: shrine.active },
+        orbs: orbs.map((o) => ({ x: o.x, y: o.y })),
       };
     },
 
@@ -1537,36 +1778,64 @@ export function createRoyalPinballController(
     },
 
     getPlayerRunTelemetry() {
+      recomputeRanks();
+      const me = playerState();
+      const myScore = me?.score ?? 0;
       return {
-        score,
-        maxCombo,
-        grade: pinballGradeForScore(score),
-        bankClears,
-        jackpots,
+        score: myScore,
+        rank: me?.rank ?? 1,
+        maxCombo: me?.maxCombo ?? 0,
+        grade: pinballGradeForScore(myScore),
+        bankClears: me?.bankClears ?? 0,
+        jackpots: me?.jackpots ?? 0,
         feverCount,
         seedKey,
         ghost: runGhost.slice(),
       };
     },
 
-    snapshot(elapsedSec = clockSec): PinballSnapshot {
+    snapshot(elapsedSec = clockSec, roster = lastRoster): PinballSnapshot {
+      recomputeRanks();
+      const riderList: PinballRiderStatus[] = [...riders.values()]
+        .sort((a, b) => a.rank - b.rank)
+        .map((r) => {
+          const ball = roster.find((b) => b.id === r.ballId);
+          return {
+            ballId: r.ballId,
+            team: r.team,
+            label: ball?.label ?? `${teamMetaOf(r.team).short}骑`,
+            hero: ball?.hero ?? 'hook',
+            score: r.score,
+            combo: r.combo,
+            maxCombo: r.maxCombo,
+            kills: r.kills,
+            rank: r.rank,
+            isPlayer: r.team === 'red',
+          };
+        });
+      const me = playerState();
+      const myScore = me?.score ?? 0;
+      const myCombo = me?.combo ?? 0;
       return {
-        score,
-        combo,
-        maxCombo,
-        comboRemain,
+        score: myScore,
+        combo: myCombo,
+        maxCombo: me?.maxCombo ?? 0,
+        comboRemain: me?.comboRemain ?? 0,
         comboWindow: currentComboWindow(),
-        multiplier: pinballMultiplierForCombo(combo) * (feverActive ? 2 : 1),
+        multiplier: pinballMultiplierForCombo(myCombo) * (feverActive ? 2 : 1),
         feverCharge,
         feverActive,
         feverRemain,
         feverTotal: PINBALL_FEVER_DURATION_SEC,
         feverCount,
-        bankClears,
-        jackpots,
-        crossLoops,
+        bankClears: me?.bankClears ?? 0,
+        jackpots: me?.jackpots ?? 0,
+        crossLoops: me?.crossLoops ?? 0,
         timeBonusSec,
-        grade: pinballGradeForScore(score),
+        grade: pinballGradeForScore(myScore),
+        playerRank: me?.rank ?? 1,
+        leaderTeam: riderList[0]?.team,
+        riders: riderList,
         seedKey,
         layoutIndex,
         layoutName,

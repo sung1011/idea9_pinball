@@ -7,11 +7,11 @@ import {
   isBounty8Mode,
   isControlPointMode,
   isEightKill,
+  isEntertainmentMode,
   isIronRallyMode,
   isIronRoyaleMode,
   isKofDuelMode,
   isLargeMapMode,
-  isNonCombatMode,
   isPveMode,
   isRingTiltMode,
   isRoyalPinballMode,
@@ -203,7 +203,7 @@ export function createMatchHud(host: HTMLElement): MatchHud {
       } else if (isRoyalPinballMode(snap.mode) && snap.royalPinball) {
         const pb = snap.royalPinball;
         redText = pb.score.toLocaleString();
-        blueText = pb.combo > 0 ? `${pb.combo}连 ×${pb.multiplier}` : `${pb.grade}级`;
+        blueText = pb.combo > 0 ? `#${pb.playerRank} · ${pb.combo}连` : `#${pb.playerRank}/4 · ${pb.grade}`;
       } else if (isRingTiltMode(snap.mode) && snap.ringTilt) {
         const rt = snap.ringTilt;
         redText = String(rt.playerScore);
@@ -260,7 +260,7 @@ export function createMatchHud(host: HTMLElement): MatchHud {
       cluster.dataset.hold =
         large ||
         isBombTagMode(snap.mode) ||
-        isNonCombatMode(snap.mode) ||
+        isEntertainmentMode(snap.mode) ||
         isEightKill(snap.mode) ||
         isArenaBrawlMode(snap.mode) ||
         isKofDuelMode(snap.mode) ||
@@ -341,24 +341,27 @@ export function createMatchHud(host: HTMLElement): MatchHud {
         const pb = snap.royalPinball;
         standingsRow.classList.add('isOn');
         standingsRow.replaceChildren();
-        const addChip = (text: string, isSelf = false): void => {
+        for (const item of pb.riders) {
           const chip = document.createElement('span');
-          chip.className = isSelf ? 'matchHudRankChip isSelf' : 'matchHudRankChip';
-          chip.textContent = text;
+          chip.className = item.isPlayer ? 'matchHudRankChip isSelf' : 'matchHudRankChip';
+          const dot = document.createElement('i');
+          dot.className = 'matchHudRankDot';
+          dot.style.background = teamMetaOf(item.team).css;
+          const text = document.createElement('span');
+          const name = item.isPlayer ? '我' : teamMetaOf(item.team).short;
+          const comboTag = item.isPlayer && item.combo >= 3 ? ` ×${pb.multiplier}` : '';
+          text.textContent = `#${item.rank} ${name} ${item.score.toLocaleString()}${comboTag}`;
+          chip.append(dot, text);
           standingsRow.appendChild(chip);
-        };
-        addChip(`评级 ${pb.grade}`, true);
-        addChip(
-          pb.feverActive
-            ? `✨ 双球狂热 ${pb.feverRemain.toFixed(1)}s`
-            : `FEVER ${Math.round(pb.feverCharge)}%`,
-          pb.feverActive,
-        );
-        if (pb.shrine.active) {
-          addChip(`👑 圣箱 ${pb.shrine.hits}/${pb.shrine.hitsNeeded}`, true);
-        } else {
-          addChip(`今日·${pb.layoutName}`, false);
         }
+        const statusChip = document.createElement('span');
+        statusChip.className = pb.feverActive || pb.shrine.active ? 'matchHudRankChip isSelf' : 'matchHudRankChip';
+        statusChip.textContent = pb.feverActive
+          ? `✨ 双球 ${pb.feverRemain.toFixed(1)}s`
+          : pb.shrine.active
+            ? `👑 圣箱 ${pb.shrine.hits}/${pb.shrine.hitsNeeded}`
+            : `FEVER ${Math.round(pb.feverCharge)}%`;
+        standingsRow.appendChild(statusChip);
       } else if (isRingTiltMode(snap.mode) && snap.ringTilt && snap.ringTilt.riders.length > 0) {
         standingsRow.classList.add('isOn');
         standingsRow.replaceChildren();

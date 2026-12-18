@@ -17,7 +17,7 @@ import {
   rallySkillCdRateMul,
   rallyUltChargeMul,
 } from './ironRally';
-import { isIronRallyMode, isLargeMapMode, MATCH_MODE_LABEL, modeRiderCount } from './matchMode';
+import { isEntertainmentMode, isIronRallyMode, isLargeMapMode, MATCH_MODE_LABEL, modeRiderCount } from './matchMode';
 import { createMatchSession, createRosterForMode } from './matchSession';
 import { createMetaStore, memoryMetaStorage } from './metaSave';
 import { stepPhysics } from './physicsStep';
@@ -50,11 +50,12 @@ export function verifyIronRally(): void {
     // 1. 模式注册与默认解锁
     assert(
       isIronRallyMode('ironRally') &&
+        isEntertainmentMode('ironRally') &&
         isLargeMapMode('ironRally') &&
         modeRiderCount('ironRally') === 8 &&
         MATCH_MODE_LABEL.ironRally === '铁蹄狂飙' &&
         PVP_MODE_BRIEFS.ironRally.title === '铁蹄狂飙',
-      'ironRally 应注册为 8 人大地图竞速模式，显示名「铁蹄狂飙」',
+      'ironRally 应注册为 8 人大地图娱乐竞速模式，显示名「铁蹄狂飙」',
     );
     const meta = createMetaStore(memoryMetaStorage());
     assert(
@@ -92,8 +93,13 @@ export function verifyIronRally(): void {
       scoreText: '第5名 (2/3圈)',
     });
     assert(
-      top3Win.outcome === 'win' && fourthDraw.outcome === 'draw' && fifthLoss.outcome === 'loss',
-      '铁蹄狂飙结算应满足前 3 名记胜、第 4 名记平、第 5~8 名记负',
+      top3Win.outcome === 'win' &&
+        fourthDraw.outcome === 'draw' &&
+        fifthLoss.outcome === 'loss' &&
+        top3Win.trophy.delta === 0 &&
+        fifthLoss.trophy.delta === 0 &&
+        top3Win.note.includes('不扣荣耀杯'),
+      '铁蹄狂飙归为娱乐玩法后应满足前 3 胜/第 4 平/5~8 负且不扣排位荣耀杯',
     );
 
     // 2. 发车格、起跑栏与完美起步

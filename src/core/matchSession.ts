@@ -61,6 +61,7 @@ import {
 } from './constants';
 import {
   DEFAULT_MATCH_MODE,
+  hasModeSkillHook,
   isArenaBrawlMode,
   isBombTagMode,
   isBounty8Mode,
@@ -71,7 +72,6 @@ import {
   isIronRoyaleMode,
   isKofDuelMode,
   isLargeMapMode,
-  isNonCombatMode,
   isPveMode,
   isRingTiltMode,
   isRoyalPinballMode,
@@ -111,8 +111,10 @@ import {
 import { clearNonCombatSkillHandler } from './nonCombatHooks';
 import {
   PINBALL_PLAY_SEC,
-  PINBALL_SPAWN,
+  PINBALL_SPAWNS,
+  PINBALL_TEAM_IDS,
   pinballGradeForScore,
+  type PinballBotContext,
   type PinballSnapshot,
   type PinballSoundEvent,
   type RoyalPinballController,
@@ -585,19 +587,20 @@ export function createRosterForMode(
     ];
   }
   if (isRoyalPinballMode(mode)) {
-    return [
-      createRosterBall({
-        x: PINBALL_SPAWN.x,
-        y: PINBALL_SPAWN.y,
-        facingX: PINBALL_SPAWN.facingX,
-        facingY: PINBALL_SPAWN.facingY,
-        color: TEAM_META.red.main,
-        label: '红1',
-        team: 'red',
-        teamSlot: 1,
-        hero: playerHero,
-      }),
-    ];
+    return PINBALL_SPAWNS.map((sp, idx) => {
+      const meta = TEAM_META[sp.team];
+      return createRosterBall({
+        x: sp.x,
+        y: sp.y,
+        facingX: sp.facingX,
+        facingY: sp.facingY,
+        color: meta.main,
+        label: idx === 0 ? '红1' : `${meta.short}骑`,
+        team: sp.team,
+        teamSlot: idx + 1,
+        hero: idx === 0 ? playerHero : botAt(idx - 1),
+      });
+    });
   }
   if (isRingTiltMode(mode)) {
     return RING_TILT_SPAWNS.map((sp, idx) => {
@@ -800,7 +803,7 @@ function resetBall(ball: BallBody, openingInvincible: number, roster: readonly B
   }
   ball.rallyBuff = undefined;
   ball.bombTag = undefined;
-  ball.nonCombatNoDamage = isNonCombatMode(mode) ? true : undefined;
+  ball.nonCombatNoDamage = undefined;
   ball.pinballBuff = undefined;
   ball.ringTiltBuff = undefined;
   ball.x = ball.spawnX;
@@ -1151,7 +1154,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         : isRingTiltMode(mode)
           ? [...RING_TILT_TEAM_IDS]
           : isRoyalPinballMode(mode)
-            ? ['red']
+            ? [...PINBALL_TEAM_IDS]
             : isBounty8Mode(mode) || isIronRoyaleMode(mode) || isIronRallyMode(mode) || isBombTagMode(mode)
               ? [...BOUNTY8_TEAM_IDS]
               : ['red', 'blue'];
@@ -1181,18 +1184,15 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       return entries;
     }
     if (isRoyalPinballMode(mode)) {
-      const pbSnap = getPinball().snapshot(elapsedSec);
-      const pBall = balls[0];
-      return [
-        {
-          team: 'red',
-          label: pBall?.label ?? '红1',
-          score: pbSnap.score,
-          kills: 0,
-          isPlayerTeam: true,
-          rank: 1,
-        },
-      ];
+      const pbSnap = getPinball().snapshot(elapsedSec, balls);
+      return pbSnap.riders.map((st) => ({
+        team: st.team,
+        label: st.label,
+        score: st.score,
+        kills: teamKills[st.team] ?? st.kills,
+        isPlayerTeam: st.isPlayer,
+        rank: st.rank,
+      }));
     }
     if (isRingTiltMode(mode)) {
       const rtSnap = getRingTilt().snapshot(balls);
@@ -1200,7 +1200,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         team: st.team,
         label: st.label,
         score: st.score,
-        kills: 0,
+        kills: teamKills[st.team] ?? st.kills,
         isPlayerTeam: st.isPlayer,
         rank: st.rank,
       }));
@@ -1914,6 +1914,108 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         text: validKiller
           ? `${validKiller.label}击破${victim.label}（3s 回档检查点 · 击破者狂飙）`
           : `${victim.label}遭熔岩击破（3s 回档检查点）`,
+      });
+      return;
+    }
+    if (isRingTiltMode(mode)) {
+      const validKiller =
+        source && killerTeam && victimTeam && killerTeam !== victimTeam ? source : null;
+      if (validKiller && killerTeam) {
+        validKiller.killStreak += 1;
+        teamKills[killerTeam] = (teamKills[killerTeam] ?? 0) + 1;
+        if (killerTeam === 'red') {
+          redKills += 1;
+        } else if (killerTeam === 'blue') {
+          blueKills += 1;
+        }
+      }
+      const rtKo = getRingTilt().handleKnockout(victim, validKiller, balls);
+      if (validKiller && rtKo.killerHealed > 0) {
+        potionHeals.push({
+          unitId: validKiller.id,
+          amount: rtKo.killerHealed,
+          x: validKiller.x,
+          y: validKiller.y,
+          sourceId: validKiller.id,
+        });
+      }
+      if (rtKo.floats.length > 0) {
+        bountyFloats.push(...rtKo.floats);
+      }
+      knockouts.push({
+        victimId: victim.id,
+        victimLabel: victim.label,
+        victimTeam: victim.team,
+        x: koX,
+        y: koY,
+        sourceId: validKiller ? validKiller.id : -1,
+        sourceLabel: validKiller ? validKiller.label : '',
+        sourceTeam: validKiller?.team,
+        bountyShutdown: false,
+        killerStreak: validKiller?.killStreak ?? 0,
+      });
+      victim.spawnX = rtKo.reviveX;
+      victim.spawnY = rtKo.reviveY;
+      victim.facingX = rtKo.reviveFacingX;
+      victim.facingY = rtKo.reviveFacingY;
+      respawns[victim.id] = rtKo.delaySec;
+      pushEvent({
+        kind: 'knockout',
+        team: validKiller?.team,
+        text: validKiller
+          ? `${validKiller.label}击破${victim.label}（3s快返场 · 掠夺+${rtKo.killerBonus}分）`
+          : `${victim.label}失衡落马（3s快返场）`,
+      });
+      return;
+    }
+    if (isRoyalPinballMode(mode)) {
+      const validKiller =
+        source && killerTeam && victimTeam && killerTeam !== victimTeam ? source : null;
+      if (validKiller && killerTeam) {
+        validKiller.killStreak += 1;
+        teamKills[killerTeam] = (teamKills[killerTeam] ?? 0) + 1;
+        if (killerTeam === 'red') {
+          redKills += 1;
+        } else if (killerTeam === 'blue') {
+          blueKills += 1;
+        }
+      }
+      const pbKo = getPinball().handleKnockout(victim, validKiller, balls);
+      if (validKiller && pbKo.killerHealed > 0) {
+        potionHeals.push({
+          unitId: validKiller.id,
+          amount: pbKo.killerHealed,
+          x: validKiller.x,
+          y: validKiller.y,
+          sourceId: validKiller.id,
+        });
+      }
+      if (pbKo.floats.length > 0) {
+        bountyFloats.push(...pbKo.floats);
+      }
+      knockouts.push({
+        victimId: victim.id,
+        victimLabel: victim.label,
+        victimTeam: victim.team,
+        x: koX,
+        y: koY,
+        sourceId: validKiller ? validKiller.id : -1,
+        sourceLabel: validKiller ? validKiller.label : '',
+        sourceTeam: validKiller?.team,
+        bountyShutdown: false,
+        killerStreak: validKiller?.killStreak ?? 0,
+      });
+      victim.spawnX = pbKo.reviveX;
+      victim.spawnY = pbKo.reviveY;
+      victim.facingX = pbKo.reviveFacingX;
+      victim.facingY = pbKo.reviveFacingY;
+      respawns[victim.id] = pbKo.delaySec;
+      pushEvent({
+        kind: 'knockout',
+        team: validKiller?.team,
+        text: validKiller
+          ? `${validKiller.label}撞飞${victim.label}（3s快返场 · 掠夺+${pbKo.killerBonus}分）`
+          : `${victim.label}失衡落马（3s快返场）`,
       });
       return;
     }
@@ -2675,14 +2777,14 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   const beginCharge = (): void => {
     if (isRoyalPinballMode(mode)) {
       openingChargeRemain = 0;
-      const p = balls[0];
-      if (p) {
-        p.vx = PINBALL_SPAWN.facingX * 7.6;
-        p.vy = PINBALL_SPAWN.facingY * 7.6;
-        p.facingX = PINBALL_SPAWN.facingX;
-        p.facingY = PINBALL_SPAWN.facingY;
+      for (const ball of balls) {
+        if (!ball.inPlay || ball.pveRole) {
+          continue;
+        }
+        ball.vx = ball.facingX * 7.2;
+        ball.vy = ball.facingY * 7.2;
       }
-      pushEvent({ kind: 'phase', text: '🔔 圣殿弹珠台开局！连撞金钟翻牌冲击高倍率！' });
+      pushEvent({ kind: 'phase', text: '🔔 圣殿弹珠台 4 骑开战！连撞金钟翻牌抢分，撞飞对手掠夺 +400！' });
       return;
     }
     if (isRingTiltMode(mode)) {
@@ -2816,12 +2918,15 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         return;
       }
       if (isRoyalPinballMode(mode)) {
-        const pbSnap = getPinball().snapshot(elapsedSec);
+        const pbSnap = getPinball().snapshot(elapsedSec, balls);
         const grade = pinballGradeForScore(pbSnap.score);
-        const passed = pbSnap.score >= 5500;
+        const topTeam = pbSnap.leaderTeam ?? 'red';
+        const myRank = pbSnap.playerRank;
         finish(
-          passed ? 'red' : 'blue',
-          `时间到 · ${pbSnap.score.toLocaleString()} 分 (${grade} 级)`,
+          topTeam,
+          myRank <= 1
+            ? `时间到 · 圣殿弹珠夺魁 (${pbSnap.score.toLocaleString()} 分 · ${grade} 级)`
+            : `时间到 · 第 ${myRank} 名 (${pbSnap.score.toLocaleString()} 分 · ${grade} 级)`,
         );
         return;
       }
@@ -2916,7 +3021,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     setLargeArenaEnabled(isLargeMapMode(mode));
     setIronRallyTrackEnabled(isIronRallyMode(mode));
     setPinballTableWallEnabled(isRoyalPinballMode(mode));
-    if (!isNonCombatMode(mode)) {
+    if (!hasModeSkillHook(mode)) {
       clearNonCombatSkillHandler();
     }
     matchId = allocMatchId();
@@ -2951,7 +3056,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         ball.spawnY = orig.y;
       }
     }
-    openingStalls = isNonCombatMode(mode)
+    openingStalls = hasModeSkillHook(mode)
       ? balls
           .filter((b) => Boolean(b.team))
           .map((b) => ({
@@ -3401,7 +3506,9 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
         if (pbOut.extraTimeSec > 0) {
           timeLeft += pbOut.extraTimeSec;
         }
-        redScore = getPinball().snapshot(elapsedSec).score;
+        const pbSnap = getPinball().snapshot(elapsedSec, balls);
+        redScore = pbSnap.score;
+        blueScore = pbSnap.riders.find((r) => !r.isPlayer)?.score ?? 0;
       }
 
       if (isRingTiltMode(mode) && (phase === 'playing' || phase === 'overtime')) {
@@ -3445,6 +3552,9 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
     },
     takePinballSoundEvents(): PinballSoundEvent[] {
       return isRoyalPinballMode(mode) ? getPinball().takeSoundEvents() : [];
+    },
+    royalPinballBotContext(): PinballBotContext | null {
+      return isRoyalPinballMode(mode) ? getPinball().toBotContext() : null;
     },
     getPinballPlayerTelemetry() {
       if (!pinballCtrl) {
@@ -3559,7 +3669,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
       setLargeArenaEnabled(isLargeMapMode(next));
       setIronRallyTrackEnabled(isIronRallyMode(next));
       setPinballTableWallEnabled(isRoyalPinballMode(next));
-      if (!isNonCombatMode(next)) {
+      if (!hasModeSkillHook(next)) {
         clearNonCombatSkillHandler();
       }
     },
@@ -3682,7 +3792,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
           : null,
         ironRally: rallySnap,
         bombTag: isBombTagMode(mode) ? getBombTag().snapshot(balls) : null,
-        royalPinball: isRoyalPinballMode(mode) ? getPinball().snapshot(elapsedSec) : null,
+        royalPinball: isRoyalPinballMode(mode) ? getPinball().snapshot(elapsedSec, balls) : null,
         ringTilt: isRingTiltMode(mode) ? getRingTilt().snapshot(balls) : null,
         rift: rift.snapshot(),
         standings: pveOn ? undefined : board,

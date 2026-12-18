@@ -119,8 +119,13 @@ export function isRingTiltMode(mode: MatchModeId): boolean {
   return mode === 'ringTilt';
 }
 
-/** 皇家庆典非战斗休闲玩法（零伤害/无击杀、不扣荣耀杯、完赛照常给金币/封蜡/皇冠/悬赏） */
-export function isNonCombatMode(mode: MatchModeId): boolean {
+/** 娱乐玩法（铁蹄狂飙 / 疾驰挑金环 / 圣殿弹珠台）：开放战斗互坑与 3s 快返场，不扣排位荣耀杯、不进排位随机池、完赛照常给金币/宝箱/皇冠/翻牌 */
+export function isEntertainmentMode(mode: MatchModeId): boolean {
+  return mode === 'ironRally' || mode === 'royalPinball' || mode === 'ringTilt';
+}
+
+/** 带台面/彩环专属技能联动钩子的趣味模式（与伤害开关彻底解耦） */
+export function hasModeSkillHook(mode: MatchModeId): boolean {
   return mode === 'royalPinball' || mode === 'ringTilt';
 }
 
@@ -163,13 +168,13 @@ export function isLargeMapMode(mode: MatchModeId): boolean {
 }
 
 export function modeRiderCount(mode: MatchModeId): number {
-  if (isPveMode(mode) || isRoyalPinballMode(mode)) {
+  if (isPveMode(mode)) {
     return 1;
   }
   if (isKofDuelMode(mode)) {
     return 2;
   }
-  if (isRingTiltMode(mode)) {
+  if (isRingTiltMode(mode) || isRoyalPinballMode(mode)) {
     return 4;
   }
   if (isBombTagMode(mode)) {

@@ -65,7 +65,7 @@ import {
 import { onRoyaleSkillCast, royaleSkillCdRateMul } from './royalePerks';
 import { rallySkillCdRateMul } from './ironRallyShared';
 import { createHeroPassiveEngine } from './heroPassives';
-import { notifyNonCombatSkillCast } from './nonCombatHooks';
+import { hasActiveNonCombatSkillHandler, notifyNonCombatSkillCast } from './nonCombatHooks';
 
 const EPS = 1e-8;
 const TIME_EPS = 1e-7;
@@ -303,7 +303,7 @@ export function createSkillCaster(hero: HeroId = 'hook', opts: SkillCasterOpts =
           normalCast = true;
           const castSlot = (i + 1) as SkillSlot;
           passiveEngine.onActiveCast(ball, castSlot, roster);
-          if (ball.nonCombatNoDamage) {
+          if (hasActiveNonCombatSkillHandler()) {
             notifyNonCombatSkillCast({
               caster: ball,
               slot: castSlot,
@@ -317,7 +317,7 @@ export function createSkillCaster(hero: HeroId = 'hook', opts: SkillCasterOpts =
       const ultCast = prevUlt >= 95 && ultBefore >= 95 && ball.ultEnergy <= 10;
       if (ultCast) {
         passiveEngine.onActiveCast(ball, 5, roster);
-        if (ball.nonCombatNoDamage) {
+        if (hasActiveNonCombatSkillHandler()) {
           notifyNonCombatSkillCast({
             caster: ball,
             slot: 5,

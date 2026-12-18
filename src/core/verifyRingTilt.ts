@@ -6,9 +6,9 @@ import { SPEAR_TIP_DIST } from './constants';
 import { applyHardCc } from './hardCc';
 import { applyHpLoss } from './hpLoss';
 import {
+  isEntertainmentMode,
   isLargeMapMode,
   isMatchModeId,
-  isNonCombatMode,
   isRingTiltMode,
   MATCH_MODE_LABEL,
   modeRiderCount,
@@ -17,7 +17,11 @@ import { createMatchSession, createRosterForMode } from './matchSession';
 import { createMetaStore, memoryMetaStorage } from './metaSave';
 import { notifyNonCombatSkillCast } from './nonCombatHooks';
 import { createRingTiltController } from './ringTilt';
-import { RING_TILT_PLAY_SEC } from './ringTiltShared';
+import {
+  RING_TILT_KILL_BONUS_SCORE,
+  RING_TILT_PLAY_SEC,
+  RING_TILT_REVIVE_DELAY_SEC,
+} from './ringTiltShared';
 import { createSimpleBot } from './simpleBot';
 
 function assert(cond: boolean, message: string): void {
@@ -26,17 +30,17 @@ function assert(cond: boolean, message: string): void {
   }
 }
 
-/** 疾驰挑金环（4 骑非战斗技巧竞分）全链路自检：零伤、枪尖正向穿环、心眼完美、侧滑甩枪、逆向轻晃、9 英雄抢环技能、AI 寻环与休闲不扣杯结算。 */
+/** 疾驰挑金环（4 骑娱乐挑环互坑）全链路自检：可伤血互坑、3s 快返场掠分、枪尖正向穿环、心眼完美、侧滑甩枪、9 英雄抢环技能、AI 与不扣杯结算。 */
 export function verifyRingTilt(): void {
   // 1. 模式注册元数据
   assert(
     isMatchModeId('ringTilt') &&
       isRingTiltMode('ringTilt') &&
-      isNonCombatMode('ringTilt') &&
+      isEntertainmentMode('ringTilt') &&
       !isLargeMapMode('ringTilt') &&
       modeRiderCount('ringTilt') === 4 &&
       MATCH_MODE_LABEL.ringTilt === '疾驰挑金环',
-    '模式元数据与非战斗标识应正确注册',
+    '模式元数据与娱乐玩法标识应正确注册',
   );
 
   // 2. 大厅即刻解锁 + 休闲不扣杯 + 个人纪录
@@ -90,7 +94,7 @@ export function verifyRingTilt(): void {
     '疾驰挑金环最高分与夺魁数应持久保存',
   );
 
-  // 3. 4 骑阵容 + 零伤害与零眩晕保护
+  // 3. 4 骑阵容 + 开放战斗伤血与短控上限 0.55s
   const roster = createRosterForMode('ringTilt', { player: 'hook' });
   assert(roster.length === 4, '疾驰挑金环应生成 4 骑');
   const p = roster[0]!;
@@ -99,16 +103,27 @@ export function verifyRingTilt(): void {
   ctrl.reset(roster);
 
   const pHp = p.hp;
-  assert(applyHpLoss(p, 80) === 0 && p.hp === pHp, '疾驰挑金环必须零掉血');
-  assert(applyHardCc(p, 1.5, 1) === 0 && p.stunRemain === 0, '疾驰挑金环不应硬控眩晕');
+  assert(applyHpLoss(p, 80) > 0 && p.hp < pHp, '疾驰挑金环应开放正常掉血');
+  p.hp = p.maxHp;
+  const stunned = applyHardCc(p, 1.5, 1);
+  assert(stunned > 0 && stunned <= 0.56 && p.stunRemain <= 0.56, '疾驰挑金环硬控应生效且上限 0.55s');
+  p.stunRemain = 0;
   p.vx = 7.5;
+  p.vy = 0;
+  p.facingX = 1;
+  p.facingY = 0;
   rival.vx = -7.5;
+  rival.vy = 0;
+  rival.facingX = -1;
+  rival.facingY = 0;
   p.x = 18;
   p.y = 10;
-  rival.x = 19.8;
+  rival.x = 19.6;
   rival.y = 10;
   const colHits = applyCollisionCombat(p, rival, 1, 0, 15);
-  assert(colHits.length === 0 && p.hp === pHp && rival.hp === rival.maxHp, '骑士相撞必须零伤害');
+  assert(colHits.length > 0 && (p.hp < p.maxHp || rival.hp < rival.maxHp), '骑士互撞应可正常触发伤血');
+  p.hp = p.maxHp;
+  rival.hp = rival.maxHp;
 
   // 4. 逆向穿环轻晃（不得分） vs 正向心眼完美挑穿 vs 侧滑甩枪绝技
   const snap0 = ctrl.snapshot(roster);
@@ -174,7 +189,18 @@ export function verifyRingTilt(): void {
   const finaleSnap = ctrl.snapshot(roster);
   assert(finaleSnap.finaleActive, '剩余 ≤25 秒应进入庆典高潮');
 
-  // 6. 9 位英雄全技能抢环零伤害验证
+  // 6. 击破断连掠分 (+150) + 3 秒快返场 + 9 位英雄全技能抢环联动验证
+  p.hp = p.maxHp - 80;
+  const preKoScore = ctrl.snapshot(roster).playerScore;
+  const rtKo = ctrl.handleKnockout(rival, p, roster);
+  const postKoScore = ctrl.snapshot(roster).playerScore;
+  assert(
+    rtKo.delaySec === RING_TILT_REVIVE_DELAY_SEC &&
+      rtKo.killerBonus === RING_TILT_KILL_BONUS_SCORE &&
+      rtKo.killerHealed > 0 &&
+      postKoScore === preKoScore + RING_TILT_KILL_BONUS_SCORE,
+    '疾驰挑金环击破对手应触发 3 秒快返场、+150 掠分与击破回血',
+  );
   for (const hero of HERO_IDS) {
     p.hero = hero;
     for (const slot of [1, 2, 3, 4, 5] as const) {
@@ -182,9 +208,9 @@ export function verifyRingTilt(): void {
     }
     ctrl.tick(0.05, 18, 72, roster);
   }
-  assert(roster.every((b) => b.hp === b.maxHp), '9 位英雄全技能交互后所有骑士必须保持满血零伤');
+  assert(ctrl.snapshot(roster).playerScore >= postKoScore, '9 位英雄全技能抢环交互应正常结算无报错');
 
-  // 7. MatchSession + AI 寻环 + 视图 + 帮助卡
+  // 7. MatchSession 3s 击破快返场 + AI 寻环 + 视图 + 帮助卡
   const aiRoster = createRosterForMode('ringTilt', { player: 'gale' });
   const session = createMatchSession(aiRoster, {
     mode: 'ringTilt',
@@ -199,7 +225,28 @@ export function verifyRingTilt(): void {
     bot.tick(0.05, aiRoster, 'playing', 0, false, { ringTilt: ctx });
     session.tick(0.05, []);
   }
+  const victimBot = aiRoster[1]!;
+  victimBot.hp = 0;
+  session.tick(0.05, [
+    {
+      sourceId: aiRoster[0]!.id,
+      victimId: victimBot.id,
+      sourceLabel: aiRoster[0]!.label,
+      victimLabel: victimBot.label,
+      damage: 80,
+      knockback: 4,
+      relSpeed: 8,
+      threshold: 0,
+      hitKind: 'basic',
+    },
+  ]);
   const liveSnap = session.snapshot();
+  assert(
+    !victimBot.inPlay &&
+      (liveSnap.respawns[victimBot.id] ?? 0) > 2.5 &&
+      (liveSnap.respawns[victimBot.id] ?? 9) <= 3.1,
+    '疾驰挑金环在 MatchSession 中被击破应走 3 秒快返场而非 8 秒常规复活',
+  );
   const view = createRingTiltView();
   view.sync(liveSnap.ringTilt ?? null, aiRoster, 0.016);
   view.clear();

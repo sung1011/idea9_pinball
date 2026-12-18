@@ -798,12 +798,12 @@ export function verifyMetaRank(): void {
         Boolean(largeGroup) &&
         Boolean(festiveGroup) &&
         classicGroup!.querySelectorAll('.lobbyModePill').length === 6 &&
-        largeGroup!.querySelectorAll('.lobbyModePill').length === 5 &&
-        festiveGroup!.querySelectorAll('.lobbyModePill').length === 2 &&
+        largeGroup!.querySelectorAll('.lobbyModePill').length === 4 &&
+        festiveGroup!.querySelectorAll('.lobbyModePill').length === 3 &&
         allModePills.length === 13 &&
         allModePills.map((p) => p.dataset.lobbyMode).join('/') ===
-          'arenaBrawl/royalPolo/controlPoint/eightKill/kofDuel/random/bombTag/ironRoyale/ironRally/bounty8/fourTeams/royalPinball/ringTilt',
-      '大厅玩法抽屉应分「经典对决 (6)」「八骑乱斗 (5)」「皇家庆典 (2)」三组展示全部 13 玩法胶囊',
+          'arenaBrawl/royalPolo/controlPoint/eightKill/kofDuel/random/bombTag/ironRoyale/bounty8/fourTeams/ironRally/ringTilt/royalPinball',
+      '大厅玩法抽屉应分「经典对决 (6)」「八骑乱斗 (4)」「娱乐玩法 (3)」三组展示全部 13 玩法胶囊',
     );
     const brawlPill = host.querySelector<HTMLButtonElement>('.lobbyModePill[data-lobby-mode="arenaBrawl"]');
     const poloPill = host.querySelector<HTMLButtonElement>('.lobbyModePill[data-lobby-mode="royalPolo"]');
@@ -960,9 +960,19 @@ export function verifyMetaRank(): void {
     );
     host.querySelector<HTMLButtonElement>('.lobbyModePill[data-lobby-mode="royalPolo"]')?.click();
     const poloBriefEl = host.querySelector<HTMLElement>('.lobbyModeBriefCard');
+    const openRightCol = host.querySelector<HTMLElement>('.lobbyBottomRightA');
+    const topBeamEl = host.querySelector<HTMLElement>('.lobbyTopBeam');
+    const lobbyRootEl = host.querySelector<HTMLElement>('.lobbyRoot');
+    const rightZ = openRightCol ? Number.parseInt(getComputedStyle(openRightCol).zIndex, 10) : 0;
+    const topBeamZ = topBeamEl ? Number.parseInt(getComputedStyle(topBeamEl).zIndex, 10) : 0;
+    const lobbyRootZ = lobbyRootEl ? Number.parseInt(getComputedStyle(lobbyRootEl).zIndex, 10) : 0;
     assert(
       meta.getState().preferredMode === 'royalPolo' &&
-        host.querySelector<HTMLElement>('.lobbyModeDrawer')?.hidden === true &&
+        host.querySelector<HTMLElement>('.lobbyModeDrawer')?.hidden === false &&
+        openRightCol?.classList.contains('isModeOpen') === true &&
+        rightZ > topBeamZ &&
+        lobbyRootEl?.classList.contains('hasPopupOpen') === true &&
+        lobbyRootZ > 18 &&
         (host.querySelector('.lobbyModeNameA')?.textContent ?? '') === '皇家马球' &&
         host.querySelector<HTMLElement>('.lobbyModePill[data-lobby-mode="royalPolo"]')?.dataset.isNew === '0' &&
         host.querySelector('.lobbyModePill[data-lobby-mode="royalPolo"] .lobbyNewBadge') === null &&
@@ -970,7 +980,12 @@ export function verifyMetaRank(): void {
         poloBriefEl?.dataset.briefUnlocked === '1' &&
         !poloBriefEl.classList.contains('isLockedPreview') &&
         (poloBriefEl.textContent ?? '').includes(pvpModeBrief('royalPolo').summary),
-      '点击已新开启的皇家马球胶囊应切换模式、自动收起抽屉、刷新右下当前玩法卡并消除 New 标记',
+      '点击已新开启的皇家马球胶囊应切换模式、保持玩法弹框展开且层级高于顶栏与更新提示、刷新右下当前玩法卡并消除 New 标记',
+    );
+    host.querySelector<HTMLButtonElement>('.lobbyModeDrawerHead .lobbySkillPopClose')?.click();
+    assert(
+      host.querySelector<HTMLElement>('.lobbyModeDrawer')?.hidden === true,
+      '点击玩法弹框右上角关闭按钮应收起玩法弹框',
     );
     assert(
       !(host.textContent ?? '').includes('科技') && !(host.textContent ?? '').includes('训练'),
@@ -1569,6 +1584,7 @@ export function verifyMetaRank(): void {
     const resOverlay = host.querySelector<HTMLElement>('.resultOverlay');
     assert(!!resOverlay?.classList.contains('isOn') && host.querySelector('.resultRankBox.isOn') !== null, '结算板应展示段位与奖杯变动区');
     assert(!(resOverlay?.textContent ?? '').includes('训练点'), '结算板不应再展示训练点文案');
+    assert(host.querySelector('.resultPanelClose') === null, '战斗结算面板不允许存在关闭按钮');
     resOverlay?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
     resOverlay?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     assert(resOverlay?.classList.contains('isOn') === true, '战斗结束后点击弹框外侧遮罩不得使结算弹框消失');

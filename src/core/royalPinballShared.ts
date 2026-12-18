@@ -2,6 +2,7 @@ import type { HeroId } from '../heroes/heroIds';
 import type { BallBody } from './ballBody';
 import { MAP_HEIGHT, MAP_WIDTH } from './constants';
 import type { RallyGhostPoint, RallyGhostPose } from './ironRallyShared';
+import type { TeamId } from './teamMeta';
 
 export const PINBALL_PLAY_SEC = 90;
 export const PINBALL_MAX_TIME_SEC = 135;
@@ -26,12 +27,35 @@ export const PINBALL_SHRINE_RADIUS = 2.0;
 export const PINBALL_MULTIBALL_RADIUS = 0.62;
 export const PINBALL_ORB_RADIUS = 0.48;
 
+export const PINBALL_TEAM_IDS: readonly TeamId[] = ['red', 'blue', 'gold', 'jade'];
+
+/** 4 骑对称发车位（避开全部 3 套每日台面的金钟、翻牌靶、坡道与中央圣箱） */
+export const PINBALL_SPAWNS: ReadonlyArray<{
+  readonly team: TeamId;
+  readonly x: number;
+  readonly y: number;
+  readonly facingX: number;
+  readonly facingY: number;
+}> = [
+  { team: 'red', x: 6.4, y: MAP_HEIGHT * 0.5, facingX: 1, facingY: 0 },
+  { team: 'blue', x: 18.6, y: 5.4, facingX: 0.5, facingY: 0.86 },
+  { team: 'gold', x: 24.8, y: MAP_HEIGHT - 5.4, facingX: -0.5, facingY: -0.86 },
+  { team: 'jade', x: MAP_WIDTH - 5.05, y: MAP_HEIGHT * 0.5, facingX: -1, facingY: 0 },
+];
+
 export const PINBALL_SPAWN = {
-  x: 7.2,
-  y: MAP_HEIGHT * 0.5,
-  facingX: 1,
-  facingY: 0,
+  x: PINBALL_SPAWNS[0]!.x,
+  y: PINBALL_SPAWNS[0]!.y,
+  facingX: PINBALL_SPAWNS[0]!.facingX,
+  facingY: PINBALL_SPAWNS[0]!.facingY,
 } as const;
+
+/** 娱乐互坑击破参数：3 秒极速返场 + 撞飞掠分 + Fever 充能 + 回血充能 */
+export const PINBALL_REVIVE_DELAY_SEC = 3.0;
+export const PINBALL_KILL_BONUS_SCORE = 400;
+export const PINBALL_KILL_FEVER_BONUS = 18;
+export const PINBALL_KILL_HEAL = 60;
+export const PINBALL_KILL_ULT = 20;
 
 export const PINBALL_GHOST_SAMPLE_SEC = 0.25;
 export const PINBALL_GHOST_MAX_POINTS = 560;
@@ -395,6 +419,27 @@ export type PinballPersonalRecord = {
   plays: number;
 };
 
+export type PinballRiderStatus = {
+  ballId: number;
+  team: TeamId;
+  label: string;
+  hero: HeroId;
+  score: number;
+  combo: number;
+  maxCombo: number;
+  kills: number;
+  rank: number;
+  isPlayer: boolean;
+};
+
+export type PinballBotContext = {
+  bumpers: ReadonlyArray<{ x: number; y: number; isLead: boolean }>;
+  targets: ReadonlyArray<{ x: number; y: number; down: boolean; gilded: boolean }>;
+  ramps: ReadonlyArray<{ x0: number; y0: number; dirX: number; dirY: number }>;
+  shrine: { x: number; y: number; active: boolean };
+  orbs: ReadonlyArray<{ x: number; y: number }>;
+};
+
 export type PinballSnapshot = {
   score: number;
   combo: number;
@@ -412,6 +457,9 @@ export type PinballSnapshot = {
   crossLoops: number;
   timeBonusSec: number;
   grade: PinballGrade;
+  playerRank: number;
+  leaderTeam?: TeamId;
+  riders: readonly PinballRiderStatus[];
   seedKey: string;
   layoutIndex: 0 | 1 | 2;
   layoutName: string;
@@ -438,9 +486,25 @@ export type RoyalPinballController = {
     toast: string | null;
     extraTimeSec: number;
   };
+  handleKnockout: (
+    victim: BallBody,
+    killer: BallBody | null,
+    roster: readonly BallBody[],
+  ) => {
+    reviveX: number;
+    reviveY: number;
+    reviveFacingX: number;
+    reviveFacingY: number;
+    delaySec: number;
+    killerHealed: number;
+    killerBonus: number;
+    floats: PinballFloatTag[];
+  };
+  toBotContext: () => PinballBotContext;
   takeSoundEvents: () => PinballSoundEvent[];
   getPlayerRunTelemetry: () => {
     score: number;
+    rank: number;
     maxCombo: number;
     grade: PinballGrade;
     bankClears: number;
@@ -449,5 +513,5 @@ export type RoyalPinballController = {
     seedKey: string;
     ghost: RallyGhostPoint[];
   };
-  snapshot: (elapsedSec?: number) => PinballSnapshot;
+  snapshot: (elapsedSec?: number, roster?: readonly BallBody[]) => PinballSnapshot;
 };

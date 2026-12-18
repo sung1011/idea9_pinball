@@ -8,11 +8,11 @@ import {
 import {
   isBombTagMode,
   isBounty8Mode,
+  isEntertainmentMode,
   isFourTeamsMode,
   isIronRallyMode,
   isIronRoyaleMode,
   isKofDuelMode,
-  isNonCombatMode,
   isRingTiltMode,
   isRoyalPinballMode,
   MATCH_MODE_IDS,
@@ -104,7 +104,7 @@ function resolveMode(choice: LobbyModeChoice): MatchModeId {
   if (choice !== 'random') {
     return choice;
   }
-  const combatPool = MATCH_MODE_IDS.filter((m) => !isNonCombatMode(m));
+  const combatPool = MATCH_MODE_IDS.filter((m) => !isEntertainmentMode(m));
   const idx = Math.floor(Math.random() * combatPool.length);
   return combatPool[idx] ?? 'arenaBrawl';
 }
@@ -118,10 +118,10 @@ const MODE_GOAL_TAG: Record<MatchModeId, string> = {
   fourTeams: '大地图四军夺 12 分 · 烈焰缩圈',
   bounty8: '大地图八骑 Elo 猎赏 · 先达 300 夺魁',
   ironRoyale: '大地图八骑开箱进化 · 烈焰缩圈吃鸡（前 3 胜）',
-  ironRally: '大地图八骑环形竞速 3 圈 · 弹墙漂移冲线（前 3 胜）',
+  ironRally: '大地图八骑娱乐竞速 3 圈 · 弹墙漂移互坑冲线（前 3 胜 · 不扣杯）',
   bombTag: '8 骑同屏热山芋 · 撞击/技能甩锅 · 火冠引爆即淘汰（前 3 胜）',
-  royalPinball: '单骑非战斗 · 90 秒连击冲榜 · FEVER 白银双球',
-  ringTilt: '4 骑非战斗 · 枪尖顺箭挑环 · 侧滑绝技竞分（前 2 胜）',
+  royalPinball: '4 骑同台弹珠乱斗 · 撞钟翻牌互坑抢分 · FEVER 双球（前 2 胜 · 不扣杯）',
+  ringTilt: '4 骑抢环互坑 · 枪尖顺箭挑环 · 击破 3 秒返场掠分（前 2 胜 · 不扣杯）',
   pveCh1: '英雄战役 · 第一章：铁索断关',
   pveCh2: '英雄战役 · 第二章：星磁双极',
   pveCh3: '英雄战役 · 第三章：玄甲孤城',
@@ -308,9 +308,9 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
     if (isRoyalPinballMode(plan.mode)) {
       const grid = el('div', 'mmVersusGrid isBounty8');
       for (const p of plan.roster) {
-        grid.appendChild(makeTeamRow(p, '单骑弹珠冲榜', gearByParticipant.get(p)));
+        grid.appendChild(makeTeamRow(p, '弹珠乱斗', gearByParticipant.get(p)));
       }
-      const hint = el('p', 'mmVersusHint', '圣殿弹珠台即将启幕 · 休闲模式不扣荣耀杯 · 点击任意处立刻进场');
+      const hint = el('p', 'mmVersusHint', '圣殿弹珠台即将启幕 · 娱乐互坑不扣荣耀杯 · 点击任意处立刻进场');
       card.append(header, grid, hint);
       return;
     }
@@ -318,9 +318,9 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
     if (isRingTiltMode(plan.mode)) {
       const grid = el('div', 'mmVersusGrid isBounty8');
       for (const p of plan.roster) {
-        grid.appendChild(makeTeamRow(p, '挑环庆典', gearByParticipant.get(p)));
+        grid.appendChild(makeTeamRow(p, '挑环互坑', gearByParticipant.get(p)));
       }
-      const hint = el('p', 'mmVersusHint', '皇家挑金环草场即将开闸 · 零掉血不扣杯 · 点击任意处立刻进场');
+      const hint = el('p', 'mmVersusHint', '疾驰挑金环草场即将开闸 · 娱乐互坑不扣荣耀杯 · 点击任意处立刻进场');
       card.append(header, grid, hint);
       return;
     }

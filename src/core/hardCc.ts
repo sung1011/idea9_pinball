@@ -14,7 +14,11 @@ export function applyHardCc(target: BallBody, duration: number, now: number): nu
     return 0;
   }
   const ccResist = target.gearMods?.ccResistPct ?? 0;
-  const scaled = scaleHardCc(duration * (1 - ccResist), target.lastHardCcAt, now);
+  let scaled = scaleHardCc(duration * (1 - ccResist), target.lastHardCcAt, now);
+  // 挑金环与弹珠台保留轻硬控打断手感，但上限钳制 0.55s 防长罚站
+  if (target.pinballBuff || target.ringTiltBuff) {
+    scaled = Math.min(scaled, 0.55);
+  }
   target.stunRemain = Math.max(target.stunRemain, scaled);
   target.lastHardCcAt = now;
   return scaled;

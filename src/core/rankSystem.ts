@@ -113,9 +113,9 @@ export const PVP_MODE_BRIEFS: Readonly<Record<PvpUnlockChoice, PvpModeBrief>> = 
   ironRally: {
     choice: 'ironRally',
     title: '铁蹄狂飙',
-    scaleTag: '8人 竞速',
+    scaleTag: '8人 娱乐竞速',
     goalTag: '3圈冲线 / 前3胜',
-    summary: '8 骑环形赛道竞速 3 圈，贴金铆弹墙漂移加速，技能互坑击破 3 秒检查点回档，率先冲线夺魁！',
+    summary: '8 骑环形赛道竞速 3 圈，金铆弹墙漂移加速，技能互坑 3 秒回档，不扣荣耀杯（前 3 胜）！',
   },
   bombTag: {
     choice: 'bombTag',
@@ -127,16 +127,16 @@ export const PVP_MODE_BRIEFS: Readonly<Record<PvpUnlockChoice, PvpModeBrief>> = 
   royalPinball: {
     choice: 'royalPinball',
     title: '圣殿弹珠台',
-    scaleTag: '单骑 非战斗',
-    goalTag: '90秒连击冲榜',
-    summary: '零伤害弹珠冲榜！撞响金钟翻牌叠倍率、清组续秒，引爆 FEVER 召白银副弹珠轰圣箱（不扣杯）。',
+    scaleTag: '4骑 娱乐弹珠',
+    goalTag: '弹珠竞分 / 前2胜',
+    summary: '4 骑同台弹珠乱斗！撞响金钟翻牌叠连击、FEVER 召副球轰圣箱，击破对手 3 秒返场掠分（不扣杯）。',
   },
   ringTilt: {
     choice: 'ringTilt',
     title: '疾驰挑金环',
-    scaleTag: '4骑 非战斗',
+    scaleTag: '4骑 娱乐挑环',
     goalTag: '挑环竞分 / 前2胜',
-    summary: '4 骑无伤技巧比武！枪尖顺箭挑穿彩环，侧滑甩枪与心眼挑穿享高倍分，技能抢环零掉血（不扣杯）。',
+    summary: '4 骑抢环互坑！枪尖顺箭挑环与侧滑甩枪享高倍分，击破对手 3 秒快返场并断连掠分（不扣杯）。',
   },
   random: {
     choice: 'random',
@@ -790,26 +790,13 @@ export function generateMatchCardRoster(opts: {
     });
   }
 
-  if (opts.mode && isRoyalPinballMode(opts.mode)) {
-    return [
-      {
-        slot: 'player',
-        team: 'red',
-        name: '我方主骑',
-        title: opts.playerTitle || '见习骑士',
-        hero: opts.playerHero,
-        trophies: opts.playerTrophies,
-        isPlayer: true,
-      },
-    ];
-  }
-
-  if (opts.mode && isRingTiltMode(opts.mode)) {
+  if (opts.mode && (isRoyalPinballMode(opts.mode) || isRingTiltMode(opts.mode))) {
     const botPool: HeroId[] = [opts.blue1Hero, opts.allyHero, opts.blue2Hero];
+    const slotPrefix = isRoyalPinballMode(opts.mode) ? 'pinball' : 'tilt';
     return RING_TILT_TEAM_IDS.map((team, idx) => {
       if (idx === 0) {
         return {
-          slot: 'tilt1',
+          slot: `${slotPrefix}1`,
           team,
           name: '我方主骑',
           title: opts.playerTitle || '见习骑士',
@@ -820,7 +807,7 @@ export function generateMatchCardRoster(opts: {
       }
       const cups = nearTrophies();
       return {
-        slot: `tilt${idx + 1}`,
+        slot: `${slotPrefix}${idx + 1}`,
         team,
         name: `${TEAM_META[team].short}·${takeName().split('·').pop() ?? '游骑'}`,
         title: titleFor(cups),

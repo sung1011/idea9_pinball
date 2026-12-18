@@ -21,13 +21,19 @@ import {
   RING_TILT_DRIFT_COS,
   RING_TILT_FINALE_RINGS,
   RING_TILT_FINALE_SEC,
+  RING_TILT_KILL_BONUS_SCORE,
+  RING_TILT_KILL_HEAL,
+  RING_TILT_KILL_ULT,
   RING_TILT_MAX_SPEED_CAP,
   RING_TILT_MIN_SPEED,
   RING_TILT_PASS_COS,
+  RING_TILT_REVIVE_DELAY_SEC,
   RING_TILT_ROYAL_INTERVAL_SEC,
   RING_TILT_ROYAL_WARN_SEC,
+  RING_TILT_SPAWNS,
   RING_TILT_STREAK_WINDOW_SEC,
   RING_TILT_TARGET_RINGS,
+  RING_TILT_VICTIM_LOSE_SCORE,
   ringTiltStreakMul,
   type RingTiltBotContext,
   type RingTiltController,
@@ -81,6 +87,7 @@ type RiderInternal = {
   streak: number;
   streakRemain: number;
   maxStreak: number;
+  kills: number;
   rank: number;
   prevTipX: number;
   prevTipY: number;
@@ -770,7 +777,7 @@ export function createRingTiltController(
       soundQueue = [];
 
       for (const ball of roster) {
-        ball.nonCombatNoDamage = true;
+        ball.nonCombatNoDamage = undefined;
         ball.ringTiltBuff = createRingTiltRiderBuff();
         const tip = spearTipPos(ball);
         riders.set(ball.id, {
@@ -784,6 +791,7 @@ export function createRingTiltController(
           streak: 0,
           streakRemain: 0,
           maxStreak: 0,
+          kills: 0,
           rank: 1,
           prevTipX: tip.x,
           prevTipY: tip.y,
@@ -873,21 +881,24 @@ export function createRingTiltController(
         }
       }
 
-      // 逐骑结算：禁长硬控、更新 buff、检测枪尖正向挑穿 / 侧滑绝技 / 背面轻晃
+      // 逐骑结算：开放战斗互坑同时控制短控上限、更新 buff、检测枪尖正向挑穿 / 侧滑绝技 / 背面轻晃
       for (const ball of roster) {
+        const st = riders.get(ball.id);
         if (!ball.inPlay) {
+          if (st) {
+            st.hasPrevTip = false;
+          }
           continue;
         }
-        ball.nonCombatNoDamage = true;
-        // 严禁非战斗模式罚站：强制钳制控制残留
-        if (ball.stunRemain > 0) {
-          ball.stunRemain = 0;
+        // 娱乐互坑保留轻硬控打断手感，但上限钳制防长时间罚站
+        if (ball.stunRemain > 0.55) {
+          ball.stunRemain = 0.55;
         }
-        if (ball.silenceRemain > 0.25) {
-          ball.silenceRemain = 0.25;
+        if (ball.silenceRemain > 0.6) {
+          ball.silenceRemain = 0.6;
         }
-        if (ball.pinRemain > 0.2) {
-          ball.pinRemain = 0.2;
+        if (ball.pinRemain > 0.55) {
+          ball.pinRemain = 0.55;
           ball.pinLocked = false;
         }
 
@@ -901,7 +912,6 @@ export function createRingTiltController(
         rb.steadfastRemain = Math.max(0, rb.steadfastRemain - step);
         rb.slowRemain = Math.max(0, rb.slowRemain - step);
 
-        const st = riders.get(ball.id);
         if (!st) {
           continue;
         }
@@ -1034,6 +1044,84 @@ export function createRingTiltController(
       };
     },
 
+    handleKnockout(victim, killer, roster) {
+      const floats: RingTiltFloatTag[] = [];
+      const vSt = riders.get(victim.id);
+      let victimLost = 0;
+      if (vSt) {
+        const hadStreak = vSt.streak >= 2;
+        vSt.streak = 0;
+        vSt.streakRemain = 0;
+        vSt.hasPrevTip = false;
+        victimLost = Math.min(vSt.score, RING_TILT_VICTIM_LOSE_SCORE);
+        vSt.score = Math.max(0, vSt.score - victimLost);
+        if (victimLost > 0 || hadStreak) {
+          floats.push({
+            x: victim.x,
+            y: victim.y - 0.85,
+            text: victimLost > 0 ? `断连 -${victimLost}` : '连挑中断!',
+            color: 0xff7b7b,
+            scaleMul: 1.08,
+          });
+        }
+      }
+
+      let killerHealed = 0;
+      let killerBonus = 0;
+      if (killer && killer.id !== victim.id && killer.inPlay) {
+        const kSt = riders.get(killer.id);
+        if (kSt) {
+          kSt.kills += 1;
+          killerBonus = RING_TILT_KILL_BONUS_SCORE;
+          kSt.score += killerBonus;
+        }
+        const beforeHp = killer.hp;
+        killer.hp = Math.min(killer.maxHp, killer.hp + RING_TILT_KILL_HEAL);
+        killerHealed = Math.max(0, killer.hp - beforeHp);
+        gainUltEnergy(killer, RING_TILT_KILL_ULT);
+        floats.push({
+          x: killer.x,
+          y: killer.y - 1.1,
+          text: `击破掠分 +${RING_TILT_KILL_BONUS_SCORE}!`,
+          color: 0xffe45c,
+          scaleMul: 1.24,
+        });
+      }
+
+      // 从 4 处对称发车位选距其余活骑最远的安全点作为 3s 快返场点
+      let bestSpawn = RING_TILT_SPAWNS[0]!;
+      let bestMinDist = -1;
+      for (const sp of RING_TILT_SPAWNS) {
+        let minD = 999;
+        for (const other of roster) {
+          if (other.id === victim.id || !other.inPlay) {
+            continue;
+          }
+          const d = Math.hypot(other.x - sp.x, other.y - sp.y);
+          if (d < minD) {
+            minD = d;
+          }
+        }
+        if (minD > bestMinDist) {
+          bestMinDist = minD;
+          bestSpawn = sp;
+        }
+      }
+
+      recomputeRanks();
+      return {
+        reviveX: bestSpawn.x,
+        reviveY: bestSpawn.y,
+        reviveFacingX: bestSpawn.facingX,
+        reviveFacingY: bestSpawn.facingY,
+        delaySec: RING_TILT_REVIVE_DELAY_SEC,
+        killerHealed,
+        killerBonus,
+        victimLost,
+        floats,
+      };
+    },
+
     getPlayerRunTelemetry() {
       const me = [...riders.values()].find((r) => r.team === 'red');
       return {
@@ -1064,6 +1152,7 @@ export function createRingTiltController(
             arcSweeps: r.arcSweeps,
             streak: r.streak,
             maxStreak: r.maxStreak,
+            kills: r.kills,
             rank: r.rank,
             isPlayer: r.team === 'red',
           };

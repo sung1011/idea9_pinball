@@ -26,6 +26,10 @@ export function clearNonCombatSkillHandler(handler?: NonCombatSkillHandler): voi
   }
 }
 
+export function hasActiveNonCombatSkillHandler(): boolean {
+  return activeHandler !== null;
+}
+
 export function notifyNonCombatSkillCast(ev: NonCombatSkillCastEvent): void {
   activeHandler?.onSkillCast(ev);
 }

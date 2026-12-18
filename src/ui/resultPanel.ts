@@ -18,7 +18,6 @@ import {
   isIronRallyMode,
   isIronRoyaleMode,
   isLargeMapMode,
-  isNonCombatMode,
   isPveMode,
   isRingTiltMode,
   isRoyalPinballMode,
@@ -147,12 +146,6 @@ export function createResultPanel(
 
   const burst = makeBurst();
 
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.className = 'resultPanelClose';
-  closeBtn.textContent = '×';
-  closeBtn.setAttribute('aria-label', '关闭结算');
-
   const title = document.createElement('h2');
   title.className = 'resultPanelTitle';
   const reason = document.createElement('p');
@@ -226,21 +219,14 @@ export function createResultPanel(
   again.textContent = '再来一局';
   actions.appendChild(again);
 
-  card.append(burst, closeBtn, title, reason, rankBox, lootBox, scores, statsSection, elapsed, techLine, actions);
+  card.append(burst, title, reason, rankBox, lootBox, scores, statsSection, elapsed, techLine, actions);
   overlay.appendChild(card);
   host.appendChild(overlay);
 
-  let dismissed = false;
   let lastPhase: MatchSnapshot['phase'] | '' = '';
 
   const hide = (): void => {
     overlay.classList.remove('isOn');
-  };
-
-  const close = (): void => {
-    ensureClaimedBeforeExit();
-    dismissed = true;
-    hide();
   };
 
   const restartBurst = (): void => {
@@ -318,8 +304,14 @@ export function createResultPanel(
     again.textContent = '再来一局';
     if (isRoyalPinballMode(snap.mode) && snap.royalPinball) {
       const pb = snap.royalPinball;
-      const win = pb.score >= 5500;
-      title.textContent = `圣殿弹珠台 · ${pb.grade} 级`;
+      const rank = pb.playerRank;
+      const win = rank <= 2;
+      title.textContent =
+        rank === 1
+          ? `弹珠夺魁 · ${pb.grade} 级!`
+          : rank === 2
+            ? `次席登榜 · ${pb.grade} 级`
+            : `第 ${rank} 名 · ${pb.grade} 级`;
       title.classList.toggle('isWin', win);
       title.classList.toggle('isLose', !win);
       card.classList.toggle('isWin', win);
@@ -327,37 +319,71 @@ export function createResultPanel(
       reason.textContent = `今日台面「${pb.layoutName}」 · ${pb.score.toLocaleString()} 分`;
 
       scores.replaceChildren();
-      addTextRow('总得分 / 评级', `${pb.score.toLocaleString()} 分 (${pb.grade})`, true);
-      addTextRow('最高连击 / FEVER 次数', `${pb.maxCombo} 连 · ${pb.feverCount} 次狂热`);
-      addTextRow('翻牌清组 / 累计续时', `${pb.bankClears} 组 · +${pb.timeBonusSec}s`);
-      addTextRow('圣箱 Jackpot / 双轨共振', `${pb.jackpots} 次 · ${pb.crossLoops} 次`);
+      const head = document.createElement('div');
+      head.className = 'resultPanelRow isHead';
+      const h1 = document.createElement('span');
+      h1.textContent = '名次 · 骑士';
+      const h2 = document.createElement('span');
+      h2.className = 'resultPanelRed';
+      h2.textContent = '得分';
+      const h3 = document.createElement('span');
+      h3.className = 'resultPanelBlue';
+      h3.textContent = '连击 / 击破';
+      head.append(h1, h2, h3);
+      scores.appendChild(head);
+
+      for (const item of pb.riders) {
+        const row = document.createElement('div');
+        row.className = item.isPlayer ? 'resultPanelRow isTotal isSelfRow' : 'resultPanelRow';
+        const nameEl = document.createElement('span');
+        nameEl.className = 'resultPanelLabel';
+        const dot = document.createElement('i');
+        dot.className = 'resultRankTeamDot';
+        dot.style.background = teamMetaOf(item.team).css;
+        const txt = document.createElement('span');
+        txt.textContent = `#${item.rank} ${teamMetaOf(item.team).armyName}${item.isPlayer ? ' (我)' : ''}`;
+        nameEl.append(dot, txt);
+
+        const scoreEl = document.createElement('span');
+        scoreEl.className = 'resultPanelRed';
+        scoreEl.textContent = item.score.toLocaleString();
+
+        const statEl = document.createElement('span');
+        statEl.className = 'resultPanelBlue';
+        statEl.textContent = `${item.maxCombo}连 · ⚔${item.kills}`;
+
+        row.append(nameEl, scoreEl, statEl);
+        scores.appendChild(row);
+      }
 
       const pbRec = tech?.pinballRecord;
+      const recWrap = document.createElement('div');
+      recWrap.className = 'resultRoyaleBuild resultRallyRecord';
+      const recTitle = document.createElement('div');
+      recTitle.className = 'resultRoyaleBuildTitle';
+      recTitle.textContent = pbRec?.isNewBestScore
+        ? '★ 刷新历史弹珠最高分！（已更新金色幽灵车轨迹）'
+        : pbRec?.isNewDailyBest
+          ? '★ 刷新今日台面最高分！'
+          : '本局弹珠与个人纪录';
+      const chipRow = document.createElement('div');
+      chipRow.className = 'resultRoyaleBuildChips';
+      const addBadge = (text: string, highlight = false): void => {
+        const chip = document.createElement('span');
+        chip.className = highlight
+          ? 'resultRoyalePerkChip is-legendary'
+          : 'resultRoyalePerkChip is-rare';
+        chip.textContent = text;
+        chipRow.appendChild(chip);
+      };
+      addBadge(`FEVER ${pb.feverCount} 次 · 清组 ${pb.bankClears}`, pb.feverCount >= 2);
+      addBadge(`圣箱 ${pb.jackpots} · 共振 ${pb.crossLoops}`, pb.jackpots >= 1);
       if (pbRec) {
-        const recWrap = document.createElement('div');
-        recWrap.className = 'resultRoyaleBuild resultRallyRecord';
-        const recTitle = document.createElement('div');
-        recTitle.className = 'resultRoyaleBuildTitle';
-        recTitle.textContent = pbRec.isNewBestScore
-          ? '★ 刷新历史弹珠最高分！（已更新金色幽灵车轨迹）'
-          : pbRec.isNewDailyBest
-            ? '★ 刷新今日台面最高分！'
-            : '圣殿弹珠个人纪录';
-        const chipRow = document.createElement('div');
-        chipRow.className = 'resultRoyaleBuildChips';
-        const addBadge = (text: string, highlight = false): void => {
-          const chip = document.createElement('span');
-          chip.className = highlight
-            ? 'resultRoyalePerkChip is-legendary'
-            : 'resultRoyalePerkChip is-rare';
-          chip.textContent = text;
-          chipRow.appendChild(chip);
-        };
         addBadge(`历史最高 ${pbRec.bestScore.toLocaleString()} 分`, pbRec.isNewBestScore);
         addBadge(`今日最佳 ${pbRec.dailyBestScore.toLocaleString()} 分`, pbRec.isNewDailyBest);
-        recWrap.append(recTitle, chipRow);
-        scores.appendChild(recWrap);
       }
+      recWrap.append(recTitle, chipRow);
+      scores.appendChild(recWrap);
 
       elapsed.textContent = `用时 ${formatElapsed(snap.elapsedSec)}`;
       return;
@@ -385,7 +411,7 @@ export function createResultPanel(
       h2.textContent = '积分';
       const h3 = document.createElement('span');
       h3.className = 'resultPanelBlue';
-      h3.textContent = '挑环 / 心眼';
+      h3.textContent = '挑环 / 击破';
       head.append(h1, h2, h3);
       scores.appendChild(head);
 
@@ -407,7 +433,7 @@ export function createResultPanel(
 
         const statEl = document.createElement('span');
         statEl.className = 'resultPanelBlue';
-        statEl.textContent = `${item.rings}环 · 🎯${item.bullseyes}`;
+        statEl.textContent = `${item.rings}环 · ⚔${item.kills}`;
 
         row.append(nameEl, scoreEl, statEl);
         scores.appendChild(row);
@@ -786,7 +812,7 @@ export function createResultPanel(
     rows: readonly CombatTableRow[] | undefined,
   ): void => {
     statsTable.replaceChildren();
-    if (!rows || rows.length === 0 || snap.mode === 'pveTutorial' || isNonCombatMode(snap.mode)) {
+    if (!rows || rows.length === 0 || snap.mode === 'pveTutorial') {
       statsSection.hidden = true;
       return;
     }
@@ -1130,11 +1156,6 @@ export function createResultPanel(
     lootBox.append(head, sub, grid);
   };
 
-  closeBtn.addEventListener('click', (ev) => {
-    ev.preventDefault();
-    ev.stopPropagation();
-    close();
-  });
   again.addEventListener('click', (ev) => {
     ev.preventDefault();
     ev.stopPropagation();
@@ -1157,7 +1178,6 @@ export function createResultPanel(
   return {
     sync(snap, tech, statsRows) {
       if (snap.phase !== 'result') {
-        dismissed = false;
         lastPhase = snap.phase;
         lastLootKey = '';
         claimedDraftId = '';
@@ -1168,7 +1188,6 @@ export function createResultPanel(
         return;
       }
       if (lastPhase !== 'result') {
-        dismissed = false;
         lastLootKey = '';
         claimedDraftId = '';
         claimedItem = null;
@@ -1176,10 +1195,6 @@ export function createResultPanel(
         claimedEquipped = false;
       }
       lastPhase = 'result';
-      if (dismissed) {
-        hide();
-        return;
-      }
       const justOpened = !overlay.classList.contains('isOn');
       fill(snap, tech);
       fillStatsTable(snap, statsRows);

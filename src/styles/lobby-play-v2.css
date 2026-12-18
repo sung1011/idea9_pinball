@@ -1039,6 +1039,10 @@
   display: block;
 }
 
+.lobbyRoot.hasPopupOpen {
+  z-index: 19;
+}
+
 /* 场上贴边坐标容器：严格锚定至绿茵比武场地四边 (--stage-left / --stage-top / 956×440 × --stage-ui-scale)，浏览器窗口任意拉宽拉高均不随窗口外框漂移 */
 .lobbyFieldBox {
   position: absolute;
@@ -2060,6 +2064,10 @@
   pointer-events: auto;
 }
 
+.lobbyRightMatch.lobbyBottomRightA.isModeOpen {
+  z-index: 64;
+}
+
 .lobbyModeSelectorWrapA {
   position: relative;
   width: 100%;
@@ -2297,8 +2305,7 @@
   margin-bottom: 0;
 }
 
-.lobbyTurfModeRow.isDrawerGridA.isLargeGroupA,
-.lobbyTurfModeRow.isDrawerGridA.isFestiveGroupA {
+.lobbyTurfModeRow.isDrawerGridA.isLargeGroupA {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 

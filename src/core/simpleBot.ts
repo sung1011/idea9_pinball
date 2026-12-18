@@ -43,6 +43,7 @@ import {
 } from './ironRallyShared';
 import type { BombTagBotContext } from './bombTagShared';
 import type { RingTiltBotContext } from './ringTiltShared';
+import type { PinballBotContext } from './royalPinballShared';
 import { ARENA_TIERS } from './rankSystem';
 
 export type SimpleBotTickContext = {
@@ -72,6 +73,7 @@ export type SimpleBotTickContext = {
   } | null;
   bombTag?: BombTagBotContext | null;
   ringTilt?: RingTiltBotContext | null;
+  royalPinball?: PinballBotContext | null;
 };
 
 export type BotBehaviorProfile = {
@@ -1107,6 +1109,115 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
           rallySkillAllowed = distToRing <= 10.5;
           rallySkillAimX = toRingX / distToRing;
           rallySkillAimY = toRingY / distToRing;
+          // 娱乐互坑：若近身 5.6 格内有同争彩环的敌骑，顺路对其施放技能抢道/击破掠分
+          let nearFoe: BallBody | null = null;
+          let nearFoeDist = 5.6;
+          for (const other of roster) {
+            if (!other.inPlay || other.id === bot.id || (other.team && other.team === bot.team)) {
+              continue;
+            }
+            const fd = Math.hypot(other.x - bot.x, other.y - bot.y);
+            if (fd < nearFoeDist) {
+              nearFoeDist = fd;
+              nearFoe = other;
+            }
+          }
+          if (nearFoe && (nearFoe.hp <= nearFoe.maxHp * 0.55 || nearFoeDist <= 4.4)) {
+            const fdx = nearFoe.x - bot.x;
+            const fdy = nearFoe.y - bot.y;
+            const fLen = Math.hypot(fdx, fdy) || 1;
+            rallySkillAllowed = true;
+            rallySkillAimX = fdx / fLen;
+            rallySkillAimY = fdy / fLen;
+          }
+        }
+      }
+      if (ctx?.royalPinball && phase !== 'countdown') {
+        const pb = ctx.royalPinball;
+        let bestX = arenaWidth() * 0.5;
+        let bestY = arenaHeight() * 0.5;
+        let bestScore = Infinity;
+
+        if (pb.shrine.active) {
+          const d = Math.hypot(pb.shrine.x - bot.x, pb.shrine.y - bot.y);
+          bestScore = d - 16;
+          bestX = pb.shrine.x;
+          bestY = pb.shrine.y;
+        }
+        for (const b of pb.bumpers) {
+          const d = Math.hypot(b.x - bot.x, b.y - bot.y);
+          const sc = d - (b.isLead ? 12.5 : 3.5);
+          if (sc < bestScore) {
+            bestScore = sc;
+            bestX = b.x;
+            bestY = b.y;
+          }
+        }
+        for (const t of pb.targets) {
+          if (t.down) {
+            continue;
+          }
+          const d = Math.hypot(t.x - bot.x, t.y - bot.y);
+          const sc = d - (t.gilded ? 10.5 : 5.5);
+          if (sc < bestScore) {
+            bestScore = sc;
+            bestX = t.x;
+            bestY = t.y;
+          }
+        }
+        for (const o of pb.orbs) {
+          const d = Math.hypot(o.x - bot.x, o.y - bot.y);
+          const sc = d - 4.0;
+          if (sc < bestScore) {
+            bestScore = sc;
+            bestX = o.x;
+            bestY = o.y;
+          }
+        }
+        for (const r of pb.ramps) {
+          const d = Math.hypot(r.x0 - bot.x, r.y0 - bot.y);
+          const sc = d - 4.8;
+          if (sc < bestScore) {
+            bestScore = sc;
+            bestX = r.x0 + r.dirX * 2.4;
+            bestY = r.y0 + r.dirY * 2.4;
+          }
+        }
+
+        // 近身残血或抢钟对手可顺路撞飞掠分 (+400)
+        let nearFoe: BallBody | null = null;
+        let nearFoeDist = 5.4;
+        for (const other of roster) {
+          if (!other.inPlay || other.id === bot.id || (other.team && other.team === bot.team)) {
+            continue;
+          }
+          const fd = Math.hypot(other.x - bot.x, other.y - bot.y);
+          if (fd < nearFoeDist) {
+            nearFoeDist = fd;
+            nearFoe = other;
+          }
+        }
+        if (nearFoe && nearFoe.hp <= nearFoe.maxHp * 0.45) {
+          bestX = nearFoe.x;
+          bestY = nearFoe.y;
+        }
+        const tx = bestX - bot.x;
+        const ty = bestY - bot.y;
+        const tLen = Math.hypot(tx, ty);
+        if (tLen > 1e-6) {
+          aimX = tx / tLen;
+          aimY = ty / tLen;
+          rallySkillAllowed = tLen <= 10.0;
+          rallySkillAimX = aimX;
+          rallySkillAimY = aimY;
+        }
+        if (nearFoe && nearFoeDist <= 4.6) {
+          const fdx = nearFoe.x - bot.x;
+          const fdy = nearFoe.y - bot.y;
+          const fLen = Math.hypot(fdx, fdy) || 1;
+          rallySkillAllowed = true;
+          rallySkillAimX = fdx / fLen;
+          rallySkillAimY = fdy / fLen;
         }
       }
       if (ctx?.brawlPits && ctx.brawlPits.length > 0 && pitAvoidPad > 0) {
