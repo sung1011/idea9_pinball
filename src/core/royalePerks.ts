@@ -352,6 +352,7 @@ const HERO_ARCHETYPE_PREFS: Record<HeroId, readonly RoyalePerkArchetype[]> = {
   mirror: ['bastion', 'arcane'],
   quake: ['chariot', 'bastion'],
   gale: ['arcane', 'spear'],
+  prism: ['arcane', 'scheme'],
 };
 
 export function perkDefOf(id: RoyalePerkId): RoyalePerkDef {

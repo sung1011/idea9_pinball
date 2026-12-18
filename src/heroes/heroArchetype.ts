@@ -35,6 +35,10 @@ export type HeroArchetypeSpec = {
   knockbackTakenMul: number;
   /** 同帧拼枪压制额外动量加权 */
   joustPowerBonus: number;
+  /** 枪尖有效长度倍率（默认 1.0，异能控场 0.90 凸显“枪短技强”） */
+  spearRangeMul?: number;
+  /** 技能伤害/治疗回充必杀能量倍率（默认 1.0，异能控场 1.25） */
+  skillUltGainMul?: number;
   /** 选人界面三项可视化底盘条（0..100） */
   bars: {
     armor: number;
@@ -105,20 +109,22 @@ export const HERO_ARCHETYPES: Readonly<Record<HeroArchetypeId, HeroArchetypeSpec
     id: 'arcane',
     label: '异能控场',
     shortLabel: '异能',
-    tagline: '低速灵巧走位 + 普攻附带职业异能特效，擅控场与连锁反应',
-    maxHp: 285,
-    mass: 0.92,
-    radius: 0.98,
-    speedCap: 7.9,
-    turnScale: 1.05,
-    lowSpeedTurnScale: 1.2,
-    uTurnBrakeScale: 1.08,
-    spearCd: 1.5,
-    spearDamageCap: 19,
-    activeRamCap: 30,
-    knockbackTakenMul: 1.0,
-    joustPowerBonus: 0,
-    bars: { armor: 64, speed: 72, agility: 82 },
+    tagline: '急转极灵 + 技能回能 +25%，枪短但普攻附异能交互，靠技能连招主导战场',
+    maxHp: 280,
+    mass: 0.9,
+    radius: 0.96,
+    speedCap: 7.7,
+    turnScale: 1.18,
+    lowSpeedTurnScale: 1.32,
+    uTurnBrakeScale: 1.2,
+    spearCd: 1.55,
+    spearDamageCap: 18,
+    activeRamCap: 27,
+    knockbackTakenMul: 1.04,
+    joustPowerBonus: -0.1,
+    spearRangeMul: 0.9,
+    skillUltGainMul: 1.25,
+    bars: { armor: 58, speed: 68, agility: 92 },
   },
 };
 
@@ -155,11 +161,11 @@ export const HERO_KIT_PROFILES: Readonly<Record<HeroId, HeroKitProfile>> = {
       name: '蓄势弹射',
       short: '蓄势',
       icdSec: 6.0,
-      summary: '勒马回正或拼枪获胜自动弹射开撞窗',
+      summary: '勒马急刹回正自动爆发高速冲刺开撞窗',
       detail:
-        '大角度勒马急刹 ≥0.32 秒后回正出枪，或同帧拼枪压制获胜时，自动爆发高速冲刺并开启主动撞重击窗口（内冷 6 秒；拼枪获胜额外返还【钩矛】1.5 秒冷却）。双流派同步赋予携带友军冲锋或孤狼瞬爆弹。',
+        '大角度勒马急刹 ≥0.32 秒后回正出枪，自动沿朝向爆发高速冲刺并开启主动撞重击窗口（内冷 6 秒）。强化流派可解锁沿途携带友军同步冲锋或缩短蓄势时间并迸发踏震。',
     },
-    spearTrait: '拼枪压制优胜额外返还【钩矛】1.5s 冷却',
+    spearTrait: '同帧拼枪压制优胜立即触发蓄势弹射（流派 A 额外返还钩矛冷却）',
   },
   ring: {
     hero: 'ring',
@@ -171,11 +177,11 @@ export const HERO_KIT_PROFILES: Readonly<Record<HeroId, HeroKitProfile>> = {
       name: '超导辉环',
       short: '辉环',
       icdSec: 7.5,
-      summary: '撞墙折返或施法自动展开随身磁环',
+      summary: '撞墙/撞柱折返自动展开随身减速磁环',
       detail:
-        '撞墙/撞柱折返或施放任意主动技能时，自动爆发磁震并展开随身辉环磁场（持续磁灼并磁阻减速敌军，内冷 7.5 秒）。双流派同步切换为超导强脉冲或聚磁涡旋吸拉。',
+        '仅在撞击边墙或矮柱折返瞬间，自动爆发磁震并展开随身辉环磁场（持续磁灼并减速敌军，内冷 7.5 秒）。强化流派可升级超导过载或聚磁涡旋拉扯。',
     },
-    spearTrait: '枪尖戳中额外附加微磁斥推',
+    spearTrait: '枪尖戳中额外附加可观磁斥推力，利于把敌推向边墙',
   },
   chain: {
     hero: 'chain',
@@ -187,11 +193,11 @@ export const HERO_KIT_PROFILES: Readonly<Record<HeroId, HeroKitProfile>> = {
       name: '圣律愈链',
       short: '愈链',
       icdSec: 6.5,
-      summary: '自动牵连近旁友军回血或灼烧敌骑',
+      summary: '自动向近旁伤友牵起圣链回血（无友则微灼敌骑）',
       detail:
-        '自动向 6.2 格内最虚弱友军（持续回血提速）或最近敌骑（持续灼烧并转化生命回自身）牵起圣光愈链（内冷 6.5 秒）。双流派同步切换为圣泉双链或裁决炎链。',
+        '自动向 6.2 格内最虚弱友军牵起圣光愈链持续回血（无伤友时自动连向最近敌骑微灼吸取，内冷 6.5 秒）。强化流派可解锁双人自愈/圣泉信标或裁决炎链火柱。',
     },
-    spearTrait: '枪尖戳中敌骑同时脉冲治疗近旁友军',
+    spearTrait: '枪尖戳中敌骑同时脉冲治疗近旁最虚弱友军',
   },
   nail: {
     hero: 'nail',
@@ -203,11 +209,11 @@ export const HERO_KIT_PROFILES: Readonly<Record<HeroId, HeroKitProfile>> = {
       name: '玄甲铁垒',
       short: '甲垒',
       icdSec: 8.5,
-      summary: '高速首撞免退，受重创自动披甲迸铁雨',
+      summary: '高速首撞稳桩免退，受重击自动披挂重甲减伤',
       detail:
-        '冲锋蓄势 ≥60% 时首次对抗减免 50% 撞击弹退；受到敌方重击或施放主动技时自动披挂重甲减伤，结束回血并迸发碎甲铁雨（内冷 8.5 秒）。双流派同步切换为重锻自愈或攻城尖甲。',
+        '冲锋蓄势 ≥60% 时首次碰撞减免 50% 弹退；单次承受 ≥14 重击时自动披挂重甲减伤 3.5 秒（内冷 8.5 秒）。强化流派可解锁期满自愈回血或破甲迸发碎甲铁雨。',
     },
-    spearTrait: '重甲蓄势压制，高单次破限重击',
+    spearTrait: '枪尖戳中定身或低速（<3.5）敌骑额外 +6 钝击伤并穿 35% 减伤',
   },
   arc: {
     hero: 'arc',
@@ -219,11 +225,11 @@ export const HERO_KIT_PROFILES: Readonly<Record<HeroId, HeroKitProfile>> = {
       name: '雷刃淬毒',
       short: '掠刃',
       icdSec: 5.5,
-      summary: '施放位移或每 5.5s 刷新枪尖淬毒背刺',
+      summary: '静默刷新枪尖淬毒与侧背刺 1.25× 暴击',
       detail:
-        '每 5.5 秒或施放【侧闪 / 虚影】后自动重置枪尖冷却并为枪刃淬毒，下次枪尖命中额外 +22 爆发伤；从敌骑侧后方 ±75° 戳中更触发背刺暴击与短加速。双流派同步赋予残血斩杀或环身雷弧。',
+        '每 5.5 秒或施放【侧闪 / 虚影】后静默重置枪尖冷却并为枪刃淬毒（不干扰走位朝向），下次枪尖命中额外 +22 爆发伤；从敌骑侧后方 ±75° 戳中触发 1.25× 背刺暴击。',
     },
-    spearTrait: '高频快刺 + 侧背刺触发额外暴击',
+    spearTrait: '高频快刺 + 侧背刺 ±75° 触发 1.25× 暴击与短提速',
   },
   well: {
     hero: 'well',
@@ -235,11 +241,11 @@ export const HERO_KIT_PROFILES: Readonly<Record<HeroId, HeroKitProfile>> = {
       name: '双心索爆',
       short: '索爆',
       icdSec: 7.0,
-      summary: '立桩/易位/绊马自动双心共振爆破',
+      summary: '近桩游猎加速，立桩/易位/回索触发双心共振爆破',
       detail:
-        '身处己方索桩 5.5 格内移速与转向大增；每当立起索桩、完成易位或回索绊倒敌骑时，在自身与索桩处自动引爆双心绳阵脉冲爆炸（双圈交叠额外 +50% 伤，内冷 7 秒）。双流派同步切换双震轰炸或聚心震晕。',
+        '身处己方索桩 5.5 格内移速与转向大幅提升；施放立桩、易位或回索绊敌时，在自身与索桩处同步引爆双心绳阵脉冲（内冷 7 秒）。强化流派可深化共振增伤或聚心震晕。',
     },
-    spearTrait: '近桩 5.5 格常驻游猎加速与高敏转向',
+    spearTrait: '枪尖命中挂 2.5s 牵绳标记，削弱敌冲势并朝己方索桩微牵偏转',
   },
   mirror: {
     hero: 'mirror',
@@ -251,9 +257,9 @@ export const HERO_KIT_PROFILES: Readonly<Record<HeroId, HeroKitProfile>> = {
       name: '圣镜折光',
       short: '折光',
       icdSec: 7.0,
-      summary: '受重伤自动折光减半入账并回闪',
+      summary: '受单次重伤自动折光减半承伤并记入账本',
       detail:
-        '天生持有反照账本：单次承受 ≥18 伤害时自动触发 2.2 秒圣镜折光（承伤减半记入账本，结束迸发棱镜回闪，内冷 7 秒），普攻命中亦稳步蓄账。双流派同步切换高倍率蓄账或群体折光加速。',
+        '天生持有反照账本：单次承受 ≥20 重击时自动触发 2.2 秒圣镜折光，期间所受伤害减半并记入账本供【反照】倾泻（内冷 7 秒）。强化流派可解锁保底回闪或群体折光提速。',
     },
     spearTrait: '枪尖命中稳定 +6 反照账本',
   },
@@ -267,11 +273,11 @@ export const HERO_KIT_PROFILES: Readonly<Record<HeroId, HeroKitProfile>> = {
       name: '战犀怒铠',
       short: '怒铠',
       icdSec: 8.0,
-      summary: '满势冲锋或踏岳落地自动获盾贯甲',
+      summary: '持续满势冲锋自动凝结 40 点战意护盾',
       detail:
-        '战犀持续满势冲锋 0.55 秒或完成【踏岳】跳劈落地时，自动震退贴身敌骑、获得战意护盾并武装【贯甲重击】（下次枪尖或摆锤 +18 伤且穿 50% 减伤，内冷 8 秒）。双流派同步赋予双次贯甲或群体战盾。',
+        '战犀持续满势冲锋 ≥0.55 秒时，自动获得 40 点战意护盾（3 秒，内冷 8 秒）。强化流派可升级武装双次高穿甲【贯甲重击】或踏岳落地群体战吼眩晕。',
     },
-    spearTrait: '满势战犀冲锋重压与高频贯甲破防',
+    spearTrait: '满冲势枪尖追加 +8 动量重击伤（低速刮擦伤害 ×0.82）',
   },
   gale: {
     hero: 'gale',
@@ -283,11 +289,27 @@ export const HERO_KIT_PROFILES: Readonly<Record<HeroId, HeroKitProfile>> = {
       name: '疾风卷刃',
       short: '卷刃',
       icdSec: 7.0,
-      summary: '接镰/连击叠风势，满层自动唤龙卷',
+      summary: '接刀/风轨/普攻叠风势，满层下次施法顺向卷龙卷',
       detail:
-        '接住返刀、驶入风轨或枪尖命中叠加「风势」（最高 3 层，每层 +4% 极速与 +8% 转向）；叠满 3 层或施放【旋镰】接刀时自动唤出游走龙卷割裂偏转敌向（旋镰穿风依旧触发巨刃增幅，内冷 7 秒）。双流派同步切换刃涡追猎或双生风暴眼。',
+        '接住返刀、驶入风轨或枪尖命中叠加「风势」（最高 3 层，每层 +4% 极速与 +8% 转向）；叠满 3 层后，下次施放任意主动技顺向卷出一道游走龙卷偏转敌向（内冷 7 秒）。',
     },
     spearTrait: '枪尖连击叠加风势（最高 +12% 极速 / +24% 转向）',
+  },
+  prism: {
+    hero: 'prism',
+    archetype: 'arcane',
+    activeSlots: [1, 2, 3],
+    ultSlot: 5,
+    passive: {
+      canonicalSlot: 4,
+      name: '弹壁蓄锋',
+      short: '弹壁',
+      icdSec: 1.5,
+      summary: '撞墙/柱/斜板不掉速并叠星棱（最多 2 层，强化下击 +30%/层）',
+      detail:
+        '每次撞击边墙、矮柱或己方弹力斜板折返时不损失速度，并叠加 1 层「星棱」（最多 2 层，持续 4.5 秒），使下一次枪尖或【折角飞梭】伤害每层 +30%。强化流派可升至 3 层极光爆伤或顺壁获盾减冷。',
+    },
+    spearTrait: '消耗「星棱」层数强化枪尖刺击（每层 +30% 伤害，最多 2 层）',
   },
 };
 

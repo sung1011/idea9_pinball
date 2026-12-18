@@ -228,9 +228,9 @@ export function verifyMetaRank(): void {
         gateHost.querySelector('.lobbyHeroGridTrayA') === null &&
         initArrows.length === 2 &&
         initArrows.every((a) => a.disabled && a.classList.contains('isDisabled')) &&
-        gateHost.querySelector('.lobbyHeroSwitchCount')?.textContent?.trim() === '1/9' &&
+        gateHost.querySelector('.lobbyHeroSwitchCount')?.textContent?.trim() === '1/10' &&
         (gateHost.querySelector('.lobbyHeroHeaderPill .lobbyScrollHeroName')?.textContent ?? '') === '钩刺',
-      '主界面应移除左侧 3×3 九宫格列表，顶中展示暖羊皮换骑铭牌（初始 1/9 左右快切箭标置灰不可切，装备钩刺），默认收起玩法抽屉',
+      '主界面应移除左侧 3×3 九宫格列表，顶中展示暖羊皮换骑铭牌（初始 1/10 左右快切箭标置灰不可切，装备钩刺），默认收起玩法抽屉',
     );
     gateHost.querySelector<HTMLButtonElement>('[data-lobby-action="toggle-mode-drawer"]')?.click();
     assert(
@@ -1005,7 +1005,7 @@ export function verifyMetaRank(): void {
     assert((pop1?.textContent ?? '').includes('钩矛') && (pop1?.textContent ?? '').includes('扇区'), '悬浮窗应展示基础技能说明');
     const boost1 = host.querySelector<HTMLElement>('.lobbySkillPopBoost');
     assert(
-      boost1 !== null && (boost1.textContent ?? '').includes('加强说明') && (boost1.textContent ?? '').includes('70%'),
+      boost1 !== null && (boost1.textContent ?? '').includes('加强说明') && (boost1.textContent ?? '').includes('20%'),
       '技能已被荣耀大道强化时应一并显示加强说明',
     );
 
@@ -1123,7 +1123,7 @@ export function verifyMetaRank(): void {
 
     // 骑士名册：显示骑士介绍、5 技能页签（排序：必杀技 5 -> 技能 1,2,3,4，默认必杀技）、左描述+荣耀强化与右实时释放演示
     lobby.setTab('knights');
-    assert(host.querySelectorAll('.lobbyRosterItem').length === 9, '骑士名册应展示全部 9 位骑士');
+    assert(host.querySelectorAll('.lobbyRosterItem').length === 10, '骑士名册应展示全部 10 位骑士');
     assert(
       !(host.textContent ?? '').includes('科技') && !(host.textContent ?? '').includes('训练'),
       '骑士名册不应残留“科技”或“训练”文案',
@@ -1476,9 +1476,9 @@ export function verifyMetaRank(): void {
     );
     freshNMeta.gmUnlockAllHeroes();
     assert(
-      host.querySelector('.lobbyHeroSwitchCount')?.textContent?.trim() === '9/9' &&
+      host.querySelector('.lobbyHeroSwitchCount')?.textContent?.trim() === '10/10' &&
         host.querySelector('.lobbyHeroSwitchChip .lobbyNewBadge')?.textContent?.trim() === 'New',
-      '解锁全部英雄后，顶中换骑铭牌应显示 9/9 且展示红色 New 标记提醒前往名册查看新骑士',
+      '解锁全部英雄后，顶中换骑铭牌应显示 10/10 且展示红色 New 标记提醒前往名册查看新骑士',
     );
     // 验证出战斗返回大厅时皇冠未满 3 次不误播动画，满 3 次自动播动画并直发大量金币
     const goldBeforeBattleExit = freshNMeta.getState().gold;

@@ -395,11 +395,17 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   world.addChild(ringTiltUnderSlot);
   world.addChild(pveStageUnderSlot);
 
-  const buildCampaignTechs = (): CombatTechSnapshot => {
+  const buildCampaignTechs = (mode: MatchModeId): CombatTechSnapshot => {
     const base = buildAllBranchTechs('a');
     const slots: Partial<Record<HookTechId, TechBranch>> = {};
     for (const id of ALL_TECH_IDS) {
       slots[id] = metaStore.getTechBranch(id);
+    }
+    // 战役第 5/6 章（闪弧潜袭篇 / 井绳猎峡篇）教学关卡分别依赖 3B 雷影信标与 2B 换桩机动，确保试用英雄预设对应流派
+    if (mode === 'pveCh5') {
+      slots.arcMark = 'b';
+    } else if (mode === 'pveCh6') {
+      slots.wellSwap = 'b';
     }
     return { ...base, slots };
   };
@@ -419,7 +425,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       return;
     }
     if (isPveMode(matchMode)) {
-      combatTechs = buildCampaignTechs();
+      combatTechs = buildCampaignTechs(matchMode);
       techsFrozen = true;
       return;
     }

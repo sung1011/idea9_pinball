@@ -6,8 +6,12 @@ import { getMirrorWall, placeMirrorWall } from './mirrorWalls';
 import { stepPhysics } from './physicsStep';
 import { listQuakeFissures, listQuakeRubbles } from './quakeFields';
 import { createSkillCaster } from './skillCaster';
-import { EMPTY_COMBAT_TECHS } from './techIds';
+import { EMPTY_COMBAT_TECHS, type CombatTechSnapshot, type HookTechId, type TechBranch } from './techIds';
 import { ULT_ENERGY_MAX } from './ultEnergy';
+
+function withTech(id: HookTechId, branch: TechBranch): () => CombatTechSnapshot {
+  return () => ({ ...EMPTY_COMBAT_TECHS, slots: { [id]: branch } });
+}
 import { setArenaPillarsEnabled } from './wallBounce';
 import { nextHero } from '../heroes/heroIds';
 import {
@@ -76,33 +80,48 @@ export function verifyQuake(): void {
       `摆锤：满速动量伤 (${fastDmg}) 应显著高于静止摆锤 (${slowDmg}) 并大力抽飞敌人`,
     );
 
-    // 贴墙空挥摆锤 -> 反向借力弹冲 7.5 速 + 主动撞窗
+    // 基础摆锤空挥砸墙不再免费反冲；1B「旋风重锤」解锁借壁反冲弹射 + 撞窗
     caster.reset();
+    const qBaseWall = createBallBody({ x: 1.8, y: 10, color: 0xe24a4a, team: 'red', hero: 'quake' });
+    caster.handleInput(qBaseWall, fireCast(1, -1, 0), [qBaseWall]);
+    caster.tick(qBaseWall, 0.2, [qBaseWall]);
+    assert(qBaseWall.activeRamRemain === 0, '摆锤：基础空挥砸墙不白送反冲撞窗（归 1B 解锁）');
+
+    const wallCasterB = createSkillCaster('quake', { techs: withTech('quakeSwing', 'b') });
     const qWall = createBallBody({ x: 1.8, y: 10, color: 0xe24a4a, team: 'red', hero: 'quake' });
-    caster.handleInput(qWall, fireCast(1, -1, 0), [qWall]);
-    caster.tick(qWall, 0.2, [qWall]);
+    wallCasterB.handleInput(qWall, fireCast(1, -1, 0), [qWall]);
+    wallCasterB.tick(qWall, 0.2, [qWall]);
     assert(
       qWall.vx >= 7.4 && qWall.activeRamRemain > 0,
-      `摆锤：空挥砸中边墙应借反作用力弹冲至 7.5 速并开启撞窗 (vx=${qWall.vx})`,
+      `摆锤：1B 空挥砸中边墙应借反作用力弹冲至 7.5 速并开启撞窗 (vx=${qWall.vx})`,
     );
 
-    // 2. 【2·裂地】震碎敌方镜壁并触发 3.4 格余震追加伤害
+    // 2. 【2·裂地】基础仅留裂隙震伤；2B「撼柱拆障波」解锁震碎敌方镜壁并触发 3.4 格余震追加伤害
     caster.reset();
     resetMatchFieldFx();
+    const q2Base = createBallBody({ x: 14, y: 10, color: 0xe24a4a, team: 'red', hero: 'quake' });
+    const mBaseEnemy = createBallBody({ x: 22, y: 10, color: 0x3d7cf0, team: 'blue', hero: 'mirror' });
+    placeMirrorWall(mBaseEnemy, 18, 8.5, 18, 11.5);
+    caster.handleInput(q2Base, fireCast(2, 1, 0), [q2Base, mBaseEnemy]);
+    caster.tick(q2Base, 0.25, [q2Base, mBaseEnemy]);
+    assert(getMirrorWall(mBaseEnemy.id) !== null, '裂地：基础不拆障爆余震（归 2B 解锁）');
+
+    resetMatchFieldFx();
+    const fissureCasterB = createSkillCaster('quake', { techs: withTech('quakeFissure', 'b') });
     const q2 = createBallBody({ x: 14, y: 10, color: 0xe24a4a, team: 'red', hero: 'quake' });
     const mirrorEnemy = createBallBody({ x: 22, y: 10, color: 0x3d7cf0, team: 'blue', hero: 'mirror' });
     const sideVictim = createBallBody({ x: 18, y: 12.2, color: 0x3d7cf0, team: 'blue', hero: 'hook' });
     placeMirrorWall(mirrorEnemy, 18, 8.5, 18, 11.5);
     assert(getMirrorWall(mirrorEnemy.id) !== null, '裂地测前应存在敌方镜壁');
 
-    caster.handleInput(q2, fireCast(2, 1, 0), [q2, mirrorEnemy, sideVictim]);
-    const fisHits = caster.tick(q2, 0.25, [q2, mirrorEnemy, sideVictim]);
+    fissureCasterB.handleInput(q2, fireCast(2, 1, 0), [q2, mirrorEnemy, sideVictim]);
+    const fisHits = fissureCasterB.tick(q2, 0.25, [q2, mirrorEnemy, sideVictim]);
     assert(
       getMirrorWall(mirrorEnemy.id) === null &&
         sideVictim.hp < MAX_HP &&
         fisHits.some((h) => h.victimId === sideVictim.id) &&
         listQuakeFissures().length === 1,
-      '裂地：应直接一锤震碎敌方镜壁并触发余震炸伤侧翼敌人',
+      '裂地：2B 应直接一锤震碎敌方镜壁并触发余震炸伤侧翼敌人',
     );
 
     // 3. 【3·踏岳】腾空越过场地矮柱与镜壁落地重踏眩晕 + 荣耀大道【裂岳踏破】冷却返还
@@ -144,27 +163,37 @@ export function verifyQuake(): void {
     );
     leapTechOn = false;
 
-    // 4. 【4·怒铠】获得 40 护盾 + 拉满极速 + 【贯甲重击】无视目标 50% 叠甲/折光减伤并追加 +18 伤
+    // 4. 【4·怒铠】基础纯提供 40 护盾 + 满势（不含免费贯甲破甲）；4A「狂犀破甲吼」解锁 2 次 75% 穿甲贯甲重击
     caster.reset();
+    const q4Base = createBallBody({ x: 14, y: 10, color: 0xe24a4a, team: 'red', hero: 'quake' });
+    caster.handleInput(q4Base, fireCast(4, 1, 0), [q4Base]);
+    caster.tick(q4Base, 0.05, [q4Base]);
+    assert(
+      q4Base.quakeShieldHp === QUAKE_ROAR.shieldHp && q4Base.quakeCrushRemain === 0,
+      '怒铠：基础怒铠纯提供 40 战意护盾（贯甲破甲归 4A 解锁）',
+    );
+
+    const roarCasterA = createSkillCaster('quake', { techs: withTech('quakeRoar', 'a') });
     const q4 = createBallBody({ x: 14, y: 10, color: 0xe24a4a, team: 'red', hero: 'quake' });
     const tankFoe = createBallBody({ x: 15.8, y: 10, color: 0x3d7cf0, team: 'blue', hero: 'nail' });
-    applyArmor(tankFoe, 3.5, 0.4); // 正常碰撞仅受 40% 伤，贯甲重击无视一半减伤 -> 受 70% 伤
-    applyRefract(tankFoe, 2.2); // 正常再 ×0.5，贯甲重击无视一半 -> ×0.75
-    caster.handleInput(q4, fireCast(4, 1, 0), [q4]);
-    caster.tick(q4, 0.05, [q4]);
+    applyArmor(tankFoe, 3.5, 0.4); // 正常碰撞仅受 40% 伤，4A 贯甲重击无视 75% 减伤
+    applyRefract(tankFoe, 2.2);
+    roarCasterA.handleInput(q4, fireCast(4, 1, 0), [q4]);
+    roarCasterA.tick(q4, 0.05, [q4]);
     assert(
       q4.quakeShieldHp === QUAKE_ROAR.shieldHp &&
         q4.quakeCrushRemain > 3.5 &&
+        q4.quakeCrushCharges === 2 &&
         Math.hypot(q4.vx, q4.vy) >= 7.9,
-      '怒铠：应立即获得 40 战意护盾、8.0 满速冲锋与贯甲重击状态',
+      '怒铠：4A 应立即获得 40 战意护盾、8.0 满速冲锋与 2 次贯甲重击状态',
     );
     q4.facingX = 1;
     q4.facingY = 0;
     q4.hasAim = false;
     const crushHits = applyCollisionCombat(q4, tankFoe, 1, 0, 8);
     assert(
-      crushHits.length > 0 && crushHits[0].damage >= 24 && q4.quakeCrushRemain === 0,
-      `怒铠：贯甲重击枪尖应穿透重甲+折光打出高额破甲伤并消耗层数 (dmg=${crushHits[0]?.damage})`,
+      crushHits.length > 0 && crushHits[0].damage >= 24 && q4.quakeCrushCharges === 1,
+      `怒铠：4A 贯甲重击枪尖应穿透重甲+折光打出高额破甲伤并消耗 1 层 (dmg=${crushHits[0]?.damage})`,
     );
 
     // 5. 【5·陨星贯阵】顶推沿途敌骑撞墙触发 54+26 碎壁巨伤与 1.1s 眩晕

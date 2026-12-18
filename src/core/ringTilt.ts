@@ -755,6 +755,19 @@ export function createRingTiltController(
         }
         break;
       }
+      case 'prism': {
+        if (slot === 1) {
+          harvestRingsAlongRay(9.2, 1.0, 2, '飞梭串环!', false);
+        } else if (slot === 2) {
+          pushRivalsInCone(6.5, 0.72, 7.4);
+          buff.bullseyeBoostRemain = Math.max(buff.bullseyeBoostRemain, 1.8);
+        } else if (slot === 3) {
+          buff.wideLanceRemain = Math.max(buff.wideLanceRemain, 1.6);
+        } else if (slot === 5) {
+          harvestRingsAlongRay(10.8, 1.65, 4, '星轨连环!', true);
+        }
+        break;
+      }
     }
   };
 

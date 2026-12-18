@@ -8,6 +8,7 @@ import {
 import { createBallBody } from './ballBody';
 import { resetMatchFieldFx } from './matchFieldReset';
 import { createSkillCaster } from './skillCaster';
+import { EMPTY_COMBAT_TECHS } from './techIds';
 import { ARC_MARK, ARC_PHASE, ARC_SIDESTEP } from '../heroes/arcKit';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import { createArcSkillFxView } from '../render/arcSkillFxView';
@@ -53,7 +54,9 @@ export function verifyArcSkillFx(): void {
   const view = createArcSkillFxView();
 
   try {
-    const caster = createSkillCaster('arc');
+    const caster = createSkillCaster('arc', {
+      techs: () => ({ ...EMPTY_COMBAT_TECHS, slots: { arcPhase: 'a' } }),
+    });
     const red = createBallBody({
       x: 8,
       y: 8,

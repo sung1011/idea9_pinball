@@ -16,6 +16,8 @@ import { resetMatchFieldFx } from './matchFieldReset';
 import type { KnockoutNotice } from './matchSession';
 import { stepPhysics } from './physicsStep';
 import { setStake } from './ropeStakes';
+import { launchGaleBoomerang } from './galeFields';
+import { listPrismBoards, listPrismShuttles } from './prismFields';
 import { isInEnemyTrap } from './trapZones';
 import { stepWarhorseGait } from './warhorseGait';
 import {
@@ -74,6 +76,8 @@ export type SkillDemoSpec = {
   postAimDir?: { x: number; y: number } | 'dummy1' | 'ally';
   /** 井绳双心索爆 / 绊马回索演示预置索桩偏移 */
   presetStakeOffset?: { dx: number; dy: number };
+  /** 疾岚燕返演示预置空中回旋镰 */
+  presetGaleBoomerang?: boolean;
 };
 
 const CX = CONTROL_POINT.x;
@@ -411,7 +415,7 @@ export const SKILL_DEMO_SPECS: Readonly<Record<HeroId, Readonly<Record<SkillSlot
   },
   well: {
     5: {
-      caption: '立桩张开天罗绳阵拉敌 · 强力收网重创定身',
+      caption: '立桩拉出五道天罗绊马蛛网 · 敌骑触线即遭重创定身',
       durationSec: 4.2,
       spanW: 16.2,
       spanH: 9.6,
@@ -421,8 +425,8 @@ export const SKILL_DEMO_SPECS: Readonly<Record<HeroId, Readonly<Record<SkillSlot
       casterHoldAfterRelease: true,
       pointerOffset: { dx: 1.55, dy: 0 },
       caster: { dx: -4.2, dy: 0, vx: 0, vy: 0, facingX: 1, facingY: 0 },
-      dummy1: { dx: -0.05, dy: -2.05, vx: 0, vy: 0, facingX: 1, facingY: 0.5, hp: 145, maxHp: 145 },
-      dummy2: { dx: 3.15, dy: 2.05, vx: 0, vy: 0, facingX: -1, facingY: -0.5, hp: 145, maxHp: 145 },
+      dummy1: { dx: -1.1, dy: 0, vx: 0, vy: 0, facingX: 1, facingY: 0, hp: 145, maxHp: 145 },
+      dummy2: { dx: 0.78, dy: -2.38, vx: 0, vy: 0, facingX: -1, facingY: 0.5, hp: 145, maxHp: 145 },
     },
     1: {
       caption: '自身与索桩双心共振 · 连续四轮绳阵爆破',
@@ -519,7 +523,7 @@ export const SKILL_DEMO_SPECS: Readonly<Record<HeroId, Readonly<Record<SkillSlot
       durationSec: 3.3,
       casterHoldBeforeRelease: true,
       casterHoldAfterRelease: true,
-      caster: { dx: -2.7, dy: 0, vx: 0, vy: 0, facingX: 1, facingY: 0, mirrorLedger: 32 },
+      caster: { dx: -2.7, dy: 0, vx: 0, vy: 0, facingX: 1, facingY: 0, mirrorLedger: 40 },
       dummy1: { dx: 1.9, dy: 0, vx: 0, vy: 0, facingX: -1, facingY: 0, hp: 140, maxHp: 140 },
     },
     3: {
@@ -642,10 +646,13 @@ export const SKILL_DEMO_SPECS: Readonly<Record<HeroId, Readonly<Record<SkillSlot
       postAimDir: { x: 1, y: 0 },
     },
     3: {
-      caption: '灵巧燕返滑步突进 · 挥射破风刃远程贯穿',
+      caption: '瞬跃至飞行旋镰位置 · 落地挥出大范围青岚环斩',
       durationSec: 3.3,
+      aimAtSec: 0.14,
+      releaseAtSec: 0.34,
       casterHoldBeforeRelease: true,
       casterHoldAfterRelease: true,
+      presetGaleBoomerang: true,
       caster: { dx: -2.8, dy: 0, vx: 0, vy: 0, facingX: 1, facingY: 0 },
       dummy1: { dx: 1.6, dy: 0, vx: 0, vy: 0, facingX: -1, facingY: 0, hp: 140, maxHp: 140 },
     },
@@ -670,6 +677,83 @@ export const SKILL_DEMO_SPECS: Readonly<Record<HeroId, Readonly<Record<SkillSlot
         motion: 'chargeAfterCast',
         motionStartSec: 0.55,
       },
+    },
+  },
+  prism: {
+    5: {
+      caption: '化身极速星轨彗星穿透群敌 · 每次撞壁自动折射追踪敌骑',
+      durationSec: 4.1,
+      anchorX: RIGHT_WALL_ANCHOR_X,
+      anchorY: CY,
+      spanW: 15.6,
+      spanH: 9.4,
+      aimAtSec: 0.08,
+      releaseAtSec: 0.22,
+      casterHoldBeforeRelease: true,
+      caster: { dx: -0.2, dy: 0, vx: 0, vy: 0, facingX: 1, facingY: 0 },
+      dummy1: { dx: 2.6, dy: 0, vx: 0, vy: 0, facingX: -1, facingY: 0, hp: 160, maxHp: 160 },
+      dummy2: { dx: 1.4, dy: -2.4, vx: 0, vy: 0, facingX: -1, facingY: 0, hp: 160, maxHp: 160 },
+    },
+    1: {
+      caption: '发射墙板镜面折返飞梭 · 穿敌撞壁折返打出二段星棱伤害',
+      durationSec: 3.4,
+      anchorX: RIGHT_WALL_ANCHOR_X,
+      anchorY: CY,
+      casterHoldBeforeRelease: true,
+      casterHoldAfterRelease: true,
+      caster: { dx: -0.6, dy: 0, vx: 0, vy: 0, facingX: 1, facingY: 0 },
+      dummy1: { dx: 3.1, dy: 0, vx: 0, vy: 0, facingX: -1, facingY: 0, hp: 150, maxHp: 150 },
+    },
+    2: {
+      caption: '射出锁舵星镖定死敌骑转向 · 逼其失控直线冲撞边墙',
+      durationSec: 3.4,
+      anchorX: RIGHT_WALL_ANCHOR_X,
+      anchorY: CY,
+      aimAtSec: 0.06,
+      releaseAtSec: 0.2,
+      casterHoldBeforeRelease: true,
+      casterHoldAfterRelease: true,
+      caster: { dx: -0.8, dy: 0, vx: 0, vy: 0, facingX: 1, facingY: 0 },
+      dummy1: {
+        dx: 2.9,
+        dy: 0,
+        vx: 4.2,
+        vy: 0,
+        facingX: 1,
+        facingY: 0,
+        hp: 150,
+        maxHp: 150,
+        motion: 'escortRight',
+      },
+    },
+    3: {
+      caption: '身前架设实体弹力斜板 · 1.25倍镜面弹飞来袭敌骑',
+      durationSec: 3.5,
+      aimAtSec: 0.06,
+      releaseAtSec: 0.18,
+      casterHoldBeforeRelease: true,
+      casterHoldAfterRelease: true,
+      pointerOffset: { dx: 0.1, dy: 0 },
+      caster: { dx: -2.2, dy: 0, vx: 0, vy: 0, facingX: 1, facingY: 0 },
+      dummy1: {
+        dx: 2.3,
+        dy: 0,
+        vx: -6.2,
+        vy: 0,
+        facingX: -1,
+        facingY: 0,
+        hp: 140,
+        maxHp: 140,
+        motion: 'chargeCaster',
+      },
+    },
+    4: {
+      caption: '弹壁不掉速并蓄满星棱层数 · 下次枪刺迸发高额增伤',
+      durationSec: 3.3,
+      aimAtSec: 0.06,
+      releaseAtSec: 0.22,
+      caster: { dx: -2.6, dy: 0, vx: 5.5, vy: 0, facingX: 1, facingY: 0 },
+      dummy1: { dx: 1.5, dy: 0, vx: 0, vy: 0, facingX: -1, facingY: 0, hp: 150, maxHp: 150 },
     },
   },
 };
@@ -808,6 +892,14 @@ function resetActorBall(
   ball.quakeShieldHp = 0;
   ball.quakeCrushRemain = 0;
   ball.galeStreamRemain = 0;
+  ball.steerLockRemain = 0;
+  ball.steerLockSourceId = -1;
+  ball.steerLockSlamDamage = 0;
+  ball.steerLockSlamStun = 0;
+  ball.prismWallStacks = 0;
+  ball.prismWallRemain = 0;
+  ball.prismWallExtraBurst = 0;
+  ball.passThroughEnemies = false;
   ball.hookBrakeConvoyRemain = 0;
   ball.hookBrakeConvoyTouched = [];
   ball.hookBrakeConvoyIds = [];
@@ -1011,6 +1103,9 @@ export function createSkillDemoRunner(): SkillDemoRunner {
         remain: WELL_STAKE.duration,
       });
     }
+    if (spec.presetGaleBoomerang) {
+      launchGaleBoomerang(casterBall, 1, 0, null);
+    }
 
     const dx = dummy1.x - casterBall.x;
     const dy = dummy1.y - casterBall.y;
@@ -1189,7 +1284,10 @@ export function createSkillDemoRunner(): SkillDemoRunner {
       casterBall.fieldRemain > 0 ||
       casterBall.phaseRemain > 0 ||
       casterBall.slideWalls ||
-      casterBall.galeStreamRemain > 0
+      casterBall.galeStreamRemain > 0 ||
+      (casterBall.prismWallStacks ?? 0) > 0 ||
+      listPrismBoards().length > 0 ||
+      listPrismShuttles().length > 0
     ) {
       impactScore += 1;
     }

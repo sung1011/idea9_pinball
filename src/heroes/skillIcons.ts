@@ -57,9 +57,15 @@ export const SKILL_ICON_FILES: Record<HeroId, readonly [string, string, string, 
     'skill-gale-3-swallow.webp',
     'skill-gale-4-cyclone.webp',
   ],
+  prism: [
+    'skill-prism-1-shuttle.webp',
+    'skill-prism-2-lock.webp',
+    'skill-prism-3-board.webp',
+    'skill-prism-4-wall.webp',
+  ],
 };
 
-/** 与文件一一对应：钩矛/连刺/盾冲/蓄势 … 震锤/风镰 */
+/** 与文件一一对应：钩矛/连刺/盾冲/蓄势 … 震锤/风镰/折星 */
 export const SKILL_ICON_LABELS: Record<HeroId, readonly [string, string, string, string]> = {
   hook: ['钩矛', '连刺', '盾冲', '蓄势'],
   ring: ['辉环', '斥波', '壁行', '囚环'],
@@ -70,10 +76,11 @@ export const SKILL_ICON_LABELS: Record<HeroId, readonly [string, string, string,
   mirror: ['折光', '反照', '裂镜', '镜壁'],
   quake: ['摆锤', '裂地', '踏岳', '怒铠'],
   gale: ['旋镰', '风轨', '燕返', '龙卷'],
+  prism: ['飞梭', '锁舵', '斜板', '弹壁'],
 };
 
-export const SKILL_ICON_COUNT = 36;
-export const SKILL_ICON_BYTES = 1135118;
+export const SKILL_ICON_COUNT = 40;
+export const SKILL_ICON_BYTES = 1214214;
 
 /** 钩刺第五键无畏冲锋：512 WebP 轻卡通徽章全幅插画，不改能量环。 */
 export const HOOK_ULT_ICON_FILE = 'skill-hook-5-ult.webp';
@@ -111,6 +118,10 @@ export const QUAKE_ULT_ICON_BYTES = 40316;
 export const GALE_ULT_ICON_FILE = 'skill-gale-5-ult.webp';
 export const GALE_ULT_ICON_BYTES = 31314;
 
+/** 折星第五键星轨狂飙：WebP 轻卡通徽章全幅插画。 */
+export const PRISM_ULT_ICON_FILE = 'skill-prism-5-ult.webp';
+export const PRISM_ULT_ICON_BYTES = 21464;
+
 export function skillIconFile(hero: HeroId, slot: SkillSlot): string {
   if (slot === 5) {
     if (hero === 'hook') {
@@ -139,6 +150,9 @@ export function skillIconFile(hero: HeroId, slot: SkillSlot): string {
     }
     if (hero === 'gale') {
       return GALE_ULT_ICON_FILE;
+    }
+    if (hero === 'prism') {
+      return PRISM_ULT_ICON_FILE;
     }
     return '';
   }

@@ -117,8 +117,9 @@ export function verifyUlt(): void {
   assert(ultShort('chain') === '均血' && ultName('chain') === '均血', '必杀：链生第五键文案应为均血');
   assert(ultShort('nail') === '撼地' && ultName('nail') === '铁壁撼地', '必杀：钉壳第五键文案应为撼地/铁壁撼地');
   assert(ultShort('arc') === '雷穿' && ultName('arc') === '千雷穿影', '必杀：闪弧第五键文案应为雷穿/千雷穿影');
-  assert(ultShort('well') === '天罗' && ultName('well') === '天罗绞杀', '必杀：井绳第五键文案应为天罗/天罗绞杀');
+  assert(ultShort('well') === '天罗' && ultName('well') === '天罗蛛网', '必杀：井绳第五键文案应为天罗/天罗蛛网');
   assert(ultShort('mirror') === '棱光' && ultName('mirror') === '圣镜棱光', '必杀：镜卫第五键文案应为棱光/圣镜棱光');
+  assert(ultShort('prism') === '星轨' && ultName('prism') === '星轨狂飙', '必杀：折星第五键文案应为星轨/星轨狂飙');
 
   const idle = createBallBody({ x: 10, y: 10, color: 1, facingX: 1, facingY: 0 });
   tickUltEnergy(idle, 1);

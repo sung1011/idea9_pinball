@@ -12,6 +12,7 @@ import { resetMagnetWells } from './magnetWells';
 import { resetMirrorSkillFx } from './mirrorSkillFx';
 import { resetMirrorWalls } from './mirrorWalls';
 import { resetNailSkillFx } from './nailSkillFx';
+import { resetPrismFields } from './prismFields';
 import { resetQuakeFields } from './quakeFields';
 import { resetRingSkillFx } from './ringSkillFx';
 import { resetStakes } from './ropeStakes';
@@ -30,6 +31,7 @@ export function resetMatchFieldFx(): void {
   resetMirrorWalls();
   resetQuakeFields();
   resetGaleFields();
+  resetPrismFields();
   resetBoomFlashes();
   clearHookBleeds();
   resetHookSkillFx();

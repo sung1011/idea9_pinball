@@ -17,6 +17,7 @@ import {
 } from '../heroes/ringKit';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import { RING_GLOW_TECH } from './hookTech';
+import { triggerGearOnSkillMiss } from './gearCombat';
 import { applySkillDamage } from './skillHits';
 import { pickEnemiesAround, pickFanEnemies, unitVec } from './skillQuery';
 import type { SkillCaster, SkillCds, WindupInfo } from './skillCaster';
@@ -197,7 +198,7 @@ export function createRingCaster(
 
   const startSlide = (ball: BallBody): void => {
     const slideBranch = resolveTechBranch(getTechs?.(), 'ringSlide');
-    const cruiseSpd = RING_SLIDE.cruiseSpeed * (slideBranch === 'b' ? 1.18 : 1);
+    const cruiseSpd = slideBranch === 'b' ? RING_SLIDE.cruiseSpeed * 1.18 : 6.8;
     slideRemain = RING_SLIDE.slideTime;
     slideElapsed = 0;
     slideWallCharged = !isInOpenField(ball);
@@ -238,16 +239,27 @@ export function createRingCaster(
   const popSlide = (ball: BallBody, charged: boolean, roster: readonly BallBody[]): void => {
     const slideBranch = resolveTechBranch(getTechs?.(), 'ringSlide');
     const dir = unitVec(ball.facingX, ball.facingY) ?? { x: 1, y: 0 };
-    const basePop = charged ? RING_SLIDE.wallPopSpeed : RING_SLIDE.popSpeed;
+    const effectiveCharged = charged || slideBranch === 'b';
+    const basePop = charged
+      ? RING_SLIDE.wallPopSpeed
+      : slideBranch === 'b'
+        ? RING_SLIDE.popSpeed
+        : 7.8;
     const popSpd = basePop * (slideBranch === 'b' ? 1.18 : 1);
     ball.facingX = dir.x;
     ball.facingY = dir.y;
     ball.vx = dir.x * popSpd;
     ball.vy = dir.y * popSpd;
-    ball.allowOverCap = true;
-    openActiveRam(ball);
-    slideImpactRemain = RING_SLIDE.impactWindow;
-    slideImpactWallCharged = charged;
+    if (effectiveCharged) {
+      ball.allowOverCap = true;
+      openActiveRam(ball);
+      slideImpactRemain = RING_SLIDE.impactWindow;
+      slideImpactWallCharged = charged;
+    } else {
+      slideImpactRemain = 0;
+      slideImpactWallCharged = false;
+      triggerGearOnSkillMiss(ball, 3, RING_SLIDE.cd);
+    }
     if (slideBranch === 'b') {
       for (const { target } of pickEnemiesAround(ball, roster, ball.x, ball.y, 3.0)) {
         const pushDir = unitVec(target.x - ball.x, target.y - ball.y) ?? { x: -dir.x, y: -dir.y };
@@ -340,16 +352,22 @@ export function createRingCaster(
         item.target.vx = dir.x * RING_WAVE.knockback;
         item.target.vy = dir.y * RING_WAVE.knockback;
         item.target.allowOverCap = true;
-        item.target.waveSlamRemain = RING_WAVE.wallSlamWindow;
-        item.target.waveSlamSourceId = ball.id;
         if (waveBranch === 'a') {
+          item.target.waveSlamRemain = RING_WAVE.wallSlamWindow;
+          item.target.waveSlamSourceId = ball.id;
           item.target.waveSlamDamage = 30;
           item.target.waveSlamCdSlot = 2;
           item.target.waveSlamCdRefund = 2.0;
         }
       }
     }
-    tryWavePoloBall(ball, dir.x, dir.y, halfRad, waveRange);
+    const hitBall = tryWavePoloBall(ball, dir.x, dir.y, halfRad, waveRange);
+    if (picked.length === 0 && !hitBall) {
+      if (waveBranch === 'b') {
+        cds[1] = Math.max(0, cds[1] - RING_WAVE.cd * 0.35);
+      }
+      triggerGearOnSkillMiss(ball, 2, RING_WAVE.cd);
+    }
     spawnRingBurst({
       kind: 'repulseWave',
       ownerId: ball.id,

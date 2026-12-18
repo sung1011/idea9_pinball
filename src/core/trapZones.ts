@@ -225,7 +225,12 @@ export function resolveTrapCages(
         continue;
       }
       if (!isEnemyOfZone(zone, ball)) {
-        if (outHits && !zone.boostedAllyIds.has(ball.id) && isInsideTrap(zone, ball.x, ball.y)) {
+        if (
+          zone.branch === 'b' &&
+          outHits &&
+          !zone.boostedAllyIds.has(ball.id) &&
+          isInsideTrap(zone, ball.x, ball.y)
+        ) {
           const spd = Math.hypot(ball.vx, ball.vy);
           if (spd >= 1.2) {
             zone.boostedAllyIds.add(ball.id);
@@ -235,10 +240,8 @@ export function resolveTrapCages(
             ball.vy = dir.y * boost;
             ball.allowOverCap = true;
             openActiveRam(ball);
-            if (zone.branch === 'b') {
-              grantBonusShield(ball, 18, 2.2);
-              ball.spearCdRemain = 0;
-            }
+            grantBonusShield(ball, 18, 2.2);
+            ball.spearCdRemain = 0;
           }
         }
         continue;

@@ -171,8 +171,12 @@ export function verifyTechTree(): void {
   assert(HOOK_SHOVE.damage === 22 && HOOK_SHOVE.cd === 10, '科技：盾冲基础值');
   assert(HOOK_BRAKE.popSpeed === 16.5 && HOOK_BRAKE.brakeTime === 0.66, '科技：蓄势基础值 16.5 速 / 0.66s');
   assert(
-    HERO_IDS.length === 9 && heroZh('mirror') === '镜卫' && heroZh('quake') === '震锤' && heroZh('gale') === '风镰',
-    '科技：九英雄池完整，含镜卫、震锤与风镰',
+    HERO_IDS.length === 10 &&
+      heroZh('mirror') === '镜卫' &&
+      heroZh('quake') === '震锤' &&
+      heroZh('gale') === '风镰' &&
+      heroZh('prism') === '折星',
+    '科技：十英雄池完整，含镜卫、震锤、风镰与折星',
   );
 
   const freshMem = memoryTechStorage();
@@ -239,11 +243,11 @@ export function verifyTechTree(): void {
   assert(techBag.snapshot().pull && techBag.snapshot().brake, '科技：四槽快照同时生效');
   const again = techBag.buyTech('hookPull');
   assert(!again.ok && again.code === 'owned', '科技：已点亮不重复扣点');
-  assert(ROAD_ENHANCEMENT_DEFS.length === 36, '全骑士强化应覆盖全部 9 位骑士 × 4 技能共 36 项二选一流派');
+  assert(ROAD_ENHANCEMENT_DEFS.length === 40, '全骑士强化应覆盖全部 10 位骑士 × 4 技能共 40 项二选一流派');
   assert(
     ROAD_ENHANCEMENT_DEFS.filter((d) => d.source === 'road').length === 12 &&
-      ROAD_ENHANCEMENT_DEFS.filter((d) => d.source === 'armory').length === 24,
-    '36 项强化应为 12 项荣耀大道 + 24 项骑士名册金币解锁',
+      ROAD_ENHANCEMENT_DEFS.filter((d) => d.source === 'armory').length === 28,
+    '40 项强化应为 12 项荣耀大道 + 28 项骑士名册金币解锁',
   );
   for (const hero of HERO_IDS) {
     const names = skillNames(hero);
@@ -261,8 +265,8 @@ export function verifyTechTree(): void {
       assert(!!roadEnh && slot.kind === 'live' && isBuyableTechId(slot.techId) && slot.techId === roadEnh.id, '全部普通技能槽应标为 live');
     }
   }
-  assert(allHeroTechSlots().length === HERO_IDS.length * 4, '科技：九英雄各四槽共 36 槽');
-  assert(allHeroTechSlots().filter((item) => item.kind === 'live').length === 36, '全强化：36/36 槽全部已实装');
+  assert(allHeroTechSlots().length === HERO_IDS.length * 4, '科技：十英雄各四槽共 40 槽');
+  assert(allHeroTechSlots().filter((item) => item.kind === 'live').length === 40, '全强化：40/40 槽全部已实装');
   assert(allHeroTechSlots().filter((item) => item.kind === 'todo').length === 0, '全强化：不再残留 todo 占位槽');
 
   const persistMem = memoryTechStorage({
@@ -358,7 +362,7 @@ export function verifyTechTree(): void {
   fire(invPull, invRed, 1, 1, 0, [invRed, invBlue]);
   advance(invPull, invRed, [invRed, invBlue], HOOK_PULL.windup + 0.02);
   assert(invBlue.hp === MAX_HP, '科技：无敌不触发钩矛远距');
-  assert(Math.abs((invPull.getCds()[0] ?? 0) - HOOK_PULL.missCd) < 0.2, '科技：无敌应按未中');
+  assert(Math.abs((invPull.getCds()[0] ?? 0) - (HOOK_PULL.cd - HOOK_PULL.windup - 0.02)) < 0.2, '科技：1A 命中无敌不退 CD（未中返冷归 1B）');
 
   const shPull = createSkillCaster('hook', { techs: allTechs });
   const [shRed, shBlue] = redBlue(8, 6, 8 + HOOK_PULL.range * 0.86, 6);

@@ -19,7 +19,12 @@ import { scaleHardCc } from './hardCc';
 import { stepPhysics } from './physicsStep';
 import { createSkillCaster } from './skillCaster';
 import { applySkillDamage } from './skillHits';
+import { EMPTY_COMBAT_TECHS, type CombatTechSnapshot, type HookTechId, type TechBranch } from './techIds';
 import { resetTrapZones } from './trapZones';
+
+function withTech(id: HookTechId, branch: TechBranch): () => CombatTechSnapshot {
+  return () => ({ ...EMPTY_COMBAT_TECHS, slots: { [id]: branch } });
+}
 
 function assert(cond: boolean, message: string): void {
   if (!cond) {
@@ -122,7 +127,10 @@ function tickPinned(
     caster.tick(ball, dt, roster);
     for (const item of roster) {
       tickArmor(item, dt, (target) => {
-        target.hp = Math.min(target.maxHp, target.hp + NAIL_ARMOR.heal);
+        if (target.nailArmorMendArmed) {
+          target.hp = Math.min(target.maxHp, target.hp + NAIL_ARMOR.heal);
+        }
+        target.nailArmorMendArmed = false;
       });
       tickStun(item, dt);
       tickPin(item, dt, NAIL_PIN.breakDist);
@@ -159,6 +167,7 @@ export function verifyNail(): void {
   assert(nextHero('chain') === 'nail' && nextHero('nail') === 'arc', '钉壳：英雄循环应接到钉壳再接到闪弧');
   assert(Math.abs(scaleHardCc(NAIL_PIN.duration, 0, 0.4) - NAIL_PIN.duration * 0.5) < 1e-6, '钉壳：1.5s 内二次硬控时长减半');
 
+  // 基础甲垒纯减伤（不回血、不炸铁雨）；1A「重锻甲垒」解锁开甲回 14 + 未破甲回 28；1B「攻城铁垒」解锁震伤铁雨
   const armor = createSkillCaster('nail');
   const [armorRed, armorFoe] = redBlue(8, 6, 14, 6);
   armorRed.hp = 70;
@@ -170,18 +179,33 @@ export function verifyNail(): void {
   assert(!!skillHit && Math.abs(skillHit.damage - expectedSkillDmg) < 1e-6, '钉壳：叠甲也应按比例减免敌方技能伤');
   assert(!armorRed.armorBroken, '钉壳：技能擦伤不应判破甲');
   tickPinned(armor, armorRed, [armorRed], NAIL_ARMOR.duration + 0.02);
-  assert(Math.abs(armorRed.hp - (70 - expectedSkillDmg + NAIL_ARMOR.heal)) < 1e-6, '钉壳：未破甲结束应回 28');
+  assert(Math.abs(armorRed.hp - (70 - expectedSkillDmg)) < 1e-6, '钉壳：基础叠甲未破甲结束不免费回血（归 1A 解锁）');
   assert(armorRed.armorRemain === 0, '钉壳：叠甲结束后应变层应掉');
 
-  // 甲垒期满碎甲铁雨：在 physicsStep 中对 3.2 格内敌人迸发 24 伤
-  const burstArmor = createSkillCaster('nail');
+  const armorA = createSkillCaster('nail', { techs: withTech('nailArmor', 'a') });
+  const [armorARed] = redBlue(8, 6, 14, 6);
+  armorARed.hp = 70;
+  fire(armorA, armorARed, 1, [armorARed]);
+  tickPinned(armorA, armorARed, [armorARed], NAIL_ARMOR.duration + 1.05);
+  assert(Math.abs(armorARed.hp - (70 + 14 + NAIL_ARMOR.heal)) < 1e-6, '钉壳：1A 重锻甲垒开甲回 14 且未破甲结束再回 28');
+
+  // 1B 攻城铁垒：开甲震退且期满迸发碎甲铁雨；基础甲垒期满不迸发铁雨
+  const baseBurstArmor = createSkillCaster('nail');
+  const [baseBurstRed, baseBurstBlue] = redBlue(10, 6, 12.6, 6);
+  fire(baseBurstArmor, baseBurstRed, 1, [baseBurstRed, baseBurstBlue]);
+  baseBurstRed.armorRemain = 0.01;
+  stepPhysics([baseBurstRed, baseBurstBlue], 0.02);
+  assert(baseBurstBlue.hp === MAX_HP, '钉壳：基础甲垒期满不再免费迸发铁雨');
+
+  const burstArmor = createSkillCaster('nail', { techs: withTech('nailArmor', 'b') });
   const [burstRed, burstBlue] = redBlue(10, 6, 12.6, 6);
   fire(burstArmor, burstRed, 1, [burstRed, burstBlue]);
+  const hpAfterOpen = burstBlue.hp;
   burstRed.armorRemain = 0.01;
   stepPhysics([burstRed, burstBlue], 0.02);
   assert(
-    Math.abs(burstBlue.hp - (MAX_HP - NAIL_ARMOR.burstDamage)) < 1e-6,
-    '钉壳：甲垒期满应对 3.2 格内敌军迸发 24 点碎甲铁雨',
+    hpAfterOpen < MAX_HP && burstBlue.hp <= hpAfterOpen - NAIL_ARMOR.burstDamage + 1e-5,
+    '钉壳：1B 攻城铁垒开甲震敌且期满迸发 24 点碎甲铁雨',
   );
 
   resetTrapZones();
@@ -267,16 +291,23 @@ export function verifyNail(): void {
   );
   assert(!again, '钉壳：第二下不应再反 36');
 
-  // 刺盾未挨撞时：二段再按 2 主动向前轰出 26 点刺盾飞钉（拒绝敌人不撞就废招）
+  // 基础刺盾纯反伤（二段不发飞钉）；2B「飞钉散射」解锁未挨撞二段轰出 26 点刺盾飞钉
+  const [baseShrapRed, baseShrapBlue] = redBlue(10, 6, 12.8, 6);
+  const baseShrap = createSkillCaster('nail');
+  fire(baseShrap, baseShrapRed, 2, [baseShrapRed, baseShrapBlue]);
+  baseShrap.tick(baseShrapRed, 0.3, [baseShrapRed, baseShrapBlue]);
+  baseShrap.handleInput(baseShrapRed, sample({ skillPress: 2, aimX: 1, aimY: 0 }), [baseShrapRed, baseShrapBlue]);
+  assert(baseShrapBlue.hp === MAX_HP && baseShrapRed.reflectArmed, '钉壳：基础刺盾不带二段飞钉散射（归 2B 解锁）');
+
   const [shrapRed, shrapBlue] = redBlue(10, 6, 12.8, 6);
-  const shrap = createSkillCaster('nail');
+  const shrap = createSkillCaster('nail', { techs: withTech('nailThorn', 'b') });
   fire(shrap, shrapRed, 2, [shrapRed, shrapBlue]);
   shrap.tick(shrapRed, 0.3, [shrapRed, shrapBlue]);
   shrap.handleInput(shrapRed, sample({ skillPress: 2, aimX: 1, aimY: 0 }), [shrapRed, shrapBlue]);
-  assert(!shrapRed.reflectArmed, '钉壳：二段释放刺盾飞钉后应关闭反伤窗');
+  assert(!shrapRed.reflectArmed, '钉壳：2B 二段释放刺盾飞钉后应关闭反伤窗');
   assert(
-    Math.abs(shrapBlue.hp - (MAX_HP - NAIL_THORN.burstDamage)) < 1e-6 && shrapBlue.vx > 5,
-    '钉壳：刺盾二段飞钉应对前方扇区造成 26 伤并击退',
+    Math.abs(shrapBlue.hp - (MAX_HP - NAIL_THORN.burstDamage)) < 1e-6 && shrapBlue.vx > 2,
+    '钉壳：2B 刺盾二段飞钉应对前方扇区造成 26 伤并击退滞速',
   );
 
   resetTrapZones();
@@ -323,23 +354,31 @@ export function verifyNail(): void {
   assert(Math.abs(ramBlue.hp - (MAX_HP - NAIL_RAM.damage)) < 1e-6, '钉壳：短冲顶命中应打 26 伤');
   assert(ramRed.activeRamRemain > ACTIVE_RAM_WINDOW - 0.08, '钉壳：短冲顶命中应开主动撞窗');
 
-  // 定锚未中敌骑：落地生成铁锚路障（6s CD），敌骑踩中受 18 伤减速并销毁路障
+  // 基础定锚未中承担完整冷却且不插路障；4B「重锚铁障」解锁落地铁锚路障（6s 短 CD）
   resetTrapZones();
   resetTacticalMarkers();
+  const [basePinMissRed] = redBlue(8, 6, 16, 6);
+  const basePinMiss = createSkillCaster('nail');
+  fire(basePinMiss, basePinMissRed, 4, [basePinMissRed]);
+  tickPinned(basePinMiss, basePinMissRed, [basePinMissRed], NAIL_PIN.windup + 0.02);
+  assert(basePinMiss.getCds()[3] > NAIL_PIN.missCd + 4 && listNailAnchors().length === 0, '钉壳：基础定锚落空不插铁锚路障');
+
   const [pinMissRed, anchorVictim] = redBlue(8, 6, 16, 6);
-  const pinMiss = createSkillCaster('nail');
+  const pinMiss = createSkillCaster('nail', { techs: withTech('nailPin', 'b') });
   fire(pinMiss, pinMissRed, 4, [pinMissRed]);
   tickPinned(pinMiss, pinMissRed, [pinMissRed], NAIL_PIN.windup + 0.02);
-  assert(pinMiss.getCds()[3] <= NAIL_PIN.missCd + 1e-6, '钉壳：定锚未中敌应退还至 6s 路障短 CD');
+  assert(pinMiss.getCds()[3] <= NAIL_PIN.missCd + 1e-6, '钉壳：4B 定锚未中敌应退还至 6s 路障短 CD');
   const anchors = listNailAnchors();
-  assert(anchors.length === 1, '钉壳：定锚未中敌应在地面钉入铁锚路障');
+  assert(anchors.length === 1, '钉壳：4B 定锚未中敌应在地面钉入铁锚路障');
   anchorVictim.x = anchors[0].x + 0.4;
   anchorVictim.y = anchors[0].y;
   anchorVictim.vx = -6;
   stepPhysics([pinMissRed, anchorVictim], 1 / 60);
   assert(
-    Math.abs(anchorVictim.hp - (MAX_HP - NAIL_PIN.hazardDamage)) < 1e-5 && listNailAnchors().length === 0,
-    '钉壳：敌骑踩中铁锚路障应受 18 伤滞速并销毁铁锚',
+    Math.abs(anchorVictim.hp - (MAX_HP - 22)) < 1e-5 &&
+      anchorVictim.pinRemain > 0.3 &&
+      listNailAnchors().length === 0,
+    '钉壳：敌骑踩中 4B 铁锚路障应受 22 伤滞速定身并销毁铁锚',
   );
   resetTacticalMarkers();
 
@@ -370,10 +409,10 @@ export function verifyNail(): void {
   tickPin(pinBlue, 0, NAIL_PIN.breakDist);
   assert(pinBlue.pinRemain === 0 && pinBlue.stunRemain === 0, '钉壳：被推≥1 格应断钉');
 
-  // 单挑无队友时：钉壳本人普通枪尖刺中受钉目标也能独立触发 +26 破锚重伤
+  // 4A「碎锚处决」解锁受钉目标破锚 +26 重伤（单挑自刺与友军主动撞均生效）；基础定锚纯定身不附送 +26
   resetTrapZones();
   const [soloPinRed, soloPinBlue] = redBlue(8, 6, 10.2, 6);
-  const soloPin = createSkillCaster('nail');
+  const soloPin = createSkillCaster('nail', { techs: withTech('nailPin', 'a') });
   fire(soloPin, soloPinRed, 4, [soloPinRed, soloPinBlue]);
   tickPinned(soloPin, soloPinRed, [soloPinRed, soloPinBlue], 0.35);
   soloPinRed.activeRamRemain = 0;
@@ -383,7 +422,7 @@ export function verifyNail(): void {
   const soloHits = applyCollisionCombat(soloPinRed, soloPinBlue, 1, 0, 6, 6, 0);
   assert(
     soloHits.some((h) => h.sourceId === soloPinRed.id && Math.abs(h.damage - NAIL_PIN.allyRamExtra) < 1e-6),
-    '钉壳：单挑无队友时自身枪尖刺击受钉敌人也应触发 +26 破锚重伤',
+    '钉壳：4A 自身枪尖刺击受钉敌人应触发 +26 破锚重伤',
   );
 
   resetTrapZones();
@@ -397,7 +436,7 @@ export function verifyNail(): void {
     facingX: 1,
     hero: 'hook',
   });
-  const extra = createSkillCaster('nail');
+  const extra = createSkillCaster('nail', { techs: withTech('nailPin', 'a') });
   fire(extra, extraRed, 4, [extraRed, extraBlue, extraAlly]);
   tickPinned(extra, extraRed, [extraRed, extraBlue, extraAlly], 0.35);
   assert(extraBlue.pinRemain > 0.8, '钉壳：定锚后应仍钉着');
@@ -409,7 +448,7 @@ export function verifyNail(): void {
   const bonus = extraHits.find(
     (h) => h.sourceId === extraAlly.id && h.victimId === extraBlue.id && Math.abs(h.damage - NAIL_PIN.allyRamExtra) < 1e-6,
   );
-  assert(!!bonus, '钉壳：钉住期间友军主动撞应额外 26');
+  assert(!!bonus, '钉壳：4A 钉住期间友军主动撞应额外 26');
   assert(extraBlue.hp < hpAfterPin - 9, '钉壳：额外伤应扣在被钉目标上');
 
   resetTrapZones();

@@ -19,7 +19,13 @@ import { stepPhysics } from './physicsStep';
 import { listBoomFlashes, resetBoomFlashes } from './boomFlashes';
 import { getStake, listStakes, placeStake, resetStakes } from './ropeStakes';
 import { createSkillCaster } from './skillCaster';
+import { EMPTY_COMBAT_TECHS, type CombatTechSnapshot, type HookTechId, type TechBranch } from './techIds';
 import { resetTrapZones, setTrapZone } from './trapZones';
+import { ULT_ENERGY_MAX } from './ultEnergy';
+
+function withTech(id: HookTechId, branch: TechBranch): () => CombatTechSnapshot {
+  return () => ({ ...EMPTY_COMBAT_TECHS, slots: { [id]: branch } });
+}
 
 function assert(cond: boolean, message: string): void {
   if (!cond) {
@@ -135,8 +141,11 @@ export function verifyWell(): void {
   assert(nextHero('chain') === 'nail' && nextHero('nail') === 'arc', '井绳：英雄循环应接到钉壳再接到闪弧');
   assert(nextHero('arc') === 'well' && nextHero('well') === 'mirror', '井绳：英雄循环闪弧→井绳→镜卫');
   assert(
-    nextHero('mirror') === 'quake' && nextHero('quake') === 'gale' && nextHero('gale') === 'hook',
-    '井绳：英雄循环镜卫→震锤→风镰→钩刺',
+    nextHero('mirror') === 'quake' &&
+      nextHero('quake') === 'gale' &&
+      nextHero('gale') === 'prism' &&
+      nextHero('prism') === 'hook',
+    '井绳：英雄循环镜卫→震锤→风镰→折星→钩刺',
   );
   assert(nextSpeedTier(9) === 8 && nextSpeedTier(8) === 5, '井绳：9 降到 8、8 降到 5');
   assert(nextSpeedTier(5) === FLOOR_SPEED && nextSpeedTier(2.5) === 0.4, '井绳：5 降到保底、保底降到爬行');
@@ -242,18 +251,25 @@ export function verifyWell(): void {
   fire(swapMiss, swapMissRed, 2, [swapMissRed, swapMissBlue]);
   assert(Math.abs(swapMiss.getCds()[1] - WELL_SWAP.failCd) < 1e-6, '井绳：无敌且无桩时换位空放应进 2s 短 CD');
 
-  // 5.8 格内无敌人但场上有己方索桩时：2·易位可与索桩远距换位（8s CD）并震伤落点敌人
-  const stakeSwap = createSkillCaster('well');
+  // 基础换位无近敌时不换桩；2B「虚晃定桩」解锁与 12 格内己方索桩远距换位（8s CD）并震伤落点敌人
+  const baseStakeSwap = createSkillCaster('well');
+  const [bssRed, bssBlue] = redBlue(6, 6, 14.5, 6);
+  placeStake(bssRed, 14, 6);
+  fire(baseStakeSwap, bssRed, 2, [bssRed, bssBlue]);
+  assert(Math.abs(baseStakeSwap.getCds()[1] - WELL_SWAP.failCd) < 1e-6 && Math.abs(bssRed.x - 6) < 1e-5, '井绳：基础换位不与索桩互换（归 2B 解锁）');
+  resetStakes();
+
+  const stakeSwap = createSkillCaster('well', { techs: withTech('wellSwap', 'b') });
   const [ssRed, ssBlue] = redBlue(6, 6, 14.5, 6);
   placeStake(ssRed, 14, 6);
   fire(stakeSwap, ssRed, 2, [ssRed, ssBlue]);
-  assert(Math.abs(stakeSwap.getCds()[1] - WELL_SWAP.stakeSwapCd) < 1e-6, '井绳：与己方索桩换位应进 8s 短 CD');
+  assert(Math.abs(stakeSwap.getCds()[1] - WELL_SWAP.stakeSwapCd) < 1e-6, '井绳：2B 与己方索桩换位应进 8s 短 CD');
   stakeSwap.tick(ssRed, WELL_SWAP.windup + 0.02, [ssRed, ssBlue]);
   assert(
     Math.abs(ssRed.x - 14) < 0.2 &&
       Math.abs((getStake(ssRed.id)?.x ?? 0) - 6) < 0.2 &&
       Math.abs(ssBlue.hp - (MAX_HP - WELL_SWAP.stakeSwapDamage)) < 1e-5,
-    '井绳：无近敌时易位应与索桩互换位置并震伤落点敌军',
+    '井绳：2B 无近敌时易位应与索桩互换位置并震伤落点敌军',
   );
   resetStakes();
 
@@ -272,27 +288,36 @@ export function verifyWell(): void {
   assert(Math.abs(swapRed.vx + 2) < 1e-6 && Math.abs(swapRed.vy - 1) < 1e-6, '井绳：自己应拿到对方速度的 50%');
   assert(Math.abs(swapBlue.vx - 3) < 1e-6 && Math.abs(swapBlue.vy) < 1e-6, '井绳：对方应拿到自己速度的 50%');
   assert(Math.abs(swapBlue.hp - (MAX_HP - WELL_SWAP.damage)) < 1e-6, '井绳：换位应打 24 伤');
-  assert(swapRed.activeRamRemain > 0.2, '井绳：换位落地应赋予主动撞窗');
+  assert(swapRed.activeRamRemain === 0, '井绳：基础换位不再白送主动撞窗（归 2A 解锁）');
 
+  // 基础索桩仅做纯粹立桩阻挡；3A「烈火共振桩」解锁落桩砸地爆炸推开
   resetTrapZones();
   resetStakes();
-  const stake = createSkillCaster('well');
-  const [stakeRed, slamVictim] = redBlue(8, 6, 13.8, 7.5);
-  fire(stake, stakeRed, 3, [stakeRed, slamVictim], { pointerX: 12, pointerY: 6, hasPointer: true });
-  assert(stake.getWindup()?.slot === 3, '井绳：弹索桩应走 0.3s 前摇');
-  assert(Math.abs(stake.getCds()[2] - WELL_STAKE.cd) < 1e-6, '井绳：弹索桩应进 12s CD');
-  advance(stake, stakeRed, [stakeRed, slamVictim], WELL_STAKE.windup + 0.02);
-  const peg = getStake(stakeRed.id);
+  const baseStake = createSkillCaster('well');
+  const [baseStakeRed, baseSlamVictim] = redBlue(8, 6, 13.8, 7.5);
+  fire(baseStake, baseStakeRed, 3, [baseStakeRed, baseSlamVictim], { pointerX: 12, pointerY: 6, hasPointer: true });
+  assert(baseStake.getWindup()?.slot === 3, '井绳：弹索桩应走 0.3s 前摇');
+  assert(Math.abs(baseStake.getCds()[2] - WELL_STAKE.cd) < 1e-6, '井绳：弹索桩应进 12s CD');
+  advance(baseStake, baseStakeRed, [baseStakeRed, baseSlamVictim], WELL_STAKE.windup + 0.02);
+  const peg = getStake(baseStakeRed.id);
   assert(!!peg && Math.abs(peg.x - 12) < 0.05 && Math.abs(peg.y - 6) < 0.05, '井绳：应在落点投出桩');
-  assert(Math.abs(slamVictim.hp - (MAX_HP - WELL_STAKE.slamDamage)) < 1e-5, '井绳：索桩砸地应对落点 2 格内敌人造成 20 震伤');
+  assert(baseSlamVictim.hp === MAX_HP, '井绳：基础索桩砸地不免费爆炸（归 3A 解锁）');
   assert(peg !== null && peg.remain > 4.6, '井绳：桩应持续约 7s');
-  placeStake(stakeRed, 14, 6);
+  placeStake(baseStakeRed, 14, 6);
   assert(listStakes().length === 1, '井绳：同时仅 1 桩');
-  assert(Math.abs((getStake(stakeRed.id)?.x ?? 0) - 14) < 1e-6, '井绳：新桩应替换旧桩');
+  assert(Math.abs((getStake(baseStakeRed.id)?.x ?? 0) - 14) < 1e-6, '井绳：新桩应替换旧桩');
 
+  resetStakes();
+  const stakeA = createSkillCaster('well', { techs: withTech('wellStake', 'a') });
+  const [stakeARed, slamVictim] = redBlue(8, 6, 13.8, 7.5);
+  fire(stakeA, stakeARed, 3, [stakeARed, slamVictim], { pointerX: 12, pointerY: 6, hasPointer: true });
+  advance(stakeA, stakeARed, [stakeARed, slamVictim], WELL_STAKE.windup + 0.02);
+  assert(slamVictim.hp <= MAX_HP - 28 + 1e-5, '井绳：3A 索桩砸地应对落点 2.7 格内敌人造成 ≥28 震伤与烈火灼烧');
+
+  // 基础索桩友军撞击只弹不开窗；3B「借力弹索桩」解锁友军撞桩开主动撞窗
   resetTrapZones();
   resetStakes();
-  const bounce = createSkillCaster('well');
+  const bounce = createSkillCaster('well', { techs: withTech('wellStake', 'b') });
   const [bounceRed, bounceAlly] = redBlue(8, 6, 16, 6);
   bounceAlly.team = 'red';
   bounceAlly.hero = 'hook';
@@ -306,7 +331,7 @@ export function verifyWell(): void {
   const ramBefore = bounceAlly.activeRamRemain;
   advance(bounce, bounceRed, [bounceRed, bounceAlly], 0.2);
   assert(bounceAlly.vx < 0, '井绳：己方撞桩应按壁反弹');
-  assert(bounceAlly.activeRamRemain > ramBefore, '井绳：己方撞桩应开 0.25s 主动撞窗');
+  assert(bounceAlly.activeRamRemain > ramBefore, '井绳：3B 己方撞桩应开 0.25s 主动撞窗');
 
   resetTrapZones();
   resetStakes();
@@ -326,22 +351,30 @@ export function verifyWell(): void {
   assert(Math.abs(hitBlue.hp - (MAX_HP - WELL_STAKE.enemyBounceDamage)) < 1e-5, '井绳：敌骑撞桩应受 12 点木刺反震伤');
   assert(hitBlue.activeRamRemain === 0, '井绳：敌方撞桩不应开主动撞窗');
 
-  // 无桩时按 4·回索：不再死键！前方扇内有敌则挥出猎马套索（20 伤+拽近 1.6 格，7s CD）；空放则 2s 短 CD
+  // 基础 4·回索严格依赖索桩与连线命中（无桩/线上无敌仅进 2s 短冷）；4B 解锁无桩猎马套索，4A/4B 解锁顺索急掠
   resetTrapZones();
   resetStakes();
-  const noReel = createSkillCaster('well');
+  const baseNoReel = createSkillCaster('well');
+  const [baseNoReelRed, baseWhipBlue] = redBlue(8, 6, 11.4, 6);
+  fire(baseNoReel, baseNoReelRed, 4, [baseNoReelRed, baseWhipBlue], { aimX: 1, aimY: 0 });
+  assert(
+    Math.abs(baseNoReel.getCds()[3] - WELL_REEL.failCd) < 1e-6 && baseWhipBlue.hp === MAX_HP,
+    '井绳：基础无桩回索严格空发进 2s 短冷（猎马套索归 4B）',
+  );
+
+  const noReel = createSkillCaster('well', { techs: withTech('wellReel', 'b') });
   const [noReelRed, whipBlue] = redBlue(8, 6, 11.4, 6);
   const whipStartX = whipBlue.x;
   fire(noReel, noReelRed, 4, [noReelRed, whipBlue], { aimX: 1, aimY: 0 });
-  assert(Math.abs(noReel.getCds()[3] - WELL_REEL.whipCd) < 1e-6, '井绳：无桩猎马套索命中敌人应进 7s CD');
+  assert(Math.abs(noReel.getCds()[3] - WELL_REEL.whipCd) < 1e-6, '井绳：4B 无桩猎马套索命中敌人应进 7s CD');
   assert(
     Math.abs(whipBlue.hp - (MAX_HP - WELL_REEL.whipDamage)) < 1e-5 && whipBlue.x < whipStartX - 1.4,
-    '井绳：无桩猎马套索应对扇内敌人造成 20 伤并拽拉约 1.6 格',
+    '井绳：4B 无桩猎马套索应对扇内敌人造成 20 伤并拽拉约 1.6 格',
   );
 
-  // 有桩但连线上无敌时按 4·回索：顺索急掠拉向索桩并开主动撞窗（6s CD）
+  // 4A 有桩但连线上无敌时按 4·回索：顺索急掠拉向索桩并开主动撞窗（6s CD）
   resetStakes();
-  const dashReel = createSkillCaster('well');
+  const dashReel = createSkillCaster('well', { techs: withTech('wellReel', 'a') });
   const [dashReelRed] = redBlue(8, 6, 18, 15);
   placeStake(dashReelRed, 14, 6);
   fire(dashReel, dashReelRed, 4, [dashReelRed]);
@@ -349,7 +382,20 @@ export function verifyWell(): void {
     Math.abs(dashReel.getCds()[3] - WELL_REEL.dashToStakeCd) < 1e-6 &&
       Math.abs(dashReelRed.vx - WELL_REEL.dashToStakeSpeed) < 1e-5 &&
       dashReelRed.activeRamRemain > 0.2,
-    '井绳：有桩但线上无敌时回索应触发顺索急掠（12.5 速冲向索桩并开撞窗，6s CD）',
+    '井绳：4A 有桩但线上无敌时回索应触发顺索急掠（12.5 速冲向索桩并开撞窗，6s CD）',
+  );
+
+  // 新必杀「天罗蛛网」：落桩并拉出 5 道放射绊索蛛网，敌骑跨线触网即受 34 伤并被定身
+  resetTrapZones();
+  resetStakes();
+  const webCaster = createSkillCaster('well');
+  const [webRed, webBlue] = redBlue(8, 6, 10.5, 6);
+  webRed.ultEnergy = ULT_ENERGY_MAX;
+  fire(webCaster, webRed, 5, [webRed, webBlue], { pointerX: 12, pointerY: 6, hasPointer: true });
+  advance(webCaster, webRed, [webRed, webBlue], 0.45);
+  assert(
+    !!getStake(webRed.id) && webBlue.hp <= MAX_HP - 34 + 1e-5 && webBlue.pinLocked,
+    '井绳：新必杀「天罗蛛网」应落桩布网，敌骑跨压蛛网绊线受 34 伤并定身',
   );
 
   resetTrapZones();

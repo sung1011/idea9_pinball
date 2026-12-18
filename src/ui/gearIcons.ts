@@ -129,6 +129,12 @@ export function gearItemSvg(templateId: GearTemplateId, rarity: GearRarity, size
         <circle cx="16" cy="14" r="2.6" fill="#FFFFFF" stroke="#24150B" stroke-width="1.4"/>
         <path d="M5 10 L7 14 L5 18 M27 10 L25 14 L27 18" fill="none" stroke="${hi}" stroke-width="1.8" stroke-linecap="round"/>`;
       break;
+    case 'crest_echo':
+      glyph = `<circle cx="16" cy="16" r="10" fill="${dark}" stroke="#24150B" stroke-width="2.2"/>
+        <path d="M10.5 13 A6.5 6.5 0 1 1 11.2 19.6" fill="none" stroke="${main}" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M8.5 10.5 L10.8 14.2 L14.5 12" fill="none" stroke="${hi}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="16" cy="16" r="2.2" fill="${hi}"/>`;
+      break;
   }
 
   return `<svg viewBox="0 0 32 32" width="${size}" height="${size}" aria-hidden="true">${glyph}</svg>`;

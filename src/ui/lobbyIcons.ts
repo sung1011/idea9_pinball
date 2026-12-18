@@ -13,6 +13,7 @@ export const HERO_MOUNT_TAG: Record<HeroId, string> = {
   mirror: '水晶镜甲独角兽 · 棱镜圣堂女骑',
   quake: '玄甲熔岩战犀 · 裂岳破城巨锤',
   gale: '苍岚青羽风驹 · 驭风双镰游骑',
+  prism: '星璃灵狐 · 几何折射星骑',
 };
 
 export const HERO_ROLE_BRIEF: Record<HeroId, string> = {
@@ -25,6 +26,7 @@ export const HERO_ROLE_BRIEF: Record<HeroId, string> = {
   mirror: '棱镜圣堂骑',
   quake: '裂岳巨锤骑',
   gale: '驭风双镰骑',
+  prism: '折星几何骑',
 };
 
 export const HERO_BIO_INTRO: Record<HeroId, string> = {
@@ -37,6 +39,7 @@ export const HERO_BIO_INTRO: Record<HeroId, string> = {
   mirror: '棱镜圣堂水晶女圣骑，以圣镜化守为攻。开启折光减伤蓄满反照账本，架设圣镜壁反弹敌骑并折射广域棱镜光束，满账齐射毁天灭地。',
   quake: '北境裂岳重装战锤统领，跨乘披挂黑曜玄甲的熔岩战犀。挥舞动量摆锤与裂地冲击一击轰碎敌方镜壁索桩，腾空踏岳跨越矮柱封锁，以陨星贯阵撞墙轰出毁灭余震。',
   gale: '苍岚风峡的高阶驭风女游骑，驾驭踏风疾行的青羽风驹。投出回旋巨镰穿风增幅并骑马接刃刷步，铺设顺风滑轨破限疾驰、随刀燕返切阵，召唤游走龙卷与暴风骑阵席卷全场。',
+  prism: '星穹观象台的几何星骑，跨乘晶耳星璃灵狐驰骋赛场。擅长借边墙与自设弹力斜板折返充能「星棱」、打出台球式多段折射【折角飞梭】与【锁舵镖】逼敌撞壁，必杀【星轨狂飙】更可自动折射连弹清场！',
 };
 
 export function el<K extends keyof HTMLElementTagNameMap>(

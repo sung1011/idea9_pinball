@@ -7,6 +7,7 @@ import { galeIsDisplace } from '../heroes/galeKit';
 import { hookIsDisplace } from '../heroes/hookKit';
 import { mirrorIsDisplace } from '../heroes/mirrorKit';
 import { nailIsDisplace } from '../heroes/nailKit';
+import { prismIsDisplace } from '../heroes/prismKit';
 import { quakeIsDisplace } from '../heroes/quakeKit';
 import { ringIsDisplace } from '../heroes/ringKit';
 import { wellIsDisplace } from '../heroes/wellKit';
@@ -61,6 +62,9 @@ export function heroIsDisplace(hero: HeroId, slot: SkillSlot): boolean {
   }
   if (hero === 'gale') {
     return galeIsDisplace(slot);
+  }
+  if (hero === 'prism') {
+    return prismIsDisplace(slot);
   }
   return hookIsDisplace(slot);
 }

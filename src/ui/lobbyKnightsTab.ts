@@ -4,7 +4,11 @@ import {
   techBranchSpec,
   techIdsForHero,
 } from '../core/hookTech';
-import type { MetaStore } from '../core/metaSave';
+import {
+  ARMORY_HERO_GOLD_COST,
+  isArmoryRecruitHero,
+  type MetaStore,
+} from '../core/metaSave';
 import { campaignChapterForHero, type CampaignChapterId } from '../core/pveTypes';
 import { allHeroesRankOrder, milestoneForHeroSkill } from '../core/rankSystem';
 import {
@@ -98,6 +102,7 @@ export function renderKnightsTabView(params: RenderKnightsTabParams): void {
   const appendRosterRow = (id: HeroId): void => {
     const unlocked = meta.isHeroUnlocked(id);
     const heroIsNew = unlocked && meta.isHeroNew(id);
+    const armoryRecruit = isArmoryRecruitHero(id);
     const ch = campaignChapterForHero(id);
 
     const isRowEquipped = unlocked && pvpUnlocked && id === curHero;
@@ -126,10 +131,14 @@ export function renderKnightsTabView(params: RenderKnightsTabParams): void {
           : unlocked
             ? id === 'hook'
               ? '初始骑士'
-              : `${ch.chapterNum}解锁`
-            : ch.available
-              ? `战役${ch.chapterNum}解锁`
-              : `${ch.chapterNum}筹备中`,
+              : armoryRecruit
+                ? '星穹招募'
+                : `${ch.chapterNum}解锁`
+            : armoryRecruit
+              ? `${ARMORY_HERO_GOLD_COST}金招募`
+              : ch.available
+                ? `战役${ch.chapterNum}解锁`
+                : `${ch.chapterNum}筹备中`,
       ),
     );
     row.append(avatarWrap, rowMeta);
@@ -194,6 +203,7 @@ export function renderKnightsTabView(params: RenderKnightsTabParams): void {
 
   const detailCol = el('section', 'armoryDetailCol');
   const heroUnlocked = meta.isHeroUnlocked(inspectHero);
+  const inspectArmoryRecruit = isArmoryRecruitHero(inspectHero);
   const heroCh = campaignChapterForHero(inspectHero);
 
   const heroBanner = el('div', 'armoryHeroBanner');
@@ -213,10 +223,14 @@ export function renderKnightsTabView(params: RenderKnightsTabParams): void {
       heroUnlocked
         ? inspectHero === 'hook'
           ? '已解锁（初始出战骑士）'
-          : `已解锁（英雄战役 · ${heroCh.chapterNum}通关）`
-        : heroCh.available
-          ? `未解锁 · 通关英雄战役${heroCh.chapterNum}「${heroCh.title}」解锁`
-          : `未解锁 · 英雄战役${heroCh.chapterNum}筹备中`,
+          : inspectArmoryRecruit
+            ? '已解锁（星穹招募骑士）'
+            : `已解锁（英雄战役 · ${heroCh.chapterNum}通关）`
+        : inspectArmoryRecruit
+          ? `未解锁 · 骑士名册消耗 ${ARMORY_HERO_GOLD_COST} 金招募`
+          : heroCh.available
+            ? `未解锁 · 通关英雄战役${heroCh.chapterNum}「${heroCh.title}」解锁`
+            : `未解锁 · 英雄战役${heroCh.chapterNum}筹备中`,
     ),
   );
   const chassisStrip = el('div', 'armoryChassisStrip');
@@ -260,6 +274,30 @@ export function renderKnightsTabView(params: RenderKnightsTabParams): void {
       onDeployHeroToPlay(inspectHero);
     });
     actBox.appendChild(btn);
+  } else if (inspectArmoryRecruit) {
+    const curGold = meta.getState().gold;
+    const canAfford = curGold >= ARMORY_HERO_GOLD_COST;
+    const recruitBtn = el(
+      'button',
+      canAfford ? 'armoryBtn isGold' : 'armoryBtn isDisabled',
+      canAfford
+        ? `消耗 ${ARMORY_HERO_GOLD_COST} 金招募${heroZh(inspectHero)}`
+        : `金币不足 (${curGold}/${ARMORY_HERO_GOLD_COST})`,
+    );
+    recruitBtn.type = 'button';
+    recruitBtn.dataset.unlockArmoryHero = inspectHero;
+    recruitBtn.disabled = !canAfford;
+    recruitBtn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const res = meta.unlockArmoryHero(inspectHero);
+      showToast(res.message);
+      if (res.ok) {
+        onChanged?.();
+        render();
+      }
+    });
+    actBox.appendChild(recruitBtn);
   } else {
     const gotoPveBtn = el(
       'button',

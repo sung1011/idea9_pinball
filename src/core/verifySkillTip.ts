@@ -49,18 +49,18 @@ export function verifySkillTip(): void {
 
   assert(skillTipCopy('hook', 1).name === '钩矛', '技能提示：钩刺 1 对外名应为钩矛');
   assert(
-    skillTipCopy('hook', 1).effect.includes('拽至自身枪尖前') && skillTipCopy('hook', 1).effect.includes('贴脸'),
-    '技能提示：钩矛效果应说明把敌骑拽至自身枪尖前贴脸留人',
+    skillTipCopy('hook', 1).effect.includes('枪尖前') && skillTipCopy('hook', 1).effect.includes('留人'),
+    '技能提示：钩矛效果应说明把敌骑拽至枪尖前留人',
   );
   assert(skillTipCopy('ring', 4).name === '囚环', '技能提示：磁环 4 对外名应为囚环');
-  assert(skillTipCopy('ring', 4).effect.includes('物理关死出不去'), '技能提示：囚环应写物理关死出不去');
+  assert(skillTipCopy('ring', 4).effect.includes('关死'), '技能提示：囚环应写物理电笼关死敌骑');
   assert(skillTipCopy('well', 1).name.includes('索爆'), '技能提示：井绳被动槽 1 对外名应含索爆');
-  assert(skillTipCopy('well', 1).effect.includes('爆炸'), '技能提示：索爆一行效果应为脉冲爆炸');
+  assert(skillTipCopy('well', 1).effect.includes('脉冲'), '技能提示：索爆一行效果应写双心绳阵脉冲');
   assert(skillTipCopy('well', 4).name === '回索', '技能提示：井绳 4 对外名应为回索');
   assert(skillTipCopy('well', 4).effect.includes('2'), '技能提示：回索一行效果应为定身 2 秒');
   assert(skillTipCopy('mirror', 1).name.includes('折光'), '技能提示：镜卫被动槽 1 对外名应含折光');
   assert(skillTipCopy('mirror', 3).name === '裂镜', '技能提示：镜卫 3 对外名应为裂镜');
-  assert(skillTipCopy('mirror', 3).effect.includes('28'), '技能提示：裂镜一行效果应写自伤 28');
+  assert(skillTipCopy('mirror', 3).effect.includes('28'), '技能提示：裂镜一行效果应写注账 28');
   assert(skillTipCopy('chain', 4).name === '扰锋', '技能提示：链生 4 对外名应为扰锋');
   assert(skillTipCopy('chain', 4).effect.includes('沉默'), '技能提示：扰锋一行效果应为范围沉默');
 

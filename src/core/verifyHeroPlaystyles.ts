@@ -127,9 +127,9 @@ function resetAllFields(): void {
  */
 export function verifyHeroPlaystyles(): void {
   // 1. 数据完整性校验
-  assert(ALL_TECH_IDS.length === 36, 'ALL_TECH_IDS 应包含全部 36 项强化');
-  assert(ROAD_ENHANCEMENT_DEFS.length === 36, 'ROAD_ENHANCEMENT_DEFS 应为 36 项');
-  assert(allHeroTechSlots().every((s) => s.kind === 'live'), '全部 36 槽均为 live，零 todo');
+  assert(ALL_TECH_IDS.length === 40, 'ALL_TECH_IDS 应包含全部 40 项强化');
+  assert(ROAD_ENHANCEMENT_DEFS.length === 40, 'ROAD_ENHANCEMENT_DEFS 应为 40 项');
+  assert(allHeroTechSlots().every((s) => s.kind === 'live'), '全部 40 槽均为 live，零 todo');
   for (const hero of HERO_IDS) {
     const pair = HERO_PLAYSTYLES[hero];
     assert(!!pair.a.name && !!pair.b.name && pair.a.name !== pair.b.name, `${hero} 应有双流派命名`);

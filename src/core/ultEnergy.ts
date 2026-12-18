@@ -1,3 +1,4 @@
+import { heroArchetypeOf } from '../heroes/heroArchetype';
 import type { BallBody } from './ballBody';
 import type { CollisionHit } from './collisionDamage';
 import type { HealPulse } from './combatFloat';
@@ -60,7 +61,11 @@ export function creditUltCombat(balls: readonly BallBody[], hits: readonly Colli
     }
     const source = balls.find((ball) => ball.id === hit.sourceId);
     if (source) {
-      source.ultCombatCredit += hit.damage;
+      const archSkillMul =
+        source.archetypeApplied && hit.hitKind === 'skill'
+          ? (heroArchetypeOf(source.hero).skillUltGainMul ?? 1)
+          : 1;
+      source.ultCombatCredit += hit.damage * archSkillMul;
     }
   }
   for (const heal of heals) {
@@ -69,7 +74,10 @@ export function creditUltCombat(balls: readonly BallBody[], hits: readonly Colli
     }
     const source = balls.find((ball) => ball.id === heal.sourceId);
     if (source) {
-      source.ultCombatCredit += heal.amount;
+      const archSkillMul = source.archetypeApplied
+        ? (heroArchetypeOf(source.hero).skillUltGainMul ?? 1)
+        : 1;
+      source.ultCombatCredit += heal.amount * archSkillMul;
     }
   }
 }

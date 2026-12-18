@@ -896,7 +896,7 @@ export function describeMilestone(m: TrophyMilestone): string {
   return `获得称号「${m.knightTitle ?? m.title}」`;
 }
 
-/** 按英雄战役第 1–9 章破关解锁顺序列出全部九位骑士。 */
+/** 按英雄战役第 1–9 章与星穹招募顺序列出全部十位骑士。 */
 const CAMPAIGN_HERO_ORDER: readonly HeroId[] = [
   'hook',
   'ring',
@@ -907,6 +907,7 @@ const CAMPAIGN_HERO_ORDER: readonly HeroId[] = [
   'mirror',
   'quake',
   'gale',
+  'prism',
 ];
 
 export function allHeroesRankOrder(): readonly HeroId[] {

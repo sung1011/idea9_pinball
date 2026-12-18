@@ -15,6 +15,7 @@ import {
 import { RING_TRAP } from '../heroes/ringKit';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import { MIRROR_REFLECT_TECH } from './hookTech';
+import { triggerGearOnSkillMiss } from './gearCombat';
 import { consumeMirrorLedger } from './hpLoss';
 import { clearMirrorWall, getMirrorWall, placeMirrorWall } from './mirrorWalls';
 import { tryWavePoloBall } from './poloBall';
@@ -92,13 +93,16 @@ export function createMirrorCaster(
   const resolveRefract = (ball: BallBody, roster: readonly BallBody[]): void => {
     const refractBranch = resolveTechBranch(getTechs?.(), 'mirrorRefract');
     applyRefract(ball, MIRROR_REFRACT.duration);
-    ball.refractNovaArmed = true;
+    ball.refractNovaArmed = refractBranch === 'a' || refractBranch === 'b';
+    ball.mirrorRefractAllowNova = refractBranch === 'a';
+    ball.mirrorRefractAllowBoost = refractBranch === 'b';
     ball.refractLedgerMul = refractBranch === 'a' ? 1.25 : 1;
     ball.refractNovaDamage = refractBranch === 'a' ? 28 : 0;
     ball.refractEndBoostSpeed = refractBranch === 'b' ? 8.2 : 0;
     ball.refractEndBoostAlly = refractBranch === 'b';
-    const seedLedger = refractBranch === 'a' ? 28 : MIRROR_REFRACT.seedLedger;
-    ball.mirrorLedger = Math.max(ball.mirrorLedger, seedLedger);
+    if (refractBranch === 'a') {
+      ball.mirrorLedger = Math.max(ball.mirrorLedger, 28);
+    }
     if (refractBranch === 'b') {
       for (const other of roster) {
         if (!other.inPlay || other.id === ball.id) {
@@ -130,8 +134,8 @@ export function createMirrorCaster(
     const reflectBranch = resolveTechBranch(getTechs?.(), 'mirrorReflect');
     const beamCap =
       MIRROR_REFLECT.cap + (reflectBranch === 'a' ? MIRROR_REFLECT_TECH.bonusCap : 0);
-    const beamBase =
-      MIRROR_REFLECT.baseDamage + (reflectBranch === 'a' ? MIRROR_REFLECT_TECH.bonusBaseDamage : 0);
+    // 基础反照纯靠账本输出（0 账本仅 10 点微弱保底）；流派 A 解锁 30 点重炮保底
+    const beamBase = reflectBranch === 'a' ? 30 : 10;
     const dir = unitVec(aimX, aimY) ?? { x: ball.facingX, y: ball.facingY };
     const halfRad = (MIRROR_REFLECT.fanDeg * Math.PI) / 360;
     let spent: number;
@@ -144,7 +148,7 @@ export function createMirrorCaster(
     }
     const totalDamage = Math.min(beamCap, beamBase + spent);
 
-    tryWavePoloBall(ball, dir.x, dir.y, halfRad, MIRROR_REFLECT.range);
+    const hitBall = tryWavePoloBall(ball, dir.x, dir.y, halfRad, MIRROR_REFLECT.range);
 
     const ownWall = getMirrorWall(ball.id);
     const wx = ownWall ? (ownWall.x0 + ownWall.x1) * 0.5 : 0;
@@ -152,7 +156,9 @@ export function createMirrorCaster(
     const wallLen = ownWall ? Math.hypot(ownWall.x1 - ownWall.x0, ownWall.y1 - ownWall.y0) : MIRROR_WALL.length;
     const rayEndX = ball.x + dir.x * MIRROR_REFLECT.range;
     const rayEndY = ball.y + dir.y * MIRROR_REFLECT.range;
+    const allowWallRefract = reflectBranch === 'a' || reflectBranch === 'b';
     const hitsOwnWall =
+      allowWallRefract &&
       !!ownWall &&
       (inFanConeBody(ball.x, ball.y, dir.x, dir.y, wx, wy, halfRad, MIRROR_REFLECT.range, wallLen * 0.35) ||
         distToSegment(wx, wy, ball.x, ball.y, rayEndX, rayEndY) <= wallLen * 0.52);
@@ -257,6 +263,9 @@ export function createMirrorCaster(
       return hits;
     }
 
+    if (!hitBall) {
+      triggerGearOnSkillMiss(ball, 2, MIRROR_REFLECT.cd);
+    }
     spawnMirrorBurst({
       kind: 'reflectBeam',
       ownerId: ball.id,
@@ -276,16 +285,20 @@ export function createMirrorCaster(
     const shatterBranch = resolveTechBranch(getTechs?.(), 'mirrorShatter');
     const radius = shatterBranch === 'a' ? 4.0 : MIRROR_SHATTER.radius;
     const ledgerCredit = shatterBranch === 'a' ? 40 : MIRROR_SHATTER.ledgerCredit;
-    const healPerHit = shatterBranch === 'a' ? 15 : MIRROR_SHATTER.healPerHit;
     const hits: CollisionHit[] = [];
-    if (shatterBranch !== 'b' && ball.hp > ball.maxHp * MIRROR_SHATTER.safeHpRatio) {
-      const selfHit = applySkillDamage(ball, ball, MIRROR_SHATTER.selfDamage, {
-        allowSelf: true,
-        skipRefract: true,
-        shatterCredit: ledgerCredit,
-      });
-      if (selfHit) {
-        hits.push(selfHit);
+    if (shatterBranch !== 'b') {
+      const selfDmg = Math.min(MIRROR_SHATTER.selfDamage, Math.max(0, ball.hp - 1));
+      if (selfDmg > 0) {
+        const selfHit = applySkillDamage(ball, ball, selfDmg, {
+          allowSelf: true,
+          skipRefract: true,
+          shatterCredit: ledgerCredit,
+        });
+        if (selfHit) {
+          hits.push(selfHit);
+        }
+      } else {
+        ball.mirrorLedger += ledgerCredit;
       }
     } else {
       ball.mirrorLedger += ledgerCredit;
@@ -310,11 +323,11 @@ export function createMirrorCaster(
       }
       victims.push({ x: item.target.x, y: item.target.y });
     }
-    if (enemyHits > 0 && ball.inPlay && ball.hp > 0) {
-      ball.hp = Math.min(ball.maxHp, ball.hp + enemyHits * healPerHit);
-      if (shatterBranch === 'a') {
-        cds[1] = Math.max(0, cds[1] - 2.5);
-      }
+    if (enemyHits > 0 && ball.inPlay && ball.hp > 0 && shatterBranch === 'a') {
+      ball.hp = Math.min(ball.maxHp, ball.hp + enemyHits * 15);
+      cds[1] = Math.max(0, cds[1] - 2.5);
+    } else if (enemyHits === 0) {
+      triggerGearOnSkillMiss(ball, 3, MIRROR_SHATTER.cd);
     }
     spawnMirrorBurst({
       kind: 'shatterBurst',

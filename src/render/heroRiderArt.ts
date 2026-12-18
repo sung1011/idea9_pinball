@@ -14,7 +14,8 @@ export type HeroMountKind =
   | 'highlandRam'
   | 'crystalUnicorn'
   | 'ironRhino'
-  | 'stormRaptor';
+  | 'stormRaptor'
+  | 'celestialLynx';
 
 export type HeroBuildClass =
   | 'balanced'
@@ -25,7 +26,8 @@ export type HeroBuildClass =
   | 'ruggedFront'
   | 'facetedNoble'
   | 'colossusHorn'
-  | 'plumedSwift';
+  | 'plumedSwift'
+  | 'prismAgile';
 
 export type HeroRiderJoints = {
   tail: { x: number; y: number };
@@ -50,7 +52,8 @@ export type HeroRiderSpec = {
     | 'coiledRope'
     | 'crystalMirrorShield'
     | 'siegeBuckler'
-    | 'windChakram';
+    | 'windChakram'
+    | 'starAstrolabe';
   bodyTexW: number;
   bodyTexH: number;
   bodyWorldW: number;
@@ -387,6 +390,39 @@ export const HERO_RIDER_SPECS: Record<HeroId, HeroRiderSpec> = {
       riderBobMul: 0.8,
       riderRotMul: 1.12,
       tailRotMul: 1.44,
+    },
+  },
+  prism: {
+    hero: 'prism',
+    filePrefix: 'prism',
+    mountKind: 'celestialLynx',
+    riderGender: 'male',
+    buildClass: 'prismAgile',
+    offhandKind: 'starAstrolabe',
+    bodyTexW: BESPOKE_TEX_W,
+    bodyTexH: BESPOKE_TEX_H,
+    bodyWorldW: BESPOKE_WORLD_W,
+    bodyWorldH: BESPOKE_WORLD_H,
+    bodyAnchorX: BESPOKE_ANCHOR_X,
+    bodyAnchorY: BESPOKE_ANCHOR_Y,
+    hasSeparateRedBody: true,
+    rightHandWorld: { x: 0.44, y: -0.22 },
+    joints: {
+      tail: { x: 80, y: 186 },
+      fl: { x: 64, y: 88 },
+      fr: { x: 96, y: 88 },
+      hl: { x: 63, y: 174 },
+      hr: { x: 97, y: 174 },
+    },
+    gait: {
+      freqMul: 1.14,
+      extendMul: 1.22,
+      outwardMul: 0.94,
+      legRotMul: 1.14,
+      bodyBobMul: 0.84,
+      riderBobMul: 0.82,
+      riderRotMul: 1.04,
+      tailRotMul: 1.36,
     },
   },
 };

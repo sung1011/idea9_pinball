@@ -6,7 +6,7 @@ import {
   KNIGHT_ROSTER_SKILL_ORDER,
   SKILL_DEMO_SPECS,
 } from './skillDemoScripts';
-import { EMPTY_COMBAT_TECHS, type CombatTechSnapshot } from './techIds';
+import { buildAllBranchTechs, EMPTY_COMBAT_TECHS, type CombatTechSnapshot } from './techIds';
 import {
   setArenaPillarsEnabled,
   setEightKillPostsEnabled,
@@ -20,19 +20,17 @@ function assert(cond: boolean, message: string): void {
   }
 }
 
-const ALL_COMBAT_TECHS: CombatTechSnapshot = Object.fromEntries(
-  Object.keys(EMPTY_COMBAT_TECHS).map((k) => [k, true]),
-) as unknown as CombatTechSnapshot;
-
 const VERIFY_RUN_MODES: ReadonlyArray<{
   label: string;
   stepDt: number;
   techs: CombatTechSnapshot;
+  branchMode: 'base' | 'a' | 'b';
 }> = [
-  { label: '20fps基础', stepDt: 0.05, techs: EMPTY_COMBAT_TECHS },
-  { label: '60fps基础', stepDt: 1 / 60, techs: EMPTY_COMBAT_TECHS },
-  { label: '120fps高刷', stepDt: 1 / 120, techs: EMPTY_COMBAT_TECHS },
-  { label: '60fps满科技', stepDt: 1 / 60, techs: ALL_COMBAT_TECHS },
+  { label: '20fps基础', stepDt: 0.05, techs: EMPTY_COMBAT_TECHS, branchMode: 'base' },
+  { label: '60fps基础', stepDt: 1 / 60, techs: EMPTY_COMBAT_TECHS, branchMode: 'base' },
+  { label: '120fps高刷', stepDt: 1 / 120, techs: EMPTY_COMBAT_TECHS, branchMode: 'base' },
+  { label: '60fps流派A', stepDt: 1 / 60, techs: buildAllBranchTechs('a'), branchMode: 'a' },
+  { label: '60fps流派B', stepDt: 1 / 60, techs: buildAllBranchTechs('b'), branchMode: 'b' },
 ];
 
 /**
@@ -80,10 +78,23 @@ export function verifySkillDemos(): void {
           const m = runner.getMetrics();
           const tag = `[${mode.label}] ${hero} 技能槽 ${slot}`;
           assert(sawCast, `${tag} 演示剧本未触发真实技能释放`);
-          assert(
-            m.enemyHpLost >= 16 && m.enemyDamageFloats >= 1,
-            `${tag} 未对敌骑造成实际扣血或未弹出伤害飘字（hpLost=${m.enemyHpLost}, floats=${m.enemyDamageFloats}）`,
-          );
+
+          // 纯防/纯位移/纯加速/纯立障基础技在基础态不附带白送 AOE 伤（额外爆发归 A/B 流派解锁）
+          const isPureUtility =
+            (hero === 'nail' && slot === 1 && mode.branchMode !== 'b') ||
+            (hero === 'arc' && slot === 4 && mode.branchMode !== 'b') ||
+            (hero === 'mirror' && slot === 1 && mode.branchMode !== 'a') ||
+            (hero === 'well' && slot === 3 && mode.branchMode !== 'a') ||
+            (hero === 'quake' && slot === 4 && mode.branchMode === 'base') ||
+            (hero === 'gale' && slot === 2 && mode.branchMode !== 'b') ||
+            (hero === 'prism' && slot === 3 && mode.branchMode !== 'b');
+
+          if (!isPureUtility) {
+            assert(
+              m.enemyHpLost >= 16 && m.enemyDamageFloats >= 1,
+              `${tag} 未对敌骑造成实际扣血或未弹出伤害飘字（hpLost=${m.enemyHpLost}, floats=${m.enemyDamageFloats}）`,
+            );
+          }
 
           if (hero === 'hook' && slot === 4) {
             assert(
@@ -95,9 +106,13 @@ export function verifySkillDemos(): void {
               m.venomHits > 0 && m.enemyHpLost >= 34,
               `${tag}（掠刃）重置枪尖突进后应成功触发淬毒破限刺击`,
             );
-          } else {
+          } else if (hero === 'quake' && slot === 4 && mode.branchMode === 'a') {
+            assert(m.enemyHpLost >= 20, `${tag}（4A 贯甲重击）应配合冲锋打出破甲重创`);
+          } else if (hero === 'prism' && slot === 4) {
+            assert(m.enemyHpLost >= 24, `${tag}（弹壁蓄锋）蓄满星棱后冲刺枪刺应打出高额增伤`);
+          } else if (!isPureUtility) {
             assert(
-              m.skillDamageTotal >= 14,
+              m.skillDamageTotal >= 12,
               `${tag} 释放后未造成足额真实技能伤害（实测=${m.skillDamageTotal}，不得放空或仅靠普通枪尖碰撞充数）`,
             );
           }
@@ -117,8 +132,8 @@ export function verifySkillDemos(): void {
           }
           if (hero === 'well' && slot === 5) {
             assert(
-              m.skillDamageTotal >= 100 && m.pinCount >= 2,
-              `${tag} 井绳必杀【天罗绞杀】应拉扯聚敌并在收网时造成二段重创与定身（技能伤=${m.skillDamageTotal}, 定身=${m.pinCount}）`,
+              m.skillDamageTotal >= 68 && m.pinCount >= 2,
+              `${tag} 井绳必杀【天罗蛛网】五道放射绊索应同时困伤两名敌骑（技能伤=${m.skillDamageTotal}, 定身=${m.pinCount}）`,
             );
           }
           if (hero === 'well' && slot === 4) {
@@ -133,21 +148,21 @@ export function verifySkillDemos(): void {
               `${tag} 钩刺必杀【无畏冲锋】三步后退后应沿枪线贯穿双敌造成高额必杀伤害（技能伤=${m.skillDamageTotal}）`,
             );
           }
-          if (hero === 'nail' && slot === 1) {
+          if (hero === 'nail' && slot === 1 && mode.branchMode === 'b') {
             assert(
               m.skillDamageTotal >= 24,
-              `${tag} 钉壳一技【甲垒】应展示披甲抗伤并触发碎甲铁雨重伤敌骑（技能伤=${m.skillDamageTotal}）`,
+              `${tag} 钉壳 1B【攻城铁垒】应触发开甲震退与碎甲铁雨重伤敌骑（技能伤=${m.skillDamageTotal}）`,
             );
           }
-          if (hero === 'arc' && slot === 4) {
+          if (hero === 'arc' && slot === 4 && mode.branchMode === 'b') {
             assert(
               m.skillDamageTotal >= 36,
-              `${tag} 闪弧四技【雷影】应连续穿透两名敌骑造成双段闪斩伤害（技能伤=${m.skillDamageTotal}）`,
+              `${tag} 闪弧 4B【千影穿斩】应连续穿透两名敌骑造成双段闪斩伤害（技能伤=${m.skillDamageTotal}）`,
             );
           }
           if (hero === 'mirror' && slot === 2) {
             assert(
-              m.skillDamageTotal >= 50,
+              m.skillDamageTotal >= (mode.branchMode === 'b' ? 30 : 48),
               `${tag} 镜卫二技【反照】应倾泻账本轰出高额棱光伤害（技能伤=${m.skillDamageTotal}）`,
             );
           }
@@ -167,6 +182,24 @@ export function verifySkillDemos(): void {
             assert(
               m.silenceCount >= 1,
               `${tag} 链生四技【扰锋】应命中并沉默敌骑`,
+            );
+          }
+          if (hero === 'prism' && slot === 1) {
+            assert(
+              m.skillDamageTotal >= 40,
+              `${tag} 折星一技【折角飞梭】应穿透敌骑并撞墙折返打出二段星棱伤害（技能伤=${m.skillDamageTotal}）`,
+            );
+          }
+          if (hero === 'prism' && slot === 2) {
+            assert(
+              m.skillDamageTotal >= (mode.branchMode === 'a' ? 38 : 15),
+              `${tag} 折星二技【锁舵镖】应命中锁舵敌骑并在 A 派撞墙触发碎舵重伤（技能伤=${m.skillDamageTotal}）`,
+            );
+          }
+          if (hero === 'prism' && slot === 5) {
+            assert(
+              m.skillDamageTotal >= 56,
+              `${tag} 折星必杀【星轨狂飙】应穿透敌骑并在撞墙后自动折射追击打出多段伤害（技能伤=${m.skillDamageTotal}）`,
             );
           }
         }

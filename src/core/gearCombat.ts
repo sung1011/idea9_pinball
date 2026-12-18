@@ -164,3 +164,23 @@ export function triggerGearOnUltCast(ball: BallBody): GearCombatFloatTag | null 
     scaleMul: 1.15,
   };
 }
+
+/** 主动技能挥空/未命中敌骑时触发余韵返冷章：按比例返还该槽位冷却，并武装 3s 下次枪尖追击增伤。 */
+export function triggerGearOnSkillMiss(
+  ball: BallBody,
+  slot: 1 | 2 | 3 | 4,
+  fullCdSec: number,
+): number {
+  const mods = ball.gearMods;
+  if (!ball.inPlay || !mods || mods.missCdRefundRatio <= 0 || fullCdSec <= 0) {
+    return 0;
+  }
+  const refund = fullCdSec * mods.missCdRefundRatio;
+  const q = ball.pendingSlotCdRefunds ?? [0, 0, 0, 0];
+  q[slot - 1] += refund;
+  ball.pendingSlotCdRefunds = q;
+  if (mods.missFollowDmgPct > 0) {
+    ball.gearMissFollowRemain = Math.max(ball.gearMissFollowRemain ?? 0, 3.0);
+  }
+  return refund;
+}

@@ -19,6 +19,7 @@ export const GEAR_TEMPLATE_IDS = [
   'crest_chalice',
   'crest_aegis',
   'crest_resonance',
+  'crest_echo',
 ] as const;
 export type GearTemplateId = (typeof GEAR_TEMPLATE_IDS)[number];
 
@@ -365,6 +366,20 @@ export const GEAR_TEMPLATES: Readonly<Record<GearTemplateId, GearTemplateDef>> =
       const cd = tierAt([1.1, 1.5, 1.9, 2.4], r).toFixed(1);
       const dmg = Math.round(tierAt([0.08, 0.11, 0.14, 0.18], r) * 100);
       return `施放必杀技瞬间缩短全部普通技能冷却 ${cd}s，并在 3.5s 内枪尖伤害 +${dmg}%`;
+    },
+  },
+  crest_echo: {
+    id: 'crest_echo',
+    slot: 'crest',
+    name: '余韵返冷章',
+    tag: '失手补救',
+    flavor: '校场老将佩戴的青铜回环章，即便一招挥空亦能迅速收势重来。',
+    tierValues: [0.22, 0.28, 0.34, 0.4],
+    auxValues: [0.08, 0.11, 0.14, 0.18],
+    describe: (r) => {
+      const pct = Math.round(tierAt([0.22, 0.28, 0.34, 0.4], r) * 100);
+      const follow = Math.round(tierAt([0.08, 0.11, 0.14, 0.18], r) * 100);
+      return `主动技能挥空/未命中敌骑时，立即返还该技能 ${pct}% 冷却，并使 3s 内下次枪尖普攻增伤 +${follow}%`;
     },
   },
 };
@@ -816,6 +831,9 @@ export type GearCombatModifiers = {
   /** 施放必杀技缩短全部普通技能冷却秒数与后续 3.5s 枪尖增伤 */
   ultCdRefundSec: number;
   postUltDmgPct: number;
+  /** 主动技挥空/未命中敌骑时返还该技能冷却比例与 3s 内下次普攻增伤 */
+  missCdRefundRatio: number;
+  missFollowDmgPct: number;
   /** 最大生命加值 */
   maxHpFlat: number;
 };
@@ -847,6 +865,8 @@ export const EMPTY_GEAR_MODS: Readonly<GearCombatModifiers> = Object.freeze({
   aegisPushRadius: 0,
   ultCdRefundSec: 0,
   postUltDmgPct: 0,
+  missCdRefundRatio: 0,
+  missFollowDmgPct: 0,
   maxHpFlat: 0,
 });
 
@@ -923,6 +943,10 @@ export function compileGearModifiers(
         mods.ultCdRefundSec += v1;
         mods.postUltDmgPct += v2;
         break;
+      case 'crest_echo':
+        mods.missCdRefundRatio = Math.max(mods.missCdRefundRatio, v1);
+        mods.missFollowDmgPct += v2;
+        break;
     }
 
     for (const sub of item.subStats) {
@@ -973,6 +997,7 @@ const HERO_BOT_GEAR_PREFS: Readonly<Record<HeroId, readonly [GearTemplateId, Gea
   mirror: ['lance_breaker', 'saddle_bastion', 'crest_aegis'],
   quake: ['lance_siege', 'saddle_bastion', 'crest_warlord'],
   gale: ['lance_rebound', 'saddle_spur', 'crest_chalice'],
+  prism: ['lance_rebound', 'saddle_ricochet', 'crest_echo'],
 };
 
 /** 白银及以上段位为 AI 骑士装配与段位相称的战具，对阵卡透明可见。 */

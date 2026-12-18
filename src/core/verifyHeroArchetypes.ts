@@ -79,8 +79,8 @@ export function verifyHeroArchetypes(): void {
       speedCapOf(light) === 8.7 &&
       balanced.maxHp === 300 &&
       balanced.mass === 1 &&
-      arcane.maxHp === 285 &&
-      arcane.mass === 0.92,
+      arcane.maxHp === 280 &&
+      arcane.mass === 0.9,
     '四型底盘（重装/轻骑/均衡/异能）应正确写入血量、质量、半径与极速上限',
   );
 
@@ -222,18 +222,18 @@ export function verifyHeroArchetypes(): void {
   mirrorCaster.tick(pMirror, 0.016, [pMirror]);
   assert(pMirror.refractRemain > 0, '镜卫被动「圣镜折光」应在单次受重创后自动触发折光');
 
-  // 5h) 震锤：持续满势冲锋自动触发战犀怒铠
+  // 5h) 震锤：持续满势冲锋自动触发战犀怒铠（基础提供纯战意护盾，贯甲重击归 4A 解锁）
   const pQuake = createBallBody({ x: 10, y: 10, color: 1, team: 'red', hero: 'quake' });
   applyHeroArchetype(pQuake, 'quake', { resetHp: true });
   const quakeCaster = createSkillCaster('quake');
   pQuake.gallopCharge = 0.85;
   quakeCaster.tick(pQuake, 0.6, [pQuake]);
   assert(
-    pQuake.quakeShieldRemain > 0 && pQuake.quakeCrushRemain > 0,
-    '震锤被动「战犀怒铠」应在满势冲锋后自动获得战意护盾并武装贯甲重击',
+    pQuake.quakeShieldRemain > 0 && pQuake.quakeCrushRemain === 0,
+    '震锤被动「战犀怒铠」应在满势冲锋后自动获得战意护盾（贯甲重击归 4A 解锁）',
   );
 
-  // 5i) 风镰：满 3 层风势提速且自动唤游走龙卷
+  // 5i) 风镰：满 3 层风势提速并备弹旋风，下次主动施法沿玩家朝向放出龙卷（不再自动索敌当炮台）
   const pGale = createBallBody({ x: 10, y: 10, color: 1, team: 'red', hero: 'gale' });
   applyHeroArchetype(pGale, 'gale', { resetHp: true });
   const pGaleFoe = createBallBody({ x: 14, y: 10, color: 2, team: 'blue', hero: 'hook' });
@@ -243,7 +243,15 @@ export function verifyHeroArchetypes(): void {
   assert(speedCapOf(pGale) > 9.5, '风镰 3 层风势应显著提升极速上限');
   const galeCaster = createSkillCaster('gale');
   galeCaster.tick(pGale, 0.016, [pGale, pGaleFoe]);
-  assert((pGale.passiveIcdRemain ?? 0) > 0, '风镰满 3 层风势近敌应自动唤起游走龙卷进入内冷');
+  assert(pGale.galeCycloneArmed === true && (pGale.passiveIcdRemain ?? 0) === 0, '风镰满 3 层风势应先备弹旋风而非自动朝近敌开火');
+  galeCaster.handleInput(
+    pGale,
+    { aimX: 1, aimY: 0, hasAim: true, steerAim: true, skillPress: 1, confirmRelease: true, cancelAim: false },
+    [pGale, pGaleFoe],
+  );
+  galeCaster.tick(pGale, 0.12, [pGale, pGaleFoe]);
+  galeCaster.tick(pGale, 0.05, [pGale, pGaleFoe]);
+  assert((pGale.passiveIcdRemain ?? 0) > 0 && !pGale.galeCycloneArmed, '风镰备弹后施放主动技能应沿朝向放出龙卷并进入内冷');
 
   // 6) 战斗 3 主动 + 1 必杀 + 1 被动微章 UI 与 PC 键位映射核验
   const host = document.createElement('div');

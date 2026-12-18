@@ -1,7 +1,9 @@
 import { Graphics } from 'pixi.js';
+import { arenaHeight, arenaWidth } from '../core/arenaBounds';
 import type { BallBody } from '../core/ballBody';
 import { BALL_RADIUS } from '../core/constants';
 import { getGaleBoomerang } from '../core/galeFields';
+import { getPinnedPrismShuttle, getPrismBoard } from '../core/prismFields';
 import { getStake } from '../core/ropeStakes';
 import { aimDirOf, type AimHint, type WindupInfo } from '../core/skillCaster';
 import { arcAimShape } from '../heroes/arcKit';
@@ -9,6 +11,7 @@ import { chainAimShape } from '../heroes/chainKit';
 import { GALE_SWALLOW, galeAimShape } from '../heroes/galeKit';
 import { hookAimShape } from '../heroes/hookKit';
 import { nailAimShape } from '../heroes/nailKit';
+import { PRISM_BOARD, prismAimShape, prismBoardSegment } from '../heroes/prismKit';
 import { quakeAimShape } from '../heroes/quakeKit';
 import { ringAimShape } from '../heroes/ringKit';
 import { MIRROR_REFLECT, mirrorAimShape } from '../heroes/mirrorKit';
@@ -25,6 +28,7 @@ const WELL_COLOR = 0xf59e0b;
 const MIRROR_COLOR = 0xa5d8ff;
 const QUAKE_COLOR = 0xf97316;
 const GALE_COLOR = 0x2dd4bf;
+const PRISM_COLOR = 0xe879f9;
 
 function openArc(g: Graphics, cx: number, cy: number, r: number, a0: number, a1: number): void {
   g.moveTo(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r);
@@ -140,6 +144,7 @@ export function createAimPreview(): AimPreview {
     const mirror = player.hero === 'mirror';
     const quake = player.hero === 'quake';
     const gale = player.hero === 'gale';
+    const prism = player.hero === 'prism';
     const color = ring
       ? RING_COLOR
       : chain
@@ -156,7 +161,9 @@ export function createAimPreview(): AimPreview {
                   ? QUAKE_COLOR
                   : gale
                     ? GALE_COLOR
-                    : HOOK_COLOR;
+                    : prism
+                      ? PRISM_COLOR
+                      : HOOK_COLOR;
     const alpha = casting ? 0.16 : 0.28;
     if (ring) {
       const shape = ringAimShape(
@@ -774,6 +781,156 @@ export function createAimPreview(): AimPreview {
       }
       drawCircle(root, 0, 0, shape.radius, color, alpha);
       drawAimArrow(root, dir.x, dir.y, cyanHi, 2.2);
+      return;
+    }
+
+    if (prism) {
+      const dir = aimDirOf(player, sample);
+      const shape = prismAimShape(slot);
+      const prismGold = 0xfef08a;
+      const prismPink = 0xf5d0fe;
+
+      if (slot === 1) {
+        const pinned = getPinnedPrismShuttle(player.id);
+        if (pinned) {
+          const px = pinned.x - player.x;
+          const py = pinned.y - player.y;
+          root.moveTo(px, py);
+          root.lineTo(0, 0);
+          root.stroke({ color: prismGold, width: 0.085, cap: 'round', alpha: 0.9 });
+          drawCircle(root, px, py, 0.72, color, alpha + 0.12);
+          return;
+        }
+        // 1·飞梭：台球折射 1 折预览线（支持先撞己方斜板或场地边墙）
+        const maxRange = shape.kind === 'line' ? shape.range : 9.2;
+        const w = arenaWidth();
+        const h = arenaHeight();
+        let bestT = maxRange;
+        let hitNx = 0;
+        let hitNy = 0;
+        if (Math.abs(dir.x) > 1e-5) {
+          const tx = dir.x > 0 ? (w - 0.35 - player.x) / dir.x : (0.35 - player.x) / dir.x;
+          if (tx > 0.25 && tx < bestT) {
+            bestT = tx;
+            hitNx = dir.x > 0 ? -1 : 1;
+            hitNy = 0;
+          }
+        }
+        if (Math.abs(dir.y) > 1e-5) {
+          const ty = dir.y > 0 ? (h - 0.35 - player.y) / dir.y : (0.35 - player.y) / dir.y;
+          if (ty > 0.25 && ty < bestT) {
+            bestT = ty;
+            hitNx = 0;
+            hitNy = dir.y > 0 ? -1 : 1;
+          }
+        }
+        const ownBoard = getPrismBoard(player.id);
+        if (ownBoard) {
+          const sx = ownBoard.x1 - ownBoard.x0;
+          const sy = ownBoard.y1 - ownBoard.y0;
+          const denom = dir.x * sy - dir.y * sx;
+          if (Math.abs(denom) > 1e-5) {
+            const qx = ownBoard.x0 - player.x;
+            const qy = ownBoard.y0 - player.y;
+            const t = (qx * sy - qy * sx) / denom;
+            const u = (qx * dir.y - qy * dir.x) / denom;
+            if (t > 0.25 && t < bestT && u >= -0.05 && u <= 1.05) {
+              bestT = t;
+              const segLen = Math.hypot(sx, sy) || 1;
+              hitNx = -sy / segLen;
+              hitNy = sx / segLen;
+              if (dir.x * hitNx + dir.y * hitNy > 0) {
+                hitNx = -hitNx;
+                hitNy = -hitNy;
+              }
+            }
+          }
+        }
+        const hx = dir.x * bestT;
+        const hy = dir.y * bestT;
+        root.moveTo(0, 0);
+        root.lineTo(hx, hy);
+        root.stroke({ color, width: 0.24, cap: 'round', alpha: alpha * 0.9 });
+        root.moveTo(0, 0);
+        root.lineTo(hx, hy);
+        root.stroke({ color: prismPink, width: 0.065, cap: 'round', alpha: 0.92 });
+        if (hitNx !== 0 || hitNy !== 0) {
+          const dot = dir.x * hitNx + dir.y * hitNy;
+          const rx = dir.x - 2 * dot * hitNx;
+          const ry = dir.y - 2 * dot * hitNy;
+          const rem = Math.max(2.6, Math.min(5.2, maxRange - bestT + 2.4));
+          root.circle(hx, hy, 0.22);
+          root.fill({ color: prismGold, alpha: 0.92 });
+          root.moveTo(hx, hy);
+          root.lineTo(hx + rx * rem, hy + ry * rem);
+          root.stroke({ color: prismGold, width: 0.075, cap: 'round', alpha: 0.88 });
+        }
+        drawAimArrow(root, dir.x, dir.y, prismGold, 2.5);
+        return;
+      }
+
+      if (slot === 2 && shape.kind === 'line') {
+        const px = -dir.y * shape.halfWidth;
+        const py = dir.x * shape.halfWidth;
+        const ex = dir.x * shape.range;
+        const ey = dir.y * shape.range;
+        root.moveTo(px, py);
+        root.lineTo(ex + px, ey + py);
+        root.lineTo(ex - px, ey - py);
+        root.lineTo(-px, -py);
+        root.closePath();
+        root.fill({ color, alpha: alpha * 0.65 });
+        root.stroke({ color: prismGold, width: 0.052, join: 'round', alpha: 0.86 });
+        root.circle(ex, ey, 0.42);
+        root.stroke({ color: prismGold, width: 0.055, alpha: 0.88 });
+        drawAimArrow(root, dir.x, dir.y, prismGold, 2.6);
+        return;
+      }
+
+      if (slot === 3) {
+        const seg = prismBoardSegment(
+          player,
+          dir.x,
+          dir.y,
+          sample.pointerX,
+          sample.pointerY,
+          sample.hasPointer,
+        );
+        const x0 = seg.x0 - player.x;
+        const y0 = seg.y0 - player.y;
+        const x1 = seg.x1 - player.x;
+        const y1 = seg.y1 - player.y;
+        root.moveTo(x0, y0);
+        root.lineTo(x1, y1);
+        root.stroke({ color, width: PRISM_BOARD.halfWidth * 2, cap: 'round', alpha: alpha + 0.26 });
+        root.moveTo(x0, y0);
+        root.lineTo(x1, y1);
+        root.stroke({ color: prismGold, width: 0.075, cap: 'round', alpha: 0.94 });
+        root.circle(x0, y0, 0.24);
+        root.circle(x1, y1, 0.24);
+        root.fill({ color: prismGold, alpha: 0.9 });
+        drawAimArrow(root, dir.x, dir.y, prismPink, 1.9);
+        return;
+      }
+
+      if (slot === 5 && shape.kind === 'line') {
+        const px = -dir.y * shape.halfWidth;
+        const py = dir.x * shape.halfWidth;
+        const ex = dir.x * shape.range;
+        const ey = dir.y * shape.range;
+        root.moveTo(px, py);
+        root.lineTo(ex + px, ey + py);
+        root.lineTo(ex - px, ey - py);
+        root.lineTo(-px, -py);
+        root.closePath();
+        root.fill({ color, alpha: alpha * 0.72 });
+        root.stroke({ color: prismGold, width: 0.068, join: 'round', alpha: 0.92 });
+        drawAimArrow(root, dir.x, dir.y, prismGold, 2.9);
+        return;
+      }
+
+      drawCircle(root, 0, 0, shape.kind === 'circle' ? shape.radius : 2.2, color, alpha);
+      drawAimArrow(root, dir.x, dir.y, prismGold, 2.2);
       return;
     }
     const dir = aimDirOf(player, sample);

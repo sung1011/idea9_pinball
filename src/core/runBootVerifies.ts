@@ -75,6 +75,7 @@ import './ringTilt';
 import { verifyPveTutorial } from './verifyPveTutorial';
 import { verifyQuake } from './verifyQuake';
 import { verifyGale } from './verifyGale';
+import { verifyPrism } from './verifyPrism';
 import { verifyArenaBrawl } from './verifyArenaBrawl';
 import { verifyPvpFirstWin } from './verifyPvpFirstWin';
 import { verifyHeroArchetypes } from './verifyHeroArchetypes';
@@ -157,6 +158,7 @@ export function runCoreBootVerifies(): void {
   verifyPveTutorial();
   verifyQuake();
   verifyGale();
+  verifyPrism();
   verifyArenaBrawl();
   verifyPvpFirstWin();
   verifyHeroArchetypes();

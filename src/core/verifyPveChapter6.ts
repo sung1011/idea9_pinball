@@ -128,7 +128,7 @@ export function verifyPveChapter6(): void {
     const session = createMatchSession(balls, { mode: 'pveCh6', countdownSec: 0 });
     const player = balls[0];
     const wellCaster = createSkillCaster('well', {
-      techs: () => ({ ...EMPTY_COMBAT_TECHS, wellBlast: true }),
+      techs: () => ({ ...EMPTY_COMBAT_TECHS, wellBlast: true, slots: { wellBlast: 'a', wellSwap: 'b' } }),
     });
 
     assert(

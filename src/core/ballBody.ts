@@ -277,8 +277,35 @@ export type BallBody = {
   gearReboundCritRemain?: number;
   /** 余震共鸣石：释放必杀后的枪尖增伤武装剩余秒数 */
   gearUltBuffRemain?: number;
+  /** 余韵返冷章：主动技落空后的下次普攻追击增伤剩余秒数 */
+  gearMissFollowRemain?: number;
   /** 不屈荆棘章：当前生命周期是否已触发应急护盾 */
   gearAegisUsed?: boolean;
+  /** 钉壳甲垒强化标记：是否解锁期满未破回血（流派A）与碎甲铁雨（流派B） */
+  nailArmorMendArmed?: boolean;
+  /** 钉壳钉锚流派A：是否解锁破锚额外重伤 */
+  pinShatterArmed?: boolean;
+  /** 镜卫折光强化标记：是否解锁结束回闪（流派A）与群体提速（流派B） */
+  mirrorRefractAllowNova?: boolean;
+  mirrorRefractAllowBoost?: boolean;
+  /** 链生基础援勾：栓锁敌骑限距减速状态 */
+  chainTetherRemain?: number;
+  chainTetherOwnerId?: number;
+  chainTetherMaxDist?: number;
+  /** 井绳普攻特质：牵绳减速/向桩微偏转标记 */
+  wellTetherRemain?: number;
+  wellTetherOwnerId?: number;
+  /** 折星「锁舵镖」：锁死转向角速度剩余秒数（期间无法拐弯） */
+  steerLockRemain?: number;
+  steerLockSourceId?: number;
+  steerLockSlamDamage?: number;
+  steerLockSlamStun?: number;
+  /** 折星被动「弹壁蓄锋」：撞墙/撞柱充能层数（基础 0..2，流派 A 0..3） */
+  prismWallStacks?: number;
+  prismWallRemain?: number;
+  prismWallExtraBurst?: number;
+  /** 风镰被动：满 3 层风势后下次主动技顺向卷出游走龙卷 */
+  galeCycloneArmed?: boolean;
   /** 铁骑吃鸡模式局内战利品进化词条运行时状态（非吃鸡模式恒为 undefined） */
   royalePerks?: RoyalePerkState;
   /** 铁蹄狂飙竞速模式赛道增益/减速运行时状态（非竞速模式恒为 undefined） */
@@ -935,7 +962,25 @@ export function clearKitAuras(ball: BallBody): void {
   ball.hookBrakeConvoyFollowDist = 0;
   ball.gearReboundCritRemain = 0;
   ball.gearUltBuffRemain = 0;
+  ball.gearMissFollowRemain = 0;
   ball.gearAegisUsed = false;
+  ball.nailArmorMendArmed = false;
+  ball.pinShatterArmed = false;
+  ball.mirrorRefractAllowNova = false;
+  ball.mirrorRefractAllowBoost = false;
+  ball.chainTetherRemain = 0;
+  ball.chainTetherOwnerId = -1;
+  ball.chainTetherMaxDist = 0;
+  ball.wellTetherRemain = 0;
+  ball.wellTetherOwnerId = -1;
+  ball.steerLockRemain = 0;
+  ball.steerLockSourceId = -1;
+  ball.steerLockSlamDamage = 0;
+  ball.steerLockSlamStun = 0;
+  ball.prismWallStacks = 0;
+  ball.prismWallRemain = 0;
+  ball.prismWallExtraBurst = 0;
+  ball.galeCycloneArmed = false;
   ball.passiveIcdRemain = 0;
   ball.passiveIcdTotal = 0;
   ball.passiveActiveRemain = 0;
@@ -984,6 +1029,37 @@ export function tickQuakeAndGaleBuffs(ball: BallBody, dt: number): void {
   }
   if (ball.gearUltBuffRemain && ball.gearUltBuffRemain > 0) {
     ball.gearUltBuffRemain = Math.max(0, ball.gearUltBuffRemain - step);
+  }
+  if (ball.gearMissFollowRemain && ball.gearMissFollowRemain > 0) {
+    ball.gearMissFollowRemain = Math.max(0, ball.gearMissFollowRemain - step);
+  }
+  if (ball.chainTetherRemain && ball.chainTetherRemain > 0) {
+    ball.chainTetherRemain = Math.max(0, ball.chainTetherRemain - step);
+    if (ball.chainTetherRemain <= 0) {
+      ball.chainTetherOwnerId = -1;
+      ball.chainTetherMaxDist = 0;
+    }
+  }
+  if (ball.wellTetherRemain && ball.wellTetherRemain > 0) {
+    ball.wellTetherRemain = Math.max(0, ball.wellTetherRemain - step);
+    if (ball.wellTetherRemain <= 0) {
+      ball.wellTetherOwnerId = -1;
+    }
+  }
+  if (ball.steerLockRemain && ball.steerLockRemain > 0) {
+    ball.steerLockRemain = Math.max(0, ball.steerLockRemain - step);
+    if (ball.steerLockRemain <= 0) {
+      ball.steerLockSourceId = -1;
+      ball.steerLockSlamDamage = 0;
+      ball.steerLockSlamStun = 0;
+    }
+  }
+  if (ball.prismWallRemain && ball.prismWallRemain > 0) {
+    ball.prismWallRemain = Math.max(0, ball.prismWallRemain - step);
+    if (ball.prismWallRemain <= 0) {
+      ball.prismWallStacks = 0;
+      ball.prismWallExtraBurst = 0;
+    }
   }
   if (ball.vulnRemain && ball.vulnRemain > 0) {
     ball.vulnRemain = Math.max(0, ball.vulnRemain - step);

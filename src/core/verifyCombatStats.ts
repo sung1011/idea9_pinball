@@ -384,6 +384,7 @@ export function verifyCombatStats(): void {
     hp: 70,
   });
   applyArmor(nail, NAIL_ARMOR.mul, NAIL_ARMOR.duration);
+  nail.nailArmorMendArmed = true;
   const nailStats = createCombatStats();
   remain = NAIL_ARMOR.duration + 0.05;
   while (remain > 1e-9) {

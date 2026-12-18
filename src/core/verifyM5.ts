@@ -21,6 +21,11 @@ import { applyHardCc, createSkillCaster, scaleHardCc } from './skillCaster';
 import { segmentBlocked } from './skillQuery';
 import { createSimpleBot } from './simpleBot';
 import { stepPhysics } from './physicsStep';
+import { EMPTY_COMBAT_TECHS, type CombatTechSnapshot, type HookTechId, type TechBranch } from './techIds';
+
+function withTech(id: HookTechId, branch: TechBranch): () => CombatTechSnapshot {
+  return () => ({ ...EMPTY_COMBAT_TECHS, slots: { [id]: branch } });
+}
 
 function assert(cond: boolean, message: string): void {
   if (!cond) {
@@ -180,14 +185,24 @@ export function verifyM5(): void {
     'M5：敌骑应被生擒拉抵自身枪尖正前方并短暂踉跄留人，同时为钩刺开启主动撞窗',
   );
 
+  // 基础空钩不返冷（承担完整 8s 冷却成本）；装备 1B「飞索突进钩」后空钩退还至 4s 短冷却
   const miss = createSkillCaster();
   const missBall = createBallBody({ x: 8, y: 6, color: 0xe24a4a, team: 'red', facingX: 1 });
   fire(miss, missBall, 1, 1, 0);
   advance(miss, missBall, [missBall], HOOK_PULL.windup + 0.05);
-  assert(Math.abs(miss.getCds()[0] - HOOK_PULL.missCd) < 0.1, 'M5：未勾中 CD 应变 4s');
+  assert(
+    Math.abs(miss.getCds()[0] - (HOOK_PULL.cd - HOOK_PULL.windup - 0.05)) < 0.15,
+    'M5：基础未勾中应承担完整 8s 冷却',
+  );
 
-  // 钩矛射向近处边墙/立柱（未中敌骑）：不再触发抓墙自飞，统一按空钩返还 4s 短冷却（把突进位移权彻底交给 3·盾冲 / 4·蓄势）
-  const terrain = createSkillCaster();
+  const missB = createSkillCaster('hook', { techs: withTech('hookPull', 'b') });
+  const missBallB = createBallBody({ x: 8, y: 6, color: 0xe24a4a, team: 'red', facingX: 1 });
+  fire(missB, missBallB, 1, 1, 0);
+  advance(missB, missBallB, [missBallB], HOOK_PULL.windup + 0.05);
+  assert(Math.abs(missB.getCds()[0] - HOOK_PULL.missCd) < 0.12, 'M5：1B 未勾中 CD 应变 4s');
+
+  // 钩矛射向近处边墙/立柱（未中敌骑）：不再触发抓墙自飞；1B 下返还 4s 短冷却
+  const terrain = createSkillCaster('hook', { techs: withTech('hookPull', 'b') });
   const terrainBall = createBallBody({ x: 5, y: 6, color: 0xe24a4a, team: 'red', facingX: -1 });
   fire(terrain, terrainBall, 1, -1, 0);
   advance(terrain, terrainBall, [terrainBall], HOOK_PULL.windup + 0.03);
@@ -195,12 +210,21 @@ export function verifyM5(): void {
     !terrain.isDisplacing() &&
       terrainBall.vx > -5 &&
       Math.abs(terrain.getCds()[0] - HOOK_PULL.missCd) < 0.12,
-    'M5：钩矛射向近墙不再抓墙自飞，应按未中返还 4s 短冷却',
+    'M5：钩矛射向近墙不再抓墙自飞，1B 下按未中返还 4s 短冷却',
   );
 
-  // 18° 窄束远距狙击钩：偏轴 ~30° 敌骑不再误吸，轴线 8.6 格远敌实时锁定高亮、命中爆 26 伤并越过前排阻挡生擒拉至枪尖前，无缝衔接 2·连刺 → 3·盾冲！
+  // 基础远距钩仅造成 16 伤（无免费 26 狙击加成）；装备 1A「远距神钩」后解锁 26 伤 + 金字提示！
+  const baseFar = createSkillCaster();
+  const [baseFarRed, baseFarBlue] = redBlue(8, 6, 16.6, 6);
+  fire(baseFar, baseFarRed, 1, 1, 0, [baseFarRed, baseFarBlue]);
+  advance(baseFar, baseFarRed, [baseFarRed, baseFarBlue], HOOK_PULL.windup + 0.02);
+  assert(Math.abs(baseFarBlue.hp - (MAX_HP - HOOK_PULL.damage)) < 1e-6, 'M5：基础远距钩仅造成 16 基础伤');
+
+  // 18° 窄束远距狙击钩（1A 强化 + 2B 强化连招）：偏轴 ~30° 敌骑不再误吸，轴线 8.6 格远敌命中爆 26 伤并越过前排阻挡生擒拉至枪尖前
   resetHookSkillFx();
-  const snipe = createSkillCaster();
+  const snipe = createSkillCaster('hook', {
+    techs: () => ({ ...EMPTY_COMBAT_TECHS, slots: { hookPull: 'a', hookStab: 'b' } }),
+  });
   const [snipeRed, farSnipeBlue] = redBlue(8, 6, 16.6, 6);
   const blockerBlue = createBallBody({
     x: 12.6,
@@ -274,19 +298,19 @@ export function verifyM5(): void {
     'M5：穿矮柱勾索应被墙挡',
   );
   const [wallRed, wallBlue] = redBlue(LEFT_PILLAR.x, LEFT_PILLAR.y - 2, LEFT_PILLAR.x, LEFT_PILLAR.y + 2);
-  const wall = createSkillCaster();
+  const wall = createSkillCaster('hook', { techs: withTech('hookPull', 'b') });
   fire(wall, wallRed, 1, 0, 1, [wallRed, wallBlue]);
   advance(wall, wallRed, [wallRed, wallBlue], HOOK_PULL.windup + 0.05);
   assert(wallBlue.hp === MAX_HP, 'M5：墙挡勾索不应命中');
-  assert(Math.abs(wall.getCds()[0] - HOOK_PULL.missCd) < 0.1, 'M5：墙挡应按未中短 CD');
+  assert(Math.abs(wall.getCds()[0] - HOOK_PULL.missCd) < 0.1, 'M5：1B 墙挡应按未中短 CD');
 
   const allyA = createBallBody({ x: 8, y: 6, color: 0xe24a4a, team: 'red', facingX: 1 });
   const allyB = createBallBody({ x: 12, y: 6, color: 0xc43d3d, team: 'red', facingX: -1 });
-  const ally = createSkillCaster();
+  const ally = createSkillCaster('hook', { techs: withTech('hookPull', 'b') });
   fire(ally, allyA, 1, 1, 0, [allyA, allyB]);
   advance(ally, allyA, [allyA, allyB], HOOK_PULL.windup + 0.05);
   assert(allyB.hp === MAX_HP, 'M5：不勾友军');
-  assert(Math.abs(ally.getCds()[0] - HOOK_PULL.missCd) < 0.1, 'M5：勾友军应按未中');
+  assert(Math.abs(ally.getCds()[0] - HOOK_PULL.missCd) < 0.1, 'M5：1B 勾友军应按未中');
 
   const inv = createSkillCaster();
   const [invRed, invBlue] = redBlue(8, 6, 12, 6);
@@ -364,8 +388,17 @@ export function verifyM5(): void {
   assert(Math.abs(stabBlue.hp - (MAX_HP - 28)) < 1e-6, 'M5：第二捅应为 14');
   advance(stab, stabRed, [stabRed, stabBlue], HOOK_STAB.interval);
   assert(Math.abs(stabBlue.hp - (MAX_HP - 50)) < 1e-6, 'M5：第三捅应为 22（共 50）');
-  assert(stabBlue.stunRemain > 0.2, 'M5：第三下应上 0.25s 硬直');
+  assert(stabBlue.stunRemain === 0, 'M5：基础三连刺不再白送硬直眩晕（归 2B 解锁）');
   assert(Math.abs((stab.getCds()[1] ?? 0) - (HOOK_STAB.cd - HOOK_STAB.windup - 2 * HOOK_STAB.interval)) < 0.08, 'M5：挥空与命中均进捅 CD');
+
+  // 2B 破甲眩晕刺：第三刺附带 0.45s 硬直；前两刺挥空时第三刺补救突进并退 25% CD
+  const [stabBRed, stabBBlue] = redBlue(8, 6, 9.6, 6);
+  stabBRed.suppressCombat = true;
+  stabBBlue.suppressCombat = true;
+  const stabB = createSkillCaster('hook', { techs: withTech('hookStab', 'b') });
+  fire(stabB, stabBRed, 2, 1, 0, [stabBRed, stabBBlue]);
+  advance(stabB, stabBRed, [stabBRed, stabBBlue], HOOK_STAB.windup + 2 * HOOK_STAB.interval + 0.01);
+  assert(stabBBlue.stunRemain > 0.2, 'M5：2B 第三下应上硬直');
 
   const whiff = createSkillCaster();
   const whiffBall = createBallBody({ x: 8, y: 6, color: 0xe24a4a, team: 'red', facingX: 1 });
@@ -398,7 +431,7 @@ export function verifyM5(): void {
     shoveLeft -= dt;
     if (shoveBlue.hp < MAX_HP) {
       shoveHit = true;
-      assert(Math.abs(shoveBlue.hp - (MAX_HP - HOOK_SHOVE.damage)) < 1e-6, 'M5：推过去碰敌应伤 12');
+      assert(Math.abs(shoveBlue.hp - (MAX_HP - HOOK_SHOVE.damage)) < 1e-6, 'M5：推过去碰敌应伤 22');
       assert(Math.abs(shoveBlue.vx - HOOK_SHOVE.hitPush) < 0.35, 'M5：目标应沿冲刺向初速 12');
       const keep = (HOOK_SHOVE.dashDist / HOOK_SHOVE.dashTime) * HOOK_SHOVE.keepSpeed;
       assert(Math.abs(shoveRed.vx - keep) < 0.8, 'M5：自己应保留 70% 剩余速');

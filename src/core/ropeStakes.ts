@@ -165,8 +165,8 @@ export function resolveStakeHit(
   bounceAlongInwardNormal(ball, nx, ny);
   const ally = isStakeAlly(ball, stake);
   if (ally) {
-    openActiveRam(ball);
     if (stake.branch === 'b') {
+      openActiveRam(ball);
       const dir = unitVec(ball.vx, ball.vy) ?? { x: nx, y: ny };
       const spd = Math.max(Math.hypot(ball.vx, ball.vy), 9.4);
       ball.vx = dir.x * spd;

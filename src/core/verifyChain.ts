@@ -6,7 +6,12 @@ import { RING_FIELD } from '../heroes/ringKit';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import { stepPhysics } from './physicsStep';
 import { createSkillCaster } from './skillCaster';
+import { EMPTY_COMBAT_TECHS, type CombatTechSnapshot, type HookTechId, type TechBranch } from './techIds';
 import { resetTrapZones } from './trapZones';
+
+function withTech(id: HookTechId, branch: TechBranch): () => CombatTechSnapshot {
+  return () => ({ ...EMPTY_COMBAT_TECHS, slots: { [id]: branch } });
+}
 
 function assert(cond: boolean, message: string): void {
   if (!cond) {
@@ -261,13 +266,31 @@ export function verifyChain(): void {
   detach.handleInput(detachRed, sample({ skillPress: 2, aimX: -1, aimY: 0 }), [detachRed, detachBlue]);
   assert(detachRed.leechRemain === 0 && detachRed.shieldRemain === 0, '链生：二段按 2 应提前脱离并卸盾');
   assert(
-    Math.abs(detachBlue.hp - (hpBeforeDetach - CHAIN_SHIELD.burstDamage)) < 1e-5 && detachRed.activeRamRemain > 0,
-    '链生：二段提前脱离应引爆 24 脉冲伤并开启主动撞窗',
+    Math.abs(detachBlue.hp - (hpBeforeDetach - CHAIN_SHIELD.burstDamage)) < 1e-5 && detachRed.activeRamRemain === 0,
+    '链生：基础二段提前脱离引爆 24 脉冲伤，不再白送主动撞窗（归 2B 解锁）',
   );
 
-  // 周围无敌人时放 2·盾脉：开启圣盾急行（1.8s 减伤盾 + 6.8 突进速 + 撞窗 + 6s 短 CD）
+  // 基础无敌时放 2·盾脉：空发半冷不白送护盾突进；2B「圣盾急行」解锁 1.8s 护盾 + 6.8 突进 + 撞窗
   resetTrapZones();
-  const lone = createSkillCaster('chain');
+  const baseLone = createSkillCaster('chain');
+  const baseLoneBall = createBallBody({
+    x: 8,
+    y: 6,
+    color: 0xe24a4a,
+    team: 'red',
+    facingX: 1,
+    hero: 'chain',
+  });
+  fire(baseLone, baseLoneBall, 2, [baseLoneBall]);
+  assert(
+    Math.abs(baseLone.getCds()[1] - CHAIN_SHIELD.cd * 0.5) < 1e-6 &&
+      baseLoneBall.shieldRemain === 0 &&
+      baseLoneBall.activeRamRemain === 0,
+    '链生：基础盾脉周围无敌不应免费圣盾突进',
+  );
+
+  resetTrapZones();
+  const lone = createSkillCaster('chain', { techs: withTech('chainShield', 'b') });
   const loneBall = createBallBody({
     x: 8,
     y: 6,
@@ -277,11 +300,11 @@ export function verifyChain(): void {
     hero: 'chain',
   });
   fire(lone, loneBall, 2, [loneBall]);
-  assert(Math.abs(lone.getCds()[1] - CHAIN_SHIELD.soloCd) < 1e-6, '链生：盾脉无敌人应进 6s 圣盾急行 CD');
-  assert(loneBall.leechRemain === 0 && loneBall.shieldRemain > 1.7, '链生：无敌人时盾脉应给自身开启 1.8s 减伤护盾');
+  assert(Math.abs(lone.getCds()[1] - CHAIN_SHIELD.soloCd) < 1e-6, '链生：2B 盾脉无敌人应进 6s 圣盾急行 CD');
+  assert(loneBall.leechRemain === 0 && loneBall.shieldRemain > 1.7, '链生：2B 无敌人时盾脉应给自身开启 1.8s 减伤护盾');
   assert(
     Math.hypot(loneBall.vx, loneBall.vy) >= CHAIN_SHIELD.soloSurgeSpeed - 1e-5 && loneBall.activeRamRemain > 0,
-    '链生：圣盾急行应获得突进速度与主动撞窗',
+    '链生：2B 圣盾急行应获得突进速度与主动撞窗',
   );
 
   resetTrapZones();
@@ -311,22 +334,36 @@ export function verifyChain(): void {
   assert(pullAlly.shieldRemain > 1.7 && pullRed.shieldRemain > 1.7, '链生：援勾救友应为双方赋予短时减伤护盾');
   assert(pullRed.activeRamRemain === 0, '链生：残血勾友不算主动撞');
 
+  // 基础援勾对敌：施加「圣链栓锁」（减速并限制远离，不硬拉、不开撞窗）；3B「锁敌断脉钩」解锁短拉 + 沉默 + 撞窗 + 空钩抓墙
   resetTrapZones();
   const [shoveRed, , shoveBlue] = redAllyBlue(8, 6, 4, 6, 12, 6);
-  const enemyStartX = shoveBlue.x;
   const shove = createSkillCaster('chain');
   fire(shove, shoveRed, 3, [shoveRed, shoveBlue]);
   const shoveHits = shove.tick(shoveRed, 0, [shoveRed, shoveBlue]);
-  assert(!shove.isDisplacing(), '链生：援勾对敌应即刻锁拽而非自己飞');
+  assert(!shove.isDisplacing(), '链生：援勾对敌应即刻锁栓而非自己飞');
   assert(
-    shoveBlue.x < enemyStartX - 1.2 && shoveBlue.vx < -CHAIN_TOW.enemyPullSpeed + 0.5,
-    '链生：援勾对敌应将敌骑向自身方向拽拉而非推走救敌',
+    (shoveBlue.chainTetherRemain ?? 0) > 2.0 &&
+      shoveBlue.chainTetherOwnerId === shoveRed.id &&
+      shoveRed.activeRamRemain === 0,
+    '链生：基础援勾对敌应挂圣链栓锁且不白送主动撞窗',
   );
   assert(Math.abs(shoveBlue.hp - (MAX_HP - CHAIN_TOW.damage)) < 1e-6, '链生：援勾对敌应打 26 伤');
   assert(shoveHits.some((h) => h.victimId === shoveBlue.id && Math.abs(h.damage - CHAIN_TOW.damage) < 1e-6), '链生：援勾对敌伤害应入战斗结算');
-  assert(shoveRed.activeRamRemain > 0.2, '链生：援勾拽敌应给自身开启主动撞窗衔接连招');
 
-  // 援勾无单位时：朝开阔空域进 2s 短 CD；朝近墙/立柱则触发地形抓钩飞掠（5s CD）
+  resetTrapZones();
+  const [yankBRed, , yankBBlue] = redAllyBlue(8, 6, 4, 6, 12, 6);
+  const enemyStartX = yankBBlue.x;
+  const yankB = createSkillCaster('chain', { techs: withTech('chainTow', 'b') });
+  fire(yankB, yankBRed, 3, [yankBRed, yankBBlue]);
+  assert(
+    yankBBlue.x < enemyStartX - 1.2 &&
+      yankBBlue.vx < -CHAIN_TOW.enemyPullSpeed + 0.5 &&
+      yankBBlue.silenceRemain > 1.0 &&
+      yankBRed.activeRamRemain > 0.2,
+    '链生：3B 援勾对敌应短距回拽、附带 1.2s 沉默并开启主动撞窗',
+  );
+
+  // 援勾无单位时：基础不抓墙（进 2s 短 CD）；3B 朝近墙/立柱触发地形抓钩飞掠（5s CD）
   resetTrapZones();
   const missTow = createSkillCaster('chain');
   const missTowBall = createBallBody({
@@ -340,7 +377,12 @@ export function verifyChain(): void {
   fire(missTow, missTowBall, 3, [missTowBall], { aimX: 1, aimY: 0 });
   assert(Math.abs(missTow.getCds()[2] - CHAIN_FAIL_CD) < 1e-6, '链生：援勾空旷无目标应进 2s 短 CD');
 
-  const grappleTow = createSkillCaster('chain');
+  const baseWallTow = createSkillCaster('chain');
+  const baseWallBall = createBallBody({ x: 5, y: 6, color: 0xe24a4a, team: 'red', facingX: -1, hero: 'chain' });
+  fire(baseWallTow, baseWallBall, 3, [baseWallBall], { aimX: -1, aimY: 0 });
+  assert(!baseWallTow.isDisplacing() && Math.abs(baseWallTow.getCds()[2] - CHAIN_FAIL_CD) < 1e-6, '链生：基础援勾空钩不抓墙');
+
+  const grappleTow = createSkillCaster('chain', { techs: withTech('chainTow', 'b') });
   const grappleBall = createBallBody({
     x: 5,
     y: 6,
@@ -352,7 +394,7 @@ export function verifyChain(): void {
   fire(grappleTow, grappleBall, 3, [grappleBall], { aimX: -1, aimY: 0 });
   assert(
     Math.abs(grappleTow.getCds()[2] - CHAIN_TOW.grappleCd) < 1e-6 && grappleTow.isDisplacing(),
-    '链生：援勾射向射程内边墙应触发地形抓钩飞掠（5s CD）',
+    '链生：3B 援勾射向射程内边墙应触发地形抓钩飞掠（5s CD）',
   );
 
   resetTrapZones();

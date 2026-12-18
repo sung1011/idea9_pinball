@@ -180,6 +180,19 @@ export function stepWarhorseGait(ball: BallBody, input: WarhorseGaitInput): void
   const accelGearScale = gm?.accelScale ?? 1;
   const haunchRateMul = (1 + (gm?.haunchRateBonus ?? 0)) * archBrakeScale;
 
+  if ((ball.steerLockRemain ?? 0) > 0) {
+    // 锁舵状态：转向角速度归零，只能按当前惯性直冲（但保持直道推进，易撞墙）
+    if (speed < cap && speed > 0.2) {
+      const stride = WARHORSE_GAIT.accelBase * 0.75 * dt;
+      const lockedSpd = Math.min(cap, speed + stride);
+      ball.vx = (ball.vx / speed) * lockedSpd;
+      ball.vy = (ball.vy / speed) * lockedSpd;
+    }
+    ball.reiningIntensity = 0;
+    ball.haunchSpring = 0;
+    return;
+  }
+
   if (!validAim) {
     // 【松缰缓行】松开方向输入时不再自动补油门，战马按自然步幅平缓收速（远柔和于旧版冰壶急降）
     if (speed <= cap) {

@@ -1,8 +1,9 @@
 import { heroKitProfileOf } from '../heroes/heroArchetype';
+import { PRISM_WALL } from '../heroes/prismKit';
 import { HOOK_BRAKE_TECH } from './hookTech';
 import { beginHookBrakeConvoy } from './hookBrakeConvoy';
 import { spawnHookBurst } from './hookSkillFx';
-import { openActiveRam, skillsBlocked, type BallBody } from './ballBody';
+import { grantBonusShield, openActiveRam, skillsBlocked, type BallBody } from './ballBody';
 import type { CollisionHit } from './collisionDamage';
 import { getGaleBoomerang } from './galeFields';
 import { getStake } from './ropeStakes';
@@ -34,6 +35,7 @@ export type PassiveEngine = {
     roster: readonly BallBody[],
     wallHit: boolean,
     caster: PassiveHostCaster,
+    techs?: CombatTechSnapshot,
   ) => void;
   reset: () => void;
 };
@@ -144,6 +146,42 @@ export function createHeroPassiveEngine(): PassiveEngine {
   let pendingWallTrigger = false;
   let hadBoomerang = false;
   let hadStream = false;
+  let prismBranchBIcd = 0;
+
+  const triggerPrismWallPassive = (
+    ball: BallBody,
+    caster: PassiveHostCaster,
+    techs?: CombatTechSnapshot,
+  ): void => {
+    if ((ball.passiveIcdRemain ?? 0) > 1e-4) {
+      return;
+    }
+    const icdSec = heroKitProfileOf('prism').passive.icdSec;
+    const wallBranch = resolveTechBranch(techs, 'prismWall');
+    const maxStacks = wallBranch === 'a' ? PRISM_WALL.branchAMaxStacks : PRISM_WALL.maxStacks;
+    ball.prismWallStacks = Math.min(maxStacks, (ball.prismWallStacks ?? 0) + 1);
+    ball.prismWallRemain = PRISM_WALL.stackDuration;
+    ball.prismWallExtraBurst = wallBranch === 'a' ? PRISM_WALL.branchAExtraBurst : 0;
+    const dir = unitVec(ball.vx, ball.vy) ?? unitVec(ball.facingX, ball.facingY) ?? { x: 1, y: 0 };
+    const keepSpd = Math.max(Math.hypot(ball.vx, ball.vy), 7.6);
+    ball.vx = dir.x * keepSpd;
+    ball.vy = dir.y * keepSpd;
+    ball.allowOverCap = true;
+    if (wallBranch === 'b' && prismBranchBIcd <= 1e-4) {
+      grantBonusShield(ball, PRISM_WALL.branchBShield, PRISM_WALL.branchBShieldSec);
+      const cds = caster.getCds();
+      for (const s of [1, 2, 3] as const) {
+        if (cds[s - 1] > 0) {
+          caster.capSkillCd?.(s, Math.max(0, cds[s - 1] - PRISM_WALL.branchBCdRefundSec));
+        }
+      }
+      prismBranchBIcd = PRISM_WALL.branchBIcdSec;
+    }
+    ball.passiveIcdTotal = icdSec;
+    ball.passiveIcdRemain = icdSec;
+    ball.passiveStacks = ball.prismWallStacks ?? 0;
+    ball.passiveActiveRemain = ball.prismWallRemain ?? 0;
+  };
 
   return {
     onActiveCast(ball, slot) {
@@ -155,7 +193,7 @@ export function createHeroPassiveEngine(): PassiveEngine {
         pendingActiveTrigger = true;
       }
     },
-    afterPhysics(ball, _dt, roster, wallHit, caster) {
+    afterPhysics(ball, _dt, roster, wallHit, caster, techs) {
       if (!ball.archetypeApplied || !ball.inPlay) {
         return;
       }
@@ -165,6 +203,8 @@ export function createHeroPassiveEngine(): PassiveEngine {
         if (triggerCanonicalPassive(caster, ball, roster, 1, icd)) {
           pendingWallTrigger = false;
         }
+      } else if (wallHit && ball.hero === 'prism') {
+        triggerPrismWallPassive(ball, caster, techs);
       }
     },
     tick(ball, dt, roster, caster, techs) {
@@ -209,14 +249,17 @@ export function createHeroPassiveEngine(): PassiveEngine {
       const hero = ball.hero;
       const cds = caster.getCds();
 
-      // 1) 钩刺：蓄势弹射（勒马 ≥0.32s 回正出枪，或拼枪压制获胜自动弹射开撞窗并返还钩矛 CD）
+      // 1) 钩刺：蓄势弹射（勒马 ≥0.32s / B派 0.21s 回正出枪，或拼枪压制获胜自动弹射开撞窗）
       if (hero === 'hook') {
         if (ball.passiveIcdRemain && ball.passiveIcdRemain > 0) {
           ball.passiveIcdRemain = Math.max(0, ball.passiveIcdRemain - step);
         }
+        const brakeBranch = resolveTechBranch(techs, 'hookBrake');
+        const pullBranch = resolveTechBranch(techs, 'hookPull');
+        const reinNeed = brakeBranch === 'b' ? 0.32 * HOOK_BRAKE_TECH.fastChargeMul : 0.32;
         const joustWon = Boolean(ball.passiveJoustWin);
         ball.passiveJoustWin = false;
-        if (joustWon) {
+        if (joustWon && pullBranch === 'a') {
           const curPullCd = cds[0];
           if (curPullCd > 0) {
             caster.capSkillCd?.(1, Math.max(0, curPullCd - 1.5));
@@ -225,7 +268,7 @@ export function createHeroPassiveEngine(): PassiveEngine {
         if (ball.reiningIntensity >= 0.42) {
           ball.passiveReinAccum = Math.min(1.0, (ball.passiveReinAccum ?? 0) + step);
         } else {
-          const reinReady = (ball.passiveReinAccum ?? 0) >= 0.32 && ball.reiningIntensity < 0.2;
+          const reinReady = (ball.passiveReinAccum ?? 0) >= reinNeed && ball.reiningIntensity < 0.2;
           ball.passiveReinAccum = Math.max(0, (ball.passiveReinAccum ?? 0) - step * 2.5);
           if (
             (reinReady || joustWon) &&
@@ -254,10 +297,9 @@ export function createHeroPassiveEngine(): PassiveEngine {
               remain: 0.78,
               life: 0.78,
             });
-            const branch = resolveTechBranch(techs, 'hookBrake');
-            if (branch === 'a') {
+            if (brakeBranch === 'a') {
               beginHookBrakeConvoy(ball, roster);
-            } else if (branch === 'b') {
+            } else if (brakeBranch === 'b') {
               ball.activeRamRemain += HOOK_BRAKE_TECH.popExtraRamSec;
               for (const { target } of pickEnemiesAround(
                 ball,
@@ -282,12 +324,14 @@ export function createHeroPassiveEngine(): PassiveEngine {
             ball.passiveActiveRemain = 1.1;
           }
         }
-        ball.passiveStacks = Math.round(((ball.passiveReinAccum ?? 0) / 0.32) * 100) >= 100 ? 1 : 0;
+        ball.passiveStacks = Math.round(((ball.passiveReinAccum ?? 0) / reinNeed) * 100) >= 100 ? 1 : 0;
       }
 
-      // 2) 磁环：超导辉环（撞墙折返或施放主动技时自动展开随身磁环）
+      // 2) 磁环：超导辉环（基础仅撞墙/撞柱折返展开随身磁环；B派聚磁涡旋额外允许施法触发）
       else if (hero === 'ring') {
-        if ((pendingWallTrigger || pendingActiveTrigger) && cds[0] <= 1e-4) {
+        const glowBranch = resolveTechBranch(techs, 'ringGlow');
+        const allowCastTrigger = glowBranch === 'b' && pendingActiveTrigger;
+        if ((pendingWallTrigger || allowCastTrigger) && cds[0] <= 1e-4) {
           if (triggerCanonicalPassive(caster, ball, roster, 1, icdSec)) {
             pendingWallTrigger = false;
             pendingActiveTrigger = false;
@@ -296,26 +340,24 @@ export function createHeroPassiveEngine(): PassiveEngine {
         ball.passiveActiveRemain = Math.max(ball.passiveActiveRemain ?? 0, ball.fieldRemain);
       }
 
-      // 3) 钉壳：玄甲铁垒（高速首撞稳桩 + 受重创或施放主动技自动披甲迸铁雨）
+      // 3) 钉壳：玄甲铁垒（高速首撞稳桩 + 仅受单次 ≥14 重击时自动披甲减伤，移除放技白嫖）
       else if (hero === 'nail') {
         if (ball.gallopCharge < 0.35) {
           ball.passiveArmorSteadyUsed = false;
         }
-        const underThreat = hpDrop >= 12 || (pendingActiveTrigger && nearestEnemyIn(ball, roster, 6.2) !== null);
-        if (underThreat && cds[0] <= 1e-4) {
-          if (triggerCanonicalPassive(caster, ball, roster, 1, icdSec)) {
-            pendingActiveTrigger = false;
-          }
+        if (hpDrop >= 14 && cds[0] <= 1e-4) {
+          triggerCanonicalPassive(caster, ball, roster, 1, icdSec);
         }
         ball.passiveActiveRemain = Math.max(ball.passiveActiveRemain ?? 0, ball.armorRemain);
       }
 
-      // 4) 链生：圣律愈链（自动牵连近旁伤友回血提速或灼烧敌骑吸血）
+      // 4) 链生：圣律愈链（自动牵连近旁伤友或敌骑；A/B派无目标时脚下立圣泉信标/灼敌火柱）
       else if (hero === 'chain') {
         if (cds[0] <= 1e-4 && !skillsBlocked(ball) && !caster.isHardBusy()) {
+          const healBranch = resolveTechBranch(techs, 'chainHeal');
           const ally = nearestInjuredAllyIn(ball, roster, 6.2);
           const foe = nearestEnemyIn(ball, roster, 6.2);
-          const target = ally ?? foe;
+          const target = healBranch === 'b' ? (foe ?? ally) : (ally ?? foe);
           if (target) {
             triggerCanonicalPassive(
               caster,
@@ -328,12 +370,22 @@ export function createHeroPassiveEngine(): PassiveEngine {
               target.x,
               target.y,
             );
+          } else if (healBranch === 'a' || healBranch === 'b') {
+            triggerCanonicalPassive(
+              caster,
+              ball,
+              roster,
+              1,
+              icdSec,
+              ball.facingX,
+              ball.facingY,
+            );
           }
         }
         ball.passiveActiveRemain = Math.max(ball.passiveActiveRemain ?? 0, ball.healRemain);
       }
 
-      // 5) 闪弧：雷刃淬毒（每 5.5s 或施放侧闪/虚影后自动刷新枪尖并淬毒）
+      // 5) 闪弧：雷刃淬毒（静默每 5.5s 或施放主动技后刷新枪尖并淬毒，绝不强行改变速度/朝向）
       else if (hero === 'arc') {
         if (pendingActiveTrigger && cds[1] > 0 && cds[1] <= 1.5) {
           caster.capSkillCd?.(2, 0);
@@ -347,26 +399,13 @@ export function createHeroPassiveEngine(): PassiveEngine {
         ball.passiveActiveRemain = Math.max(ball.passiveActiveRemain ?? 0, ball.grazeRemain);
       }
 
-      // 6) 井绳：双心索爆（近桩 5.5 格游猎加速 + 立桩/易位/回索或贴敌自动双心共振爆破）
+      // 6) 井绳：双心索爆（近桩 5.5 格游猎加速 + 仅在施放立桩/易位/回索时触发双心共振爆破）
       else if (hero === 'well') {
         const stake = getStake(ball.id);
         ball.wellStakeNear = Boolean(
           stake && Math.hypot(stake.x - ball.x, stake.y - ball.y) <= 5.5,
         );
-        const enemyNearSelf = nearestEnemyIn(ball, roster, 3.3);
-        const enemyNearStake = stake
-          ? roster.find(
-              (o) =>
-                o.inPlay &&
-                o.id !== ball.id &&
-                (!ball.team || o.team !== ball.team) &&
-                Math.hypot(o.x - stake.x, o.y - stake.y) <= 3.1,
-            ) ?? null
-          : null;
-        if (
-          cds[0] <= 1e-4 &&
-          (pendingActiveTrigger || enemyNearSelf !== null || enemyNearStake !== null)
-        ) {
+        if (cds[0] <= 1e-4 && pendingActiveTrigger) {
           if (triggerCanonicalPassive(caster, ball, roster, 1, icdSec)) {
             pendingActiveTrigger = false;
             ball.passiveActiveRemain = 1.2;
@@ -374,20 +413,19 @@ export function createHeroPassiveEngine(): PassiveEngine {
         }
       }
 
-      // 7) 镜卫：圣镜折光（单次受重伤 ≥16 自动触发 2.2s 折光减半入账与回闪）
+      // 7) 镜卫：圣镜折光（仅单次受重伤 ≥20 自动触发 2.2s 折光减半入账）
       else if (hero === 'mirror') {
-        const heavyHit = hpDrop >= 16;
-        const lowHpClose =
-          ball.hp < ball.maxHp * 0.72 && nearestEnemyIn(ball, roster, 3.6) !== null;
-        if (cds[0] <= 1e-4 && ball.refractRemain <= 0 && (heavyHit || lowHpClose)) {
+        const heavyHit = hpDrop >= 20;
+        if (cds[0] <= 1e-4 && ball.refractRemain <= 0 && heavyHit) {
           triggerCanonicalPassive(caster, ball, roster, 1, icdSec);
         }
         ball.passiveActiveRemain = Math.max(ball.passiveActiveRemain ?? 0, ball.refractRemain);
         ball.passiveStacks = Math.round(ball.mirrorLedger);
       }
 
-      // 8) 震锤：战犀怒铠（满势冲锋 ≥0.55s 或踏岳落地瞬间自动获盾并武装贯甲重击）
+      // 8) 震锤：战犀怒铠（满势冲锋 ≥0.55s 自动获盾；B派额外在踏岳落地触发战吼）
       else if (hero === 'quake') {
+        const roarBranch = resolveTechBranch(techs, 'quakeRoar');
         const landedFromLeap = Boolean(ball.passiveWasAirborne) && ball.airborneRemain <= 0;
         ball.passiveWasAirborne = ball.airborneRemain > 0;
         if (ball.gallopCharge >= 0.78) {
@@ -396,7 +434,7 @@ export function createHeroPassiveEngine(): PassiveEngine {
           ball.passiveGallopAccum = Math.max(0, (ball.passiveGallopAccum ?? 0) - step * 1.8);
         }
         const gallopReady = (ball.passiveGallopAccum ?? 0) >= 0.55;
-        if (cds[3] <= 1e-4 && (landedFromLeap || gallopReady)) {
+        if (cds[3] <= 1e-4 && (gallopReady || (roarBranch === 'b' && landedFromLeap))) {
           if (triggerCanonicalPassive(caster, ball, roster, 4, icdSec)) {
             ball.passiveGallopAccum = 0;
           }
@@ -407,7 +445,7 @@ export function createHeroPassiveEngine(): PassiveEngine {
         );
       }
 
-      // 9) 风镰：疾风卷刃（接镰/风轨/连击叠风势，满 3 层或返刀时自动唤游走龙卷）
+      // 9) 风镰：疾风卷刃（接镰/风轨/普攻叠 3 层风势，满层武装下次主动技顺向卷出游走龙卷）
       else if (hero === 'gale') {
         const boomerang = getGaleBoomerang(ball.id);
         const caughtBoomerang = hadBoomerang && !boomerang;
@@ -420,8 +458,14 @@ export function createHeroPassiveEngine(): PassiveEngine {
         }
         const stacks = ball.galeWindStacks ?? 0;
         ball.passiveStacks = stacks;
-        const foe = nearestEnemyIn(ball, roster, 8.5);
-        if (cds[3] <= 1e-4 && (stacks >= 3 || caughtBoomerang) && foe) {
+        if (stacks >= 3 && cds[3] <= 1e-4) {
+          ball.galeCycloneArmed = true;
+        }
+        if (cds[3] <= 1e-4 && ball.galeCycloneArmed && pendingActiveTrigger) {
+          const dir = unitVec(ball.hasAim ? ball.aimX : ball.facingX, ball.hasAim ? ball.aimY : ball.facingY) ?? {
+            x: 1,
+            y: 0,
+          };
           if (
             triggerCanonicalPassive(
               caster,
@@ -429,23 +473,38 @@ export function createHeroPassiveEngine(): PassiveEngine {
               roster,
               4,
               icdSec,
-              foe.x - ball.x,
-              foe.y - ball.y,
-              foe.x,
-              foe.y,
+              dir.x,
+              dir.y,
             )
           ) {
+            ball.galeCycloneArmed = false;
             ball.passiveActiveRemain = 2.8;
           }
         }
       }
 
+      // 10) 折星：弹壁蓄锋（撞墙/矮柱/弹力斜板不掉速并叠加星棱强化下击；B派附带星盾与全主动减冷）
+      else if (hero === 'prism') {
+        prismBranchBIcd = Math.max(0, prismBranchBIcd - step);
+        if ((ball.passiveIcdRemain ?? 0) > 0) {
+          ball.passiveIcdRemain = Math.max(0, (ball.passiveIcdRemain ?? 0) - step);
+        }
+        if (pendingWallTrigger) {
+          pendingWallTrigger = false;
+          triggerPrismWallPassive(ball, caster, techs);
+        }
+        ball.passiveStacks = ball.prismWallStacks ?? 0;
+        ball.passiveActiveRemain = ball.prismWallRemain ?? 0;
+      }
+
       // 同步 HUD 展示所需的被动内冷状态
-      if (hero !== 'hook') {
+      if (hero !== 'hook' && hero !== 'prism') {
         ball.passiveIcdTotal = icdSec;
         ball.passiveIcdRemain = caster.getCds()[pSlot - 1];
       }
-      pendingActiveTrigger = false;
+      if (!caster.isHardBusy()) {
+        pendingActiveTrigger = false;
+      }
       return hits;
     },
     reset() {
@@ -453,6 +512,7 @@ export function createHeroPassiveEngine(): PassiveEngine {
       pendingWallTrigger = false;
       hadBoomerang = false;
       hadStream = false;
+      prismBranchBIcd = 0;
     },
   };
 }

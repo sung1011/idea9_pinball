@@ -9,8 +9,12 @@ import {
 import { resetMatchFieldFx } from './matchFieldReset';
 import { stepPhysics } from './physicsStep';
 import { createSkillCaster } from './skillCaster';
-import { EMPTY_COMBAT_TECHS } from './techIds';
+import { EMPTY_COMBAT_TECHS, type CombatTechSnapshot, type HookTechId, type TechBranch } from './techIds';
 import { ULT_ENERGY_MAX } from './ultEnergy';
+
+function withTech(id: HookTechId, branch: TechBranch): () => CombatTechSnapshot {
+  return () => ({ ...EMPTY_COMBAT_TECHS, slots: { [id]: branch } });
+}
 import { nextHero } from '../heroes/heroIds';
 import {
   GALE_BOOMERANG,
@@ -48,12 +52,15 @@ export function verifyGale(): void {
       GALE_ULT.energyCost === 100,
     '风镰：技能冷却与能量消耗常量校验',
   );
-  assert(nextHero('quake') === 'gale' && nextHero('gale') === 'hook', '风镰：英雄循环震锤→风镰→钩刺');
+  assert(
+    nextHero('quake') === 'gale' && nextHero('gale') === 'prism' && nextHero('prism') === 'hook',
+    '风镰：英雄循环震锤→风镰→折星→钩刺',
+  );
 
   resetMatchFieldFx();
 
   try {
-    // 1. 【1·旋镰】去程 + 走位改变回程轨迹双段割裂 + 骑马接刀返还冷却并重置枪尖（【疾风接刃】强化）
+    // 1. 【1·旋镰】去程 + 回程双段割裂；1A 骑马接刀返还冷却并重置枪尖；1B 回程拉近敌人
     const g1 = createBallBody({ x: 10, y: 10, color: 0xe24a4a, team: 'red', hero: 'gale' });
     g1.spearCdRemain = 1.4;
     const foe1 = createBallBody({ x: 14.2, y: 10, color: 0x3d7cf0, team: 'blue', hero: 'hook' });
@@ -77,13 +84,12 @@ export function verifyGale(): void {
     assert(
       getGaleBoomerang(g1.id) === null &&
         foe1.hp <= MAX_HP - (GALE_BOOMERANG.outDamage + GALE_BOOMERANG.returnDamage + 8) + 0.5 &&
-        foe1.x < 14.0 &&
         caughtResetSpear &&
         cdRemain < GALE_BOOMERANG.cd - 1.5 - 1.5,
-      `旋镰：应打出去程+回程双段伤害并拉近敌人，接刀返还 25% 冷却且【疾风接刃】重置枪尖 (hp=${foe1.hp}, x=${foe1.x}, spearReset=${caughtResetSpear}, cd=${cdRemain})`,
+      `旋镰：1A 应打出去程+回程双段伤害，接刀返还冷却且重置枪尖 (hp=${foe1.hp}, spearReset=${caughtResetSpear}, cd=${cdRemain})`,
     );
 
-    // 2. 【2·风轨】己方顺风破限飙至 9.6 速 + 高敏转弯状态；敌方逆风受割裂伤害
+    // 2. 【2·风轨】基础纯顺风跑道加速（不伤敌）；2B「逆风裂道」解锁敌方逆风受割裂伤害
     resetMatchFieldFx();
     const baseCaster = createSkillCaster('gale');
     const g2 = createBallBody({ x: 8, y: 10, color: 0xe24a4a, team: 'red', hero: 'gale' });
@@ -99,11 +105,22 @@ export function verifyGale(): void {
       listGaleSlipstreams().length === 1 &&
         Math.hypot(g2.vx, g2.vy) > 8.6 &&
         g2.galeStreamRemain > 0 &&
-        windFoe.hp <= MAX_HP - GALE_SLIPSTREAM.enemyDamage + 0.5,
-      `风轨：我方应突破 8.0 上限提速 (${Math.hypot(g2.vx, g2.vy).toFixed(2)}) 并获高敏转向，敌方应受逆风割裂伤`,
+        windFoe.hp === MAX_HP,
+      `风轨：基础风轨我方突破 8.0 上限提速 (${Math.hypot(g2.vx, g2.vy).toFixed(2)})，不再白送敌方割裂伤（归 2B 解锁）`,
     );
 
-    // 3. 【3·燕返】双形态验证：有旋镰时瞬跃刀位环斩；无旋镰时滑步并射出破风刃（绝无废招）
+    resetMatchFieldFx();
+    const streamCasterB = createSkillCaster('gale', { techs: withTech('galeStream', 'b') });
+    const g2B = createBallBody({ x: 8, y: 10, color: 0xe24a4a, team: 'red', hero: 'gale' });
+    const windFoeB = createBallBody({ x: 14.2, y: 10.8, color: 0x3d7cf0, team: 'blue', hero: 'nail' });
+    streamCasterB.handleInput(g2B, fireCast(2, 1, 0), [g2B, windFoeB]);
+    streamCasterB.tick(g2B, 0.05, [g2B, windFoeB]);
+    for (let i = 0; i < 9; i += 1) {
+      stepPhysics([g2B, windFoeB], 0.04);
+    }
+    assert(windFoeB.hp <= MAX_HP - GALE_SLIPSTREAM.enemyDamage + 0.5, '风轨：2B 敌方入轨应受逆风割裂伤');
+
+    // 3. 【3·燕返】基础仅在有旋镰时瞬跃刀位环斩（不白送撞窗）；3A 解锁撞窗+回声斩；3B 解锁无旋镰滑步+破风刃
     resetMatchFieldFx();
     baseCaster.reset();
     const g3 = createBallBody({ x: 10, y: 10, color: 0xe24a4a, team: 'red', hero: 'gale' });
@@ -121,23 +138,30 @@ export function verifyGale(): void {
       g3.x > 13.2 &&
         getGaleBoomerang(g3.id) === null &&
         nearBladeFoe.hp <= hpBeforeBlink - GALE_SWALLOW.blinkSlashDamage + 0.5 &&
-        g3.activeRamRemain > 0,
-      '燕返（有镰态）：应瞬间折跃至旋镰坐标挥出环斩并开启撞窗',
+        g3.activeRamRemain === 0,
+      '燕返（基础有镰态）：应瞬间折跃至旋镰坐标挥出环斩，不白送主动撞窗（归 3A 解锁）',
     );
 
-    // 无旋镰态：滑步 + 射出破风刃
+    // 基础无旋镰态严格空发（不免费滑步射破风刃）；3B「起风留涡」解锁滑步 + 破风刃
     resetMatchFieldFx();
     baseCaster.reset();
+    const g3BaseSolo = createBallBody({ x: 12, y: 10, color: 0xe24a4a, team: 'red', hero: 'gale' });
+    const baseKiteFoe = createBallBody({ x: 16.2, y: 10, color: 0x3d7cf0, team: 'blue', hero: 'hook' });
+    baseCaster.handleInput(g3BaseSolo, fireCast(3, -1, 0), [g3BaseSolo, baseKiteFoe]);
+    assert(Math.abs(g3BaseSolo.x - 12) < 1e-5 && baseKiteFoe.hp === MAX_HP, '燕返：基础无旋镰不应免费滑步射破风刃（归 3B）');
+
+    resetMatchFieldFx();
+    const swallowCasterB = createSkillCaster('gale', { techs: withTech('galeSwallow', 'b') });
     const g3Solo = createBallBody({ x: 12, y: 10, color: 0xe24a4a, team: 'red', hero: 'gale' });
     const kiteFoe = createBallBody({ x: 16.2, y: 10, color: 0x3d7cf0, team: 'blue', hero: 'hook' });
-    baseCaster.handleInput(g3Solo, fireCast(3, -1, 0), [g3Solo, kiteFoe]);
+    swallowCasterB.handleInput(g3Solo, fireCast(3, -1, 0), [g3Solo, kiteFoe]);
     for (let i = 0; i < 7; i += 1) {
-      baseCaster.tick(g3Solo, 0.04, [g3Solo, kiteFoe]);
+      swallowCasterB.tick(g3Solo, 0.04, [g3Solo, kiteFoe]);
       stepPhysics([g3Solo, kiteFoe], 0.04);
     }
     assert(
       g3Solo.x < 9.5 && kiteFoe.hp <= MAX_HP - GALE_SWALLOW.windBoltDamage + 0.5,
-      `燕返（无镰态）：应向后灵巧拉扯滑步并向敌人射出破风刃造成伤害 (x=${g3Solo.x}, foeHp=${kiteFoe.hp})`,
+      `燕返（3B 无镰态）：应向后灵巧拉扯滑步并向敌人射出破风刃造成伤害 (x=${g3Solo.x}, foeHp=${kiteFoe.hp})`,
     );
 
     // 4. 【4·龙卷】偏转敌骑直线冲刺朝向 + 强化穿过龙卷的【旋镰】

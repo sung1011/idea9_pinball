@@ -50,6 +50,11 @@ export const HOOK_TECH_IDS = [
   'galeStream',
   'galeSwallow',
   'galeCyclone',
+  // 折星 (4)
+  'prismShuttle',
+  'prismLock',
+  'prismBoard',
+  'prismWall',
 ] as const;
 
 export const ALL_TECH_IDS = HOOK_TECH_IDS;

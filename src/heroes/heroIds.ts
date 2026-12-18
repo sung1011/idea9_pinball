@@ -7,7 +7,8 @@ export type HeroId =
   | 'well'
   | 'mirror'
   | 'quake'
-  | 'gale';
+  | 'gale'
+  | 'prism';
 
 export const HERO_IDS: readonly HeroId[] = [
   'hook',
@@ -19,6 +20,7 @@ export const HERO_IDS: readonly HeroId[] = [
   'mirror',
   'quake',
   'gale',
+  'prism',
 ];
 
 export function isHeroId(value: string): value is HeroId {
@@ -67,6 +69,9 @@ export function heroZh(hero: HeroId): string {
   }
   if (hero === 'gale') {
     return '风镰';
+  }
+  if (hero === 'prism') {
+    return '折星';
   }
   return '钩刺';
 }

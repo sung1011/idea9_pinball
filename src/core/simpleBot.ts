@@ -22,11 +22,13 @@ import { HOOK_PULL } from '../heroes/hookKit';
 import { ULT_ENERGY_MAX } from './ultEnergy';
 import { MIRROR_REFLECT, MIRROR_SHATTER, MIRROR_ULT } from '../heroes/mirrorKit';
 import { NAIL_PIN, NAIL_RAM, NAIL_ULT } from '../heroes/nailKit';
+import { PRISM_BOARD, PRISM_LOCK, PRISM_SHUTTLE } from '../heroes/prismKit';
 import { QUAKE_FISSURE, QUAKE_LEAP, QUAKE_SWING, QUAKE_ULT } from '../heroes/quakeKit';
 import { RING_FIELD, RING_TRAP, RING_ULT, RING_WAVE } from '../heroes/ringKit';
 import { WELL_BLAST, WELL_REEL, WELL_SWAP, WELL_ULT } from '../heroes/wellKit';
 import { getGaleBoomerang } from './galeFields';
 import { getMirrorWall } from './mirrorWalls';
+import { getPinnedPrismShuttle, getPrismBoard } from './prismFields';
 import { getStake } from './ropeStakes';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import type { MatchPhase } from './matchSession';
@@ -304,6 +306,34 @@ function pickGaleAction(
   }
   if (enemy && enemyD <= 5.5 && cds[2] <= 0) {
     return castSample(3, jx, jy);
+  }
+  return null;
+}
+
+function pickPrismAction(
+  bot: BallBody,
+  enemy: BallBody | null,
+  enemyD: number,
+  cds: SkillCds,
+  jx: number,
+  jy: number,
+  leadX: number,
+  leadY: number,
+): ActionSample | null {
+  if (enemy && ultReady(bot) && enemyD <= 10.5) {
+    return castSample(5, jx, jy, leadX, leadY);
+  }
+  if (getPinnedPrismShuttle(bot.id)) {
+    return castSample(1, jx, jy, leadX, leadY);
+  }
+  if (enemy && enemyD <= PRISM_LOCK.range && cds[1] <= 0) {
+    return castSample(2, jx, jy, leadX, leadY);
+  }
+  if (enemy && enemyD <= PRISM_SHUTTLE.maxDist * 0.72 && cds[0] <= 0) {
+    return castSample(1, jx, jy, leadX, leadY);
+  }
+  if (enemy && enemyD >= 2.2 && enemyD <= PRISM_BOARD.range + 1.8 && cds[2] <= 0 && !getPrismBoard(bot.id)) {
+    return castSample(3, jx, jy, leadX, leadY);
   }
   return null;
 }
@@ -1308,7 +1338,9 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
                         ? pickQuakeAction(bot, enemy, approach.enemyD, cds, jx, jy)
                         : bot.hero === 'gale'
                           ? pickGaleAction(bot, enemy, approach.enemyD, cds, jx, jy)
-                          : pickHookAction(
+                          : bot.hero === 'prism'
+                            ? pickPrismAction(bot, enemy, approach.enemyD, cds, jx, jy, leadPos.x, leadPos.y)
+                            : pickHookAction(
                               cds,
                               speed,
                               !!enemy && approach.enemyD <= HOOK_PULL.range && approach.enemyD > 0.8,

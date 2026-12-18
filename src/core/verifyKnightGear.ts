@@ -18,6 +18,7 @@ import {
 import {
   attachGearModsToBall,
   processGearCombatFrame,
+  triggerGearOnSkillMiss,
   triggerGearOnUltCast,
 } from './gearCombat';
 import { createMetaStore } from './metaSave';
@@ -54,11 +55,12 @@ function makeMemoryStorage(): Storage {
 }
 
 export function verifyKnightGear(): void {
-  // 1) 12 款骑士战具图鉴完整性与 4 品质编译校验
-  assert(GEAR_TEMPLATE_IDS.length === 12, `应有 12 款骑士战具，实际 ${GEAR_TEMPLATE_IDS.length}`);
+  // 1) 13 款骑士战具图鉴完整性与 4 品质编译校验（含余韵返冷章）
+  assert(GEAR_TEMPLATE_IDS.length === 13, `应有 13 款骑士战具，实际 ${GEAR_TEMPLATE_IDS.length}`);
   for (const slot of GEAR_SLOTS) {
     const count = GEAR_TEMPLATE_IDS.filter((id) => GEAR_TEMPLATES[id].slot === slot).length;
-    assert(count === 4, `槽位 ${slot} 应有 4 款原型，实际 ${count}`);
+    const expected = slot === 'crest' ? 5 : 4;
+    assert(count === expected, `槽位 ${slot} 应有 ${expected} 款原型，实际 ${count}`);
   }
   const fixedRng = () => 0.72;
   const fullRoyalSet: OwnedGearItem[] = [
@@ -220,6 +222,20 @@ export function verifyKnightGear(): void {
   assert(
     ultTag !== null && crestBall.pendingCdRefund > 1.0 && (crestBall.gearUltBuffRemain ?? 0) >= 3.5,
     '余震共鸣石施放必杀应返还冷却并触发增伤',
+  );
+
+  const echoMods = compileGearModifiers(
+    [rollGearItem({ templateId: 'crest_echo', rarity: 'royal', rng: fixedRng, nowMs: 10 })],
+    4,
+  );
+  const echoBall = createBallBody({ x: 10, y: 10, color: 0xe04f3e, team: 'red', hero: 'hook' });
+  attachGearModsToBall(echoBall, echoMods, { resetHp: true });
+  const missRefund = triggerGearOnSkillMiss(echoBall, 1, 8);
+  assert(
+    missRefund >= 3.0 &&
+      (echoBall.pendingSlotCdRefunds?.[0] ?? 0) >= 3.0 &&
+      (echoBall.gearMissFollowRemain ?? 0) >= 2.9,
+    '余韵返冷章应在技能挥空时返还该槽位冷却并武装下次枪尖增伤',
   );
 
   // 3) 战后火漆翻牌、3 连保底与宝箱/悬赏/铁匠铺闭环

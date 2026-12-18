@@ -5,6 +5,7 @@ import { BALL_RADIUS, MAP_HEIGHT, MAP_WIDTH, SPEAR_TIP_RADIUS } from './constant
 import type { RallyGhostPoint, RallyGhostPose } from './ironRallyShared';
 import { applyMagnetWellPull } from './magnetWells';
 import { resolveAllMirrorWalls } from './mirrorWalls';
+import { resolveAllPrismBoards } from './prismFields';
 import { registerRoyalPinballModule } from './modeModuleRegistry';
 import {
   clearNonCombatSkillHandler,
@@ -1023,6 +1024,25 @@ export function createRoyalPinballController(
         }
         break;
       }
+      case 'prism': {
+        if (slot === 1) {
+          triggerBeam(9.2, 1.1);
+        } else if (slot === 2) {
+          triggerBeam(7.0, 0.9);
+          collectOrbsInCircle(caster.x + ux * 3.6, caster.y + uy * 3.6, 2.8);
+        } else if (slot === 3) {
+          buff.rampBoostRemain = Math.max(buff.rampBoostRemain, 2.4);
+        } else if (slot === 5) {
+          for (const b of bumpers) {
+            if (Math.hypot(b.x - caster.x, b.y - caster.y) <= 7.5) {
+              hitBumper(b, 'skill', caster);
+            }
+          }
+          triggerBeam(10.5, 1.4);
+          collectOrbsInCircle(caster.x, caster.y, 7.2);
+        }
+        break;
+      }
     }
   };
 
@@ -1177,6 +1197,7 @@ export function createRoyalPinballController(
     fakeBody.vx = multiball.vx;
     fakeBody.vy = multiball.vy;
     resolveAllMirrorWalls(fakeBody);
+    resolveAllPrismBoards(fakeBody);
     resolveAllStakes(fakeBody);
     resolveTrapCages([fakeBody]);
     multiball.x = fakeBody.x;

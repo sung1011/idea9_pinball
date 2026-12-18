@@ -74,6 +74,8 @@ export const SPEAR_BLADE_START = 1.42;
 
 export type SpearAim = Pick<BallBody, 'x' | 'y' | 'facingX' | 'facingY' | 'aimX' | 'aimY' | 'hasAim'> & {
   royalePerks?: BallBody['royalePerks'];
+  hero?: BallBody['hero'];
+  archetypeApplied?: BallBody['archetypeApplied'];
 };
 export type SpearVictim = Pick<BallBody, 'x' | 'y' | 'radius'>;
 
@@ -106,10 +108,14 @@ export function spearTipPos(ball: SpearAim): { x: number; y: number } {
   };
 }
 
-/** 攻击方枪刃前段胶囊（1.42..2.24，受雷霆贯枪延伸）是否碰到受击方身体圆：兼顾中距穿刺与贴身防穿模。 */
+/** 攻击方枪刃前段胶囊（1.42..2.24，受底盘枪长与雷霆贯枪延伸）是否碰到受击方身体圆：兼顾中距穿刺与贴身防穿模。 */
 export function spearTipHitsBody(attacker: SpearAim, victim: SpearVictim): boolean {
   const dir = spearAimDir(attacker);
-  const tipDist = SPEAR_TIP_DIST * royaleSpearRangeMul(attacker);
+  const archRangeMul =
+    attacker.archetypeApplied && attacker.hero
+      ? (heroArchetypeOf(attacker.hero).spearRangeMul ?? 1)
+      : 1;
+  const tipDist = SPEAR_TIP_DIST * royaleSpearRangeMul(attacker) * archRangeMul;
   const ax = attacker.x + dir.x * SPEAR_BLADE_START;
   const ay = attacker.y + dir.y * SPEAR_BLADE_START;
   const segLen = Math.max(0.1, tipDist - SPEAR_BLADE_START);
@@ -194,12 +200,21 @@ function hitVictim(
     victim.quakeShieldHp > 0 ||
     victim.hp <= victim.maxHp * 0.45;
   const gearPen = victimBreakerTarget ? (srcGear?.breakerPenRatio ?? 0) : 0;
-  const pen = Math.max(crushOn ? (source.quakeCrushPenRatio || QUAKE_ROAR.crushPenetrateRatio) : 0, gearPen);
+  // 钉壳普攻特质：枪尖命中定身/低速敌骑穿透 35% 减伤并追加 +6 钝击伤
+  const victimSpeed = Math.hypot(victim.vx, victim.vy);
+  const nailPunish =
+    Boolean(srcArch && source.hero === 'nail') && (victim.pinRemain > 0 || victimSpeed < 3.5);
+  const pen = Math.max(
+    crushOn ? (source.quakeCrushPenRatio || QUAKE_ROAR.crushPenetrateRatio) : 0,
+    gearPen,
+    nailPunish ? 0.35 : 0,
+  );
   const rawShieldMul = victim.shieldRemain > 0 ? victim.shieldMul : 1;
   const rawArmorMul = victim.armorRemain > 0 ? victim.armorMul : 1;
   const shieldMul = 1 - (1 - rawShieldMul) * (1 - pen);
   const armorMul = 1 - (1 - rawArmorMul) * (1 - pen);
   const reboundCrit = (source.gearReboundCritRemain ?? 0) > 0;
+  const missFollowOn = (source.gearMissFollowRemain ?? 0) > 0 && (srcGear?.missFollowDmgPct ?? 0) > 0;
   const activeRam = source.activeRamRemain > 0 || reboundCrit;
   const fullGallop = source.gallopCharge >= 0.78;
   const gearDmgMul = srcGear
@@ -208,7 +223,8 @@ function hitVictim(
       (fullGallop ? srcGear.fullGallopDmgPct : 0) +
       (reboundCrit ? srcGear.reboundCritDmgPct : 0) +
       (victimBreakerTarget ? srcGear.breakerDmgPct : 0) +
-      ((source.gearUltBuffRemain ?? 0) > 0 ? srcGear.postUltDmgPct : 0)
+      ((source.gearUltBuffRemain ?? 0) > 0 ? srcGear.postUltDmgPct : 0) +
+      (missFollowOn ? srcGear.missFollowDmgPct : 0)
     : 1;
   // 闪弧「雷刃背刺」：从敌骑后侧 ±75° 戳中触发 1.25× 背刺加伤并短提速
   let arcBackstabMul = 1;
@@ -224,6 +240,18 @@ function hitVictim(
       }
     }
   }
+  // 震锤「战犀势能」：满冲锋（≥0.72）重压追加 +8 动量伤，低速（<0.35）削减至 0.82×
+  const quakeMomentumMul =
+    srcArch && source.hero === 'quake' && source.gallopCharge < 0.35 ? 0.82 : 1;
+  const quakeMomentumBonus =
+    srcArch && source.hero === 'quake' && source.gallopCharge >= 0.72 ? 8 : 0;
+  // 折星「弹壁蓄锋」：每层撞墙充能提升下次枪尖伤害 +30%（基础 2 层，流派 A 3 层且追加 +12 极光爆伤）
+  const prismWallStacks =
+    srcArch && source.hero === 'prism' && (source.prismWallStacks ?? 0) > 0
+      ? Math.min(3, source.prismWallStacks ?? 0)
+      : 0;
+  const prismWallMul = prismWallStacks > 0 ? 1 + 0.3 * prismWallStacks : 1;
+  const prismExtraBurst = prismWallStacks > 0 ? (source.prismWallExtraBurst ?? 0) : 0;
   const rawSpearDmg = collisionDamage(effectiveSpeed, activeRam);
   const archCapped = srcArch
     ? Math.min(
@@ -232,8 +260,11 @@ function hitVictim(
       )
     : rawSpearDmg;
   const base =
-    archCapped * joustDmgMul * gearDmgMul * arcBackstabMul +
-    (crushOn ? QUAKE_ROAR.crushBonusDamage : 0);
+    archCapped * joustDmgMul * gearDmgMul * arcBackstabMul * quakeMomentumMul * prismWallMul +
+    prismExtraBurst +
+    (crushOn ? QUAKE_ROAR.crushBonusDamage : 0) +
+    (nailPunish ? 6 : 0) +
+    quakeMomentumBonus;
   const incoming =
     base * shieldMul * armorMul * outgoingDamageMul(source) * royaleSpearDamageMul(source, victim);
   if (incoming <= 0) {
@@ -258,6 +289,14 @@ function hitVictim(
   }
   if (reboundCrit) {
     source.gearReboundCritRemain = 0;
+  }
+  if (missFollowOn) {
+    source.gearMissFollowRemain = 0;
+  }
+  if (prismWallStacks > 0) {
+    source.prismWallStacks = 0;
+    source.prismWallRemain = 0;
+    source.prismWallExtraBurst = 0;
   }
   if (crushOn) {
     const leftCharges = (source.quakeCrushCharges ?? 1) - 1;
@@ -284,9 +323,13 @@ function hitVictim(
   let extraRingPush = 0;
   if (srcArch) {
     if (source.hero === 'ring') {
-      extraRingPush = 1.45;
+      extraRingPush = 1.85;
     } else if (source.hero === 'mirror') {
       source.mirrorLedger = Math.min(78, source.mirrorLedger + 6);
+    } else if (source.hero === 'well') {
+      victim.wellTetherRemain = Math.max(victim.wellTetherRemain ?? 0, 2.5);
+      victim.wellTetherOwnerId = source.id;
+      victim.gallopCharge = Math.max(0, victim.gallopCharge - 0.18);
     } else if (source.hero === 'chain') {
       let healTarget: BallBody | null = null;
       if (roster && source.team) {
@@ -326,7 +369,7 @@ function hitVictim(
   const kbResist = vicGear?.kbResistPct ?? 0;
   const vicKbMul = vicArch ? vicArch.knockbackTakenMul : 1;
   const kb = Math.min(
-    KNOCKBACK_FEEL_CAP + (extraRingPush > 0 ? 0.6 : 0),
+    KNOCKBACK_FEEL_CAP + (extraRingPush > 0 ? 1.15 : 0),
     (knockbackSpeed(relSpeed) * joustKbMul + extraRingPush) *
       (1 - kbResist) *
       vicKbMul *

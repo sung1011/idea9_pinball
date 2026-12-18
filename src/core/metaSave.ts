@@ -118,6 +118,12 @@ import {
 import type { TechStorage } from './techSave';
 
 export const META_SAVE_KEY = 'ks.metaSave';
+/** 骑士名册金币直接招募英雄售价（星穹招募：折星） */
+export const ARMORY_HERO_GOLD_COST = 160;
+
+export function isArmoryRecruitHero(hero: HeroId): boolean {
+  return hero === 'prism';
+}
 /** v10 全服流程纪元：启动时将旧存档一次性初始化为全新初始号（初始直接进入主大厅，仅解锁【钩刺】与首关 PvP「破阵擂台」，按 破阵擂台→皇家马球→四军争霸→圣坛→八骑赏金→八杀→随机 依次解锁），后续游玩进度正常持久化保存。 */
 export const META_SAVE_VERSION = 10;
 
@@ -374,6 +380,7 @@ export type MetaStore = {
   unlockedPvpChoices: () => PvpUnlockChoice[];
   pvpChoicePrerequisite: (choice: LobbyModeChoice) => PvpMatchModeId | null;
   isHeroUnlocked: (hero: HeroId) => boolean;
+  unlockArmoryHero: (hero: HeroId) => MetaActionResult;
   isHeroNew: (hero: HeroId) => boolean;
   markHeroSeen: (hero: HeroId) => void;
   unlockedHeroes: () => HeroId[];
@@ -1624,6 +1631,35 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     unlockedPvpChoices,
     pvpChoicePrerequisite,
     isHeroUnlocked,
+    unlockArmoryHero(hero) {
+      if (!isArmoryRecruitHero(hero)) {
+        return { ok: false, message: `「${heroZh(hero)}」需通过英雄战役解锁` };
+      }
+      if (isHeroUnlocked(hero)) {
+        return { ok: false, message: `已拥有骑士「${heroZh(hero)}」` };
+      }
+      if (state.gold < ARMORY_HERO_GOLD_COST) {
+        return {
+          ok: false,
+          message: `金币不足（需 ${ARMORY_HERO_GOLD_COST} 金币，当前 ${state.gold} 金币 · PvP 开宝箱可得金币）`,
+        };
+      }
+      const nextHeroes = HERO_IDS.filter((h) => h === hero || state.unlockedHeroes.includes(h));
+      const nextSeen = state.seenHeroes.includes(hero) ? state.seenHeroes : [...state.seenHeroes, hero];
+      const ok = persist({
+        ...state,
+        gold: state.gold - ARMORY_HERO_GOLD_COST,
+        unlockedHeroes: nextHeroes,
+        seenHeroes: nextSeen,
+        kofLineup: normalizeKofLineup(state.kofLineup, nextHeroes, nextHeroes[0] ?? 'hook'),
+      });
+      return ok
+        ? {
+            ok: true,
+            message: `消耗 ${ARMORY_HERO_GOLD_COST} 金币，已招募新骑士【${heroZh(hero)}】！`,
+          }
+        : { ok: false, message: statusMessage || '保存失败' };
+    },
     isHeroNew,
     markHeroSeen(hero) {
       if (!isHeroUnlocked(hero) || state.seenHeroes.includes(hero)) {
@@ -3316,7 +3352,10 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         tutorialSeen: true,
       });
       return ok
-        ? { ok: true, message: `已满段位（${maxCups} 荣耀杯，全骑士、全部 PvP 模式与全 36 槽双流派强化已解锁）` }
+        ? {
+            ok: true,
+            message: `已满段位（${maxCups} 荣耀杯，全 ${HERO_IDS.length} 骑士、全部 PvP 模式与全 ${HOOK_TECH_IDS.length} 槽双流派强化已解锁）`,
+          }
         : { ok: false, message: statusMessage || '保存失败' };
     },
     getRallyRecord() {

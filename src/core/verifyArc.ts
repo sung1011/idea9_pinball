@@ -10,7 +10,12 @@ import { RING_FIELD, RING_TRAP } from '../heroes/ringKit';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import { stepPhysics } from './physicsStep';
 import { createSkillCaster } from './skillCaster';
+import { EMPTY_COMBAT_TECHS, type CombatTechSnapshot, type HookTechId, type TechBranch } from './techIds';
 import { resetTrapZones, setTrapZone } from './trapZones';
+
+function withTech(id: HookTechId, branch: TechBranch): () => CombatTechSnapshot {
+  return () => ({ ...EMPTY_COMBAT_TECHS, slots: { [id]: branch } });
+}
 
 function assert(cond: boolean, message: string): void {
   if (!cond) {
@@ -150,20 +155,41 @@ export function verifyArc(): void {
   assert(Math.abs(stepBlue.hp - (MAX_HP - ARC_SIDESTEP.backstabDamage)) < 1e-5, '闪弧：侧闪绕背应造成 14 点背刺伤');
   assert(stepRed.facingX < 0, '闪弧：侧闪落地后应朝向敌人');
   assert(Math.hypot(stepRed.vx, stepRed.vy) >= ARC_SIDESTEP.minChaseSpeed - 0.35, '闪弧：侧闪落地应赋予保底追击初速');
-  assert(stepRed.activeRamRemain > 0.35, '闪弧：侧闪落地应开主动撞窗以衔接回印/背刺');
+  assert(stepRed.activeRamRemain === 0, '闪弧：基础侧闪落地不白送主动撞窗（归 1A 解锁）');
   assert(!step.isDisplacing(), '闪弧：侧闪结束后应解除位移');
 
-  // 扇内无敌且无信标时：1·侧闪不再废招，执行 3.2 格雷闪踏步（4.5s 短 CD）
+  // 1A「伏雷侧闪」：绕背后开启主动撞窗并额外 +10 背刺伤
+  const stepA = createSkillCaster('arc', { techs: withTech('arcStep', 'a') });
+  const [stepARed, stepABlue] = redBlue(10, 6, 13, 6);
+  stepARed.spearCdRemain = 2;
+  stepABlue.facingX = -1;
+  fire(stepA, stepARed, 1, [stepARed, stepABlue], { aimX: 1, aimY: 0 });
+  advance(stepA, stepARed, [stepARed, stepABlue], ARC_SIDESTEP.windup + 0.01);
+  assert(
+    stepARed.activeRamRemain > 0.3 && Math.abs(stepABlue.hp - (MAX_HP - ARC_SIDESTEP.backstabDamage - 10)) < 1e-5,
+    '闪弧：1A 侧闪落地应开主动撞窗并额外 +10 背刺伤',
+  );
+
+  // 基础侧闪空地无目标且无信标时：空放进半冷不免费瞬移；1B「双影连闪」解锁 3.2 格雷闪踏步（4.5s 短 CD）
   resetTrapZones();
   resetTacticalMarkers();
-  const missStep = createSkillCaster('arc');
+  const baseMissStep = createSkillCaster('arc');
+  const [baseFlashMiss] = redBlue(18, 6, 26, 6);
+  const baseMissY = baseFlashMiss.y;
+  fire(baseMissStep, baseFlashMiss, 1, [baseFlashMiss], { aimX: 0, aimY: 1 });
+  assert(
+    Math.abs(baseMissStep.getCds()[0] - 2.5) < 1e-5 && Math.abs(baseFlashMiss.y - baseMissY) < 1e-5,
+    '闪弧：基础侧闪扇内无敌时不应免费空地瞬移',
+  );
+
+  const missStep = createSkillCaster('arc', { techs: withTech('arcStep', 'b') });
   const [flashMiss] = redBlue(18, 6, 26, 6);
   const missY = flashMiss.y;
   fire(missStep, flashMiss, 1, [flashMiss], { aimX: 0, aimY: 1 });
-  assert(Math.abs(missStep.getCds()[0] - ARC_SIDESTEP.freeDashCd) < 1e-6, '闪弧：侧闪空地雷闪踏步应进 4.5s 短 CD');
-  assert(missStep.getWindup()?.slot === 1, '闪弧：雷闪踏步应走 0.15s 前摇');
+  assert(Math.abs(missStep.getCds()[0] - ARC_SIDESTEP.freeDashCd) < 1e-6, '闪弧：1B 侧闪空地雷闪踏步应进 4.5s 短 CD');
+  assert(missStep.getWindup()?.slot === 1, '闪弧：1B 雷闪踏步应走 0.15s 前摇');
   advance(missStep, flashMiss, [flashMiss], ARC_SIDESTEP.windup + 0.02);
-  assert(flashMiss.y > missY + 2.8 && flashMiss.activeRamRemain > 0.2, '闪弧：雷闪踏步应沿朝向瞬移约 3.2 格并开撞窗');
+  assert(flashMiss.y > missY + 2.8, '闪弧：1B 雷闪踏步应沿朝向瞬移约 3.2 格');
 
   resetTrapZones();
   const graze = createSkillCaster('arc');
@@ -232,43 +258,68 @@ export function verifyArc(): void {
   const pokeHits = applyCollisionCombat(markGRed, markGBlue, 1, 0, 7, 7, 0);
   assert(markGBlue.echoMarkRemain === 0 && pokeHits.some((h) => Math.abs(h.damage - ARC_MARK.extra) < 1e-6), '闪弧：枪尖刺中（含掠刃毒刺）应能引爆回印 +28');
 
-  // 距>5 无敌时施放 3·回印：在前方布下雷影信标（8s CD），可被 1·侧闪远距跃迁消耗
+  // 基础回印空放不布信标；3B「雷影信标」解锁距>5 空放布下信标并支持 1·侧闪跃迁
   resetTrapZones();
   resetTacticalMarkers();
-  const miss = createSkillCaster('arc');
+  const baseMiss = createSkillCaster('arc');
+  const [baseMissRed, baseMissBlue] = redBlue(8, 6, 18, 6);
+  fire(baseMiss, baseMissRed, 3, [baseMissRed, baseMissBlue], { aimX: 1, aimY: 0 });
+  advance(baseMiss, baseMissRed, [baseMissRed, baseMissBlue], ARC_MARK.windup + 0.03);
+  assert(!getArcBeacon(baseMissRed.id), '闪弧：基础回印空放不布下雷影信标（归 3B 解锁）');
+
+  const miss = createSkillCaster('arc', { techs: withTech('arcMark', 'b') });
   const [missRed, missBlue] = redBlue(8, 6, 18, 6);
   fire(miss, missRed, 3, [missRed, missBlue], { aimX: 1, aimY: 0 });
   advance(miss, missRed, [missRed, missBlue], ARC_MARK.windup + 0.03);
   assert(missBlue.echoMarkRemain === 0, '闪弧：距>5 远敌不应直接上标记');
   const beacon = getArcBeacon(missRed.id);
-  assert(!!beacon && miss.getCds()[2] <= ARC_MARK.beaconCd + 1e-5, '闪弧：周围无敌时回印应布下雷影信标（8s CD）');
+  assert(!!beacon && miss.getCds()[2] <= ARC_MARK.beaconCd + 1e-5, '闪弧：3B 周围无敌时回印应布下雷影信标（8s CD）');
   fire(miss, missRed, 1, [missRed, missBlue], { aimX: 0, aimY: 1 });
   assert(Math.abs(miss.getCds()[0] - ARC_SIDESTEP.beaconBlinkCd) < 1e-5, '闪弧：有信标时侧闪应进入 5s 跃迁 CD');
   advance(miss, missRed, [missRed, missBlue], ARC_SIDESTEP.windup + 0.03);
   assert(!getArcBeacon(missRed.id) && missRed.x > 11.8, '闪弧：侧闪应消耗雷影信标并瞬移至信标坐标');
   resetTacticalMarkers();
 
+  // 基础虚影仅做纯穿体无碰撞（不带穿敌闪斩、结束不白送主动撞窗）；4A 解锁现身开撞窗，4B 解锁穿敌雷影闪斩
   resetTrapZones();
-  const phase = createSkillCaster('arc');
+  const basePhase = createSkillCaster('arc');
+  const [basePhaseRed, basePhaseBlue] = redBlue(10, 6, 10.35, 6);
+  basePhaseRed.vx = 7;
+  basePhaseBlue.vx = -7;
+  fire(basePhase, basePhaseRed, 4, [basePhaseRed, basePhaseBlue]);
+  assert(Math.abs(basePhase.getCds()[3] - ARC_PHASE.cd) < 1e-6, '闪弧：虚晃应即放进 14s CD');
+  assert(basePhase.isDisplacing(), '闪弧：虚晃应为位移技');
+  assert(basePhaseRed.phaseRemain > ARC_PHASE.duration - 0.05, '闪弧：虚晃应开无碰撞窗');
+  advance(basePhase, basePhaseRed, [basePhaseRed, basePhaseBlue], 0.2);
+  assert(basePhaseRed.hp === MAX_HP && basePhaseBlue.hp === MAX_HP, '闪弧：基础虚影纯穿体不自损也不附送穿敌斩（归 4B）');
+  advance(basePhase, basePhaseRed, [basePhaseRed, basePhaseBlue], ARC_PHASE.duration - 0.2 + 0.03);
+  assert(basePhaseRed.phaseRemain === 0 && basePhaseRed.activeRamRemain === 0, '闪弧：基础虚影结束不白送撞窗（归 4A）');
+
+  resetTrapZones();
+  const phaseB = createSkillCaster('arc', { techs: withTech('arcPhase', 'b') });
   const [phaseRed, phaseBlue] = redBlue(10, 6, 10.35, 6);
   phaseRed.vx = 7;
   phaseBlue.vx = -7;
-  fire(phase, phaseRed, 4, [phaseRed, phaseBlue]);
-  assert(Math.abs(phase.getCds()[3] - ARC_PHASE.cd) < 1e-6, '闪弧：虚晃应即放进 14s CD');
-  assert(phase.isDisplacing(), '闪弧：虚晃应为位移技');
-  assert(phaseRed.phaseRemain > ARC_PHASE.duration - 0.05, '闪弧：虚晃应开无碰撞窗');
-  advance(phase, phaseRed, [phaseRed, phaseBlue], 0.2);
+  fire(phaseB, phaseRed, 4, [phaseRed, phaseBlue]);
+  advance(phaseB, phaseRed, [phaseRed, phaseBlue], 0.2);
   assert(
     phaseRed.hp === MAX_HP && phaseRed.vx > 7.2 && Math.abs(phaseBlue.hp - (MAX_HP - ARC_PHASE.passDamage)) < 1e-5,
-    '闪弧：虚影穿敌不应发生实体反弹自损，且对穿过的敌骑造成一次 18 点雷影闪斩并提速',
+    '闪弧：4B 虚影穿敌应对穿过的敌骑造成一次 18 点雷影闪斩并提速',
   );
-  assert(phaseRed.phaseRemain > ARC_PHASE.duration - 0.25, '闪弧：0.2s 时虚晃应仍在');
-  advance(phase, phaseRed, [phaseRed, phaseBlue], ARC_PHASE.duration - 0.2 + 0.03);
-  assert(phaseRed.phaseRemain === 0, '闪弧：虚晃结束后应结束');
-  assert(phaseRed.activeRamRemain > 0.35 && phaseRed.activeRamRemain <= ARC_PHASE.ramWindow + 1e-6, '闪弧：结束速度≥6 应开 0.45s 撞窗');
 
   resetTrapZones();
-  const earlyPhase = createSkillCaster('arc');
+  const phaseA = createSkillCaster('arc', { techs: withTech('arcPhase', 'a') });
+  const [phaseARed] = redBlue(10, 6, 16, 6);
+  phaseARed.vx = 7;
+  fire(phaseA, phaseARed, 4, [phaseARed]);
+  advance(phaseA, phaseARed, [phaseARed], ARC_PHASE.duration + 0.03);
+  assert(
+    phaseARed.phaseRemain === 0 && phaseARed.activeRamRemain > 0.35 && phaseARed.activeRamRemain <= ARC_PHASE.ramWindow + 1e-6,
+    '闪弧：4A 结束速度≥6 应开 0.45s 撞窗',
+  );
+
+  resetTrapZones();
+  const earlyPhase = createSkillCaster('arc', { techs: withTech('arcPhase', 'a') });
   const [earlyRed] = redBlue(10, 6, 16, 6);
   earlyRed.vx = 3;
   fire(earlyPhase, earlyRed, 4, [earlyRed]);
@@ -277,7 +328,7 @@ export function verifyArc(): void {
   earlyPhase.handleInput(earlyRed, sample({ skillPress: 4, aimX: 1, aimY: 0 }), [earlyRed]);
   assert(earlyRed.phaseRemain === 0 && !earlyPhase.isDisplacing(), '闪弧：二段按 4 应立即提前现身');
   assert(Math.hypot(earlyRed.vx, earlyRed.vy) >= ARC_PHASE.minSpeed - 1e-6, '闪弧：二段提前现身应提速至 ≥6');
-  assert(earlyRed.activeRamRemain > 0.4, '闪弧：二段提前现身应开 0.45s 主动撞窗');
+  assert(earlyRed.activeRamRemain > 0.4, '闪弧：4A 二段提前现身应开 0.45s 主动撞窗');
 
   resetTrapZones();
   const slowPhase = createSkillCaster('arc');

@@ -1,3 +1,4 @@
+import { arenaHeight, arenaWidth } from './arenaBounds';
 import {
   applyPin,
   consumeAimBreak,
@@ -6,6 +7,8 @@ import {
   skillsBlocked,
   type BallBody,
 } from './ballBody';
+import { LEFT_PILLAR, RIGHT_PILLAR } from './constants';
+import { triggerGearOnSkillMiss } from './gearCombat';
 import { clearBoomFlashes, spawnBoomFlash, tickBoomFlashes } from './boomFlashes';
 import type { CollisionHit } from './collisionDamage';
 import type { HeroId } from '../heroes/heroIds';
@@ -41,7 +44,7 @@ import { convoyBlocksSkillRelease } from './hookBrakeConvoy';
 import { resolveTechBranch } from './techIds';
 import { flashEnemyTrapBlock, isInEnemyTrap } from './trapZones';
 import { canSpendUlt, spendUltEnergy } from './ultEnergy';
-import { resolveArenaObstacles } from './wallBounce';
+import { arenaPillarsEnabled, resolveArenaObstacles } from './wallBounce';
 import { clearWellActiveFx, setWellActiveFx, spawnWellBurst } from './wellSkillFx';
 
 const TIME_EPS = 1e-7;
@@ -372,7 +375,9 @@ export function createWellCaster(
     target.vy = avy * WELL_SWAP.speedKeep;
     ball.allowOverCap = true;
     target.allowOverCap = true;
-    openActiveRam(ball);
+    if (swapBranch === 'a') {
+      openActiveRam(ball);
+    }
     resolveArenaObstacles(ball);
     resolveArenaObstacles(target);
     if (ball.pinRemain > 0) {
@@ -387,7 +392,7 @@ export function createWellCaster(
       hits.push(...emitSwapDualBlast(ball, roster, ax, ay, bx, by));
     } else if (swapBranch === 'b') {
       grantBonusShield(ball, 22, 2.0);
-      if (target.invincibleRemain <= 0) {
+      if (target.invincibleRemain <= 0 && target.pveRole !== 'boss') {
         target.vx = 0;
         target.vy = 0;
         applyPin(target, 0.7, undefined, true);
@@ -414,19 +419,20 @@ export function createWellCaster(
   ): CollisionHit[] => {
     const stakeBranch = resolveTechBranch(getTechs?.(), 'wellStake');
     placeStake(ball, markX, markY, stakeBranch ?? undefined);
-    const slamRadius = stakeBranch === 'a' ? 2.7 : WELL_STAKE.slamRadius;
-    const slamDamage = stakeBranch === 'a' ? 28 : WELL_STAKE.slamDamage;
     const hits: CollisionHit[] = [];
-    for (const { target, dist } of pickEnemiesAround(ball, roster, markX, markY, slamRadius)) {
-      const dmg = applySkillDamage(target, ball, slamDamage);
-      if (dmg) {
-        hits.push(dmg);
+    // 基础索桩仅做纯粹立桩阻挡；流派 A「烈火共振桩」解锁落桩砸地爆炸推开
+    if (stakeBranch === 'a') {
+      for (const { target, dist } of pickEnemiesAround(ball, roster, markX, markY, 2.7)) {
+        const dmg = applySkillDamage(target, ball, 28);
+        if (dmg) {
+          hits.push(dmg);
+        }
+        const nx = dist > 1e-6 ? (target.x - markX) / dist : 1;
+        const ny = dist > 1e-6 ? (target.y - markY) / dist : 0;
+        target.vx += nx * WELL_STAKE.slamPush;
+        target.vy += ny * WELL_STAKE.slamPush;
+        target.allowOverCap = true;
       }
-      const nx = dist > 1e-6 ? (target.x - markX) / dist : 1;
-      const ny = dist > 1e-6 ? (target.y - markY) / dist : 0;
-      target.vx += nx * WELL_STAKE.slamPush;
-      target.vy += ny * WELL_STAKE.slamPush;
-      target.allowOverCap = true;
     }
     spawnWellBurst({
       kind: 'stakeSlam',
@@ -499,21 +505,39 @@ export function createWellCaster(
         return hits;
       }
 
-      if (isInEnemyTrap(ball)) {
-        punishDisplace(ball, 4);
+      if (reelBranch === 'a' || reelBranch === 'b') {
+        if (isInEnemyTrap(ball)) {
+          punishDisplace(ball, 4);
+          return [];
+        }
+        const dir = unitVec(stake.x - ball.x, stake.y - ball.y) ?? { x: aimX, y: aimY };
+        ball.facingX = dir.x;
+        ball.facingY = dir.y;
+        ball.vx = dir.x * WELL_REEL.dashToStakeSpeed;
+        ball.vy = dir.y * WELL_REEL.dashToStakeSpeed;
+        ball.allowOverCap = true;
+        openActiveRam(ball);
+        if (reelBranch === 'b') {
+          reelDashStunRemain = 0.65;
+        }
+        cds[3] = WELL_REEL.dashToStakeCd;
+        spawnWellBurst({
+          kind: 'reelSnap',
+          ownerId: ball.id,
+          x0: ball.x,
+          y0: ball.y,
+          x1: stake.x,
+          y1: stake.y,
+          halfWidth,
+          victims: [],
+          remain: 0.36,
+          life: 0.36,
+        });
         return [];
       }
-      const dir = unitVec(stake.x - ball.x, stake.y - ball.y) ?? { x: aimX, y: aimY };
-      ball.facingX = dir.x;
-      ball.facingY = dir.y;
-      ball.vx = dir.x * WELL_REEL.dashToStakeSpeed;
-      ball.vy = dir.y * WELL_REEL.dashToStakeSpeed;
-      ball.allowOverCap = true;
-      openActiveRam(ball);
-      if (reelBranch === 'b') {
-        reelDashStunRemain = 0.65;
-      }
-      cds[3] = WELL_REEL.dashToStakeCd;
+
+      // 基础态线上无敌：纯挥空落空（顺索突进已下沉至流派）
+      triggerGearOnSkillMiss(ball, 4, WELL_REEL.cd);
       spawnWellBurst({
         kind: 'reelSnap',
         ownerId: ball.id,
@@ -523,16 +547,38 @@ export function createWellCaster(
         y1: stake.y,
         halfWidth,
         victims: [],
-        remain: 0.36,
-        life: 0.36,
+        remain: 0.24,
+        life: 0.24,
       });
       return [];
     }
 
-    const whipRange =
-      WELL_REEL.whipRange + (reelBranch === 'b' ? 1.8 : reelBranch === 'a' ? 1.0 : 0);
-    const pullDist = reelBranch === 'b' ? 2.6 : WELL_REEL.whipPullDist;
     const dir = unitVec(aimX, aimY) ?? unitVec(ball.facingX, ball.facingY) ?? { x: 1, y: 0 };
+    if (reelBranch !== 'b') {
+      // 基础态无桩不能放回索（无桩猎马套索已下沉至流派B）
+      if (tryHookPoloBall(ball, dir.x, dir.y, WELL_REEL.whipRange)) {
+        cds[3] = WELL_REEL.whipCd;
+        return [];
+      }
+      cds[3] = WELL_REEL.failCd;
+      triggerGearOnSkillMiss(ball, 4, WELL_REEL.cd);
+      spawnWellBurst({
+        kind: 'reelSnap',
+        ownerId: ball.id,
+        x0: ball.x,
+        y0: ball.y,
+        x1: ball.x + dir.x * 2.5,
+        y1: ball.y + dir.y * 2.5,
+        halfWidth,
+        victims: [],
+        remain: 0.22,
+        life: 0.22,
+      });
+      return [];
+    }
+
+    const whipRange = WELL_REEL.whipRange + 1.8;
+    const pullDist = 2.6;
     const whipTargets = pickFanEnemiesWithRadius(
       ball,
       roster,
@@ -555,15 +601,12 @@ export function createWellCaster(
         lightPullToward(target, ball.x, ball.y, pullDist);
         target.gallopCharge = 0;
         resolveArenaObstacles(target);
-        if (reelBranch === 'b' && target.invincibleRemain <= 0) {
+        if (target.invincibleRemain <= 0) {
           target.vx = 0;
           target.vy = 0;
           applyPin(target, 0.9, undefined, true);
         }
         victims.push({ x: target.x, y: target.y });
-      }
-      if (reelBranch === 'a') {
-        ball.spearCdRemain = 0;
       }
       const tip = whipTargets[0].target;
       spawnWellBurst({
@@ -599,6 +642,7 @@ export function createWellCaster(
     }
 
     cds[3] = WELL_REEL.failCd;
+    triggerGearOnSkillMiss(ball, 4, WELL_REEL.cd);
     spawnWellBurst({
       kind: 'reelSnap',
       ownerId: ball.id,
@@ -614,7 +658,93 @@ export function createWellCaster(
     return [];
   };
 
-  let activeUltNet: { x: number; y: number; remain: number } | null = null;
+  type SpiderStrand = {
+    x0: number;
+    y0: number;
+    x1: number;
+    y1: number;
+    hitIcds: Map<number, number>;
+  };
+  let activeUltNet: { x: number; y: number; remain: number; strands: SpiderStrand[] } | null = null;
+
+  const buildSpiderStrands = (ball: BallBody, mx: number, my: number): SpiderStrand[] => {
+    const w = arenaWidth();
+    const h = arenaHeight();
+    const clampPt = (x: number, y: number) => ({
+      x: Math.max(0.5, Math.min(w - 0.5, x)),
+      y: Math.max(0.5, Math.min(h - 0.5, y)),
+    });
+    const anchors: Array<{ x: number; y: number }> = [];
+    // 1) 若启用场地矮柱且在 8.5 格内，优先锚定到矮柱形成天然封路蛛网
+    if (arenaPillarsEnabled()) {
+      for (const p of [LEFT_PILLAR, RIGHT_PILLAR]) {
+        if (Math.hypot(p.x - mx, p.y - my) <= 8.5 && Math.hypot(p.x - mx, p.y - my) >= 1.4) {
+          anchors.push({ x: p.x, y: p.y });
+        }
+      }
+    }
+    // 2) 向施法者方向锚定一根线
+    const toSelf = unitVec(ball.x - mx, ball.y - my);
+    if (toSelf) {
+      anchors.push(clampPt(mx + toSelf.x * 6.2, my + toSelf.y * 6.2));
+    }
+    // 3) 补齐至 5 道对称放射蛛网线（半径 6.2 格锁死通道，完全区别于磁环的圆形吸拉井）
+    const baseAngle = toSelf ? Math.atan2(toSelf.y, toSelf.x) : 0;
+    const needed = 5;
+    for (let i = 0; anchors.length < needed && i < 8; i += 1) {
+      const ang = baseAngle + ((i + 1) * Math.PI * 2) / needed;
+      const pt = clampPt(mx + Math.cos(ang) * 6.2, my + Math.sin(ang) * 6.2);
+      const tooClose = anchors.some((a) => Math.hypot(a.x - pt.x, a.y - pt.y) < 1.8);
+      if (!tooClose) {
+        anchors.push(pt);
+      }
+    }
+    return anchors.map((a) => ({
+      x0: mx,
+      y0: my,
+      x1: a.x,
+      y1: a.y,
+      hitIcds: new Map<number, number>(),
+    }));
+  };
+
+  const sweepSpiderStrands = (
+    ball: BallBody,
+    strands: SpiderStrand[],
+    roster: readonly BallBody[],
+    dt: number,
+  ): CollisionHit[] => {
+    const hits: CollisionHit[] = [];
+    for (const strand of strands) {
+      for (const [id, rem] of [...strand.hitIcds.entries()]) {
+        if (rem - dt <= 0) {
+          strand.hitIcds.delete(id);
+        } else {
+          strand.hitIcds.set(id, rem - dt);
+        }
+      }
+      const picked = pickEnemiesOnLine(ball, roster, strand.x0, strand.y0, strand.x1, strand.y1, 0.52);
+      for (const { target } of picked) {
+        if (strand.hitIcds.has(target.id)) {
+          continue;
+        }
+        strand.hitIcds.set(target.id, 0.9);
+        const dmg = applySkillDamage(target, ball, 34, {
+          noUltCredit: true,
+          allowOfflineSource: true,
+        });
+        if (dmg) {
+          hits.push(dmg);
+        }
+        target.gallopCharge = 0;
+        const scaled = applyHardCc(target, 0.9, now);
+        target.vx = 0;
+        target.vy = 0;
+        applyPin(target, scaled, undefined, true);
+      }
+    }
+    return hits;
+  };
 
   const resolveUltNetOpen = (
     ball: BallBody,
@@ -624,65 +754,20 @@ export function createWellCaster(
   ): CollisionHit[] => {
     const stakeBranch = resolveTechBranch(getTechs?.(), 'wellStake');
     placeStake(ball, markX, markY, stakeBranch ?? undefined);
-    activeUltNet = { x: markX, y: markY, remain: WELL_ULT.duration };
-    const hits: CollisionHit[] = [];
-    const picked = pickEnemiesAround(ball, roster, markX, markY, WELL_ULT.radius);
-    for (const { target } of picked) {
-      const dmg = applySkillDamage(target, ball, WELL_ULT.openDamage, { noUltCredit: true });
-      if (dmg) {
-        hits.push(dmg);
-      }
-      const dx = markX - target.x;
-      const dy = markY - target.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist > 1e-6) {
-        target.vx = (dx / dist) * WELL_ULT.pullSpeed;
-        target.vy = (dy / dist) * WELL_ULT.pullSpeed;
-      }
-    }
+    const strands = buildSpiderStrands(ball, markX, markY);
+    const webDuration = 3.6;
+    activeUltNet = { x: markX, y: markY, remain: webDuration, strands };
+    const hits = sweepSpiderStrands(ball, strands, roster, 0);
     spawnWellBurst({
       kind: 'ultNet',
       ownerId: ball.id,
       x: markX,
       y: markY,
-      radius: WELL_ULT.radius,
+      radius: 6.2,
       closing: false,
-      remain: WELL_ULT.duration,
-      life: WELL_ULT.duration,
-    });
-    return hits;
-  };
-
-  const resolveUltNetClose = (
-    ball: BallBody,
-    nx: number,
-    ny: number,
-    roster: readonly BallBody[],
-  ): CollisionHit[] => {
-    const hits: CollisionHit[] = [];
-    const picked = pickEnemiesAround(ball, roster, nx, ny, WELL_ULT.radius);
-    for (const { target } of picked) {
-      const dmg = applySkillDamage(target, ball, WELL_ULT.closeDamage, {
-        noUltCredit: true,
-        allowOfflineSource: true,
-      });
-      if (dmg) {
-        hits.push(dmg);
-      }
-      const scaled = applyHardCc(target, WELL_ULT.pinDuration, now);
-      target.vx = 0;
-      target.vy = 0;
-      applyPin(target, scaled, undefined, true);
-    }
-    spawnWellBurst({
-      kind: 'ultNet',
-      ownerId: ball.id,
-      x: nx,
-      y: ny,
-      radius: WELL_ULT.radius,
-      closing: true,
-      remain: 0.52,
-      life: 0.52,
+      strands: strands.map((s) => ({ x0: s.x0, y0: s.y0, x1: s.x1, y1: s.y1 })),
+      remain: webDuration,
+      life: webDuration,
     });
     return hits;
   };
@@ -769,23 +854,26 @@ export function createWellCaster(
         commitCast(ball, slot, sample, roster, picked.target.id, picked.target.x, picked.target.y);
         return;
       }
-      const stake = getStake(ball.id);
-      if (stake && Math.hypot(stake.x - ball.x, stake.y - ball.y) <= WELL_SWAP.stakeSwapRange) {
-        commitCast(
-          ball,
-          slot,
-          sample,
-          roster,
-          STAKE_SWAP_TARGET_ID,
-          stake.x,
-          stake.y,
-          WELL_SWAP.stakeSwapCd,
-        );
-        return;
+      if (swapBranch === 'b') {
+        const stake = getStake(ball.id);
+        if (stake && Math.hypot(stake.x - ball.x, stake.y - ball.y) <= WELL_SWAP.stakeSwapRange) {
+          commitCast(
+            ball,
+            slot,
+            sample,
+            roster,
+            STAKE_SWAP_TARGET_ID,
+            stake.x,
+            stake.y,
+            WELL_SWAP.stakeSwapCd,
+          );
+          return;
+        }
       }
       const aim = aimOf(ball, sample);
       setFacingFrom(ball, aim.x, aim.y);
       cds[1] = WELL_SWAP.failCd;
+      triggerGearOnSkillMiss(ball, 2, WELL_SWAP.cd);
       aimingSlot = 0;
       spawnWellBurst({
         kind: 'swapLasso',
@@ -859,26 +947,10 @@ export function createWellCaster(
     const hits: CollisionHit[] = [...stakeBurnHits, ...pendingHits];
     pendingHits = [];
     if (activeUltNet) {
-      for (const { target, dist } of pickEnemiesAround(
-        ball,
-        roster,
-        activeUltNet.x,
-        activeUltNet.y,
-        WELL_ULT.radius,
-      )) {
-        if (dist > 1e-6) {
-          const dx = (activeUltNet.x - target.x) / dist;
-          const dy = (activeUltNet.y - target.y) / dist;
-          const scale = dist < WELL_ULT.pullSoftRadius ? dist / WELL_ULT.pullSoftRadius : 1;
-          target.vx += dx * WELL_ULT.pullAccel * scale * step;
-          target.vy += dy * WELL_ULT.pullAccel * scale * step;
-        }
-      }
+      hits.push(...sweepSpiderStrands(ball, activeUltNet.strands, roster, step));
       activeUltNet.remain -= step;
       if (activeUltNet.remain <= TIME_EPS) {
-        const { x, y } = activeUltNet;
         activeUltNet = null;
-        hits.push(...resolveUltNetClose(ball, x, y, roster));
       }
     }
 

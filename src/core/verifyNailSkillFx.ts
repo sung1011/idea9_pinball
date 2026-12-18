@@ -9,6 +9,7 @@ import {
 } from './nailSkillFx';
 import { stepPhysics } from './physicsStep';
 import { createSkillCaster } from './skillCaster';
+import { EMPTY_COMBAT_TECHS } from './techIds';
 import { NAIL_ARMOR, NAIL_PIN } from '../heroes/nailKit';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import { createNailSkillFxView } from '../render/nailSkillFxView';
@@ -54,7 +55,9 @@ export function verifyNailSkillFx(): void {
   const view = createNailSkillFxView();
 
   try {
-    const caster = createSkillCaster('nail');
+    const caster = createSkillCaster('nail', {
+      techs: () => ({ ...EMPTY_COMBAT_TECHS, slots: { nailArmor: 'a', nailPin: 'a' } }),
+    });
     const red = createBallBody({
       x: 8,
       y: 8,
@@ -83,7 +86,7 @@ export function verifyNailSkillFx(): void {
       gfxInstructions(view.under) >= 1 && gfxInstructions(view.over) >= 8,
       '钉壳特效：甲垒持续期应绘制八片乌铁鎏金重甲环与翠金底晕',
     );
-    let left = NAIL_ARMOR.duration + 0.05;
+    let left = NAIL_ARMOR.duration + 1.05;
     while (left > 1e-6) {
       const dt = Math.min(1 / 60, left);
       stepPhysics([red], dt);

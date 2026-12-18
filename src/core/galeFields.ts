@@ -599,7 +599,7 @@ export function tickGaleFields(balls: readonly BallBody[], dt: number): Collisio
       const toOwnerY = owner.y - blade.y;
       const distOwner = Math.hypot(toOwnerX, toOwnerY);
       if (distOwner <= GALE_BOOMERANG.catchRadius) {
-        if (!blade.isTwin) {
+        if (!blade.isTwin && blade.techBoost) {
           const curSpd = Math.hypot(owner.vx, owner.vy);
           const f = unitVec(owner.vx, owner.vy) ?? { x: owner.facingX, y: owner.facingY };
           const boostSpd = Math.max(curSpd, GALE_BOOMERANG.catchBoostSpeed);
@@ -607,11 +607,9 @@ export function tickGaleFields(balls: readonly BallBody[], dt: number): Collisio
           owner.vy = f.y * boostSpd;
           owner.galeStreamRemain = Math.max(
             owner.galeStreamRemain,
-            GALE_BOOMERANG.catchBoostSec + (blade.techBoost ? GALE_BLADE_TECH.extraCatchBoostSec : 0),
+            GALE_BOOMERANG.catchBoostSec + GALE_BLADE_TECH.extraCatchBoostSec,
           );
-          if (blade.techBoost) {
-            owner.spearCdRemain = 0;
-          }
+          owner.spearCdRemain = 0;
           openActiveRam(owner);
           blade.onCaught?.();
         }
@@ -678,13 +676,15 @@ export function tickGaleFields(balls: readonly BallBody[], dt: number): Collisio
         if (dmg) {
           hits.push(dmg);
         }
-        const pullU = unitVec(owner.x - foe.x, owner.y - foe.y);
-        if (pullU) {
-          const pullD = GALE_BOOMERANG.returnPullDist * (blade.isTwin ? 0.55 : 1);
-          foe.x = Math.max(foe.radius, Math.min(w - foe.radius, foe.x + pullU.x * pullD));
-          foe.y = Math.max(foe.radius, Math.min(h - foe.radius, foe.y + pullU.y * pullD));
-          foe.vx += pullU.x * (blade.isTwin ? 2.0 : 3.5);
-          foe.vy += pullU.y * (blade.isTwin ? 2.0 : 3.5);
+        if (blade.branch === 'b') {
+          const pullU = unitVec(owner.x - foe.x, owner.y - foe.y);
+          if (pullU) {
+            const pullD = GALE_BOOMERANG.returnPullDist * 1.15;
+            foe.x = Math.max(foe.radius, Math.min(w - foe.radius, foe.x + pullU.x * pullD));
+            foe.y = Math.max(foe.radius, Math.min(h - foe.radius, foe.y + pullU.y * pullD));
+            foe.vx += pullU.x * 3.5;
+            foe.vy += pullU.y * 3.5;
+          }
         }
       }
     }
@@ -712,7 +712,9 @@ export function tickGaleFields(balls: readonly BallBody[], dt: number): Collisio
       if (isFriendly(ownerId, stream.ownerTeam, b)) {
         b.allowOverCap = true;
         b.galeStreamRemain = Math.max(b.galeStreamRemain, GALE_SLIPSTREAM.turnBoostSec);
-        openActiveRam(b);
+        if (stream.branch === 'a') {
+          openActiveRam(b);
+        }
         const curSpd = Math.hypot(b.vx, b.vy);
         const nextSpd = Math.min(
           Math.max(curSpd, GALE_SLIPSTREAM.allyTargetSpeed),
@@ -730,10 +732,9 @@ export function tickGaleFields(balls: readonly BallBody[], dt: number): Collisio
           b.pendingSlotCdRefunds = q;
         }
       } else if (b.invincibleRemain <= 0) {
-        const pushMul = stream.branch === 'b' ? 3.5 : 2.2;
-        b.vx -= stream.dirX * GALE_SLIPSTREAM.enemyPushBack * step * pushMul;
-        b.vy -= stream.dirY * GALE_SLIPSTREAM.enemyPushBack * step * pushMul;
         if (stream.branch === 'b') {
+          b.vx -= stream.dirX * GALE_SLIPSTREAM.enemyPushBack * step * 3.5;
+          b.vy -= stream.dirY * GALE_SLIPSTREAM.enemyPushBack * step * 3.5;
           const rot = 2.6 * step;
           const c = Math.cos(rot);
           const s = Math.sin(rot);
@@ -741,12 +742,12 @@ export function tickGaleFields(balls: readonly BallBody[], dt: number): Collisio
           const nvy = b.vx * s + b.vy * c;
           b.vx = nvx;
           b.vy = nvy;
-        }
-        if (owner && !stream.damagedEnemyIds.has(b.id)) {
-          stream.damagedEnemyIds.add(b.id);
-          const dmg = applySkillDamage(b, owner, GALE_SLIPSTREAM.enemyDamage, { allowOfflineSource: true });
-          if (dmg) {
-            hits.push(dmg);
+          if (owner && !stream.damagedEnemyIds.has(b.id)) {
+            stream.damagedEnemyIds.add(b.id);
+            const dmg = applySkillDamage(b, owner, GALE_SLIPSTREAM.enemyDamage, { allowOfflineSource: true });
+            if (dmg) {
+              hits.push(dmg);
+            }
           }
         }
         if (stream.branch === 'a' && owner && !stream.bonusSlashIds.has(b.id)) {

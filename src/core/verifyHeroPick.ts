@@ -54,11 +54,11 @@ function sample(partial: Partial<ActionSample> = {}): ActionSample {
 
 /** 设置常规页只换自己英雄；无队友入口；换 kit 不清血量/位置/编号。 */
 export function verifyHeroPick(): void {
-  assert(HERO_IDS.length === 9, '换英雄：池应为 9 人');
+  assert(HERO_IDS.length === 10, '换英雄：池应为 10 人');
   assert(HERO_IDS.every((id) => isHeroId(id)), '换英雄：池内 id 应全部合法');
   assert(
-    HERO_IDS.map((id) => heroZh(id)).join('/') === '钩刺/磁环/链生/钉壳/闪弧/井绳/镜卫/震锤/风镰',
-    '换英雄：中文名应按钩刺/磁环/链生/钉壳/闪弧/井绳/镜卫/震锤/风镰',
+    HERO_IDS.map((id) => heroZh(id)).join('/') === '钩刺/磁环/链生/钉壳/闪弧/井绳/镜卫/震锤/风镰/折星',
+    '换英雄：中文名应按钩刺/磁环/链生/钉壳/闪弧/井绳/镜卫/震锤/风镰/折星',
   );
 
   const host = document.createElement('div');
@@ -196,15 +196,15 @@ export function verifyHeroPick(): void {
     seen.add(pickRandomHero(() => (i + 0.5) / HERO_IDS.length));
   }
   assert(
-    seen.size === 9 && seen.has('mirror') && seen.has('quake') && seen.has('gale'),
-    '开局：随机应覆盖含震锤与风镰全池',
+    seen.size === 10 && seen.has('mirror') && seen.has('quake') && seen.has('gale') && seen.has('prism'),
+    '开局：随机应覆盖含震锤、风镰与折星全池',
   );
 
   const dup = pickMatchRosterKits('hook', () => 0.99);
   assert(dup.player === 'hook', '开局：玩家 kit 不随 bot 随机');
   assert(
-    dup.ally === 'gale' && dup.blue1 === 'gale' && dup.blue2 === 'gale',
-    '开局：允许同局重复末位英雄风镰',
+    dup.ally === 'prism' && dup.blue1 === 'prism' && dup.blue2 === 'prism',
+    '开局：允许同局重复末位英雄折星',
   );
 
   const rolled = createMatchRoster({ player: 'well' }, () => 0);

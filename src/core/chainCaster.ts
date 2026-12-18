@@ -27,6 +27,7 @@ import { applyChainEqualize, takeChainEqualizeHits } from './chainEqualize';
 import { clearChainActiveFx, setChainActiveFx, spawnChainBurst } from './chainSkillFx';
 import { convoyBlocksSkillRelease } from './hookBrakeConvoy';
 import { CHAIN_SHIELD_TECH } from './hookTech';
+import { triggerGearOnSkillMiss } from './gearCombat';
 import { tryHookPoloBall } from './poloBall';
 import { applySkillDamage } from './skillHits';
 import { canSpendUlt, spendUltEnergy } from './ultEnergy';
@@ -214,6 +215,15 @@ export function createChainCaster(
         hits.push(hit);
       }
     }
+    if (shieldBranch === 'a') {
+      for (const other of roster) {
+        if (other.inPlay && other.id !== ball.id && sameTeam(ball, other)) {
+          if (Math.hypot(other.x - ball.x, other.y - ball.y) <= 5.2 + other.radius) {
+            other.hp = Math.min(other.maxHp, other.hp + 16);
+          }
+        }
+      }
+    }
     const launchDir =
       aimDir ?? unitVec(ball.x - bound.x, ball.y - bound.y) ?? unitVec(ball.facingX, ball.facingY);
     if (launchDir) {
@@ -223,7 +233,9 @@ export function createChainCaster(
       ball.vy = launchDir.y * CHAIN_SHIELD.recoilSpeed;
       ball.allowOverCap = true;
     }
-    openActiveRam(ball);
+    if (shieldBranch === 'b') {
+      openActiveRam(ball);
+    }
     spawnChainBurst({
       kind: 'towSlamEnemy',
       ownerId: ball.id,
@@ -341,11 +353,20 @@ export function createChainCaster(
       return;
     }
     const shieldBranch = resolveTechBranch(getTechs?.(), 'chainShield');
-    applyShield(
-      ball,
-      CHAIN_SHIELD.shieldMul,
-      CHAIN_SHIELD.soloShieldSec + (shieldBranch === 'a' ? CHAIN_SHIELD_TECH.extraDurationSec : 0),
-    );
+    if (shieldBranch !== 'b') {
+      cds[1] = Math.min(cds[1], CHAIN_SHIELD.cd * 0.5);
+      triggerGearOnSkillMiss(ball, 2, CHAIN_SHIELD.cd);
+      spawnChainBurst({
+        kind: 'towArrive',
+        ownerId: ball.id,
+        x: ball.x,
+        y: ball.y,
+        remain: 0.24,
+        life: 0.24,
+      });
+      return;
+    }
+    applyShield(ball, CHAIN_SHIELD.shieldMul, CHAIN_SHIELD.soloShieldSec);
     const dir = unitVec(ball.facingX, ball.facingY) ?? { x: 1, y: 0 };
     const spd = Math.max(Math.hypot(ball.vx, ball.vy), CHAIN_SHIELD.soloSurgeSpeed);
     ball.vx = dir.x * spd;
@@ -426,21 +447,32 @@ export function createChainCaster(
     }
     const dmgAmt = CHAIN_TOW.damage + (towBranch === 'b' ? 10 : 0);
     const hit = applySkillDamage(enemy, ball, dmgAmt);
+    const gap = Math.hypot(enemy.x - ball.x, enemy.y - ball.y);
     if (towBranch === 'b') {
       applySilence(enemy, 1.2);
+      const minKeep = ball.radius + enemy.radius + 0.12;
+      const pullStep = Math.max(0, Math.min(2.2, gap - minKeep));
+      if (pullStep > 0) {
+        enemy.x += toSelf.x * pullStep;
+        enemy.y += toSelf.y * pullStep;
+        resolveArenaObstacles(enemy);
+      }
+      enemy.vx = toSelf.x * CHAIN_TOW.enemyPullSpeed;
+      enemy.vy = toSelf.y * CHAIN_TOW.enemyPullSpeed;
+      enemy.allowOverCap = true;
+      openActiveRam(ball);
+    } else {
+      // 基础援勾对敌改为「圣链栓锁」：减速并限制远离，把远距硬拉唯一权交还给钩刺
+      enemy.vx *= 0.62;
+      enemy.vy *= 0.62;
+      enemy.gallopCharge = 0;
+      enemy.chainTetherRemain = 2.2;
+      enemy.chainTetherOwnerId = ball.id;
+      enemy.chainTetherMaxDist = Math.max(2.6, Math.min(5.2, gap));
+      if (towBranch === 'a' && ball.inPlay && ball.hp > 0) {
+        ball.hp = Math.min(ball.maxHp, ball.hp + 12);
+      }
     }
-    const gap = Math.hypot(enemy.x - ball.x, enemy.y - ball.y);
-    const minKeep = ball.radius + enemy.radius + 0.12;
-    const pullStep = Math.max(0, Math.min(CHAIN_TOW.enemyPullDist, gap - minKeep));
-    if (pullStep > 0) {
-      enemy.x += toSelf.x * pullStep;
-      enemy.y += toSelf.y * pullStep;
-      resolveArenaObstacles(enemy);
-    }
-    enemy.vx = toSelf.x * CHAIN_TOW.enemyPullSpeed;
-    enemy.vy = toSelf.y * CHAIN_TOW.enemyPullSpeed;
-    enemy.allowOverCap = true;
-    openActiveRam(ball);
     spawnChainBurst({
       kind: 'towSlamEnemy',
       ownerId: ball.id,
@@ -491,24 +523,27 @@ export function createChainCaster(
         cds[2] = CHAIN_TOW.grappleCd;
         return { ok: true, hits: [] };
       }
-      const grapple = raycastTerrainGrapple(ball.x, ball.y, dir.x, dir.y, range, 2.1);
-      if (grapple) {
-        cds[2] = CHAIN_TOW.grappleCd;
-        effect = { kind: 'grappleFly', x: grapple.x, y: grapple.y, remain: 0.72 };
-        spawnChainBurst({
-          kind: 'towSlamEnemy',
-          ownerId: ball.id,
-          x0: ball.x,
-          y0: ball.y,
-          x1: grapple.hitX,
-          y1: grapple.hitY,
-          dirX: dir.x,
-          dirY: dir.y,
-          remain: 0.36,
-          life: 0.36,
-        });
-        return { ok: true, hits: [] };
+      if (towBranch === 'b') {
+        const grapple = raycastTerrainGrapple(ball.x, ball.y, dir.x, dir.y, range, 2.1);
+        if (grapple) {
+          cds[2] = CHAIN_TOW.grappleCd;
+          effect = { kind: 'grappleFly', x: grapple.x, y: grapple.y, remain: 0.72 };
+          spawnChainBurst({
+            kind: 'towSlamEnemy',
+            ownerId: ball.id,
+            x0: ball.x,
+            y0: ball.y,
+            x1: grapple.hitX,
+            y1: grapple.hitY,
+            dirX: dir.x,
+            dirY: dir.y,
+            remain: 0.36,
+            life: 0.36,
+          });
+          return { ok: true, hits: [] };
+        }
       }
+      triggerGearOnSkillMiss(ball, 3, CHAIN_TOW.cd);
       spawnChainBurst({
         kind: 'towSlamEnemy',
         ownerId: ball.id,

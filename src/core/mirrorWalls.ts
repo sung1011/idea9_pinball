@@ -164,26 +164,26 @@ export function resolveMirrorWallHit(
   ball.y = closestY + ny * minDist;
   bounceAlongInwardNormal(ball, nx, ny);
   if (ally) {
-    openActiveRam(ball);
-    const boostTarget = ironRallyTrackEnabled()
-      ? Math.max(RALLY_MIRROR_WALL_BOOST_SPEED, wall.branch === 'b' ? 9.2 : 0)
-      : wall.branch === 'b'
-        ? 9.2
-        : MIRROR_WALL.allyBoostSpeed;
-    if (ironRallyTrackEnabled()) {
-      ensureRallyBuff(ball).mirrorBoostRemain = RALLY_MIRROR_WALL_BOOST_SEC;
-    }
-    const spd = Math.hypot(ball.vx, ball.vy);
-    if (spd > 0.2 && spd < boostTarget) {
-      const dir = unitVec(ball.vx, ball.vy);
-      if (dir) {
-        ball.vx = dir.x * boostTarget;
-        ball.vy = dir.y * boostTarget;
-        ball.allowOverCap = true;
+    if (wall.branch === 'b' || ironRallyTrackEnabled()) {
+      openActiveRam(ball);
+      const boostTarget = ironRallyTrackEnabled()
+        ? Math.max(RALLY_MIRROR_WALL_BOOST_SPEED, wall.branch === 'b' ? 9.2 : 0)
+        : 9.2;
+      if (ironRallyTrackEnabled()) {
+        ensureRallyBuff(ball).mirrorBoostRemain = RALLY_MIRROR_WALL_BOOST_SEC;
       }
-    }
-    if (wall.branch === 'b') {
-      grantBonusShield(ball, 20, 2.0);
+      const spd = Math.hypot(ball.vx, ball.vy);
+      if (spd > 0.2 && spd < boostTarget) {
+        const dir = unitVec(ball.vx, ball.vy);
+        if (dir) {
+          ball.vx = dir.x * boostTarget;
+          ball.vy = dir.y * boostTarget;
+          ball.allowOverCap = true;
+        }
+      }
+      if (wall.branch === 'b') {
+        grantBonusShield(ball, 20, 2.0);
+      }
     }
   } else if (riders.length > 0 && riders.some((r) => r.id === ball.id)) {
     const icd = wall.enemyHitIcds.get(ball.id) ?? 0;
@@ -196,8 +196,9 @@ export function resolveMirrorWallHit(
           outHits.push(dmg);
         }
         if (owner.inPlay && ball.invincibleRemain <= 0) {
-          owner.mirrorLedger += MIRROR_WALL.enemyHitLedger;
-          spawnMirrorRefractAbsorb(owner.id, closestX, closestY, MIRROR_WALL.enemyHitLedger);
+          const ledgerGain = wall.branch === 'a' ? 22 : MIRROR_WALL.enemyHitLedger;
+          owner.mirrorLedger += ledgerGain;
+          spawnMirrorRefractAbsorb(owner.id, closestX, closestY, ledgerGain);
         }
       }
       if (wall.branch === 'b' && ball.invincibleRemain <= 0) {

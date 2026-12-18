@@ -1140,6 +1140,9 @@ export function createCombatAudio(initialPrefs?: Partial<AudioPrefs>): CombatAud
         playSample(g, g.samples.windBlade, { vol: 0.28 * v, rate: 0.9, pan: mix.pan, priority: isPlayer });
       } else if (hero === 'mirror') {
         playSample(g, g.samples.crystalShatter, { vol: 0.26 * v, rate: 1.05, pan: mix.pan, priority: isPlayer });
+      } else if (hero === 'prism') {
+        playSample(g, g.samples.crystalShatter, { vol: 0.24 * v, rate: 1.32, pan: mix.pan, priority: isPlayer });
+        playTone(g, { type: 'sine', f0: 987.77, f1: 1567.98, dur: 0.34, vol: 0.13 * v, pan: mix.pan, wet: 0.5, priority: isPlayer });
       } else if (hero === 'arc' || hero === 'ring') {
         playSample(g, g.samples.arcZap, { vol: 0.26 * v, rate: 1.0, pan: mix.pan, priority: isPlayer });
       } else {
@@ -1360,6 +1363,24 @@ export function createCombatAudio(initialPrefs?: Partial<AudioPrefs>): CombatAud
             // 砸地立桩
             playSample(g, g.samples.warDrumLow, { vol: 0.26 * v, rate: 1.02, pan, maxDur: 0.2 });
             playSample(g, g.samples.earthCrackle, { vol: 0.2 * v, rate: 1.16, pan, maxDur: 0.2 });
+          }
+          return;
+        }
+        case 'prism': {
+          if (slot === 1) {
+            // 折角飞梭：清脆星棱弹射鸣响
+            playSample(g, g.samples.crystalShatter, { vol: 0.2 * v, rate: 1.38 * jitter(0.06), pan, lowpassHz: lp, wet: 0.38, maxDur: 0.18 });
+            playTone(g, { type: 'sine', f0: 1046.5, f1: 1568, dur: 0.14, vol: 0.1 * v, pan, wet: 0.35 });
+          } else if (slot === 2) {
+            // 锁舵镖：锐利定舵星鸣
+            playSample(g, g.samples.windBlade, { vol: 0.18 * v, rate: 1.56, pan, maxDur: 0.14 });
+            playTone(g, { type: 'triangle', f0: 880, f1: 587.3, dur: 0.16, vol: 0.11 * v, pan, wet: 0.3 });
+          } else if (slot === 3) {
+            // 弹力斜板：晶板立起共振
+            playSample(g, g.samples.crystalShatter, { vol: 0.24 * v, rate: 0.96, pan, wet: 0.42, maxDur: 0.22 });
+            playTone(g, { type: 'triangle', f0: 523.25, f1: 783.99, dur: 0.2, vol: 0.11 * v, pan, wet: 0.4 });
+          } else {
+            playTone(g, { type: 'sine', f0: 784, f1: 1174.7, dur: 0.18, vol: 0.09 * v, pan, wet: 0.35 });
           }
         }
       }

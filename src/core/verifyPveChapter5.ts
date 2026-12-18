@@ -143,7 +143,11 @@ export function verifyPveChapter5(): void {
     const session = createMatchSession(balls, { mode: 'pveCh5', countdownSec: 0 });
     const player = balls[0];
     const arcCaster = createSkillCaster('arc', {
-      techs: () => ({ ...EMPTY_COMBAT_TECHS, arcStep: true }),
+      techs: () => ({
+        ...EMPTY_COMBAT_TECHS,
+        arcStep: true,
+        slots: { arcStep: 'a', arcMark: 'b', arcPhase: 'b' },
+      }),
     });
 
     assert(
@@ -206,6 +210,8 @@ export function verifyPveChapter5(): void {
 
     // 验证【3·空地雷影信标】+【1·侧闪】远距折跃跨越雷网潜入第 2 座雷烽台内圈
     const wb1 = beacons[1];
+    const wb1SpotX = wb1.x;
+    const wb1SpotY = wb1.y;
     for (const m of balls) {
       if (m.inPlay && m.pveRole === 'minion') {
         m.x = 12.0;
@@ -213,26 +219,30 @@ export function verifyPveChapter5(): void {
       }
     }
     arcCaster.tick(player, 16.0, balls);
-    player.x = wb1.x - 7.6;
-    player.y = wb1.y;
+    player.x = wb1SpotX - 7.6;
+    player.y = wb1SpotY;
     player.vx = 0;
     player.vy = 0;
     pressAndRelease(arcCaster, player, balls, 3, 1, 0);
     stepFrames(6, 0.05, arcCaster, player, balls, session);
     const plantedBeacon = getArcBeacon(player.id);
     assert(
-      plantedBeacon !== null && Math.hypot(plantedBeacon.x - wb1.x, plantedBeacon.y - wb1.y) < 2.85,
+      plantedBeacon !== null && Math.hypot(plantedBeacon.x - wb1SpotX, plantedBeacon.y - wb1SpotY) < 2.85,
       '在雷网外施放【3·回印】应将雷影信标直接投进雷烽台内圈安全区',
     );
 
     pressAndRelease(arcCaster, player, balls, 1, 1, 0);
     stepFrames(5, 0.05, arcCaster, player, balls, session);
     assert(
-      getArcBeacon(player.id) === null && Math.hypot(player.x - wb1.x, player.y - wb1.y) < 2.85 && !wb1.pveShieldIntact,
+      getArcBeacon(player.id) === null &&
+        Math.hypot(player.x - wb1SpotX, player.y - wb1SpotY) < 2.85 &&
+        !wb1.pveShieldIntact,
       '按下【1·侧闪】应消耗雷影信标零警报折跃至雷烽台身侧',
     );
 
-    applyHpLoss(wb1, wb1.hp + 20);
+    if (wb1.inPlay) {
+      applyHpLoss(wb1, wb1.hp + 20);
+    }
     applyHpLoss(beacons[2], beacons[2].hp + 20);
     session.tick(0.05, []);
 

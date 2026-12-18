@@ -141,7 +141,9 @@ function drawKnightShield(g: Graphics, ball: BallBody): void {
                   ? 0xf59e0b
                   : ball.hero === 'gale'
                     ? 0x5eead4
-                    : SHIELD_RIM;
+                    : ball.hero === 'prism'
+                      ? 0xf0abfc
+                      : SHIELD_RIM;
   g.circle(0, 0, BALL_RADIUS);
   g.fill({ color: ball.color, alpha });
   g.stroke({ color: rim, width: 0.055 * SKIN, alpha: 0.95 });

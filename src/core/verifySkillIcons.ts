@@ -17,6 +17,8 @@ import {
   MIRROR_ULT_ICON_FILE,
   NAIL_ULT_ICON_BYTES,
   NAIL_ULT_ICON_FILE,
+  PRISM_ULT_ICON_BYTES,
+  PRISM_ULT_ICON_FILE,
   QUAKE_ULT_ICON_BYTES,
   QUAKE_ULT_ICON_FILE,
   RING_ULT_ICON_BYTES,
@@ -52,9 +54,9 @@ function firePointer(el: Element, type: string): void {
 /** 36 张普通技能图 + 钩刺/磁环/链生/震锤/风镰必杀全幅插画：映射、切英雄换图、缺图短名、必杀非 CD。 */
 export function verifySkillIcons(): void {
   const files = Object.values(SKILL_ICON_FILES).flat();
-  assert(files.length === SKILL_ICON_COUNT, '技能图标：应为 36 张');
+  assert(files.length === SKILL_ICON_COUNT, '技能图标：应为 40 张');
   assert(new Set(files).size === SKILL_ICON_COUNT, '技能图标：文件名应互不重复');
-  assert(SKILL_ICON_BYTES === 1135118, '技能图标：9×4 成品总量应为 1135118 字节');
+  assert(SKILL_ICON_BYTES === 1214214, '技能图标：10×4 成品总量应为 1214214 字节');
   assert(HOOK_ULT_ICON_FILE === 'skill-hook-5-ult.webp', '技能图标：钩刺必杀文件名应对上');
   assert(HOOK_ULT_ICON_BYTES === 30574, '技能图标：钩刺必杀应为 30574 字节');
   assert(skillIconFile('hook', 5) === HOOK_ULT_ICON_FILE, '技能图标：钩刺 5 应映射无畏冲锋图');
@@ -79,6 +81,8 @@ export function verifySkillIcons(): void {
   assert(skillIconFile('well', 5) === WELL_ULT_ICON_FILE && skillIconUrl('well', 5).endsWith(WELL_ULT_ICON_FILE), '技能图标：井绳 5 应映射天罗绞杀图');
   assert(MIRROR_ULT_ICON_FILE === 'skill-mirror-5-ult.webp' && MIRROR_ULT_ICON_BYTES === 35498, '技能图标：镜卫必杀图应就绪');
   assert(skillIconFile('mirror', 5) === MIRROR_ULT_ICON_FILE && skillIconUrl('mirror', 5).endsWith(MIRROR_ULT_ICON_FILE), '技能图标：镜卫 5 应映射圣镜棱光图');
+  assert(PRISM_ULT_ICON_FILE === 'skill-prism-5-ult.webp' && PRISM_ULT_ICON_BYTES === 21464, '技能图标：折星必杀图应就绪');
+  assert(skillIconFile('prism', 5) === PRISM_ULT_ICON_FILE && skillIconUrl('prism', 5).endsWith(PRISM_ULT_ICON_FILE), '技能图标：折星 5 应映射星轨狂飙图');
 
   for (const hero of HERO_IDS) {
     const names = skillNames(hero);
@@ -103,6 +107,7 @@ export function verifySkillIcons(): void {
   assert(SKILL_ICON_LABELS.mirror[3] === '镜壁', '技能图标：镜卫 4 应为镜壁');
   assert(SKILL_ICON_LABELS.quake[0] === '摆锤' && SKILL_ICON_LABELS.quake[2] === '踏岳', '技能图标：震锤 1/3 应为摆锤/踏岳');
   assert(SKILL_ICON_LABELS.gale[0] === '旋镰' && SKILL_ICON_LABELS.gale[2] === '燕返', '技能图标：风镰 1/3 应为旋镰/燕返');
+  assert(SKILL_ICON_LABELS.prism[0] === '飞梭' && SKILL_ICON_LABELS.prism[2] === '斜板', '技能图标：折星 1/3 应为飞梭/斜板');
 
   const host = document.createElement('div');
   const bus = createActionBus();
@@ -277,7 +282,7 @@ export function verifySkillIcons(): void {
   assert(!ultBtn?.classList.contains('isCd'), '技能图标：井绳必杀不应走技能 CD');
   assert(!ultBtn?.querySelector('.touchSkillCdWipe'), '技能图标：井绳必杀不应有 CD 径向遮罩');
   assert(ultRing?.style.getPropertyValue('--ult-energy') === '0.4200', '技能图标：井绳能量环应按能量比例');
-  assert(ultBtn?.getAttribute('aria-label') === '天罗绞杀', '技能图标：井绳必杀无障碍名应为天罗绞杀');
+  assert(ultBtn?.getAttribute('aria-label') === '天罗蛛网', '技能图标：井绳必杀无障碍名应为天罗蛛网');
   assert(
     wellImgs.every(
       (img) =>

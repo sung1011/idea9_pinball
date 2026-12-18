@@ -17,7 +17,12 @@ import {
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import { createSkillCaster } from './skillCaster';
 import { stepPhysics } from './physicsStep';
+import { EMPTY_COMBAT_TECHS, type CombatTechSnapshot, type HookTechId, type TechBranch } from './techIds';
 import { isInEnemyTrap, listTrapZones, resetTrapZones } from './trapZones';
+
+function withTech(id: HookTechId, branch: TechBranch): () => CombatTechSnapshot {
+  return () => ({ ...EMPTY_COMBAT_TECHS, slots: { [id]: branch } });
+}
 
 function assert(cond: boolean, message: string): void {
   if (!cond) {
@@ -195,14 +200,28 @@ export function verifyRing(): void {
   assert(Math.abs(waveBlue.vx - RING_WAVE.knockback) < 0.35, '磁环：推波击退初速应约 9');
   assert(waveFar.hp < MAX_HP, '磁环：推波锥内多人应都吃到');
 
-  // 斥波轰敌撞墙壁震追加伤
+  // 基础斥波仅推击 24 伤（不含壁震）；2A「超导重波」解锁轰敌撞墙壁震 +30 伤；2B 空放退冷
+  const [baseWallRed, baseWallBlue] = redBlue(3.2, 6, 1.6, 6);
+  baseWallRed.suppressCombat = true;
+  baseWallBlue.suppressCombat = true;
+  const baseWallWave = createSkillCaster('ring');
+  fire(baseWallWave, baseWallRed, 2, [baseWallRed, baseWallBlue], { aimX: -1, aimY: 0 });
+  assert(baseWallBlue.waveSlamRemain === 0, '磁环：基础斥波不应挂壁震标记（归 2A 解锁）');
+  advance(baseWallWave, baseWallRed, [baseWallRed, baseWallBlue], 0.18);
+  assert(
+    Math.abs(baseWallBlue.hp - (MAX_HP - RING_WAVE.damage)) < 1e-5,
+    '磁环：基础斥波推撞边墙不再附送壁震伤（归 2A 解锁）',
+  );
+
   const [wallWaveRed, wallWaveBlue] = redBlue(3.2, 6, 1.6, 6);
-  const wallWave = createSkillCaster('ring');
+  wallWaveRed.suppressCombat = true;
+  wallWaveBlue.suppressCombat = true;
+  const wallWave = createSkillCaster('ring', { techs: withTech('ringWave', 'a') });
   fire(wallWave, wallWaveRed, 2, [wallWaveRed, wallWaveBlue], { aimX: -1, aimY: 0 });
   advance(wallWave, wallWaveRed, [wallWaveRed, wallWaveBlue], 0.18);
   assert(
-    wallWaveBlue.hp <= MAX_HP - RING_WAVE.damage - RING_WAVE.wallSlamDamage + 1e-5,
-    '磁环：斥波将敌轰撞边墙应追加 16 壁震伤害',
+    wallWaveBlue.hp <= MAX_HP - RING_WAVE.damage - 30 + 1e-5,
+    '磁环：2A 斥波将敌轰撞边墙应追加 30 壁震伤害',
   );
 
   resetTrapZones();
@@ -237,24 +256,36 @@ export function verifyRing(): void {
   }
   assert(popped, '磁环：粘壁结束后应弹出');
 
-  // 平地开阔区无墙亦可悬浮疾行 + 二段强弹撞敌追加磁暴伤害
-  const openSlide = createSkillCaster('ring');
+  // 基础壁行远离墙壁仅维持巡航速度（不超限强弹/不开撞窗）；3B「磁浮急驰」解锁平地强弹与磁暴冲击
+  const baseOpenSlide = createSkillCaster('ring');
+  const [baseOpenRed] = redBlue(14, 10, 18.2, 10);
+  baseOpenRed.vx = 3;
+  fire(baseOpenSlide, baseOpenRed, 3, [baseOpenRed], { aimX: 1, aimY: 0 });
+  advance(baseOpenSlide, baseOpenRed, [baseOpenRed], 0.25);
+  baseOpenSlide.handleInput(baseOpenRed, sample({ skillPress: 3, aimX: 1, aimY: 0 }), [baseOpenRed]);
+  assert(
+    baseOpenRed.activeRamRemain === 0 && Math.hypot(baseOpenRed.vx, baseOpenRed.vy) < RING_SLIDE.popSpeed - 1,
+    '磁环：基础壁行未贴墙提前脱离不应触发超限强弹或主动撞窗',
+  );
+
+  // 3B 磁浮急驰：平地开阔区无墙亦可悬浮疾行 + 二段强弹撞敌追加磁暴伤害
+  const openSlide = createSkillCaster('ring', { techs: withTech('ringSlide', 'b') });
   const [openRed, openBlue] = redBlue(14, 10, 18.2, 10);
   openRed.vx = 3;
   fire(openSlide, openRed, 3, [openRed, openBlue], { aimX: 1, aimY: 0 });
   play(openSlide, openRed, [openRed, openBlue], 1 / 60);
   assert(
     Math.hypot(openRed.vx, openRed.vy) >= RING_SLIDE.cruiseSpeed - 0.15,
-    '磁环：平地远离墙壁施放壁行也应立刻获得 7.4 悬浮巡航速',
+    '磁环：3B 平地远离墙壁施放壁行应立刻获得悬浮巡航速',
   );
   advance(openSlide, openRed, [openRed, openBlue], 0.25);
   openSlide.handleInput(openRed, sample({ skillPress: 3, aimX: 1, aimY: 0 }), [openRed, openBlue]);
-  assert(Math.abs(openRed.vx - RING_SLIDE.popSpeed) < 0.45, '磁环：平地二段弹出应为 12.5 速');
+  assert(Math.abs(openRed.vx - RING_SLIDE.popSpeed * 1.18) < 0.45, '磁环：3B 平地二段弹出应为 14.75 强弹速');
   const hpBeforeImpact = openBlue.hp;
   advance(openSlide, openRed, [openRed, openBlue], 0.25);
   assert(
     openBlue.hp <= hpBeforeImpact - RING_SLIDE.impactDamage + 1e-5,
-    '磁环：壁行强弹窗口内撞敌应追加磁暴冲击伤害',
+    '磁环：3B 壁行强弹窗口内撞敌应追加磁暴冲击伤害',
   );
 
   resetTrapZones();
@@ -339,6 +370,31 @@ export function verifyRing(): void {
   assert(cageBlue.hp <= hpBeforeRim - RING_TRAP.rimShockDamage + 1e-5, '磁环：敌骑冲撞困圈边缘应受电磁反震伤');
   assert(isInEnemyTrap(cageBlue), '磁环：夹边后敌仍算在困圈内');
 
+  // 基础囚环不免费弹射友军/开撞窗；4B「磁能跳板环」解锁友军穿环弹射加速 + 主动撞窗
+  resetTrapZones();
+  const [baseAllyRed] = redBlue(10, 6, 16, 6);
+  const baseAllyCage = createBallBody({
+    x: 18,
+    y: 6,
+    color: 0xc43d3d,
+    team: 'red',
+    facingX: 1,
+    hero: 'hook',
+  });
+  const baseAllyTrap = createSkillCaster('ring');
+  fire(baseAllyTrap, baseAllyRed, 4, [baseAllyRed, baseAllyCage]);
+  advance(baseAllyTrap, baseAllyRed, [baseAllyRed, baseAllyCage], RING_TRAP.windup + 0.05);
+  const baseAllyZone = listTrapZones()[0];
+  assert(!!baseAllyZone, '磁环：基础友军穿环对照应有困圈');
+  baseAllyRed.x = 2;
+  baseAllyRed.y = 2;
+  baseAllyCage.x = baseAllyZone.x + 0.2;
+  baseAllyCage.y = baseAllyZone.y;
+  baseAllyCage.vx = 4;
+  baseAllyCage.vy = 0;
+  advance(baseAllyTrap, baseAllyRed, [baseAllyRed, baseAllyCage], 0.08);
+  assert(baseAllyCage.activeRamRemain === 0, '磁环：基础囚环友军穿环不再免费赋予主动撞窗');
+
   resetTrapZones();
   const [allyCageRed] = redBlue(10, 6, 16, 6);
   const allyCage = createBallBody({
@@ -349,11 +405,11 @@ export function verifyRing(): void {
     facingX: 1,
     hero: 'hook',
   });
-  const allyTrap = createSkillCaster('ring');
+  const allyTrap = createSkillCaster('ring', { techs: withTech('ringTrap', 'b') });
   fire(allyTrap, allyCageRed, 4, [allyCageRed, allyCage]);
   advance(allyTrap, allyCageRed, [allyCageRed, allyCage], RING_TRAP.windup + 0.05);
   const allyZone = listTrapZones()[0];
-  assert(!!allyZone, '磁环：友军关死对照应有困圈');
+  assert(!!allyZone, '磁环：4B 友军关死对照应有困圈');
   allyCageRed.x = 2;
   allyCageRed.y = 2;
   allyCageRed.vx = 0;
@@ -365,7 +421,7 @@ export function verifyRing(): void {
   advance(allyTrap, allyCageRed, [allyCageRed, allyCage], 0.08);
   assert(
     Math.hypot(allyCage.vx, allyCage.vy) >= RING_TRAP.allyBoostSpeed - 0.6 && allyCage.activeRamRemain > 0,
-    '磁环：移动友军穿过己方囚环应获得电磁弹射加速与主动撞窗',
+    '磁环：4B 移动友军穿过己方囚环应获得电磁弹射加速与主动撞窗',
   );
   advance(allyTrap, allyCageRed, [allyCageRed, allyCage], 0.48);
   assert(allyCage.x > allyZone.x + RING_TRAP.radius + 0.3, '磁环：友军应能滑出困圈');

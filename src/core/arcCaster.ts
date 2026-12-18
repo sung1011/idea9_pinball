@@ -16,6 +16,7 @@ import { RING_TRAP } from '../heroes/ringKit';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import { clearArcActiveFx, setArcActiveFx, spawnArcBurst, spawnPhaseEcho } from './arcSkillFx';
 import { ARC_STEP_TECH } from './hookTech';
+import { triggerGearOnSkillMiss } from './gearCombat';
 import type { SkillCaster, SkillCds, WindupInfo } from './skillCaster';
 import { applySkillDamage } from './skillHits';
 import {
@@ -171,10 +172,12 @@ export function createArcCaster(
     ball.vx = behind.faceX * keep;
     ball.vy = behind.faceY * keep;
     ball.allowOverCap = true;
-    ball.activeRamRemain = Math.max(
-      ball.activeRamRemain,
-      ARC_SIDESTEP.ramWindow + (stepBranch === 'a' ? ARC_STEP_TECH.extraRamSec : 0),
-    );
+    if (stepBranch === 'a') {
+      ball.activeRamRemain = Math.max(
+        ball.activeRamRemain,
+        ARC_SIDESTEP.ramWindow + ARC_STEP_TECH.extraRamSec,
+      );
+    }
     if (stepBranch === 'b') {
       freeEchoStepRemain = ARC_STEP_TECH.freeEchoWindowSec;
     }
@@ -241,16 +244,7 @@ export function createArcCaster(
     ball.grazeExecBonus = grazeBranch === 'a' ? 14 : 0;
     ball.grazeExecHeal = grazeBranch === 'a' ? 14 : 0;
     ball.spearCdRemain = 0;
-    ball.gallopCharge = Math.max(ball.gallopCharge, 0.55);
-    const lungeSpd = grazeBranch === 'a' ? 8.8 : ARC_GRAZE.lungeSpeed;
-    const curSpd = Math.hypot(ball.vx, ball.vy);
-    if (curSpd > 0.1) {
-      const dir = unitVec(ball.facingX, ball.facingY) ?? unitVec(ball.vx, ball.vy) ?? { x: 1, y: 0 };
-      const nextSpd = Math.max(curSpd, lungeSpd);
-      ball.vx = dir.x * nextSpd;
-      ball.vy = dir.y * nextSpd;
-      ball.allowOverCap = true;
-    }
+    // 静默武装淬毒枪刃：不再强行篡改速度与朝向，根治每 5.5s 被动抢方向盘的问题
     const hits: CollisionHit[] = [];
     if (grazeBranch === 'b') {
       for (const { target } of pickEnemiesAround(ball, roster, ball.x, ball.y, 3.2)) {
@@ -308,22 +302,36 @@ export function createArcCaster(
       });
       return hit ? [hit] : [];
     }
-    const beacon = placeArcBeacon(
-      ball,
-      ball.x + dir.x * ARC_MARK.beaconDist,
-      ball.y + dir.y * ARC_MARK.beaconDist,
-      markBranch ?? undefined,
-    );
-    cds[2] = Math.min(cds[2], ARC_MARK.beaconCd);
+    if (markBranch === 'b') {
+      const beacon = placeArcBeacon(
+        ball,
+        ball.x + dir.x * ARC_MARK.beaconDist,
+        ball.y + dir.y * ARC_MARK.beaconDist,
+        markBranch,
+      );
+      cds[2] = Math.min(cds[2], ARC_MARK.beaconCd);
+      spawnArcBurst({
+        kind: 'markCast',
+        ownerId: ball.id,
+        x0: ball.x,
+        y0: ball.y,
+        x1: beacon.x,
+        y1: beacon.y,
+        remain: 0.38,
+        life: 0.38,
+      });
+      return [];
+    }
+    triggerGearOnSkillMiss(ball, 3, ARC_MARK.cd);
     spawnArcBurst({
       kind: 'markCast',
       ownerId: ball.id,
       x0: ball.x,
       y0: ball.y,
-      x1: beacon.x,
-      y1: beacon.y,
-      remain: 0.38,
-      life: 0.38,
+      x1: ball.x + dir.x * ARC_MARK.range,
+      y1: ball.y + dir.y * ARC_MARK.range,
+      remain: 0.24,
+      life: 0.24,
     });
     return [];
   };
@@ -333,7 +341,10 @@ export function createArcCaster(
       return [];
     }
     const phaseBranch = resolveTechBranch(getTechs?.(), 'arcPhase');
-    const boostSpd = phaseBranch === 'b' ? 9.2 : ARC_PHASE.passBoostSpeed;
+    if (phaseBranch !== 'b') {
+      return [];
+    }
+    const boostSpd = 9.2;
     const hits: CollisionHit[] = [];
     for (const other of roster) {
       if (!other.inPlay || other.id === ball.id || other.invincibleRemain > 0) {
@@ -352,10 +363,8 @@ export function createArcCaster(
         if (hit) {
           hits.push(hit);
         }
-        if (phaseBranch === 'b') {
-          phaseRemain += 0.45;
-          cds[0] = Math.max(0, cds[0] - 2.0);
-        }
+        phaseRemain += 0.45;
+        cds[0] = Math.max(0, cds[0] - 2.0);
         const curSpd = Math.hypot(ball.vx, ball.vy);
         if (curSpd > 0.1 && curSpd < boostSpd) {
           const dir = unitVec(ball.vx, ball.vy) ?? unitVec(ball.facingX, ball.facingY) ?? { x: 1, y: 0 };
@@ -517,16 +526,19 @@ export function createArcCaster(
       return [];
     }
     if (slot === 1) {
+      const stepBranch = resolveTechBranch(getTechs?.(), 'arcStep');
       if (sidestepMode === 'beacon') {
         const beacon = consumeArcBeacon(ball.id);
         if (beacon) {
-          resolveSidestepFree(ball, aimX, aimY, beacon.x, beacon.y, 7.2, ARC_SIDESTEP.ramWindow);
-          if (resolveTechBranch(getTechs?.(), 'arcStep') === 'b') {
+          resolveSidestepFree(ball, aimX, aimY, beacon.x, beacon.y, 7.2, stepBranch === 'a' ? ARC_SIDESTEP.ramWindow : 0);
+          if (stepBranch === 'b') {
             freeEchoStepRemain = ARC_STEP_TECH.freeEchoWindowSec;
           }
           return [];
         }
-        resolveSidestepFree(ball, aimX, aimY);
+        if (stepBranch === 'b') {
+          resolveSidestepFree(ball, aimX, aimY);
+        }
         return [];
       }
       if (sidestepMode === 'enemy') {
@@ -539,7 +551,11 @@ export function createArcCaster(
           return resolveSidestepEnemy(ball, target);
         }
       }
-      resolveSidestepFree(ball, aimX, aimY);
+      if (stepBranch === 'b') {
+        resolveSidestepFree(ball, aimX, aimY);
+      } else {
+        triggerGearOnSkillMiss(ball, 1, ARC_SIDESTEP.cd);
+      }
       return [];
     }
     if (slot === 2) {
@@ -600,6 +616,7 @@ export function createArcCaster(
     let targetId: number | undefined;
     let sidestepMode: SidestepMode | undefined;
     if (slot === 1) {
+      const stepBranch = resolveTechBranch(getTechs?.(), 'arcStep');
       const target = pickSidestepEnemy(ball, ball.facingX, ball.facingY, roster);
       if (target) {
         targetId = target.id;
@@ -608,8 +625,14 @@ export function createArcCaster(
         const beacon = getArcBeacon(ball.id);
         if (beacon && Math.hypot(beacon.x - ball.x, beacon.y - ball.y) <= ARC_SIDESTEP.beaconBlinkRange) {
           sidestepMode = 'beacon';
-        } else {
+        } else if (stepBranch === 'b') {
           sidestepMode = 'free';
+        } else {
+          // 基础侧闪需锁敌（无敌踏步已下沉至流派B）
+          cds[0] = 2.5;
+          aimingSlot = 0;
+          triggerGearOnSkillMiss(ball, 1, ARC_SIDESTEP.cd);
+          return;
         }
       }
     }
@@ -689,7 +712,9 @@ export function createArcCaster(
         ball.vy = dir.y * spd;
         ball.facingX = dir.x;
         ball.facingY = dir.y;
-        ball.activeRamRemain = Math.max(ball.activeRamRemain, ARC_PHASE.ramWindow);
+        if (resolveTechBranch(getTechs?.(), 'arcPhase') === 'a') {
+          ball.activeRamRemain = Math.max(ball.activeRamRemain, ARC_PHASE.ramWindow);
+        }
         pendingHits.push(...finishPhaseExitSlash(ball, dir, roster));
         spawnArcBurst({
           kind: 'phaseExitRam',
@@ -733,7 +758,7 @@ export function createArcCaster(
       const dir = unitVec(ball.vx, ball.vy) ?? { x: ball.facingX, y: ball.facingY };
       slashHits.push(...finishPhaseExitSlash(ball, dir, roster));
       const speed = Math.hypot(ball.vx, ball.vy);
-      if (speed + 1e-9 >= ARC_PHASE.minSpeed) {
+      if (resolveTechBranch(getTechs?.(), 'arcPhase') === 'a' && speed + 1e-9 >= ARC_PHASE.minSpeed) {
         ball.activeRamRemain = Math.max(ball.activeRamRemain, ARC_PHASE.ramWindow);
         spawnArcBurst({
           kind: 'phaseExitRam',

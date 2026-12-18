@@ -24,6 +24,7 @@ import {
 import { RING_TRAP } from '../heroes/ringKit';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import { NAIL_ARMOR_TECH } from './hookTech';
+import { triggerGearOnSkillMiss } from './gearCombat';
 import { applyNailReflect, applyPinRamBonus } from './nailCombat';
 import { clearNailActiveFx, setNailActiveFx, spawnNailBurst } from './nailSkillFx';
 import { applyHardCc, scaleHardCc } from './hardCc';
@@ -120,35 +121,33 @@ export function createNailCaster(
     if (armorBranch === 'a' && ball.inPlay) {
       ball.hp = Math.min(ball.maxHp, ball.hp + NAIL_ARMOR_TECH.openHeal);
     }
-    ball.armorBurstArmed = true;
+    ball.nailArmorMendArmed = armorBranch === 'a';
+    ball.armorBurstArmed = armorBranch === 'b';
     ball.armorBurstRadiusOverride = armorBranch === 'b' ? 4.2 : 0;
-    ball.gallopCharge = Math.max(ball.gallopCharge, 0.55);
-    const boostSpd = armorBranch === 'b' ? NAIL_ARMOR_TECH.siegeSpeed : NAIL_ARMOR.chargeBoostSpeed;
-    const curSpd = Math.hypot(ball.vx, ball.vy);
-    if (curSpd > 0.1 && curSpd < boostSpd) {
-      const dir = unitVec(ball.vx, ball.vy) ?? unitVec(ball.facingX, ball.facingY);
-      if (dir) {
-        ball.vx = dir.x * boostSpd;
-        ball.vy = dir.y * boostSpd;
-        if (armorBranch === 'b') {
+    const hits: CollisionHit[] = [];
+    if (armorBranch === 'b') {
+      ball.gallopCharge = Math.max(ball.gallopCharge, 0.55);
+      const boostSpd = NAIL_ARMOR_TECH.siegeSpeed;
+      const curSpd = Math.hypot(ball.vx, ball.vy);
+      if (curSpd > 0.1 && curSpd < boostSpd) {
+        const dir = unitVec(ball.vx, ball.vy) ?? unitVec(ball.facingX, ball.facingY);
+        if (dir) {
+          ball.vx = dir.x * boostSpd;
+          ball.vy = dir.y * boostSpd;
           ball.allowOverCap = true;
         }
       }
-    }
-    const pushR = armorBranch === 'b' ? NAIL_ARMOR_TECH.siegeRadius : NAIL_ARMOR.openPushRadius;
-    const hits: CollisionHit[] = [];
-    for (const { target } of pickEnemiesAround(ball, roster, ball.x, ball.y, pushR)) {
-      if (armorBranch === 'b') {
+      for (const { target } of pickEnemiesAround(ball, roster, ball.x, ball.y, NAIL_ARMOR_TECH.siegeRadius)) {
         const h = applySkillDamage(target, ball, NAIL_ARMOR_TECH.siegeOpenDamage);
         if (h) {
           hits.push(h);
         }
-      }
-      const pushDir = unitVec(target.x - ball.x, target.y - ball.y);
-      if (pushDir) {
-        target.vx += pushDir.x * NAIL_ARMOR.openPushSpeed;
-        target.vy += pushDir.y * NAIL_ARMOR.openPushSpeed;
-        target.allowOverCap = true;
+        const pushDir = unitVec(target.x - ball.x, target.y - ball.y);
+        if (pushDir) {
+          target.vx += pushDir.x * NAIL_ARMOR.openPushSpeed;
+          target.vy += pushDir.y * NAIL_ARMOR.openPushSpeed;
+          target.allowOverCap = true;
+        }
       }
     }
     spawnNailBurst({
@@ -291,23 +290,38 @@ export function createNailCaster(
       false,
     );
     if (!picked) {
-      cds[3] = Math.min(cds[3], NAIL_PIN.missCd);
-      const hazard = placeNailAnchor(
-        ball,
-        ball.x + dir.x * NAIL_PIN.hazardDist,
-        ball.y + dir.y * NAIL_PIN.hazardDist,
-        pinBranch ?? undefined,
-      );
+      if (pinBranch === 'b') {
+        cds[3] = Math.min(cds[3], NAIL_PIN.missCd);
+        const hazard = placeNailAnchor(
+          ball,
+          ball.x + dir.x * NAIL_PIN.hazardDist,
+          ball.y + dir.y * NAIL_PIN.hazardDist,
+          pinBranch,
+        );
+        spawnNailBurst({
+          kind: 'pinLaunch',
+          ownerId: ball.id,
+          x0: ball.x,
+          y0: ball.y,
+          x1: hazard.x,
+          y1: hazard.y,
+          hit: false,
+          remain: 0.34,
+          life: 0.34,
+        });
+        return [];
+      }
+      triggerGearOnSkillMiss(ball, 4, NAIL_PIN.cd);
       spawnNailBurst({
         kind: 'pinLaunch',
         ownerId: ball.id,
         x0: ball.x,
         y0: ball.y,
-        x1: hazard.x,
-        y1: hazard.y,
+        x1: ball.x + dir.x * NAIL_PIN.range,
+        y1: ball.y + dir.y * NAIL_PIN.range,
         hit: false,
-        remain: 0.34,
-        life: 0.34,
+        remain: 0.28,
+        life: 0.28,
       });
       return [];
     }
@@ -333,6 +347,7 @@ export function createNailCaster(
     picked.target.vx = 0;
     picked.target.vy = 0;
     applyPin(picked.target, scaled, ball.team);
+    picked.target.pinShatterArmed = pinBranch === 'a';
     spawnNailBurst({
       kind: 'pinLaunch',
       ownerId: ball.id,
@@ -491,6 +506,7 @@ export function createNailCaster(
         tryRelease(ball, sample, roster);
       } else if (
         sample.skillPress === 2 &&
+        resolveTechBranch(getTechs?.(), 'nailThorn') === 'b' &&
         thornBurstPending &&
         ball.reflectArmed &&
         ball.reflectRemain > 0 &&
@@ -569,7 +585,14 @@ export function createNailCaster(
       } else {
         thornElapsed += step;
         if (ball.reflectRemain <= step + TIME_EPS) {
-          hits.push(...fireThornShrapnel(ball, ball.facingX, ball.facingY, roster));
+          if (resolveTechBranch(getTechs?.(), 'nailThorn') === 'b') {
+            hits.push(...fireThornShrapnel(ball, ball.facingX, ball.facingY, roster));
+          } else {
+            thornBurstPending = false;
+            thornElapsed = 0;
+            clearReflect(ball);
+            triggerGearOnSkillMiss(ball, 2, NAIL_THORN.cd);
+          }
         }
       }
     }

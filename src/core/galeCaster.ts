@@ -23,6 +23,7 @@ import type { HeroId } from '../heroes/heroIds';
 import { RING_TRAP } from '../heroes/ringKit';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import { tryWavePoloBall } from './poloBall';
+import { triggerGearOnSkillMiss } from './gearCombat';
 import type { SkillCaster, SkillCds, WindupInfo } from './skillCaster';
 import { applySkillDamage } from './skillHits';
 import { distToSegment, pickEnemiesAround, unitVec } from './skillQuery';
@@ -170,7 +171,9 @@ export function createGaleCaster(
       ball.vy = dir.y * GALE_SWALLOW.blinkChaseSpeed;
       ball.facingX = dir.x;
       ball.facingY = dir.y;
-      openActiveRam(ball);
+      if (swallowBranch === 'a') {
+        openActiveRam(ball);
+      }
 
       for (const { target } of pickEnemiesAround(ball, roster, ball.x, ball.y, GALE_SWALLOW.blinkSlashRadius)) {
         const dmg = applySkillDamage(target, ball, GALE_SWALLOW.blinkSlashDamage);
@@ -195,6 +198,13 @@ export function createGaleCaster(
       return hits;
     }
 
+    if (swallowBranch !== 'b') {
+      // 基础燕返需场上有旋镰（无镰滑步射风刃已下沉至流派B）
+      cds[2] = Math.min(cds[2], 2.5);
+      triggerGearOnSkillMiss(ball, 3, GALE_SWALLOW.cd);
+      return [];
+    }
+
     const foe = nearestEnemyOf(ball, roster);
     const boltDir =
       foe && Math.hypot(foe.x - startX, foe.y - startY) <= GALE_SWALLOW.windBoltRange + 1.5
@@ -203,16 +213,7 @@ export function createGaleCaster(
     tryWavePoloBall(ball, boltDir.x, boltDir.y, 0.38, GALE_SWALLOW.windBoltRange);
 
     const hitIds = new Set<number>();
-    if (swallowBranch === 'a') {
-      // 双刀流（无镰交叉双风刃）：左右错角 ±11° 齐射两道破风刃
-      const rad = (11 * Math.PI) / 180;
-      const c = Math.cos(rad);
-      const s = Math.sin(rad);
-      fireWindBoltLine(ball, startX, startY, { x: boltDir.x * c - boltDir.y * s, y: boltDir.x * s + boltDir.y * c }, roster, hits, hitIds);
-      fireWindBoltLine(ball, startX, startY, { x: boltDir.x * c + boltDir.y * s, y: -boltDir.x * s + boltDir.y * c }, roster, hits, hitIds);
-    } else {
-      fireWindBoltLine(ball, startX, startY, boltDir, roster, hits, hitIds);
-    }
+    fireWindBoltLine(ball, startX, startY, boltDir, roster, hits, hitIds);
 
     const dashTime = GALE_SWALLOW.evadeDist / GALE_SWALLOW.evadeSpeed;
     ball.allowOverCap = true;

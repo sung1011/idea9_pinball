@@ -76,13 +76,13 @@ export function applyNailReflect(
   return hit;
 }
 
-/** 定锚期间被我方主动撞或钉壳自身枪尖刺中，触发破锚额外重伤。 */
+/** 定锚期间（流派A破锚处刑武装）被我方主动撞或钉壳自身枪尖刺中，触发破锚额外重伤。 */
 export function applyPinRamBonus(
   victim: BallBody,
   source: BallBody,
   allowSoloSpear = false,
 ): CollisionHit | null {
-  if (victim.pinRemain <= 0) {
+  if (victim.pinRemain <= 0 || !victim.pinShatterArmed) {
     return null;
   }
   const samePinTeam = Boolean(victim.pinnedByTeam && source.team === victim.pinnedByTeam);

@@ -10,7 +10,6 @@ import {
   applyEchoMark,
   applyHealHot,
   applyPin,
-  openActiveRam,
   type BallBody,
   type TeamId,
 } from './ballBody';
@@ -246,7 +245,7 @@ export function resolveAllNailAnchors(
       if (ball.invincibleRemain <= 0) {
         const owner = riders.find((r) => r.id === anchor.ownerId);
         if (owner) {
-          const dmgAmt = anchor.branch === 'a' ? 22 : NAIL_PIN.hazardDamage;
+          const dmgAmt = anchor.branch === 'b' ? 22 : NAIL_PIN.hazardDamage;
           const hit = applySkillDamage(ball, owner, dmgAmt, { allowOfflineSource: true });
           if (hit && outHits) {
             outHits.push(hit);
@@ -255,7 +254,7 @@ export function resolveAllNailAnchors(
         ball.vx *= NAIL_PIN.hazardSlowMul;
         ball.vy *= NAIL_PIN.hazardSlowMul;
         ball.gallopCharge = 0;
-        if (anchor.branch === 'a') {
+        if (anchor.branch === 'b') {
           applyPin(ball, 0.5, anchor.ownerTeam);
         }
         const nx = dist > EPS ? dx / dist : 1;
@@ -281,9 +280,6 @@ export function resolveAllNailAnchors(
     ball.x = anchor.x + nx * minDist;
     ball.y = anchor.y + ny * minDist;
     bounceAlongInwardNormal(ball, nx, ny);
-    if (ally) {
-      openActiveRam(ball);
-    }
     hitAny = true;
   }
   return hitAny;

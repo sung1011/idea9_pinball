@@ -40,7 +40,8 @@ import { applySkillDamage } from './skillHits';
 import { pickEnemiesAround, unitVec } from './skillQuery';
 import { applyFloorSpeed } from './skillStub';
 import { resolveAllMirrorWalls, tickAllMirrorWalls } from './mirrorWalls';
-import { resolveAllStakes, tickAllStakeIcds } from './ropeStakes';
+import { redirectPrismUltOnBounce, resolveAllPrismBoards, tickPrismFields } from './prismFields';
+import { getStake, resolveAllStakes, tickAllStakeIcds } from './ropeStakes';
 import { resolveStallInner, stallForBall, type StallFence } from './stallFences';
 import { resolveAllNailAnchors, tickTacticalMarkers } from './tacticalMarkers';
 import { resolveTrapCages, tickAllTrapZoneIcds } from './trapZones';
@@ -235,6 +236,9 @@ export function stepPhysics(
         if (resolveAllMirrorWalls(ball, balls, obstacleHits)) {
           blocked = true;
         }
+        if (resolveAllPrismBoards(ball, balls, obstacleHits)) {
+          blocked = true;
+        }
         if (extras.altarBell && !ball.pveRole) {
           const bell = extras.altarBell;
           const dx = ball.x - bell.x;
@@ -396,6 +400,64 @@ export function stepPhysics(
       }
     }
 
+    if ((ball.steerLockRemain ?? 0) > 0 && wallHits.has(ball.id)) {
+      const slamDmg = ball.steerLockSlamDamage ?? 0;
+      const slamStun = ball.steerLockSlamStun ?? 0;
+      const srcId = ball.steerLockSourceId ?? -1;
+      ball.steerLockSlamDamage = 0;
+      ball.steerLockSlamStun = 0;
+      if (slamDmg > 0) {
+        const src = balls.find((b) => b.id === srcId);
+        if (src) {
+          const hit = applySkillDamage(ball, src, slamDmg, { allowOfflineSource: true });
+          if (hit) {
+            hits.push(hit);
+          }
+          if (slamStun > 0 && ball.invincibleRemain <= 0) {
+            ball.stunRemain = Math.max(ball.stunRemain, slamStun);
+          }
+        }
+      }
+    }
+
+    if (wallHits.has(ball.id)) {
+      redirectPrismUltOnBounce(ball, live);
+    }
+
+    if ((ball.chainTetherRemain ?? 0) > 0 && (ball.chainTetherOwnerId ?? -1) >= 0) {
+      const owner = live.find((b) => b.id === ball.chainTetherOwnerId);
+      if (owner) {
+        const dx = owner.x - ball.x;
+        const dy = owner.y - ball.y;
+        const dist = Math.hypot(dx, dy);
+        const maxD = ball.chainTetherMaxDist && ball.chainTetherMaxDist > 0 ? ball.chainTetherMaxDist : 5.5;
+        if (dist > maxD && dist > 1e-5) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const outward = -(ball.vx * nx + ball.vy * ny);
+          if (outward > 0) {
+            ball.vx += nx * (outward + 1.8);
+            ball.vy += ny * (outward + 1.8);
+          }
+          ball.x = owner.x - nx * maxD;
+          ball.y = owner.y - ny * maxD;
+        }
+      }
+    }
+
+    if ((ball.wellTetherRemain ?? 0) > 0 && (ball.wellTetherOwnerId ?? -1) >= 0) {
+      const stake = getStake(ball.wellTetherOwnerId!);
+      if (stake) {
+        const dx = stake.x - ball.x;
+        const dy = stake.y - ball.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 1.0 && dist <= 7.0) {
+          ball.vx += (dx / dist) * 5.2 * stepDt;
+          ball.vy += (dy / dist) * 5.2 * stepDt;
+        }
+      }
+    }
+
     applyFrictionAndFacing(ball, stepDt);
     capSpeed(ball);
     tickActiveRam(ball, stepDt);
@@ -425,6 +487,11 @@ export function stepPhysics(
     const hadArmorBurst = ball.armorBurstArmed;
     const armorBrokeNow = hadArmorBurst && ball.armorBroken;
     tickArmor(ball, stepDt, (item) => {
+      const allowMend = Boolean(item.nailArmorMendArmed);
+      item.nailArmorMendArmed = false;
+      if (!allowMend) {
+        return;
+      }
       const before = item.hp;
       item.hp = Math.min(item.maxHp, item.hp + NAIL_ARMOR.heal);
       const gained = item.hp - before;
@@ -479,6 +546,8 @@ export function stepPhysics(
     tickGraze(ball, stepDt);
     tickEchoMark(ball, stepDt);
     tickRefract(ball, stepDt, (item) => {
+      const allowNova = Boolean(item.mirrorRefractAllowNova);
+      const allowBoost = Boolean(item.mirrorRefractAllowBoost);
       const novaDmg =
         item.refractNovaDamage && item.refractNovaDamage > 0
           ? item.refractNovaDamage
@@ -492,32 +561,41 @@ export function stepPhysics(
       item.refractNovaDamage = 0;
       item.refractEndBoostSpeed = 0;
       item.refractEndBoostAlly = false;
-      for (const { target } of pickEnemiesAround(item, live, item.x, item.y, MIRROR_REFRACT.endSplashRadius)) {
-        const prismHit = applySkillDamage(target, item, novaDmg);
-        if (prismHit) {
-          hits.push(prismHit);
-        }
+      item.mirrorRefractAllowNova = false;
+      item.mirrorRefractAllowBoost = false;
+      if (!allowNova && !allowBoost) {
+        return;
       }
-      const boostUnit = (u: BallBody): void => {
-        u.gallopCharge = Math.max(u.gallopCharge, 0.55);
-        const curSpd = Math.hypot(u.vx, u.vy);
-        if (curSpd > 0.1 && curSpd < boostSpd) {
-          const dir = unitVec(u.vx, u.vy) ?? unitVec(u.facingX, u.facingY);
-          if (dir) {
-            u.vx = dir.x * boostSpd;
-            u.vy = dir.y * boostSpd;
-            if (boostSpd > 8) {
-              u.allowOverCap = true;
-            }
+      if (allowNova) {
+        for (const { target } of pickEnemiesAround(item, live, item.x, item.y, MIRROR_REFRACT.endSplashRadius)) {
+          const prismHit = applySkillDamage(target, item, novaDmg);
+          if (prismHit) {
+            hits.push(prismHit);
           }
         }
-      };
-      boostUnit(item);
-      if (boostAllies) {
-        for (const other of live) {
-          if (other.id !== item.id && other.team && item.team && other.team === item.team) {
-            if (Math.hypot(other.x - item.x, other.y - item.y) <= 4.2 + other.radius) {
-              boostUnit(other);
+      }
+      if (allowBoost) {
+        const boostUnit = (u: BallBody): void => {
+          u.gallopCharge = Math.max(u.gallopCharge, 0.55);
+          const curSpd = Math.hypot(u.vx, u.vy);
+          if (curSpd > 0.1 && curSpd < boostSpd) {
+            const dir = unitVec(u.vx, u.vy) ?? unitVec(u.facingX, u.facingY);
+            if (dir) {
+              u.vx = dir.x * boostSpd;
+              u.vy = dir.y * boostSpd;
+              if (boostSpd > 8) {
+                u.allowOverCap = true;
+              }
+            }
+          }
+        };
+        boostUnit(item);
+        if (boostAllies) {
+          for (const other of live) {
+            if (other.id !== item.id && other.team && item.team && other.team === item.team) {
+              if (Math.hypot(other.x - item.x, other.y - item.y) <= 4.2 + other.radius) {
+                boostUnit(other);
+              }
             }
           }
         }
@@ -544,6 +622,7 @@ export function stepPhysics(
 
   tickQuakeFields(balls, stepDt);
   hits.push(...tickGaleFields(balls, stepDt));
+  hits.push(...tickPrismFields(balls, stepDt));
   hits.push(...tickTacticalMarkers(balls, stepDt));
   hits.push(...tickHookBleeds(stepDt, balls));
   hits.push(...tickMagnetWellBlasts(balls, stepDt));

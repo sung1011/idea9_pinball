@@ -20,7 +20,8 @@ export type HeroVisualTheme = {
     | 'ropeHarpoon'
     | 'crystalLance'
     | 'meteorWarhammer'
-    | 'crescentWindScythe';
+    | 'crescentWindScythe'
+    | 'starPrismLance';
 };
 
 export const HERO_VISUAL_THEMES: Record<HeroId, HeroVisualTheme> = {
@@ -77,6 +78,12 @@ export const HERO_VISUAL_THEMES: Record<HeroId, HeroVisualTheme> = {
     primaryColor: 0x2dd4bf,
     accentColor: 0xe0fdfa,
     weaponKind: 'crescentWindScythe',
+  },
+  prism: {
+    id: 'prism',
+    primaryColor: 0xe879f9,
+    accentColor: 0xfef08a,
+    weaponKind: 'starPrismLance',
   },
 };
 
@@ -204,6 +211,24 @@ function drawBespokeRiderAccents(g: Graphics, ball: BallBody, fade: number): voi
 
       g.circle(hand.x, hand.y, 0.054);
       g.fill({ color: 0x2dd4bf, alpha: fade });
+      g.stroke({ color: OUTLINE_DARK, width: 0.024, alpha: 0.92 * fade });
+      break;
+    }
+
+    case 'prism': {
+      // 左手悬浮星盘四芒微光 + 右手紫晶星枪金箍
+      const ax = -0.49;
+      const ay = -0.22;
+      g.circle(ax, ay, 0.055);
+      g.stroke({ color: 0xfef08a, width: 0.022, alpha: 0.92 * fade });
+      g.moveTo(ax - 0.04, ay);
+      g.lineTo(ax + 0.04, ay);
+      g.moveTo(ax, ay - 0.04);
+      g.lineTo(ax, ay + 0.04);
+      g.stroke({ color: 0xf0abfc, width: 0.02, cap: 'round', alpha: 0.95 * fade });
+
+      g.circle(hand.x, hand.y, 0.056);
+      g.fill({ color: 0xe879f9, alpha: fade });
       g.stroke({ color: OUTLINE_DARK, width: 0.024, alpha: 0.92 * fade });
       break;
     }
@@ -508,6 +533,28 @@ export function drawHeroRiderGear(g: Graphics, ball: BallBody, fade: number): vo
       g.lineTo(hx + 0.04, hy - 0.18);
       g.closePath();
       g.fill({ color: 0xe0fdfa, alpha: fade });
+      break;
+    }
+
+    case 'prism': {
+      // 折星：鎏金星盘副环 + 紫晶棱冠
+      g.circle(sx, sy, 0.24);
+      g.stroke({ color: OUTLINE_DARK, width: 0.085, alpha: 0.95 * fade });
+      g.circle(sx, sy, 0.24);
+      g.stroke({ color: 0xfef08a, width: 0.044, alpha: fade });
+      g.moveTo(sx - 0.16, sy);
+      g.lineTo(sx + 0.16, sy);
+      g.moveTo(sx, sy - 0.16);
+      g.lineTo(sx, sy + 0.16);
+      g.stroke({ color: 0xe879f9, width: 0.032, cap: 'round', alpha: fade });
+
+      g.moveTo(hx, hy - 0.32);
+      g.lineTo(hx + 0.13, hy - 0.12);
+      g.lineTo(hx, hy - 0.04);
+      g.lineTo(hx - 0.13, hy - 0.12);
+      g.closePath();
+      g.fill({ color: 0xe879f9, alpha: fade });
+      g.stroke({ color: 0xfef08a, width: 0.026, join: 'round', alpha: fade });
       break;
     }
   }
@@ -821,6 +868,27 @@ export function drawHeroLanceShaft(g: Graphics, ball: BallBody, fade: number, re
       g.moveTo(buttX, buttY);
       g.quadraticCurveTo(buttX - 0.16, buttY + 0.16, buttX - 0.04, buttY + 0.28);
       g.stroke({ color: 0x2dd4bf, width: 0.038, cap: 'round', alpha: 0.9 * fade });
+      return;
+    }
+
+    case 'prism': {
+      // 折星：玫瑰金星轨导棱枪杆 + 紫晶棱节 + 尾端悬浮四芒星配重
+      g.moveTo(buttX, buttY);
+      g.lineTo(neckX, neckY);
+      g.stroke({ color: OUTLINE_DARK, width: 0.116, cap: 'round', alpha: 0.95 * fade });
+      g.moveTo(buttX, buttY);
+      g.lineTo(neckX, neckY);
+      g.stroke({ color: 0xf4c986, width: 0.064, cap: 'round', alpha: fade });
+      for (const t of [0.28, 0.62]) {
+        const cx = guardFrontX + (neckX - guardFrontX) * t;
+        const cy = guardFrontY + (neckY - guardFrontY) * t;
+        g.circle(cx, cy, 0.052);
+        g.fill({ color: ready ? 0xf0abfc : 0xc026d3, alpha: fade });
+        g.stroke({ color: OUTLINE_DARK, width: 0.022, alpha: 0.92 * fade });
+      }
+      g.circle(buttX, buttY + 0.03, 0.072);
+      g.fill({ color: 0xe879f9, alpha: fade });
+      g.stroke({ color: 0xfef08a, width: 0.028, alpha: fade });
       return;
     }
 
@@ -1161,6 +1229,43 @@ export function drawHeroWeaponHead(g: Graphics, ball: BallBody, fade: number): v
       g.circle(0.02, tipY + 0.48, 0.07);
       g.fill({ color: 0x2dd4bf, alpha: fade });
       g.stroke({ color: OUTLINE_DARK, width: 0.024, alpha: 0.94 * fade });
+      break;
+    }
+
+    case 'prism': {
+      // 折星：星穹折射紫晶棱枪头 + 玫瑰金双侧折光翼（矛尖精准锚定 tipY = -2.24）
+      for (const side of [-1, 1] as const) {
+        g.moveTo(0, tipY + 0.44);
+        g.lineTo(side * 0.21, tipY + 0.34);
+        g.lineTo(side * 0.12, tipY + 0.56);
+        g.lineTo(0, tipY + 0.52);
+        g.closePath();
+        g.fill({ color: 0xf4c986, alpha: fade });
+        g.stroke({ color: OUTLINE_DARK, width: 0.024, join: 'round', alpha: 0.95 * fade });
+      }
+      // 左亮紫晶切面
+      g.moveTo(0, tipY);
+      g.lineTo(-0.092, tipY + 0.42);
+      g.lineTo(0, tipY + 0.52);
+      g.closePath();
+      g.fill({ color: 0xf5d0fe, alpha: fade });
+      // 右深紫晶切面
+      g.moveTo(0, tipY);
+      g.lineTo(0.092, tipY + 0.42);
+      g.lineTo(0, tipY + 0.52);
+      g.closePath();
+      g.fill({ color: 0xd946ef, alpha: fade });
+
+      g.moveTo(0, tipY);
+      g.lineTo(-0.092, tipY + 0.42);
+      g.lineTo(0, tipY + 0.52);
+      g.lineTo(0.092, tipY + 0.42);
+      g.closePath();
+      g.stroke({ color: OUTLINE_DARK, width: 0.028, join: 'round', alpha: 0.96 * fade });
+
+      g.moveTo(0, tipY + 0.05);
+      g.lineTo(0, tipY + 0.48);
+      g.stroke({ color: 0xfef08a, width: 0.022, cap: 'round', alpha: 0.96 * fade });
       break;
     }
   }

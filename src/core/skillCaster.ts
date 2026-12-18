@@ -33,11 +33,13 @@ import { createArcCaster } from './arcCaster';
 import { createChainCaster } from './chainCaster';
 import { createGaleCaster } from './galeCaster';
 import { createNailCaster } from './nailCaster';
+import { createPrismCaster } from './prismCaster';
 import { createQuakeCaster } from './quakeCaster';
 import { createRingCaster } from './ringCaster';
 import { createMirrorCaster } from './mirrorCaster';
 import { createWellCaster } from './wellCaster';
 import { applyPinRamBonus } from './nailCombat';
+import { triggerGearOnSkillMiss } from './gearCombat';
 import { applySkillDamage } from './skillHits';
 import {
   pickEnemiesAround,
@@ -226,6 +228,9 @@ function buildRawSkillCaster(hero: HeroId = 'hook', opts: SkillCasterOpts = {}):
   if (hero === 'gale') {
     return createGaleCaster(opts.techs);
   }
+  if (hero === 'prism') {
+    return createPrismCaster(opts.techs);
+  }
   return createHookCaster(opts.techs);
 }
 
@@ -287,7 +292,7 @@ export function createSkillCaster(hero: HeroId = 'hook', opts: SkillCasterOpts =
     },
     afterPhysics(ball, dt, roster, wallHit) {
       const hits = base.afterPhysics(ball, dt, roster, wallHit);
-      passiveEngine.afterPhysics(ball, dt, roster, wallHit, base);
+      passiveEngine.afterPhysics(ball, dt, roster, wallHit, base, readTechs());
       return hits;
     },
     tick(ball, dt, roster) {
@@ -740,8 +745,14 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       remain: 0.35,
     };
     if (!target) {
-      cds[0] = Math.min(cds[0], HOOK_PULL.missCd);
-      tryHookPoloBall(ball, fallbackDir.x, fallbackDir.y, HOOK_PULL.range);
+      const pullBranchMiss = resolveTechBranch(techsOf(), 'hookPull');
+      const hookedBall = tryHookPoloBall(ball, fallbackDir.x, fallbackDir.y, HOOK_PULL.range);
+      if (!hookedBall) {
+        if (pullBranchMiss === 'b') {
+          cds[0] = Math.min(cds[0], HOOK_PULL.missCd);
+        }
+        triggerGearOnSkillMiss(ball, 1, pullFullCd);
+      }
       spawnHookBurst({
         kind: 'hookMiss',
         ownerId: ball.id,
@@ -761,7 +772,7 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     const techs = techsOf();
     const pullBranch = resolveTechBranch(techs, 'hookPull');
     const path = Math.hypot(target.x - pullOriginX, target.y - pullOriginY);
-    const isFarSnipe = path + 1e-9 >= HOOK_PULL.range * HOOK_PULL.farRatio;
+    const isFarSnipe = pullBranch === 'a' && path + 1e-9 >= HOOK_PULL.range * HOOK_PULL.farRatio;
     const rawDmg = isFarSnipe ? HOOK_PULL.farDamage : HOOK_PULL.damage;
     const dmg = applySkillDamage(target, ball, rawDmg);
     if (dmg) {
@@ -984,6 +995,15 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     const stepIdx = (index === 0 || index === 1 ? index : 2) as 0 | 1 | 2;
     const thrustLife = stepIdx === 2 ? 0.44 : 0.36;
     if (pickedList.length === 0) {
+      if (isFinisher && !stabLanded[0] && !stabLanded[1]) {
+        if (stabBranch === 'b') {
+          ball.vx = dir.x * 8.2;
+          ball.vy = dir.y * 8.2;
+          ball.allowOverCap = true;
+          cds[1] = Math.max(0, cds[1] - HOOK_STAB.cd * 0.25);
+        }
+        triggerGearOnSkillMiss(ball, 2, HOOK_STAB.cd);
+      }
       spawnHookBurst({
         kind: 'stabThrust',
         ownerId: ball.id,
@@ -1028,7 +1048,9 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
         target.vx *= HOOK_STAB.hitSlowMul;
         target.vy *= HOOK_STAB.hitSlowMul;
       } else {
-        applyHardCc(target, HOOK_STAB.thirdStun, now);
+        if (stabBranch === 'b') {
+          applyHardCc(target, HOOK_STAB.thirdStun, now);
+        }
         if (
           stabBranch === 'a' &&
           ((stabHitCounts.get(target.id) ?? 0) >= 3 || (stabLanded[0] && stabLanded[1] && stabLanded[2]))
@@ -1442,6 +1464,10 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       return hits;
     }
     if (wallHit) {
+      if (resolveTechBranch(techsOf(), 'hookShove') === 'b') {
+        cds[2] = Math.max(0, cds[2] - HOOK_SHOVE.cd * 0.3);
+      }
+      triggerGearOnSkillMiss(ball, 3, HOOK_SHOVE.cd);
       effect = null;
       syncVisualFx(ball);
       return [];
@@ -1449,6 +1475,10 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     effect.remainTime -= Math.max(0, dt);
     effect.remainDist -= effect.speed * Math.max(0, dt);
     if (effect.remainTime <= TIME_EPS || effect.remainDist <= EPS) {
+      if (resolveTechBranch(techsOf(), 'hookShove') === 'b') {
+        cds[2] = Math.max(0, cds[2] - HOOK_SHOVE.cd * 0.3);
+      }
+      triggerGearOnSkillMiss(ball, 3, HOOK_SHOVE.cd);
       effect = null;
     }
     syncVisualFx(ball);

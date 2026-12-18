@@ -400,11 +400,25 @@ function paintBurstOver(g: Graphics, burst: WellBurstFx): void {
   }
 
   if (burst.kind === 'ultNet') {
-    // 5·天罗绞杀：六股放射火麻绳结界网，到期收网紧缩金焰爆发
+    // 5·天罗蛛网：主桩向周身矮柱/边墙放射多道高压金麻绊马激光网线
+    const alpha = burst.closing ? fade : 0.78 + 0.22 * Math.sin(prog * Math.PI * 8);
+    if (burst.strands && burst.strands.length > 0) {
+      g.circle(burst.x, burst.y, 0.62);
+      g.fill({ color: GOLD, alpha: 0.35 * alpha });
+      g.stroke({ color: HEMP_DARK, width: 0.14 * alpha, alpha: 0.92 * alpha });
+      for (const s of burst.strands) {
+        drawBraidedRope(g, s.x0, s.y0, s.x1, s.y1, 0.12 * alpha + 0.02, 0.92 * alpha, GOLD);
+        g.moveTo(s.x0, s.y0);
+        g.lineTo(s.x1, s.y1);
+        g.stroke({ color: WHITE, width: 0.045 * alpha, cap: 'round', alpha: 0.85 * alpha });
+        g.circle(s.x1, s.y1, 0.22);
+        g.fill({ color: GOLD, alpha: 0.88 * alpha });
+      }
+      return;
+    }
     const r = burst.closing
       ? burst.radius * (1 - 0.55 * prog)
       : burst.radius * (1 - 0.12 * prog);
-    const alpha = burst.closing ? fade : 0.78 + 0.22 * Math.sin(prog * Math.PI * 6);
     g.circle(burst.x, burst.y, r);
     g.fill({ color: burst.closing ? GOLD : AMBER, alpha: (burst.closing ? 0.24 : 0.1) * alpha });
     g.stroke({ color: HEMP_DARK, width: 0.2 * alpha, alpha: 0.9 * alpha });

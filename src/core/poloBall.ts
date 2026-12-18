@@ -22,6 +22,7 @@ import {
 } from './constants';
 import { applyMagnetWellPull } from './magnetWells';
 import { resolveAllMirrorWalls } from './mirrorWalls';
+import { resolveAllPrismBoards } from './prismFields';
 import { resolveAllStakes } from './ropeStakes';
 import { resolveTrapCages } from './trapZones';
 import { resolveRoundPostWall } from './wallBounce';
@@ -519,6 +520,7 @@ export function createPoloField(): PoloField {
         polo.y += polo.vy * subDt;
         resolveRiderContacts(riders);
         resolveAllMirrorWalls(polo);
+        resolveAllPrismBoards(polo);
         resolveAllStakes(polo);
         resolveTrapCages([polo]);
         resolvePoloPitchWalls(polo);

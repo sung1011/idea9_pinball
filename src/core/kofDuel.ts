@@ -22,6 +22,7 @@ const FALLBACK_HERO_ORDER: readonly HeroId[] = [
   'mirror',
   'quake',
   'gale',
+  'prism',
 ];
 
 export type KofDuelSnapshot = {
