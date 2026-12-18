@@ -15,6 +15,9 @@ function gitShortSha(): string {
   }
 }
 
+const LAZY_DYNAMIC_CHUNK_RE =
+  /\/src\/(core\/(pveChapter[1-9]|pveTutorial|ironRoyale|ironRally|royalPinball|ringTilt|skillDemoScripts|runBootVerifies|verify[^/]+)|render\/(pveStageView|royaleLootView|rallyTrackView|pinballTableView|ringTiltView|skillDemoSandbox)|ui\/royaleDraftHud)\.ts$/;
+
 export default defineConfig({
   base: '/idea9_pinball/',
   define: {
@@ -25,8 +28,22 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules/pixi.js') || id.includes('node_modules/@pixi')) {
+          const norm = id.replace(/\\/g, '/');
+          if (norm.includes('node_modules/pixi.js') || norm.includes('node_modules/@pixi')) {
             return 'vendor-pixi';
+          }
+          if (LAZY_DYNAMIC_CHUNK_RE.test(norm)) {
+            return undefined;
+          }
+          if (
+            norm.includes('/src/core/') ||
+            norm.includes('/src/heroes/') ||
+            norm.endsWith('/src/ui/stageLayout.ts')
+          ) {
+            return 'game-core';
+          }
+          if (norm.includes('/src/render/') || norm.includes('/src/audio/')) {
+            return 'game-render';
           }
           return undefined;
         },

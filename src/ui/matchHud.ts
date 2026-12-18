@@ -3,6 +3,7 @@ import type { BallBody } from '../core/ballBody';
 import { KOF_SLOT_LABELS } from '../core/kofDuel';
 import {
   isArenaBrawlMode,
+  isBombTagMode,
   isBounty8Mode,
   isControlPointMode,
   isEightKill,
@@ -10,7 +11,10 @@ import {
   isIronRoyaleMode,
   isKofDuelMode,
   isLargeMapMode,
+  isNonCombatMode,
   isPveMode,
+  isRingTiltMode,
+  isRoyalPinballMode,
   isRoyalPoloMode,
 } from '../core/matchMode';
 import { teamMetaOf } from '../core/teamMeta';
@@ -42,7 +46,13 @@ function formatClock(snap: MatchSnapshot): string {
     if (isPveMode(snap.mode)) {
       return snap.winner === 'red' ? '破阵大捷' : '闯关惜败';
     }
-    if (!isLargeMapMode(snap.mode)) {
+    if (isRoyalPinballMode(snap.mode)) {
+      return snap.royalPinball ? `${snap.royalPinball.grade} 级完赛` : '弹珠结算';
+    }
+    if (isRingTiltMode(snap.mode)) {
+      return snap.ringTilt?.playerRank === 1 ? '挑环夺魁' : '挑环结算';
+    }
+    if (!isLargeMapMode(snap.mode) && !isBombTagMode(snap.mode)) {
       if (snap.winner === 'red') {
         return snap.practice ? '练习 红方胜' : '红方胜';
       }
@@ -53,7 +63,10 @@ function formatClock(snap: MatchSnapshot): string {
     }
     if (snap.winner) {
       const tag =
-        isBounty8Mode(snap.mode) || isIronRoyaleMode(snap.mode) || isIronRallyMode(snap.mode)
+        isBounty8Mode(snap.mode) ||
+        isIronRoyaleMode(snap.mode) ||
+        isIronRallyMode(snap.mode) ||
+        isBombTagMode(snap.mode)
           ? `${teamMetaOf(snap.winner).armyName}夺魁`
           : `${teamMetaOf(snap.winner).armyName}胜`;
       return snap.practice ? `练习 ${tag}` : tag;
@@ -74,14 +87,30 @@ function formatClock(snap: MatchSnapshot): string {
     }
     return `决死 存${rr.aliveCount}`;
   }
+  if (isBombTagMode(snap.mode) && snap.bombTag) {
+    const bt = snap.bombTag;
+    if (bt.roundPhase === 'grace') {
+      return `火冠降临 ${bt.graceRemain.toFixed(1)}s`;
+    }
+    if (bt.playerHoldingBomb) {
+      return `🔥 持弹 ${bt.playerFuseRemain.toFixed(1)}s`;
+    }
+    return `R${bt.round} · ${bt.minFuseRemain.toFixed(1)}s`;
+  }
   if (isIronRallyMode(snap.mode) && snap.ironRally?.graceActive) {
     const sec = Math.max(1, Math.ceil(snap.ironRally.graceRemain));
     return `收官 ${String(sec).padStart(2, '0')}s`;
+  }
+  if (isRoyalPinballMode(snap.mode) && snap.royalPinball?.feverActive) {
+    return `✨ FEVER ${snap.royalPinball.feverRemain.toFixed(1)}s`;
   }
   const total = Math.max(0, Math.ceil(snap.timeLeft));
   const m = Math.floor(total / 60);
   const s = total % 60;
   const clock = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+  if (isRingTiltMode(snap.mode) && snap.ringTilt?.finaleActive) {
+    return `🎉 ${clock}`;
+  }
   const label = snap.phase === 'overtime' ? `加时 ${clock}` : clock;
   return snap.practice ? `练习 ${label}` : label;
 }
@@ -168,7 +197,18 @@ export function createMatchHud(host: HTMLElement): MatchHud {
       const large = isLargeMapMode(snap.mode);
       let redText = '';
       let blueText = '';
-      if (isIronRallyMode(snap.mode) && snap.ironRally) {
+      if (isBombTagMode(snap.mode) && snap.bombTag) {
+        redText = `存${snap.bombTag.aliveCount}/8`;
+        blueText = `甩${snap.bombTag.playerPassCount}锅`;
+      } else if (isRoyalPinballMode(snap.mode) && snap.royalPinball) {
+        const pb = snap.royalPinball;
+        redText = pb.score.toLocaleString();
+        blueText = pb.combo > 0 ? `${pb.combo}连 ×${pb.multiplier}` : `${pb.grade}级`;
+      } else if (isRingTiltMode(snap.mode) && snap.ringTilt) {
+        const rt = snap.ringTilt;
+        redText = String(rt.playerScore);
+        blueText = `#${rt.playerRank}/4`;
+      } else if (isIronRallyMode(snap.mode) && snap.ironRally) {
         redText = `#${snap.ironRally.playerRank}`;
         blueText = `${snap.ironRally.playerLap}/${snap.ironRally.totalLaps}圈`;
       } else {
@@ -208,8 +248,19 @@ export function createMatchHud(host: HTMLElement): MatchHud {
       clock.textContent = formatClock(snap);
       clock.classList.toggle('isOvertime', snap.phase === 'overtime');
       clock.classList.toggle('isResult', snap.phase === 'result');
+      const bombUrgent =
+        isBombTagMode(snap.mode) &&
+        snap.phase === 'playing' &&
+        Boolean(
+          snap.bombTag &&
+            snap.bombTag.roundPhase === 'ticking' &&
+            (snap.bombTag.playerHoldingBomb || snap.bombTag.minFuseRemain <= 2.4),
+        );
+      clock.classList.toggle('isBombUrgent', bombUrgent);
       cluster.dataset.hold =
         large ||
+        isBombTagMode(snap.mode) ||
+        isNonCombatMode(snap.mode) ||
         isEightKill(snap.mode) ||
         isArenaBrawlMode(snap.mode) ||
         isKofDuelMode(snap.mode) ||
@@ -286,6 +337,72 @@ export function createMatchHud(host: HTMLElement): MatchHud {
         vsSep.textContent = 'VS';
         standingsRow.appendChild(vsSep);
         makeSidePips('blue', kof.blueLineup, kof.blueIndex, kof.blueDefeated);
+      } else if (isRoyalPinballMode(snap.mode) && snap.royalPinball) {
+        const pb = snap.royalPinball;
+        standingsRow.classList.add('isOn');
+        standingsRow.replaceChildren();
+        const addChip = (text: string, isSelf = false): void => {
+          const chip = document.createElement('span');
+          chip.className = isSelf ? 'matchHudRankChip isSelf' : 'matchHudRankChip';
+          chip.textContent = text;
+          standingsRow.appendChild(chip);
+        };
+        addChip(`评级 ${pb.grade}`, true);
+        addChip(
+          pb.feverActive
+            ? `✨ 双球狂热 ${pb.feverRemain.toFixed(1)}s`
+            : `FEVER ${Math.round(pb.feverCharge)}%`,
+          pb.feverActive,
+        );
+        if (pb.shrine.active) {
+          addChip(`👑 圣箱 ${pb.shrine.hits}/${pb.shrine.hitsNeeded}`, true);
+        } else {
+          addChip(`今日·${pb.layoutName}`, false);
+        }
+      } else if (isRingTiltMode(snap.mode) && snap.ringTilt && snap.ringTilt.riders.length > 0) {
+        standingsRow.classList.add('isOn');
+        standingsRow.replaceChildren();
+        for (const item of snap.ringTilt.riders) {
+          const chip = document.createElement('span');
+          chip.className = item.isPlayer ? 'matchHudRankChip isSelf' : 'matchHudRankChip';
+          const dot = document.createElement('i');
+          dot.className = 'matchHudRankDot';
+          dot.style.background = teamMetaOf(item.team).css;
+          const text = document.createElement('span');
+          const name = item.isPlayer ? '我' : teamMetaOf(item.team).short;
+          const streakTxt = item.isPlayer && item.streak >= 3 ? ` 🔥${item.streak}` : '';
+          text.textContent = `#${item.rank} ${name} ${item.score}${streakTxt}`;
+          chip.append(dot, text);
+          standingsRow.appendChild(chip);
+        }
+      } else if (isBombTagMode(snap.mode) && snap.bombTag && snap.bombTag.standings.length > 0) {
+        standingsRow.classList.add('isOn');
+        const btStand = snap.bombTag.standings;
+        const top4 = btStand.slice(0, 4);
+        const mySt = btStand.find((s) => s.team === 'red');
+        const shown =
+          mySt && !top4.some((s) => s.team === mySt.team)
+            ? [...top4.slice(0, 3), mySt]
+            : top4;
+        standingsRow.replaceChildren();
+        for (const item of shown) {
+          const isMe = item.team === 'red';
+          const chip = document.createElement('span');
+          chip.className = isMe ? 'matchHudRankChip isSelf' : 'matchHudRankChip';
+          const dot = document.createElement('i');
+          dot.className = 'matchHudRankDot';
+          dot.style.background = teamMetaOf(item.team).css;
+          const text = document.createElement('span');
+          const name = isMe ? '我' : teamMetaOf(item.team).short;
+          const badge = item.eliminated
+            ? '✕'
+            : item.holdingBomb
+              ? '🔥'
+              : `甩${item.passCount}`;
+          text.textContent = `#${item.rank} ${name} ${badge}`;
+          chip.append(dot, text);
+          standingsRow.appendChild(chip);
+        }
       } else if (large && snap.standings && snap.standings.length > 0) {
         standingsRow.classList.add('isOn');
         const top4 = snap.standings.slice(0, 4);
@@ -328,12 +445,14 @@ export function createMatchHud(host: HTMLElement): MatchHud {
         }
       }
 
-      const waiting = balls
-        .filter((ball) => !ball.inPlay && !ball.pveRole && ball.id !== selfId && (!large || ball.team === 'red'))
-        .map((ball) => {
-          const left = snap.respawns[ball.id] ?? 0;
-          return `${ball.label}回场 ${left.toFixed(1)}s`;
-        });
+      const waiting = isBombTagMode(snap.mode)
+        ? []
+        : balls
+            .filter((ball) => !ball.inPlay && !ball.pveRole && ball.id !== selfId && (!large || ball.team === 'red'))
+            .map((ball) => {
+              const left = snap.respawns[ball.id] ?? 0;
+              return `${ball.label}回场 ${left.toFixed(1)}s`;
+            });
       const charging = snap.openingChargeRemain > 0;
       const tip = snap.events.find(
         (event) =>
@@ -344,11 +463,29 @@ export function createMatchHud(host: HTMLElement): MatchHud {
           (event.kind === 'phase' && !charging),
       );
       const rallyWrongWay = isIronRallyMode(snap.mode) && Boolean(snap.ironRally?.playerWrongWay);
-      toast.classList.toggle('isRallyWarn', rallyWrongWay);
+      const bombCarryWarn =
+        isBombTagMode(snap.mode) &&
+        snap.phase === 'playing' &&
+        Boolean(snap.bombTag?.playerHoldingBomb);
+      const bombImmuneNotice =
+        isBombTagMode(snap.mode) &&
+        snap.phase === 'playing' &&
+        !bombCarryWarn &&
+        (snap.bombTag?.playerPassImmuneRemain ?? 0) > 0.12
+          ? `🛡 传弹免疫 ${(snap.bombTag?.playerPassImmuneRemain ?? 0).toFixed(1)}s · 速速拉远`
+          : '';
+      toast.classList.toggle('isRallyWarn', rallyWrongWay || bombCarryWarn);
       toast.textContent =
         (rallyWrongWay ? '⚠ 逆行！请沿顺时针调转方向' : '') ||
+        (bombCarryWarn
+          ? `🔥 你正持有火冠（${(snap.bombTag?.playerFuseRemain ?? 0).toFixed(1)}s）！立刻撞人或放技能甩锅！`
+          : '') ||
         (snap.kofDuel?.bannerText ? snap.kofDuel.bannerText : '') ||
         tip?.text ||
+        bombImmuneNotice ||
+        (isRingTiltMode(snap.mode) && (snap.ringTilt?.playerOmniRemain ?? 0) > 0.1
+          ? `✨ 圣光导引 ${(snap.ringTilt?.playerOmniRemain ?? 0).toFixed(1)}s · 全向完美挑环！`
+          : '') ||
         (isIronRallyMode(snap.mode) && snap.ironRally?.playerDrafting ? '💨 破风尾流加速中' : '') ||
         (waiting.length > 0 ? waiting.join(' · ') : '');
 

@@ -1,0 +1,2033 @@
+/* ==================== Phase 1: 骑士战具三件套 + 战后火漆翻牌 + 皇家铁匠铺 ==================== */
+
+/* 通用战具品质徽章 */
+.gearRarityBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  border: 1.5px solid #24150B;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1.15;
+  white-space: nowrap;
+  flex: none;
+}
+
+.gearRarityBadge.isMini {
+  padding: 1px 4.5px;
+  font-size: 9px;
+}
+
+.gearRarityBadge.isRarity-iron {
+  background: linear-gradient(180deg, #B5BEC7 0%, #7C8791 100%);
+  color: #1E1915;
+}
+
+.gearRarityBadge.isRarity-steel {
+  background: linear-gradient(180deg, #74B9F2 0%, #2D6CA2 100%);
+  color: #F4FAFF;
+}
+
+.gearRarityBadge.isRarity-gilded {
+  background: linear-gradient(180deg, #C78BFF 0%, #7C3AED 100%);
+  color: #FCF6FF;
+}
+
+.gearRarityBadge.isRarity-royal {
+  background: linear-gradient(180deg, #FFE67C 0%, #E0820A 100%);
+  border-color: #6B2B04;
+  color: #2B1303;
+  box-shadow: 0 0 8px rgba(245, 166, 35, 0.45);
+}
+
+/* 顶栏右侧紧凑排布：容纳金币 + 重铸火漆 + 引导 + 问号 + 设置且与中轴铭牌/分页胶囊留出充裕间距 */
+.lobbyTopControls {
+  gap: 4px;
+}
+
+.lobbyGoldPlaque.isCoinPillA {
+  height: 36px;
+  padding: 0 8px 0 6px;
+  gap: 4px;
+}
+
+.lobbyGoldPlaque.isCoinPillA .lobbyGoldNum {
+  font-size: 13px;
+}
+
+.lobbyTutorialBtn.isTutPillA {
+  height: 36px;
+  padding: 0 9px 0 7px;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.lobbySquareBtn.isWoodIconA {
+  width: 34px;
+  height: 34px;
+}
+
+.lobbySubNavBtn {
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+/* 顶栏右侧重铸火漆胶囊（紧邻金币胶囊） */
+.lobbyWaxPlaque.isWaxPillA {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 8px 0 6px;
+  border-radius: 999px;
+  border: 2.5px solid #24150B;
+  background: linear-gradient(180deg, #4B1D1B 0%, #2D1010 100%);
+  color: #FFD8BE;
+  cursor: pointer;
+  box-shadow:
+    0 4px 10px rgba(12, 18, 6, 0.36),
+    inset 0 1px 0 rgba(255, 190, 165, 0.28);
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+
+.lobbyWaxPlaque.isWaxPillA:hover {
+  filter: brightness(1.1);
+}
+
+.lobbyWaxPlaque.isWaxPillA:active {
+  transform: translateY(1px);
+}
+
+.lobbyWaxIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.lobbyWaxNum {
+  font-size: 13px;
+  font-weight: 900;
+  color: #FFE4C8;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 4 键主大厅导航坞微调（骑士名册 / 铁匠铺 / 英雄战役 / 荣耀大道） */
+.lobbyNavDockA {
+  gap: 5px;
+}
+
+.lobbyDockCardA,
+.lobbyDockCardA.lobbyPveQuickBtn {
+  padding: 0 9px 0 7px;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.lobbyDockCardA.isForgeDockA {
+  background: linear-gradient(180deg, #F9E3C2 0%, #DFB682 100%);
+}
+
+/* 主界面立绘右侧：三槽骑士战具竖列（枪锋 / 马具 / 圣徽） */
+.lobbyGearRackA {
+  position: absolute;
+  left: calc(50% + 146px);
+  top: 41%;
+  transform: translateY(-52%);
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 66px;
+  padding: 5px 5px 6px;
+  border-radius: 13px;
+  border: 2.2px solid #24150B;
+  background: linear-gradient(180deg, rgba(44, 27, 13, 0.88) 0%, rgba(28, 17, 8, 0.92) 100%);
+  box-shadow:
+    0 6px 14px rgba(10, 14, 5, 0.42),
+    inset 0 1px 0 rgba(246, 212, 146, 0.25);
+  box-sizing: border-box;
+}
+
+.lobbyGearRackCapA {
+  font-size: 9.5px;
+  font-weight: 900;
+  color: #F7D896;
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.lobbyGearSlotBtnA {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 54px;
+  height: 50px;
+  padding: 2px;
+  border-radius: 10px;
+  border: 2px solid rgba(226, 194, 136, 0.38);
+  background: rgba(20, 12, 6, 0.56);
+  color: #F6E6C6;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: transform 0.1s ease, filter 0.12s ease, border-color 0.14s ease;
+}
+
+.lobbyGearSlotBtnA:hover {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+
+.lobbyGearSlotBtnA:active {
+  transform: translateY(1px);
+}
+
+.lobbyGearSlotBtnA.isEmpty {
+  border-style: dashed;
+  border-color: rgba(232, 204, 152, 0.34);
+}
+
+.lobbyGearSlotBtnA.isFilled.isRarity-iron {
+  border-color: #9DA8B3;
+  background: linear-gradient(180deg, rgba(84, 92, 100, 0.85) 0%, rgba(46, 51, 58, 0.94) 100%);
+}
+
+.lobbyGearSlotBtnA.isFilled.isRarity-steel {
+  border-color: #5DA9E9;
+  background: linear-gradient(180deg, rgba(42, 88, 132, 0.9) 0%, rgba(22, 48, 76, 0.95) 100%);
+}
+
+.lobbyGearSlotBtnA.isFilled.isRarity-gilded {
+  border-color: #B56BF2;
+  background: linear-gradient(180deg, rgba(102, 46, 158, 0.92) 0%, rgba(56, 22, 92, 0.96) 100%);
+  box-shadow: inset 0 1px 0 rgba(232, 198, 255, 0.45);
+}
+
+.lobbyGearSlotBtnA.isFilled.isRarity-royal {
+  border-color: #FFD447;
+  background: linear-gradient(180deg, rgba(164, 96, 12, 0.94) 0%, rgba(88, 44, 6, 0.97) 100%);
+  box-shadow:
+    0 0 9px rgba(245, 166, 35, 0.46),
+    inset 0 1px 0 rgba(255, 240, 164, 0.6);
+}
+
+.lobbyGearSlotIconA {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.lobbyGearSlotIconA.isMuted {
+  opacity: 0.55;
+}
+
+.lobbyGearSlotNameA {
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1.1;
+  color: #FFF4DA;
+  white-space: nowrap;
+  max-width: 50px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lobbyGearSlotNameA.isMuted {
+  color: rgba(235, 214, 178, 0.65);
+}
+
+.lobbyGearRarityPip {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  padding: 0 3px;
+  border-radius: 4px;
+  font-size: 8px;
+  font-weight: 900;
+  line-height: 1.25;
+  border: 1px solid #24150B;
+}
+
+.lobbyGearRarityPip.isRarity-iron { background: #B0B9C2; color: #1F1B18; }
+.lobbyGearRarityPip.isRarity-steel { background: #4F9BE0; color: #FFF; }
+.lobbyGearRarityPip.isRarity-gilded { background: #9346E8; color: #FDF6FF; }
+.lobbyGearRarityPip.isRarity-royal { background: #F5A623; color: #241203; border-color: #FFF099; }
+
+.lobbyGearCanEquipDot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1.5px solid #24150B;
+  background: linear-gradient(180deg, #6CE048 0%, #2F9E24 100%);
+  color: #FFFDF0;
+  font-size: 11px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+}
+
+/* 皇冠自动开箱动效补充：火漆与掉落战具条 */
+.crownAutoWaxTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1.5px solid #24150B;
+  background: linear-gradient(180deg, #C93A2B 0%, #8C1D1B 100%);
+  color: #FFF3DA;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.crownAutoGearStrip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  margin-top: 4px;
+  border-radius: 10px;
+  border: 2px solid #24150B;
+  background: rgba(255, 248, 226, 0.94);
+  color: #26160B;
+}
+
+.crownAutoGearStrip.isRarity-gilded {
+  border-color: #7C3AED;
+  background: linear-gradient(180deg, #FAF2FF 0%, #E7D2FC 100%);
+}
+
+.crownAutoGearStrip.isRarity-royal {
+  border-color: #C96A04;
+  background: linear-gradient(180deg, #FFF8DC 0%, #F7D888 100%);
+}
+
+.crownAutoGearIcon {
+  display: inline-flex;
+  flex: none;
+}
+
+.crownAutoGearText {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+/* ==================== 皇家铁匠铺（二级页签双栏工作台） ==================== */
+.lobbyParchmentInner.isForge {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px;
+  height: 100%;
+  max-height: 356px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.forgeWorkspace {
+  display: grid;
+  grid-template-columns: 1.06fr 0.94fr;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.forgeLeftCol,
+.forgeRightCol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.forgeLoadoutCard {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 2px solid #7C562F;
+  background: linear-gradient(180deg, #F6E8CA 0%, #E7D0A2 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 252, 238, 0.78);
+}
+
+.forgeHeroHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.forgeHeroArrow {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1.8px solid #24150B;
+  background: linear-gradient(180deg, #FFF3D4 0%, #DFC086 100%);
+  color: #24150B;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.forgeHeroArrow.isDisabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.forgeHeroMid {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.forgeHeroAvatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 2px solid #24150B;
+  object-fit: cover;
+  flex: none;
+}
+
+.forgeHeroTitleCol {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.forgeHeroName {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #24150B;
+  line-height: 1.15;
+}
+
+.forgeHeroSub {
+  font-size: 9.6px;
+  font-weight: 700;
+  color: #6B4D2B;
+  line-height: 1.15;
+}
+
+.forgeEquippedSlotsRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.forgeEquippedSlot {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  border-radius: 8px;
+  border: 1.8px solid #967248;
+  background: rgba(255, 250, 236, 0.72);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.forgeEquippedSlot.isEmpty {
+  border-style: dashed;
+  background: rgba(235, 218, 184, 0.45);
+}
+
+.forgeEquippedSlot.isFilled.isRarity-iron { border-color: #7D8892; background: #ECEFF2; }
+.forgeEquippedSlot.isFilled.isRarity-steel { border-color: #2F74B5; background: #EBF5FF; }
+.forgeEquippedSlot.isFilled.isRarity-gilded { border-color: #7C3AED; background: #F5ECFF; }
+.forgeEquippedSlot.isFilled.isRarity-royal { border-color: #C96A04; background: #FFF6D6; }
+
+.forgeEquippedSlot.isSelected {
+  box-shadow: 0 0 0 2px #24150B;
+}
+
+.forgeEquippedSlotBtn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 5px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.forgeSlotIconWrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.forgeSlotIconWrap.isEmpty {
+  opacity: 0.48;
+}
+
+.forgeSlotTextCol {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.forgeSlotItemName {
+  font-size: 10.2px;
+  font-weight: 900;
+  color: #24150B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.forgeSlotItemName.isEmpty {
+  color: #7A6244;
+}
+
+.forgeSlotItemMeta {
+  font-size: 8.8px;
+  font-weight: 800;
+  color: #6B4D2B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.forgeSlotItemMeta.isRarity-steel { color: #1F5B94; }
+.forgeSlotItemMeta.isRarity-gilded { color: #6D28D9; }
+.forgeSlotItemMeta.isRarity-royal { color: #B45309; }
+
+.forgeSlotUnequipBtn {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #24150B;
+  background: rgba(255, 245, 224, 0.92);
+  color: #6B2A1A;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.forgeFilterBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.forgeFilterPills {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+.forgeFilterPill {
+  padding: 3px 7px;
+  border-radius: 999px;
+  border: 1.5px solid #8A653C;
+  background: #F6EAD0;
+  color: #4A3018;
+  font-size: 10px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.forgeFilterPill.isOn {
+  border-color: #24150B;
+  background: linear-gradient(180deg, #5A3618 0%, #38200D 100%);
+  color: #FFE7A8;
+}
+
+.forgeMeltAllBtn {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1.5px solid #6E3219;
+  background: linear-gradient(180deg, #F9DFC5 0%, #E7B78D 100%);
+  color: #4E1E0E;
+  font-size: 10px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.forgeMeltAllBtn:hover {
+  filter: brightness(1.05);
+}
+
+.forgeInvGrid {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  align-content: start;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1.8px solid rgba(124, 86, 47, 0.55);
+  background: rgba(242, 226, 192, 0.55);
+}
+
+.forgeEmptyBag {
+  grid-column: 1 / -1;
+  padding: 18px 12px;
+  text-align: center;
+  color: #5C4022;
+}
+
+.forgeEmptyTitle {
+  display: block;
+  font-size: 13px;
+  font-weight: 900;
+  color: #36200D;
+  margin-bottom: 4px;
+}
+
+.forgeEmptyDesc {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: #6B4D2B;
+}
+
+.forgeInvCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 5px 6px;
+  border-radius: 9px;
+  border: 2px solid #8A6A46;
+  background: linear-gradient(180deg, #FFFBF0 0%, #F0DFBD 100%);
+  color: #24150B;
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.12s ease;
+}
+
+.forgeInvCard:hover {
+  transform: translateY(-1px);
+}
+
+.forgeInvCard.isRarity-iron { border-color: #7D8892; background: linear-gradient(180deg, #F6F8FA 0%, #DDE3E9 100%); }
+.forgeInvCard.isRarity-steel { border-color: #2D6CA2; background: linear-gradient(180deg, #F2F9FF 0%, #D4E8FA 100%); }
+.forgeInvCard.isRarity-gilded { border-color: #7C3AED; background: linear-gradient(180deg, #FBF4FF 0%, #E7D2FC 100%); }
+.forgeInvCard.isRarity-royal {
+  border-color: #C96A04;
+  background: linear-gradient(180deg, #FFFCE6 0%, #F7D888 100%);
+  box-shadow: inset 0 1px 0 #FFFBEB;
+}
+
+.forgeInvCard.isSelected {
+  box-shadow: 0 0 0 2.5px #24150B, 0 4px 10px rgba(36, 21, 11, 0.25);
+}
+
+.forgeInvCardTop {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+}
+
+.forgeInvSlotTag {
+  font-size: 9px;
+  font-weight: 900;
+  color: #5C4022;
+}
+
+.forgeInvCardIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+}
+
+.forgeInvCardName {
+  font-size: 10.6px;
+  font-weight: 900;
+  color: #24150B;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.forgeInvCardSub {
+  font-size: 9px;
+  font-weight: 700;
+  color: #6B4D2B;
+  white-space: nowrap;
+}
+
+.forgeInvBadge {
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  padding: 0.5px 4px;
+  border-radius: 5px;
+  font-size: 8.4px;
+  font-weight: 900;
+  border: 1px solid #24150B;
+}
+
+.forgeInvBadge.isHere {
+  background: #40A829;
+  color: #FFFDF0;
+}
+
+.forgeInvBadge.isOther {
+  background: #4A331C;
+  color: #FFE4A0;
+}
+
+.lobbyNewBadge.isForgeItemNew {
+  top: -5px;
+  left: -4px;
+  right: auto;
+  transform: scale(0.84);
+}
+
+/* 右列：皇家锻造台详情与操作 */
+.forgeRightCol {
+  gap: 4px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  border: 2px solid #7C562F;
+  background: linear-gradient(180deg, #FAF0D8 0%, #ECD7AE 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 253, 240, 0.85);
+}
+
+.forgeBenchResBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 3px;
+  border-bottom: 1.5px solid rgba(124, 86, 47, 0.35);
+}
+
+.forgeBenchHeadTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 900;
+  color: #2C180A;
+}
+
+.forgeBenchResPills {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.forgeResChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1.5px 7px;
+  border-radius: 999px;
+  border: 1.5px solid #24150B;
+  font-size: 10px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.forgeResChip.isWax {
+  background: #4B1D1B;
+  color: #FFE2C8;
+}
+
+.forgeResChip.isGold {
+  background: #3B2512;
+  color: #FFE48A;
+}
+
+.forgeEmptyBench {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 12px;
+  text-align: left;
+}
+
+.forgeEmptyBenchTitle {
+  font-size: 13px;
+  font-weight: 900;
+  color: #2B180B;
+  margin-bottom: 6px;
+}
+
+.forgeEmptyBenchDesc {
+  margin: 0;
+  font-size: 10.6px;
+  line-height: 1.55;
+  color: #543B20;
+  white-space: pre-line;
+}
+
+.forgeDetailHead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 7px;
+  border-radius: 9px;
+  border: 1.8px solid #8A653C;
+  background: rgba(255, 251, 240, 0.82);
+}
+
+.forgeDetailHead.isRarity-steel { border-color: #2D6CA2; background: #EFF7FF; }
+.forgeDetailHead.isRarity-gilded { border-color: #7C3AED; background: #F7EEFF; }
+.forgeDetailHead.isRarity-royal { border-color: #C96A04; background: #FFF8DC; }
+
+@keyframes forgeCraftPulse {
+  0% { box-shadow: 0 0 0 0 rgba(245, 184, 46, 0.85); filter: brightness(1.18); }
+  100% { box-shadow: 0 0 0 10px rgba(245, 184, 46, 0); filter: brightness(1); }
+}
+
+.forgeDetailHead.isCraftFlash {
+  animation: forgeCraftPulse 0.55s ease-out;
+}
+
+.forgeDetailIconBox {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  border: 2px solid #24150B;
+  display: grid;
+  place-items: center;
+  background: #F4E6C4;
+}
+
+.forgeDetailIconBox svg {
+  width: 32px;
+  height: 32px;
+}
+
+.forgeDetailIconBox.isRarity-iron { background: linear-gradient(180deg, #E2E7EC 0%, #B8C2CC 100%); }
+.forgeDetailIconBox.isRarity-steel { background: linear-gradient(180deg, #D5EAFC 0%, #86BEEC 100%); }
+.forgeDetailIconBox.isRarity-gilded { background: linear-gradient(180deg, #EED6FF 0%, #B56BF2 100%); }
+.forgeDetailIconBox.isRarity-royal { background: linear-gradient(180deg, #FFF3B0 0%, #F5A623 100%); }
+
+.forgeDetailTitleCol {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.forgeDetailTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+
+.forgeDetailName {
+  font-size: 13px;
+  font-weight: 900;
+  color: #24150B;
+  white-space: nowrap;
+}
+
+.forgeDetailSlotChip {
+  font-size: 9.4px;
+  font-weight: 800;
+  color: #6B4D2B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.forgeDetailFlavor {
+  margin: 0;
+  font-size: 9.4px;
+  line-height: 1.2;
+  color: #5C4022;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.forgeDetailOwners {
+  font-size: 9.2px;
+  font-weight: 900;
+  color: #2B6D1F;
+  line-height: 1.15;
+}
+
+.forgeMainEffectBox {
+  flex: none;
+  padding: 4px 7px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(124, 86, 47, 0.45);
+  background: rgba(255, 250, 236, 0.78);
+}
+
+.forgeSectionLabel {
+  display: inline-block;
+  font-size: 9.2px;
+  font-weight: 900;
+  color: #7A5226;
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+}
+
+.forgeMainEffectText {
+  margin: 1.5px 0 0;
+  font-size: 10.6px;
+  font-weight: 800;
+  line-height: 1.28;
+  color: #24150B;
+}
+
+.forgeSubsBox {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(124, 86, 47, 0.45);
+  background: rgba(255, 250, 236, 0.78);
+  overflow-y: auto;
+}
+
+.forgeSubsHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.forgeSubsHint {
+  font-size: 9px;
+  font-weight: 700;
+  color: #7D5D37;
+}
+
+.forgeNoSubHint {
+  margin: 4px 0 0;
+  font-size: 10px;
+  line-height: 1.38;
+  color: #6E5434;
+}
+
+.forgeSubList {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.forgeSubRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2.5px 5px;
+  border-radius: 7px;
+  border: 1px solid rgba(124, 86, 47, 0.25);
+  background: rgba(246, 235, 208, 0.6);
+}
+
+.forgeSubRow.isLocked {
+  border-color: #C97D0C;
+  background: linear-gradient(180deg, #FFF7D8 0%, #F7E1A4 100%);
+}
+
+.forgeSubRow.isReforgedFlash {
+  animation: forgeCraftPulse 0.55s ease-out;
+}
+
+.forgeSubMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5px;
+}
+
+.forgeSubLabelLine {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.forgeSubLabel {
+  font-size: 10.2px;
+  font-weight: 800;
+  color: #3D2713;
+  line-height: 1.15;
+}
+
+.forgeSubVal {
+  font-size: 10.6px;
+  font-weight: 900;
+  color: #1F5B94;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.forgeSubVal.isTopRoll {
+  color: #B45309;
+}
+
+.forgeSubTopStar {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: #F5B82E;
+  color: #24150B;
+  font-size: 8.4px;
+  font-weight: 900;
+}
+
+.forgeSubBarTrack {
+  width: 100%;
+  height: 3.5px;
+  border-radius: 999px;
+  background: rgba(92, 58, 26, 0.16);
+  overflow: hidden;
+}
+
+.forgeSubBarFill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #4F9BE0 0%, #2D6CA2 100%);
+}
+
+.forgeSubBarFill.isTopRoll {
+  background: linear-gradient(90deg, #FFD43B 0%, #E8590C 100%);
+}
+
+.forgeSubLockBtn {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1.5px solid #8A653C;
+  background: #F8EED6;
+  color: #4D3418;
+  font-size: 9.4px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.forgeSubLockBtn.isLocked {
+  border-color: #24150B;
+  background: linear-gradient(180deg, #FFE278 0%, #D99212 100%);
+  color: #24150B;
+}
+
+.forgeActionDeck {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.forgePrimaryBtn {
+  width: 100%;
+  height: 27px;
+  border-radius: 8px;
+  border: 2px solid #24150B;
+  font: 900 11.5px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  cursor: pointer;
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+
+.forgePrimaryBtn.isEquip {
+  background: linear-gradient(180deg, #FFE47A 0%, #E09914 100%);
+  color: #24150B;
+  box-shadow: inset 0 1.5px 0 #FFF9D6;
+}
+
+.forgePrimaryBtn.isUnequip {
+  background: linear-gradient(180deg, #EADAC0 0%, #CDB690 100%);
+  color: #3D2814;
+}
+
+.forgePrimaryBtn:hover {
+  filter: brightness(1.05);
+}
+
+.forgeCraftRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.forgeCraftBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 3px 4px;
+  border-radius: 8px;
+  border: 1.8px solid #24150B;
+  cursor: pointer;
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+
+.forgeCraftBtn:hover:not(.isDisabled):not(.isMaxed) {
+  filter: brightness(1.06);
+}
+
+.forgeCraftBtn.isReforge {
+  background: linear-gradient(180deg, #FCE4C8 0%, #E9AE72 100%);
+  color: #3A1907;
+}
+
+.forgeCraftBtn.isTemper {
+  background: linear-gradient(180deg, #DCEEFF 0%, #8FC1EE 100%);
+  color: #102B48;
+}
+
+.forgeCraftBtn.isSalvage {
+  background: linear-gradient(180deg, #F6E2DA 0%, #DDB3A4 100%);
+  color: #4D1912;
+}
+
+.forgeCraftBtn.isMaxed {
+  background: linear-gradient(180deg, #FFF3BF 0%, #E7C25A 100%);
+  color: #5C3A06;
+  cursor: default;
+}
+
+.forgeCraftBtn.isDisabled {
+  opacity: 0.54;
+  background: #DFD3BC;
+  border-color: #8A7456;
+  color: #6B583E;
+}
+
+.forgeCraftBtnTitle {
+  font-size: 10.6px;
+  font-weight: 900;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.forgeCraftBtnCost {
+  font-size: 9px;
+  font-weight: 800;
+  opacity: 0.86;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+/* ==================== 战后火漆翻牌（ResultPanel 内嵌战利品） ==================== */
+.resultPanel {
+  width: min(556px, 95vw);
+}
+
+.resultLootBox {
+  margin: 8px 0 6px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 2px solid #8A5E2E;
+  background: linear-gradient(180deg, #FDF4DE 0%, #EFE0BC 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 253, 240, 0.85);
+  text-align: left;
+}
+
+.resultLootHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.resultLootTitle {
+  font-size: 13px;
+  font-weight: 900;
+  color: #2B170A;
+}
+
+.resultLootBonus {
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1.2px solid #8C2D14;
+  background: rgba(186, 46, 36, 0.14);
+  color: #7A1A14;
+  font-size: 10.2px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.resultLootSub {
+  margin: 2px 0 7px;
+  font-size: 10.4px;
+  color: #5E4323;
+}
+
+.resultLootCards {
+  display: grid;
+  gap: 7px;
+}
+
+.resultLootCards.isCount-1 {
+  grid-template-columns: minmax(0, 260px);
+  justify-content: center;
+}
+
+.resultLootCards.isCount-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.resultLootCards.isCount-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.resultLootCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 7px;
+  border-radius: 10px;
+  border: 2px solid #24150B;
+  cursor: pointer;
+  text-align: center;
+  transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.14s ease;
+}
+
+.resultLootCard:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.04);
+}
+
+.resultLootCard.isSealed {
+  min-height: 112px;
+  justify-content: center;
+  background: linear-gradient(160deg, #68201E 0%, #3E1113 100%);
+  border-color: #D69C3A;
+  color: #FFF2D2;
+  box-shadow:
+    0 5px 12px rgba(36, 12, 8, 0.35),
+    inset 0 1px 0 rgba(255, 224, 150, 0.32);
+}
+
+.resultLootWaxSeal {
+  display: inline-flex;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.45));
+}
+
+.resultLootSealLabel {
+  font-size: 12px;
+  font-weight: 900;
+  color: #FFE5A0;
+}
+
+.resultLootSealHint {
+  font-size: 10px;
+  font-weight: 700;
+  color: #F2C4A0;
+}
+
+.resultLootCard.isOpen {
+  background: linear-gradient(180deg, #FFFBF0 0%, #F2E2BF 100%);
+  color: #24150B;
+}
+
+.resultLootCard.isOpen.isRarity-iron { border-color: #7D8892; }
+.resultLootCard.isOpen.isRarity-steel { border-color: #2D6CA2; background: linear-gradient(180deg, #F3FAFF 0%, #D9ECFC 100%); }
+.resultLootCard.isOpen.isRarity-gilded {
+  border-color: #7C3AED;
+  background: linear-gradient(180deg, #FBF4FF 0%, #E7D2FC 100%);
+  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.24);
+}
+.resultLootCard.isOpen.isRarity-royal {
+  border-color: #C96A04;
+  background: linear-gradient(180deg, #FFFCE6 0%, #F7D888 100%);
+  box-shadow: 0 4px 14px rgba(245, 166, 35, 0.36);
+}
+
+.resultLootCardTop {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.resultLootSlotTag {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #5E4323;
+}
+
+.resultLootCardIcon {
+  display: inline-flex;
+  margin: 1px 0;
+}
+
+.resultLootCardName {
+  font-size: 12px;
+  font-weight: 900;
+  color: #24150B;
+}
+
+.resultLootCardDesc {
+  font-size: 9.6px;
+  line-height: 1.3;
+  color: #4D351B;
+}
+
+.resultLootSubRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+.resultLootSubTag {
+  padding: 1px 5px;
+  border-radius: 5px;
+  border: 1px solid rgba(92, 58, 26, 0.32);
+  background: rgba(255, 252, 240, 0.82);
+  color: #274C77;
+  font-size: 9.2px;
+  font-weight: 800;
+}
+
+.resultLootPickCta {
+  margin-top: auto;
+  padding: 2.5px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #24150B;
+  background: linear-gradient(180deg, #FFE275 0%, #E09B14 100%);
+  color: #24150B;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.resultLootClaimedCard {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 2px solid #8A653C;
+  background: rgba(255, 252, 242, 0.88);
+}
+
+.resultLootClaimedCard.isRarity-steel { border-color: #2D6CA2; }
+.resultLootClaimedCard.isRarity-gilded { border-color: #7C3AED; }
+.resultLootClaimedCard.isRarity-royal { border-color: #C96A04; }
+
+.resultLootClaimedIcon {
+  display: inline-flex;
+  flex: none;
+}
+
+.resultLootClaimedInfo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.resultLootCardNameRow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.resultLootEquipBtn {
+  flex: none;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1.8px solid #24150B;
+  background: linear-gradient(180deg, #FFE275 0%, #E09A14 100%);
+  color: #24150B;
+  font-size: 10.6px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.resultLootEquipBtn.isDone {
+  background: linear-gradient(180deg, #DCF6CE 0%, #A9DA90 100%);
+  color: #1F4E14;
+  cursor: default;
+}
+
+/* ==================== 4 槽段位宝箱开箱仪式弹框 ==================== */
+.lobbyChestModalHost {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.lobbyChestModalOverlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(18, 11, 5, 0.62);
+  backdrop-filter: blur(2px);
+  pointer-events: auto;
+}
+
+.lobbyChestModalCard {
+  width: min(410px, 90%);
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 3px solid #24150B;
+  background: linear-gradient(180deg, #FDF4DE 0%, #ECD8AE 100%);
+  box-shadow:
+    0 14px 32px rgba(10, 6, 2, 0.62),
+    inset 0 2px 0 rgba(255, 253, 240, 0.9);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: center;
+}
+
+.lobbyChestModalCard.isRarity-gilded {
+  border-color: #7C3AED;
+}
+
+.lobbyChestModalCard.isRarity-royal {
+  border-color: #C96A04;
+}
+
+.lobbyChestModalRibbon {
+  font-size: 14px;
+  font-weight: 900;
+  color: #2A1609;
+  letter-spacing: 0.04em;
+}
+
+.lobbyChestModalResRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.lobbyChestModalResPill {
+  padding: 2.5px 9px;
+  border-radius: 999px;
+  border: 1.5px solid #24150B;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.lobbyChestModalResPill.isGold {
+  background: #3B2512;
+  color: #FFE58F;
+}
+
+.lobbyChestModalResPill.isWax {
+  background: #4B1D1B;
+  color: #FFE0C8;
+}
+
+.lobbyChestModalGearBox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  border: 2px solid #8A653C;
+  background: rgba(255, 252, 242, 0.9);
+  text-align: left;
+}
+
+.lobbyChestModalGearBox.isRarity-steel { border-color: #2D6CA2; background: #EFF7FF; }
+.lobbyChestModalGearBox.isRarity-gilded { border-color: #7C3AED; background: #F7EEFF; }
+.lobbyChestModalGearBox.isRarity-royal { border-color: #C96A04; background: #FFF8DC; }
+
+.lobbyChestModalIcon {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 11px;
+  border: 2px solid #24150B;
+  display: grid;
+  place-items: center;
+  background: #F4E6C4;
+}
+
+.lobbyChestModalIcon.isRarity-iron { background: linear-gradient(180deg, #E2E7EC 0%, #B8C2CC 100%); }
+.lobbyChestModalIcon.isRarity-steel { background: linear-gradient(180deg, #D5EAFC 0%, #86BEEC 100%); }
+.lobbyChestModalIcon.isRarity-gilded { background: linear-gradient(180deg, #EED6FF 0%, #B56BF2 100%); }
+.lobbyChestModalIcon.isRarity-royal { background: linear-gradient(180deg, #FFF3B0 0%, #F5A623 100%); }
+
+.lobbyChestModalGearInfo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lobbyChestModalGearTitle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: #24150B;
+}
+
+.lobbyChestModalGearDesc {
+  margin: 0;
+  font-size: 10.6px;
+  line-height: 1.32;
+  color: #4D351B;
+}
+
+.lobbyChestModalSubs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.lobbyChestModalActions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 2px;
+}
+
+.lobbyChestModalBtn {
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 2px solid #24150B;
+  font: 900 11.5px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.lobbyChestModalBtn.isPrimary {
+  background: linear-gradient(180deg, #FFE47A 0%, #E09A14 100%);
+  color: #24150B;
+}
+
+.lobbyChestModalBtn.isPrimary.isDone {
+  background: linear-gradient(180deg, #DCF6CE 0%, #A9DA90 100%);
+  color: #1F4E14;
+  cursor: default;
+}
+
+.lobbyChestModalBtn.isSecondary {
+  background: linear-gradient(180deg, #F5E1C0 0%, #DAB37E 100%);
+  color: #2B170A;
+}
+
+.lobbyChestModalBtn.isGhost {
+  background: rgba(255, 250, 236, 0.8);
+  color: #5C4022;
+}
+
+/* ==================== 匹配对战卡：透明战具微标 ==================== */
+.mmGearPips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+.mmGearPip {
+  padding: 0.5px 4.5px;
+  border-radius: 5px;
+  border: 1px solid #24150B;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.mmGearPip.isRarity-iron { background: #DDE3E9; color: #24292E; }
+.mmGearPip.isRarity-steel { background: #CBE5FC; color: #124372; border-color: #2D6CA2; }
+.mmGearPip.isRarity-gilded { background: #EBD5FF; color: #4C1D95; border-color: #7C3AED; }
+.mmGearPip.isRarity-royal { background: #FFECB3; color: #6B2B04; border-color: #C96A04; }
+
+/* 移动端横屏紧凑适配 (max-height: 520px) */
+@media (max-height: 520px) {
+  .lobbyWaxPlaque.isWaxPillA {
+    height: 34px;
+    padding: 0 9px 0 7px;
+  }
+  .lobbyGearRackA {
+    left: calc(50% + 144px);
+    width: 60px;
+    padding: 4px 4px 5px;
+    gap: 3px;
+  }
+  .lobbyGearSlotBtnA {
+    width: 50px;
+    height: 44px;
+  }
+  .lobbyDockCardA,
+  .lobbyDockCardA.lobbyPveQuickBtn {
+    height: 38px;
+    padding: 0 8px 0 6px;
+    font-size: 11.4px;
+  }
+  .lobbyParchmentInner.isForge {
+    padding: 6px 8px;
+  }
+  .forgeWorkspace {
+    gap: 8px;
+  }
+  .forgeDetailIconBox {
+    width: 42px;
+    height: 42px;
+  }
+  .forgePrimaryBtn {
+    height: 27px;
+    font-size: 11.2px;
+  }
+  .resultLootBox {
+    padding: 6px 8px;
+  }
+  .resultLootCard.isSealed {
+    min-height: 82px;
+    padding: 6px 5px;
+  }
+  .resultLootCard.isOpen {
+    padding: 5px 5px;
+    gap: 2px;
+  }
+  .lobbyChestModalCard {
+    padding: 9px 11px;
+    gap: 6px;
+  }
+}
+
+/* ==================== 铁骑吃鸡 · 战利品进化三选一与构筑条 ==================== */
+.royaleDraftRoot {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 26;
+}
+
+.royalePerkStrip {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left, 0px) + 8px);
+  top: 108px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 170px;
+  pointer-events: auto;
+}
+
+.royalePerkCountChip {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(244, 232, 206, 0.92);
+  color: #3b2616;
+  border: 1.5px solid #6b4728;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.28);
+}
+
+.royalePerkChip {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #f6ead0;
+  color: #2c1b0e;
+  border: 1.5px solid #6b4728;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+
+.royalePerkChip.is-rare {
+  border-color: #2563eb;
+  background: #eff6ff;
+  color: #1e3a8a;
+}
+
+.royalePerkChip.is-epic {
+  border-color: #7e22ce;
+  background: #faf5ff;
+  color: #581c87;
+}
+
+.royalePerkChip.is-legendary {
+  border-color: #d97706;
+  background: linear-gradient(180deg, #fffbeb 0%, #fde68a 100%);
+  color: #78350f;
+}
+
+.royaleDraftPanel {
+  position: absolute;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom, 0px) + 10px);
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 24px));
+  padding: 10px 12px 12px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #faf1dc 0%, #ecdcb8 100%);
+  border: 2px solid #5a381d;
+  box-shadow: 0 10px 28px rgba(18, 10, 4, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  pointer-events: auto;
+}
+
+.royaleDraftPanel.isAirdrop {
+  border-color: #d97706;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.55), 0 12px 32px rgba(18, 10, 4, 0.52);
+}
+
+.royaleDraftHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.royaleDraftTitle {
+  font-size: 13px;
+  font-weight: 900;
+  color: #362010;
+  letter-spacing: 0.3px;
+}
+
+.royaleDraftTimer {
+  font-size: 11px;
+  font-weight: 800;
+  color: #92400e;
+}
+
+.royaleDraftBar {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(90, 56, 29, 0.22);
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.royaleDraftBarFill {
+  height: 100%;
+  background: linear-gradient(90deg, #d97706, #fbbf24);
+  transition: width 80ms linear;
+}
+
+.royaleDraftCards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.royaleDraftCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 3px;
+  padding: 8px 9px;
+  border-radius: 10px;
+  background: #fff9eb;
+  border: 2px solid #6b4728;
+  cursor: pointer;
+  color: #2b190d;
+  transition: transform 90ms ease, box-shadow 90ms ease;
+}
+
+.royaleDraftCard:hover,
+.royaleDraftCard:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(34, 18, 6, 0.22);
+  outline: none;
+}
+
+.royaleDraftCard.is-rare {
+  border-color: #2563eb;
+}
+
+.royaleDraftCard.is-epic {
+  border-color: #7e22ce;
+  background: linear-gradient(180deg, #ffffff 0%, #f5ebff 100%);
+}
+
+.royaleDraftCard.is-legendary {
+  border-color: #d97706;
+  background: linear-gradient(180deg, #fffdf0 0%, #fef0c7 100%);
+}
+
+.royaleDraftCardTop {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.royaleDraftRarity {
+  font-size: 10px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(90, 56, 29, 0.12);
+}
+
+.royaleDraftCard.is-rare .royaleDraftRarity {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.royaleDraftCard.is-epic .royaleDraftRarity {
+  background: #f3e8ff;
+  color: #7e22ce;
+}
+
+.royaleDraftCard.is-legendary .royaleDraftRarity {
+  background: #fde68a;
+  color: #92400e;
+}
+
+.royaleDraftKey {
+  font-size: 10px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #442914;
+  color: #fef3c7;
+}
+
+.royaleDraftName {
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.royaleDraftArch {
+  font-size: 10px;
+  font-weight: 700;
+  color: #7c5636;
+}
+
+.royaleDraftDesc {
+  margin: 2px 0 0;
+  font-size: 11px;
+  line-height: 1.32;
+  color: #462d19;
+}
+
+.resultRoyaleBuild {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(90, 56, 29, 0.35);
+}
+
+.resultRoyaleBuildTitle {
+  font-size: 11px;
+  font-weight: 800;
+  color: #5b3b1e;
+  margin-bottom: 5px;
+}
+
+.resultRoyaleBuildChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.resultRoyalePerkChip {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1.5px solid #6b4728;
+  background: #fff9eb;
+  color: #2b190d;
+}
+
+.resultRoyalePerkChip.is-rare {
+  border-color: #2563eb;
+  background: #eff6ff;
+  color: #1e3a8a;
+}
+
+.resultRoyalePerkChip.is-epic {
+  border-color: #7e22ce;
+  background: #faf5ff;
+  color: #581c87;
+}
+
+.resultRoyalePerkChip.is-legendary {
+  border-color: #d97706;
+  background: #fef3c7;
+  color: #78350f;
+}
+
+/* === 四型底盘标识条 + 常驻被动槽徽章样式 === */
+.lobbyHexBadge.isPassive {
+  border-color: #d9a441;
+  box-shadow: 0 0 0 1.5px rgba(255, 224, 130, 0.55), 0 3px 8px rgba(34, 22, 12, 0.42);
+}
+
+.lobbySkillKeyCapA.isPassiveCap {
+  background: linear-gradient(180deg, #f3c458 0%, #b5731a 100%);
+  color: #231407;
+  border-color: #fff2c2;
+  font-weight: 900;
+}
+
+.armoryArchetypeChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  border: 1.5px solid #6b4728;
+  background: #f6e7c6;
+  color: #3d2410;
+}
+
+.armoryArchetypeChip.is-heavy {
+  border-color: #9a3412;
+  background: #ffedd5;
+  color: #7c2d12;
+}
+
+.armoryArchetypeChip.is-light {
+  border-color: #0f766e;
+  background: #ccfbf1;
+  color: #134e4a;
+}
+
+.armoryArchetypeChip.is-balanced {
+  border-color: #b45309;
+  background: #fef3c7;
+  color: #78350f;
+}
+
+.armoryArchetypeChip.is-arcane {
+  border-color: #6d28d9;
+  background: #ede9fe;
+  color: #4c1d95;
+}
+
+.armoryChassisStrip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 5px 0 4px;
+}
+
+.armoryChassisBar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.armoryChassisBarHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #4a311c;
+}
+
+.armoryChassisBarVal {
+  color: #7a4b1f;
+  font-variant-numeric: tabular-nums;
+}
+
+.armoryChassisTrack {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(74, 49, 28, 0.16);
+  overflow: hidden;
+  border: 1px solid rgba(74, 49, 28, 0.24);
+}
+
+.armoryChassisFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #d97706 0%, #f59e0b 100%);
+}
+
+.armoryChassisBar.isArmor .armoryChassisFill {
+  background: linear-gradient(90deg, #b91c1c 0%, #ea580c 100%);
+}
+
+.armoryChassisBar.isSpeed .armoryChassisFill {
+  background: linear-gradient(90deg, #0284c7 0%, #38bdf8 100%);
+}
+
+.armoryChassisBar.isAgility .armoryChassisFill {
+  background: linear-gradient(90deg, #059669 0%, #34d399 100%);
+}
+
+.armoryTraitLine {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #6c3f14;
+  background: rgba(245, 208, 120, 0.22);
+  border-left: 3px solid #d4932a;
+  padding: 3px 7px;
+  border-radius: 4px;
+  margin-bottom: 3px;
+}
+
+.armorySkillTabBtn.isPassiveTab {
+  border-color: rgba(212, 150, 44, 0.78);
+}
+
+.armorySkillTabBtn.isPassiveTab .armorySkillTabKind {
+  color: #b45309;
+  font-weight: 900;
+}

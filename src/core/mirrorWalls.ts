@@ -9,7 +9,7 @@ import {
   ensureRallyBuff,
   RALLY_MIRROR_WALL_BOOST_SEC,
   RALLY_MIRROR_WALL_BOOST_SPEED,
-} from './ironRally';
+} from './ironRallyShared';
 import { bounceAlongInwardNormal, ironRallyTrackEnabled } from './wallBounce';
 
 export type MirrorWall = {

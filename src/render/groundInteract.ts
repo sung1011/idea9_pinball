@@ -105,6 +105,9 @@ const GRASS_BLADE_COLORS: Record<MatchModeId, readonly [number, number, number]>
   bounty8: [0x3b4d1b, 0x627c28, 0xa8a83e] as const,
   ironRoyale: [0x3a471a, 0x607325, 0xa49b39] as const,
   ironRally: [0x544521, 0x7c6734, 0xb89a56] as const,
+  bombTag: [0x3a3d20, 0x585c2d, 0x87823d] as const,
+  royalPinball: [0x6e5938, 0x8c7349, 0xb59862] as const,
+  ringTilt: [0x2c5c1d, 0x498431, 0x80bd4c] as const,
   pveCh1: [0x283e1c, 0x43622a, 0x739240] as const,
   pveCh2: [0x153638, 0x21585c, 0x3ba39c] as const,
   pveCh3: [0x2a3322, 0x465435, 0x768750] as const,
@@ -386,6 +389,26 @@ export function surfaceKindAt(mode: MatchModeId, x: number, y: number): GroundSu
     return 'sand';
   }
 
+  if (mode === 'royalPinball') {
+    return 'stone';
+  }
+  if (mode === 'ringTilt') {
+    return 'grass';
+  }
+  if (mode === 'bombTag') {
+    for (const [kx, ky] of [
+      [0, 0],
+      [MAP_WIDTH, 0],
+      [0, MAP_HEIGHT],
+      [MAP_WIDTH, MAP_HEIGHT],
+    ] as const) {
+      if (Math.hypot(x - kx, y - ky) < 4.4) {
+        return 'grass';
+      }
+    }
+    return 'stone';
+  }
+
   if (mode === 'kofDuel') {
     if (Math.hypot(x - cx, y - cy) <= 4.35) {
       return 'stone';
@@ -649,6 +672,9 @@ export function createGroundInteractView(initialMode: MatchModeId = 'eightKill')
     bounty8: buildTuftsForMode('bounty8'),
     ironRoyale: buildTuftsForMode('ironRoyale'),
     ironRally: buildTuftsForMode('ironRally'),
+    bombTag: buildTuftsForMode('bombTag'),
+    royalPinball: buildTuftsForMode('royalPinball'),
+    ringTilt: buildTuftsForMode('ringTilt'),
     pveCh1: buildTuftsForMode('pveCh1'),
     pveCh2: buildTuftsForMode('pveCh2'),
     pveCh3: buildTuftsForMode('pveCh3'),

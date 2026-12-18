@@ -1,4 +1,5 @@
 import type { BallBody } from './ballBody';
+import { BOMB_TAG_NONLETHAL_HP_RATIO } from './bombTagShared';
 import type { HealPulse } from './combatFloat';
 import { absorbWithShieldLayers } from './hookShield';
 import { spawnMirrorRefractAbsorb } from './mirrorSkillFx';
@@ -30,6 +31,12 @@ export function takeShieldAbsorbs(): HealPulse[] {
  * 药水护盾在折光之后吸收，不记入反照账本。
  */
 export function applyHpLoss(victim: BallBody, incoming: number, opts: HpLossOpts = {}): number {
+  if (victim.nonCombatNoDamage) {
+    if (opts.shatterCredit != null && opts.shatterCredit > 0) {
+      victim.mirrorLedger += opts.shatterCredit;
+    }
+    return 0;
+  }
   if (incoming <= 0 || !victim.inPlay) {
     return 0;
   }
@@ -59,7 +66,11 @@ export function applyHpLoss(victim: BallBody, incoming: number, opts: HpLossOpts
   if (absorbed.absorbed > 0) {
     shieldAbsorbs.push({ unitId: victim.id, amount: absorbed.absorbed, x: victim.x, y: victim.y });
   }
-  victim.hp = Math.max(0, victim.hp - applied);
+  const hpFloor =
+    victim.bombTag && !victim.bombTag.eliminated
+      ? Math.max(1, Math.round(victim.maxHp * BOMB_TAG_NONLETHAL_HP_RATIO))
+      : 0;
+  victim.hp = Math.max(hpFloor, victim.hp - applied);
   return before - victim.hp;
 }
 

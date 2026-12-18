@@ -3,7 +3,8 @@ import { createBallBody, type BallBody } from './ballBody';
 import { listEqualizeFlashes } from './chainEqualize';
 import { spawnChainBurst } from './chainSkillFx';
 import { applyHpLoss } from './hpLoss';
-import type { PveChapter1Controller, PveChapter1TickOut } from './pveChapter1';
+import { registerPveModeModule } from './modeModuleRegistry';
+import type { PveChapter1Controller, PveChapter1TickOut } from './pveChapterTypes';
 import type {
   PveActId,
   PveBlightPool,
@@ -1903,3 +1904,9 @@ export function createPveChapter4Controller(): PveChapter1Controller {
     },
   };
 }
+
+registerPveModeModule('pveCh4', {
+  timeLimitSec: PVE_CH4_TIME_LIMIT_SEC,
+  createRoster: createPveChapter4Roster,
+  createController: createPveChapter4Controller,
+});

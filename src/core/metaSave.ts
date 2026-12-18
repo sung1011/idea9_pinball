@@ -24,7 +24,7 @@ import {
   RALLY_GHOST_MAX_POINTS,
   type RallyGhostPoint,
   type RallyPersonalRecord,
-} from './ironRally';
+} from './ironRallyShared';
 import {
   cycleKofSlotHero,
   normalizeKofLineup,
@@ -33,11 +33,19 @@ import {
 import { LAST_MODE_STORAGE_KEY } from './lastModeId';
 import {
   isMatchModeId,
+  isNonCombatMode,
   isPveMode,
   MATCH_MODE_IDS,
   type MatchModeId,
   type PvpMatchModeId,
 } from './matchMode';
+import {
+  PINBALL_GHOST_MAX_POINTS,
+  pinballGradeForScore,
+  type PinballGrade,
+  type PinballPersonalRecord,
+} from './royalPinballShared';
+import type { RingTiltPersonalRecord } from './ringTiltShared';
 import {
   CAMPAIGN_CHAPTER_IDS,
   CAMPAIGN_CHAPTERS,
@@ -55,6 +63,7 @@ import {
   CROWN_CHEST_TARGET,
   PVP_CHOICE_UNLOCK_ORDER,
   TROPHY_MILESTONES,
+  arenaFloorFor,
   arenaForTrophies,
   chestSpecForArena,
   computeMatchTrophyDelta,
@@ -214,6 +223,8 @@ export type MetaState = {
   /** 待翻开/领取的战后火漆战利品翻牌 */
   pendingLootDraft: PendingLootDraft | null;
   rallyRecord: RallyPersonalRecord;
+  pinballRecord: PinballPersonalRecord;
+  ringTiltRecord: RingTiltPersonalRecord;
 };
 
 export type MetaActionResult = {
@@ -320,6 +331,32 @@ export type OpenChestResult = {
   waxGranted?: number;
 };
 
+export type RecordPinballRunInput = {
+  score: number;
+  maxCombo: number;
+  hero: HeroId;
+  seedKey: string;
+  ghost: readonly RallyGhostPoint[];
+};
+
+export type RecordPinballRunResult = {
+  isNewBestScore: boolean;
+  isNewDailyBest: boolean;
+  record: PinballPersonalRecord;
+};
+
+export type RecordRingTiltRunInput = {
+  score: number;
+  maxStreak: number;
+  rank: number;
+  hero: HeroId;
+};
+
+export type RecordRingTiltRunResult = {
+  isNewBestScore: boolean;
+  record: RingTiltPersonalRecord;
+};
+
 export type HeroStyleMode = 'a' | 'b' | 'mixed';
 
 export type MetaStore = {
@@ -383,6 +420,10 @@ export type MetaStore = {
   recordPveRun: (input: RecordPveInput) => PveRunSettlement;
   getRallyRecord: () => RallyPersonalRecord;
   recordRallyRun: (input: RecordRallyRunInput) => RecordRallyRunResult;
+  getPinballRecord: () => PinballPersonalRecord;
+  recordPinballRun: (input: RecordPinballRunInput) => RecordPinballRunResult;
+  getRingTiltRecord: () => RingTiltPersonalRecord;
+  recordRingTiltRun: (input: RecordRingTiltRunInput) => RecordRingTiltRunResult;
   completeTutorial: () => MetaActionResult;
   /** 骑士战具三件套与皇家铁匠铺 */
   getHeroGear: (hero: HeroId) => Record<GearSlot, OwnedGearItem | null>;
@@ -453,6 +494,8 @@ type RawMetaSave = {
   gearPityCounter?: unknown;
   pendingLootDraft?: unknown;
   rallyRecord?: unknown;
+  pinballRecord?: unknown;
+  ringTiltRecord?: unknown;
 };
 
 function emptyChestSlots(): (BattleChest | null)[] {
@@ -465,6 +508,30 @@ function defaultRallyRecord(): RallyPersonalRecord {
     bestLapSec: null,
     bestHero: null,
     bestGhost: [],
+  };
+}
+
+function defaultPinballRecord(): PinballPersonalRecord {
+  return {
+    bestScore: 0,
+    bestCombo: 0,
+    bestGrade: null,
+    bestHero: null,
+    bestGhost: [],
+    dailySeed: '',
+    dailyBestScore: 0,
+    plays: 0,
+  };
+}
+
+function defaultRingTiltRecord(): RingTiltPersonalRecord {
+  return {
+    bestScore: 0,
+    bestStreak: 0,
+    wins: 0,
+    championships: 0,
+    bestHero: null,
+    plays: 0,
   };
 }
 
@@ -494,7 +561,7 @@ function defaultMetaState(): MetaState {
     playedPvpModes: [],
     wonPvpModes: [],
     seenHeroes: ['hook'],
-    seenPvpChoices: ['arenaBrawl', 'ironRoyale', 'ironRally'],
+    seenPvpChoices: ['arenaBrawl', 'ironRoyale', 'ironRally', 'bombTag', 'royalPinball', 'ringTilt'],
     seenChapters: [],
     seenLobbyTabs: [],
     history: [],
@@ -510,6 +577,8 @@ function defaultMetaState(): MetaState {
     gearPityCounter: 0,
     pendingLootDraft: null,
     rallyRecord: defaultRallyRecord(),
+    pinballRecord: defaultPinballRecord(),
+    ringTiltRecord: defaultRingTiltRecord(),
   };
 }
 
@@ -719,6 +788,70 @@ function parseHistory(raw: unknown): MatchHistoryItem[] {
   return list.slice(0, 10);
 }
 
+function parsePinballRecord(raw: unknown): PinballPersonalRecord {
+  if (!raw || typeof raw !== 'object') {
+    return defaultPinballRecord();
+  }
+  const r = raw as Record<string, unknown>;
+  const bestScore = nonNegInt(r.bestScore, 0);
+  const bestCombo = nonNegInt(r.bestCombo, 0);
+  const bestGrade: PinballGrade | null =
+    bestScore > 0 ? pinballGradeForScore(bestScore) : null;
+  const bestHero = typeof r.bestHero === 'string' && isHeroId(r.bestHero) ? r.bestHero : null;
+  const bestGhost: RallyGhostPoint[] = [];
+  if (Array.isArray(r.bestGhost)) {
+    for (const pt of r.bestGhost) {
+      if (bestGhost.length >= PINBALL_GHOST_MAX_POINTS) {
+        break;
+      }
+      if (
+        Array.isArray(pt) &&
+        pt.length >= 4 &&
+        typeof pt[0] === 'number' &&
+        Number.isFinite(pt[0]) &&
+        typeof pt[1] === 'number' &&
+        Number.isFinite(pt[1]) &&
+        typeof pt[2] === 'number' &&
+        Number.isFinite(pt[2]) &&
+        typeof pt[3] === 'number' &&
+        Number.isFinite(pt[3])
+      ) {
+        bestGhost.push([
+          Math.max(0, Math.round(pt[0])),
+          Math.round(pt[1]),
+          Math.round(pt[2]),
+          Math.round(pt[3]),
+        ]);
+      }
+    }
+  }
+  return {
+    bestScore,
+    bestCombo,
+    bestGrade,
+    bestHero,
+    bestGhost,
+    dailySeed: typeof r.dailySeed === 'string' ? r.dailySeed.slice(0, 16) : '',
+    dailyBestScore: nonNegInt(r.dailyBestScore, 0),
+    plays: nonNegInt(r.plays, 0),
+  };
+}
+
+function parseRingTiltRecord(raw: unknown): RingTiltPersonalRecord {
+  if (!raw || typeof raw !== 'object') {
+    return defaultRingTiltRecord();
+  }
+  const r = raw as Record<string, unknown>;
+  return {
+    bestScore: nonNegInt(r.bestScore, 0),
+    bestStreak: nonNegInt(r.bestStreak, 0),
+    wins: nonNegInt(r.wins, 0),
+    championships: nonNegInt(r.championships, 0),
+    bestHero: typeof r.bestHero === 'string' && isHeroId(r.bestHero) ? r.bestHero : null,
+    plays: nonNegInt(r.plays, 0),
+  };
+}
+
 function choiceUnlockedWith(
   heroes: readonly HeroId[],
   playedModes: readonly PvpMatchModeId[],
@@ -727,7 +860,13 @@ function choiceUnlockedWith(
   if (heroes.length === 0 || !isPvpUnlockChoice(choice)) {
     return false;
   }
-  if (choice === 'ironRoyale' || choice === 'ironRally') {
+  if (
+    choice === 'ironRoyale' ||
+    choice === 'ironRally' ||
+    choice === 'bombTag' ||
+    choice === 'royalPinball' ||
+    choice === 'ringTilt'
+  ) {
     return true;
   }
   const idx = PVP_CHOICE_UNLOCK_ORDER.indexOf(choice);
@@ -736,7 +875,13 @@ function choiceUnlockedWith(
   }
   for (let i = 0; i < idx; i += 1) {
     const req = PVP_CHOICE_UNLOCK_ORDER[i];
-    if (req === 'ironRoyale' || req === 'ironRally') {
+    if (
+      req === 'ironRoyale' ||
+      req === 'ironRally' ||
+      req === 'bombTag' ||
+      req === 'royalPinball' ||
+      req === 'ringTilt'
+    ) {
       continue;
     }
     if (req === 'random' || !playedModes.includes(req)) {
@@ -875,11 +1020,17 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
       seenChoiceSet.add('arenaBrawl');
       seenChoiceSet.add('ironRoyale');
       seenChoiceSet.add('ironRally');
+      seenChoiceSet.add('bombTag');
+      seenChoiceSet.add('royalPinball');
+      seenChoiceSet.add('ringTilt');
     }
   } else {
     seenChoiceSet.add('arenaBrawl');
     seenChoiceSet.add('ironRoyale');
     seenChoiceSet.add('ironRally');
+    seenChoiceSet.add('bombTag');
+    seenChoiceSet.add('royalPinball');
+    seenChoiceSet.add('ringTilt');
     for (const m of playedPvpModes) {
       if (choiceUnlockedWith(unlockedHeroes, playedPvpModes, m)) {
         seenChoiceSet.add(m);
@@ -1078,6 +1229,8 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
     gearPityCounter: nonNegInt(raw.gearPityCounter, 0),
     pendingLootDraft,
     rallyRecord: parseRallyRecord(raw.rallyRecord),
+    pinballRecord: parsePinballRecord(raw.pinballRecord),
+    ringTiltRecord: parseRingTiltRecord(raw.ringTiltRecord),
   };
 }
 
@@ -1347,7 +1500,14 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     PVP_CHOICE_UNLOCK_ORDER.filter((c) => isPvpChoiceUnlocked(c));
 
   const pvpChoicePrerequisite = (choice: LobbyModeChoice): PvpMatchModeId | null => {
-    if (!isPvpUnlockChoice(choice) || choice === 'ironRoyale' || choice === 'ironRally') {
+    if (
+      !isPvpUnlockChoice(choice) ||
+      choice === 'ironRoyale' ||
+      choice === 'ironRally' ||
+      choice === 'bombTag' ||
+      choice === 'royalPinball' ||
+      choice === 'ringTilt'
+    ) {
       return null;
     }
     const idx = PVP_CHOICE_UNLOCK_ORDER.indexOf(choice);
@@ -1360,6 +1520,9 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         req !== 'random' &&
         req !== 'ironRoyale' &&
         req !== 'ironRally' &&
+        req !== 'bombTag' &&
+        req !== 'royalPinball' &&
+        req !== 'ringTilt' &&
         !state.playedPvpModes.includes(req)
       ) {
         return req;
@@ -2218,10 +2381,17 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     recordMatch(input) {
       let outcome: 'win' | 'loss' | 'draw' =
         input.winner === input.playerTeam ? 'win' : input.winner === 'draw' || input.winner === null ? 'draw' : 'loss';
-      if (input.mode === 'fourTeams' && input.placement !== undefined) {
+      if (input.mode === 'royalPinball') {
+        outcome = input.winner === input.playerTeam ? 'win' : 'draw';
+      } else if (input.mode === 'ringTilt' && input.placement !== undefined) {
+        outcome = input.placement <= 2 ? 'win' : 'loss';
+      } else if (input.mode === 'fourTeams' && input.placement !== undefined) {
         outcome = input.placement <= 1 ? 'win' : input.placement === 2 ? 'draw' : 'loss';
       } else if (
-        (input.mode === 'bounty8' || input.mode === 'ironRoyale' || input.mode === 'ironRally') &&
+        (input.mode === 'bounty8' ||
+          input.mode === 'ironRoyale' ||
+          input.mode === 'ironRally' ||
+          input.mode === 'bombTag') &&
         input.placement !== undefined
       ) {
         outcome = input.placement <= 3 ? 'win' : input.placement === 4 ? 'draw' : 'loss';
@@ -2268,13 +2438,31 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       }
 
       const prevClaimable = claimableMilestones().length;
-      const trophy = computeMatchTrophyDelta({
-        trophies: state.trophies,
-        bestTrophies: state.bestTrophies,
-        winStreak: state.winStreak,
-        outcome,
-        hasDoubleVoucher: state.doubleVoucherCount > 0,
-      });
+      const nonCombat = isNonCombatMode(input.mode);
+      const curArena = arenaForTrophies(state.trophies);
+      const trophy = nonCombat
+        ? {
+            before: state.trophies,
+            after: state.trophies,
+            delta: 0,
+            baseDelta: 0,
+            streakBonus: 0,
+            voucherBonus: 0,
+            consumedVoucher: false,
+            nextWinStreak: state.winStreak,
+            arenaBefore: curArena,
+            arenaAfter: curArena,
+            promoted: false,
+            floorProtected: false,
+            floor: arenaFloorFor(state.trophies),
+          }
+        : computeMatchTrophyDelta({
+            trophies: state.trophies,
+            bestTrophies: state.bestTrophies,
+            winStreak: state.winStreak,
+            outcome,
+            hasDoubleVoucher: state.doubleVoucherCount > 0,
+          });
       const nextBest = Math.max(state.bestTrophies, trophy.after);
       const crownEarned = outcome === 'win' ? 1 : 0;
       const nextCrown = state.crownProgress + crownEarned;
@@ -2426,16 +2614,20 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       const newlyClaimable = Math.max(0, nextClaimable - prevClaimable);
 
       const parts: string[] = [];
-      const sign = trophy.delta > 0 ? `+${trophy.delta}` : `${trophy.delta}`;
-      parts.push(`荣耀杯 ${sign}（当前 ${trophy.after}）`);
-      if (trophy.streakBonus > 0) {
-        parts.push(`连胜 +${trophy.streakBonus}`);
-      }
-      if (trophy.voucherBonus > 0) {
-        parts.push(`双倍券 +${trophy.voucherBonus}`);
-      }
-      if (trophy.floorProtected) {
-        parts.push(`${arenaForTrophies(trophy.floor).shortName}底线保护`);
+      if (nonCombat) {
+        parts.push('皇家庆典休闲模式 · 不扣荣耀杯');
+      } else {
+        const sign = trophy.delta > 0 ? `+${trophy.delta}` : `${trophy.delta}`;
+        parts.push(`荣耀杯 ${sign}（当前 ${trophy.after}）`);
+        if (trophy.streakBonus > 0) {
+          parts.push(`连胜 +${trophy.streakBonus}`);
+        }
+        if (trophy.voucherBonus > 0) {
+          parts.push(`双倍券 +${trophy.voucherBonus}`);
+        }
+        if (trophy.floorProtected) {
+          parts.push(`${arenaForTrophies(trophy.floor).shortName}底线保护`);
+        }
       }
       if (grantedChest) {
         parts.push(
@@ -3172,6 +3364,72 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       return {
         isNewFinishRecord,
         isNewLapRecord,
+        record: nextRecord,
+      };
+    },
+    getPinballRecord() {
+      return state.pinballRecord;
+    },
+    recordPinballRun(input) {
+      const prev = state.pinballRecord;
+      const runScore = Math.max(0, Math.round(input.score));
+      const runCombo = Math.max(0, Math.round(input.maxCombo));
+      const isNewBestScore = runScore > prev.bestScore;
+      const sameDay = prev.dailySeed === input.seedKey;
+      const prevDailyBest = sameDay ? prev.dailyBestScore : 0;
+      const isNewDailyBest = runScore > prevDailyBest;
+      const nextBestScore = isNewBestScore ? runScore : prev.bestScore;
+      const nextGhost: RallyGhostPoint[] =
+        isNewBestScore && input.ghost.length >= 2
+          ? input.ghost.slice(0, PINBALL_GHOST_MAX_POINTS).map((pt) => [
+              Math.max(0, Math.round(pt[0])),
+              Math.round(pt[1]),
+              Math.round(pt[2]),
+              Math.round(pt[3]),
+            ])
+          : [...prev.bestGhost];
+      const nextRecord: PinballPersonalRecord = {
+        bestScore: nextBestScore,
+        bestCombo: Math.max(prev.bestCombo, runCombo),
+        bestGrade: nextBestScore > 0 ? pinballGradeForScore(nextBestScore) : prev.bestGrade,
+        bestHero: isNewBestScore ? input.hero : prev.bestHero,
+        bestGhost: nextGhost,
+        dailySeed: input.seedKey,
+        dailyBestScore: isNewDailyBest ? runScore : prevDailyBest,
+        plays: prev.plays + 1,
+      };
+      persist({
+        ...state,
+        pinballRecord: nextRecord,
+      });
+      return {
+        isNewBestScore,
+        isNewDailyBest,
+        record: nextRecord,
+      };
+    },
+    getRingTiltRecord() {
+      return state.ringTiltRecord;
+    },
+    recordRingTiltRun(input) {
+      const prev = state.ringTiltRecord;
+      const runScore = Math.max(0, Math.round(input.score));
+      const runStreak = Math.max(0, Math.round(input.maxStreak));
+      const isNewBestScore = runScore > prev.bestScore;
+      const nextRecord: RingTiltPersonalRecord = {
+        bestScore: isNewBestScore ? runScore : prev.bestScore,
+        bestStreak: Math.max(prev.bestStreak, runStreak),
+        wins: prev.wins + (input.rank <= 2 ? 1 : 0),
+        championships: prev.championships + (input.rank <= 1 ? 1 : 0),
+        bestHero: isNewBestScore ? input.hero : prev.bestHero,
+        plays: prev.plays + 1,
+      };
+      persist({
+        ...state,
+        ringTiltRecord: nextRecord,
+      });
+      return {
+        isNewBestScore,
         record: nextRecord,
       };
     },

@@ -1,4 +1,5 @@
 import { heroArchetypeOf } from '../heroes/heroArchetype';
+import { BOMB_TAG_CARRIER_TURN_MUL } from './bombTagShared';
 import { floorSpeedOf, resetWarhorseGait, speedCapOf, type BallBody } from './ballBody';
 import { REST_SPEED, STRONG_STEER_RAD_PER_SEC } from './constants';
 import { royaleAccelMul } from './royalePerks';
@@ -173,7 +174,9 @@ export function stepWarhorseGait(ball: BallBody, input: WarhorseGaitInput): void
       ? 1 + 0.08 * Math.min(3, ball.galeWindStacks ?? 0)
       : 1;
   const wellNearTurnMul = ball.wellStakeNear ? 1.18 : 1;
-  const turnGearMul = (1 + (gm?.turnRatePct ?? 0)) * archTurnMul * galeWindTurnMul * wellNearTurnMul;
+  const bombCarrierTurnMul = ball.bombTag?.holdingBomb ? BOMB_TAG_CARRIER_TURN_MUL : 1;
+  const turnGearMul =
+    (1 + (gm?.turnRatePct ?? 0)) * archTurnMul * galeWindTurnMul * wellNearTurnMul * bombCarrierTurnMul;
   const accelGearScale = gm?.accelScale ?? 1;
   const haunchRateMul = (1 + (gm?.haunchRateBonus ?? 0)) * archBrakeScale;
 

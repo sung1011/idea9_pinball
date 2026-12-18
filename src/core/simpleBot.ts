@@ -40,7 +40,9 @@ import {
   RALLY_WAYPOINTS_UPPER,
   RALLY_WEST_POST,
   rallyForwardDirAt,
-} from './ironRally';
+} from './ironRallyShared';
+import type { BombTagBotContext } from './bombTagShared';
+import type { RingTiltBotContext } from './ringTiltShared';
 import { ARENA_TIERS } from './rankSystem';
 
 export type SimpleBotTickContext = {
@@ -68,6 +70,8 @@ export type SimpleBotTickContext = {
     lavaPhase: 'idle' | 'warn' | 'burst';
     riders: readonly { ballId: number; nextCpIndex: number; finished: boolean }[];
   } | null;
+  bombTag?: BombTagBotContext | null;
+  ringTilt?: RingTiltBotContext | null;
 };
 
 export type BotBehaviorProfile = {
@@ -955,6 +959,154 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
           if (!rallySkillAllowed && (bot.hero === 'gale' || bot.hero === 'nail' || bot.hero === 'ring' || bot.hero === 'quake')) {
             rallySkillAllowed = true;
           }
+        }
+      }
+      if (ctx?.bombTag && phase !== 'countdown') {
+        const bt = ctx.bombTag;
+        const holding = Boolean(bot.bombTag?.holdingBomb);
+        const rect = bt.safeRect;
+        const padX = 2.6;
+        const padY = 2.2;
+        const safeMinX = rect.minX + padX;
+        const safeMaxX = rect.maxX - padX;
+        const safeMinY = rect.minY + padY;
+        const safeMaxY = rect.maxY - padY;
+
+        if (holding) {
+          // 持弹猎手：锁定最近可传弹的存活目标并提前量猛追
+          let chase: BallBody | null = null;
+          let bestScore = Number.POSITIVE_INFINITY;
+          for (const other of roster) {
+            if (!other.inPlay || other.id === bot.id) {
+              continue;
+            }
+            if (other.bombTag?.eliminated || other.bombTag?.holdingBomb) {
+              continue;
+            }
+            if ((other.bombTag?.passImmuneRemain ?? 0) > 0.15) {
+              continue;
+            }
+            const d = Math.hypot(other.x - bot.x, other.y - bot.y);
+            const rookiePlayerBias = !focusBounty && other.team === 'red' ? 2.6 : 0;
+            const sc = d + rookiePlayerBias;
+            if (sc < bestScore) {
+              bestScore = sc;
+              chase = other;
+            }
+          }
+          if (chase) {
+            const lead = 0.22 * steerLeadRatio;
+            const tx = clamp(chase.x + chase.vx * lead, safeMinX, safeMaxX);
+            const ty = clamp(chase.y + chase.vy * lead, safeMinY, safeMaxY);
+            const dx = tx - bot.x;
+            const dy = ty - bot.y;
+            const len = Math.hypot(dx, dy);
+            if (len > 1e-6) {
+              aimX = dx / len;
+              aimY = dy / len;
+            }
+            rallySkillAllowed = bestScore <= 11.5;
+            rallySkillAimX = aimX;
+            rallySkillAimY = aimY;
+          }
+        } else {
+          // 逃生骑士：背离全部持弹者 + 贴着安全区圆润绕圈防卡角，近身时反制甩开
+          let fleeX = 0;
+          let fleeY = 0;
+          let nearCarrier: { x: number; y: number; dist: number } | null = null;
+          for (const b of bt.bombs) {
+            if (b.holderId === bot.id) {
+              continue;
+            }
+            const dx = bot.x - b.x;
+            const dy = bot.y - b.y;
+            const dist = Math.hypot(dx, dy);
+            const urgency = b.fuseRemain <= 3.5 ? 1.55 : 1;
+            const weight = urgency / Math.pow(Math.max(1.2, dist), 1.55);
+            if (dist > 1e-5) {
+              fleeX += (dx / dist) * weight;
+              fleeY += (dy / dist) * weight;
+            }
+            if (!nearCarrier || dist < nearCarrier.dist) {
+              nearCarrier = { x: b.x, y: b.y, dist };
+            }
+          }
+          // 远离安全框边壁，改向场内切线绕弯避免被堵在死角
+          const cx = (safeMinX + safeMaxX) * 0.5;
+          const cy = (safeMinY + safeMaxY) * 0.5;
+          if (bot.x < safeMinX) fleeX += (safeMinX - bot.x) * 0.55;
+          if (bot.x > safeMaxX) fleeX -= (bot.x - safeMaxX) * 0.55;
+          if (bot.y < safeMinY) fleeY += (safeMinY - bot.y) * 0.65;
+          if (bot.y > safeMaxY) fleeY -= (bot.y - safeMaxY) * 0.65;
+          // 轻微顺时针切向绕场分量，保证逃生路线顺滑不撞墙
+          const toCenterX = cx - bot.x;
+          const toCenterY = cy - bot.y;
+          const cLen = Math.hypot(toCenterX, toCenterY) || 1;
+          const orbitSign = bot.id % 2 === 0 ? 1 : -1;
+          fleeX += (-toCenterY / cLen) * 0.14 * orbitSign;
+          fleeY += (toCenterX / cLen) * 0.14 * orbitSign;
+
+          const fLen = Math.hypot(fleeX, fleeY);
+          if (fLen > 1e-6) {
+            aimX = fleeX / fLen;
+            aimY = fleeY / fLen;
+          }
+          if (nearCarrier && nearCarrier.dist <= 5.6) {
+            const pdx = nearCarrier.x - bot.x;
+            const pdy = nearCarrier.y - bot.y;
+            const pLen = Math.hypot(pdx, pdy) || 1;
+            rallySkillAllowed = true;
+            rallySkillAimX = pdx / pLen;
+            rallySkillAimY = pdy / pLen;
+          } else {
+            rallySkillAllowed = false;
+          }
+        }
+      }
+      if (ctx?.ringTilt && phase !== 'countdown') {
+        const rt = ctx.ringTilt;
+        type TargetChoice = { x: number; y: number; dx: number; dy: number; bi: boolean; score: number };
+        let best: TargetChoice | null = null;
+        for (const r of rt.rings) {
+          const d = Math.hypot(r.x - bot.x, r.y - bot.y);
+          const valueBias = r.kind === 'royal' ? 14 : r.kind === 'wind' ? 5.5 : r.kind === 'festive' ? 3.5 : 0;
+          const sc = d - valueBias;
+          if (!best || sc < best.score) {
+            best = { x: r.x, y: r.y, dx: r.dirX, dy: r.dirY, bi: r.bidirectional, score: sc };
+          }
+        }
+        if (rt.royalWarn && (!best || best.score > 2.5)) {
+          const rw = rt.royalWarn;
+          const d = Math.hypot(rw.x - bot.x, rw.y - bot.y);
+          const sc = d - 11.0;
+          if (!best || sc < best.score) {
+            best = { x: rw.x, y: rw.y, dx: rw.dirX, dy: rw.dirY, bi: false, score: sc };
+          }
+        }
+        if (best) {
+          const toRingX = best.x - bot.x;
+          const toRingY = best.y - bot.y;
+          const distToRing = Math.hypot(toRingX, toRingY) || 1;
+          const align = (toRingX * best.dx + toRingY * best.dy) / distToRing;
+          let tx = best.x + best.dx * 1.4;
+          let ty = best.y + best.dy * 1.4;
+          if (!best.bi && align < 0.35 && distToRing < 9.0) {
+            // 从环面入口后侧绕弧切入，避免逆向撞环
+            const entryX = clamp(best.x - best.dx * 4.2, 2.2, arenaWidth() - 2.2);
+            const entryY = clamp(best.y - best.dy * 4.2, 2.2, arenaHeight() - 2.2);
+            tx = entryX;
+            ty = entryY;
+          }
+          const steerX = tx - bot.x;
+          const steerY = ty - bot.y;
+          const sLen = Math.hypot(steerX, steerY);
+          if (sLen > 1e-6) {
+            aimX = steerX / sLen;
+            aimY = steerY / sLen;
+          }
+          rallySkillAllowed = distToRing <= 10.5;
+          rallySkillAimX = toRingX / distToRing;
+          rallySkillAimY = toRingY / distToRing;
         }
       }
       if (ctx?.brawlPits && ctx.brawlPits.length > 0 && pitAvoidPad > 0) {

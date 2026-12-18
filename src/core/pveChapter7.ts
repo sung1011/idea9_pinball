@@ -3,7 +3,8 @@ import { createBallBody, type BallBody } from './ballBody';
 import { applyHpLoss } from './hpLoss';
 import { getMirrorWall } from './mirrorWalls';
 import { spawnMirrorBurst } from './mirrorSkillFx';
-import type { PveChapter1Controller, PveChapter1TickOut } from './pveChapter1';
+import { registerPveModeModule } from './modeModuleRegistry';
+import type { PveChapter1Controller, PveChapter1TickOut } from './pveChapterTypes';
 import type {
   PveActId,
   PveBossHudState,
@@ -977,3 +978,9 @@ export function createPveChapter7Controller(): PveChapter1Controller {
     },
   };
 }
+
+registerPveModeModule('pveCh7', {
+  timeLimitSec: PVE_CH7_TIME_LIMIT_SEC,
+  createRoster: createPveChapter7Roster,
+  createController: createPveChapter7Controller,
+});

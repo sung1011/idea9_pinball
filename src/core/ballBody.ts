@@ -18,7 +18,10 @@ import {
   royaleSpeedSlowMul,
   type RoyalePerkState,
 } from './royalePerks';
-import { rallyAdjustedSpeedCap, type RallyRiderBuff } from './ironRally';
+import { rallyAdjustedSpeedCap, type RallyRiderBuff } from './ironRallyShared';
+import { BOMB_TAG_CARRIER_SPEED_MUL, type BombTagRiderState } from './bombTagShared';
+import { pinballAdjustedSpeedCap, type PinballRiderBuff } from './royalPinballShared';
+import { ringTiltAdjustedSpeedCap, type RingTiltRiderBuff } from './ringTiltShared';
 import type { TeamId } from './teamMeta';
 
 export type { TeamId } from './teamMeta';
@@ -280,6 +283,14 @@ export type BallBody = {
   royalePerks?: RoyalePerkState;
   /** 铁蹄狂飙竞速模式赛道增益/减速运行时状态（非竞速模式恒为 undefined） */
   rallyBuff?: RallyRiderBuff;
+  /** 炙弹传劫热山芋模式运行时状态（非炙弹模式恒为 undefined） */
+  bombTag?: BombTagRiderState;
+  /** 非战斗庆典模式免伤标志（圣殿弹珠台 / 疾驰挑金环为 true：零掉血、不弹血条、禁硬控锁死） */
+  nonCombatNoDamage?: boolean;
+  /** 圣殿弹珠台运行时速度/狂热状态 */
+  pinballBuff?: PinballRiderBuff;
+  /** 疾驰挑金环运行时提速/光环状态 */
+  ringTiltBuff?: RingTiltRiderBuff;
   /** 英雄常驻被动实时状态（驱动 HUD 被动微章与自动触发判定） */
   passiveIcdRemain?: number;
   passiveIcdTotal?: number;
@@ -473,9 +484,12 @@ export function speedCapOf(ball: BallBody): number {
       ? 1 + 0.04 * Math.min(3, ball.galeWindStacks ?? 0)
       : 1;
   const wellNearMul = ball.wellStakeNear ? 1.12 : 1;
-  const base = archCap * potionMul * galeWindMul * wellNearMul + royaleSpeedCapAdd(ball);
+  const bombCarrierMul = ball.bombTag?.holdingBomb ? BOMB_TAG_CARRIER_SPEED_MUL : 1;
+  const base = archCap * potionMul * galeWindMul * wellNearMul * bombCarrierMul + royaleSpeedCapAdd(ball);
   const scale = Number.isFinite(ball.combatSpeedCapScale) && ball.combatSpeedCapScale > 0 ? ball.combatSpeedCapScale : 1;
-  return rallyAdjustedSpeedCap(ball, base * scale * royaleSpeedSlowMul(ball));
+  const afterRally = rallyAdjustedSpeedCap(ball, base * scale * royaleSpeedSlowMul(ball));
+  const afterPinball = pinballAdjustedSpeedCap(ball, afterRally);
+  return ringTiltAdjustedSpeedCap(ball, afterPinball);
 }
 
 export function floorSpeedOf(ball: BallBody): number {

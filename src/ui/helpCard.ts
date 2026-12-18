@@ -1,6 +1,7 @@
 import {
   DEFAULT_MATCH_MODE,
   isArenaBrawlMode,
+  isBombTagMode,
   isBounty8Mode,
   isEightKill,
   isFourTeamsMode,
@@ -8,6 +9,8 @@ import {
   isIronRoyaleMode,
   isKofDuelMode,
   isPveMode,
+  isRingTiltMode,
+  isRoyalPinballMode,
   isRoyalPoloMode,
   type MatchModeId,
 } from '../core/matchMode';
@@ -48,6 +51,12 @@ export const HELP_IRON_ROYALE_LINE =
   '铁骑吃鸡：8 骑大地图开箱/猎杀掉落战利品印记触发三选一进化（5 流派 21 词条，含铁蒺藜绊/重锚锁域反机动克制，选卡自动 0.18× 缓时保护，可点选或按 Q/E/R）；前 35 秒享 1 次断鞍复活，随后烈焰缩圈并空投圣王金箱，最后 1 骑夺魁（前 3 获胜）。';
 export const HELP_IRON_RALLY_LINE =
   '铁蹄狂飙：8 骑大地图顺时针环形赛道竞速 3 圈！贴金铆弯道弹墙触发 0.95 高弹加速与漂移出弯，踩青岚顺风带飙至 10.2 速，紧跟前车吃尾流破风；重装/控场骑吃尾流更快，攻击靠前对手触发猎追加速，且自动记录最快圈速与历史最佳残影，先完赛夺魁（前 3 获胜）！';
+export const HELP_BOMB_TAG_LINE =
+  '炙弹传劫：8 骑同屏热山芋淘汰赛！开局 6 人以上同时点燃 2 顶火焰王冠，持弹者享 +26% 移速与 +32% 转向，撞击或任意技能命中即可把炙弹甩给对手（自己获 1.15 秒传弹免疫）；残余 ≤2 秒惊险甩锅保底续命至 2.2 秒并获额外必杀充能；普攻不致死，仅火冠归零引爆淘汰且随淘汰缩圈灼烧，最后幸存夺魁（前 3 获胜）！';
+export const HELP_ROYAL_PINBALL_LINE =
+  '圣殿弹珠台：单骑纯零伤害街机冲榜！撞响 5 座皇家金钟（领鸣钟 2.5 倍分）与 3 组圣徽翻牌叠 ×5 连击倍率，清组续时 +4 秒并激活中央圣箱 Jackpot；能量满触发 10 秒 FEVER 皇家狂热，全钟变金 ×2 并召出白银副弹珠双球连刷！休闲不扣荣耀杯。';
+export const HELP_RING_TILT_LINE =
+  '疾驰挑金环：4 骑无伤皇家技巧赛（90 秒，前 2 名获胜）！枪尖顺地面箭头高速挑穿悬空彩环得分，偏心 ≤0.45 格触发心眼 ×1.5 并提速，马身漂移甩枪触发侧滑绝技 +50%，连续扫完弧线三连环额外 +250，技能抢环零掉血且不扣荣耀杯！';
 export const HELP_PVE_CH1_LINE =
   '战役·第一章（铁索断关）：指定满强化钩刺出战，冲阵撞飞步卒，依次拔除 3 座帅旗、推爆炎火油车轰开玄铁营门，诱使重锤督军撞柱或钩矛扯断铁链破防斩首！';
 export const HELP_PVE_CH2_LINE =
@@ -86,7 +95,13 @@ export function helpLines(mode: MatchModeId): readonly [string, string, string, 
                 ? HELP_IRON_ROYALE_LINE
                 : isIronRallyMode(mode)
                   ? HELP_IRON_RALLY_LINE
-                  : mode === 'pveTutorial'
+                  : isBombTagMode(mode)
+                    ? HELP_BOMB_TAG_LINE
+                    : isRoyalPinballMode(mode)
+                      ? HELP_ROYAL_PINBALL_LINE
+                      : isRingTiltMode(mode)
+                        ? HELP_RING_TILT_LINE
+                        : mode === 'pveTutorial'
                     ? HELP_PVE_TUTORIAL_LINE
                 : mode === 'pveCh2'
                   ? HELP_PVE_CH2_LINE

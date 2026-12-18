@@ -63,8 +63,9 @@ import {
   type CombatTechSnapshot,
 } from './techIds';
 import { onRoyaleSkillCast, royaleSkillCdRateMul } from './royalePerks';
-import { rallySkillCdRateMul } from './ironRally';
+import { rallySkillCdRateMul } from './ironRallyShared';
 import { createHeroPassiveEngine } from './heroPassives';
+import { notifyNonCombatSkillCast } from './nonCombatHooks';
 
 const EPS = 1e-8;
 const TIME_EPS = 1e-7;
@@ -296,15 +297,35 @@ export function createSkillCaster(hero: HeroId = 'hook', opts: SkillCasterOpts =
       consumePendingCdRefund(base, ball);
       const curCds = base.getCds();
       let normalCast = false;
+      const aimDir = spearAimDir(ball);
       for (let i = 0; i < 4; i += 1) {
         if (prevCds[i] <= 0.05 && curCds[i] > 0.5) {
           normalCast = true;
-          passiveEngine.onActiveCast(ball, (i + 1) as SkillSlot, roster);
+          const castSlot = (i + 1) as SkillSlot;
+          passiveEngine.onActiveCast(ball, castSlot, roster);
+          if (ball.nonCombatNoDamage) {
+            notifyNonCombatSkillCast({
+              caster: ball,
+              slot: castSlot,
+              aimX: aimDir.x,
+              aimY: aimDir.y,
+              roster,
+            });
+          }
         }
       }
       const ultCast = prevUlt >= 95 && ultBefore >= 95 && ball.ultEnergy <= 10;
       if (ultCast) {
         passiveEngine.onActiveCast(ball, 5, roster);
+        if (ball.nonCombatNoDamage) {
+          notifyNonCombatSkillCast({
+            caster: ball,
+            slot: 5,
+            aimX: aimDir.x,
+            aimY: aimDir.y,
+            roster,
+          });
+        }
       }
       const passiveHits = passiveEngine.tick(ball, dt, roster, base, readTechs());
       if (passiveHits.length > 0) {

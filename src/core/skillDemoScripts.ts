@@ -30,10 +30,8 @@ import type { HeroId } from '../heroes/heroIds';
 import { WELL_STAKE } from '../heroes/wellKit';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import { createPlayerControl } from '../input/playerControl';
-
-/** 骑士名册技能页签固定顺序：必杀技排第一并默认选中，随后依次为技能 1、2、3、4 */
-export const KNIGHT_ROSTER_SKILL_ORDER: readonly SkillSlot[] = [5, 1, 2, 3, 4] as const;
-export const DEFAULT_ROSTER_SKILL_SLOT: SkillSlot = 5;
+import { DEFAULT_ROSTER_SKILL_SLOT, KNIGHT_ROSTER_SKILL_ORDER } from './skillDemoMeta';
+export { DEFAULT_ROSTER_SKILL_SLOT, KNIGHT_ROSTER_SKILL_ORDER };
 
 type DummyMotion = 'hold' | 'chargeCaster' | 'chargeAfterCast' | 'fleeAfterTrap' | 'escortRight';
 

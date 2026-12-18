@@ -2,7 +2,8 @@ import { consumeAimBreak, createBallBody, type BallBody } from './ballBody';
 import { MAP_HEIGHT, MAP_WIDTH } from './constants';
 import { HOOK_SHOVE } from '../heroes/hookKit';
 import { applyHpLoss } from './hpLoss';
-import type { PveChapter1Controller, PveChapter1TickOut } from './pveChapter1';
+import { registerPveModeModule } from './modeModuleRegistry';
+import type { PveChapter1Controller, PveChapter1TickOut } from './pveChapterTypes';
 import type {
   PveActId,
   PveObjectiveMarker,
@@ -1096,3 +1097,9 @@ export function createPveTutorialController(): PveChapter1Controller {
     },
   };
 }
+
+registerPveModeModule('pveTutorial', {
+  timeLimitSec: PVE_TUTORIAL_TIME_LIMIT_SEC,
+  createRoster: createPveTutorialRoster,
+  createController: createPveTutorialController,
+});

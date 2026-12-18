@@ -1,0 +1,2749 @@
+html,
+body,
+#app {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  width: 100dvw;
+  height: 100dvh;
+  overflow: hidden;
+  background-color: #1D130C;
+  background-image: radial-gradient(circle at 50% 50%, #2A1C12 0%, #160E08 100%);
+  position: relative;
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+html.isStandalone,
+html.isStandalone body,
+html.isStandalone #app {
+  width: 100svw;
+  height: 100svh;
+}
+
+:root,
+#app {
+  --parchment-base: #F3E6C8;
+  --parchment-shadow: #D4C19A;
+  --parchment-highlight: #FFF8E7;
+  --ink: #3A2E24;
+  --ink-muted: #6B5A48;
+  --wood-frame: #8B5A2B;
+  --wood-frame-dark: #5C3A1A;
+  --panel-border: #A67C52;
+  --button-idle: #F7EDD6;
+  --button-pressed: #C9B48A;
+  --team-red: #C43C3C;
+  --team-red-shadow: #8E2A2A;
+  --team-red-highlight: #E86A5A;
+  --team-blue: #3A6FBF;
+  --team-blue-shadow: #254A86;
+  --team-blue-highlight: #6A9AE0;
+  --gold-spear: #D4A017;
+  --gold-spear-shadow: #A07812;
+  --gold-spear-highlight: #F0C94A;
+  --cd-mask: rgba(42, 34, 24, 0.55);
+  --outline-ui: #2F241A;
+  --float-damage: #E85A2A;
+  --float-heal: #3CB371;
+  --float-shield: #3DB8C5;
+  --hud-shadow: 0 3px 8px rgba(34, 22, 12, 0.42), 0 1px 0 rgba(92, 58, 26, 0.65);
+}
+
+#app {
+  --hud-pad: 8px;
+  --hud-fab: 28px;
+  --hud-fab-gap: 4px;
+  --hud-safe-top: env(safe-area-inset-top, 0px);
+  --hud-safe-right: env(safe-area-inset-right, 0px);
+  --hud-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --hud-safe-left: env(safe-area-inset-left, 0px);
+  --combat-stats-skill-clearance: 164px;
+  --stage-left: 8px;
+  --stage-top: 8px;
+  --stage-right: calc(100% - 8px);
+  --stage-bottom: calc(100% - 8px);
+  --stage-width: 956px;
+  --stage-height: 440px;
+  --stage-ui-scale: 1;
+  --stage-center-x: 50%;
+  --stage-center-y: 42%;
+}
+
+canvas {
+  display: block;
+}
+
+.matchHud {
+  position: absolute;
+  inset: 0;
+  color: var(--ink);
+  font: 13px/1.3 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  pointer-events: none;
+  user-select: none;
+  z-index: 7;
+}
+
+.matchHudCluster {
+  position: absolute;
+  top: calc(var(--hud-safe-top) + var(--hud-pad));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  max-width: calc(100% - 2 * max(
+    calc(var(--hud-safe-right) + var(--hud-pad) + (var(--hud-fab, 28px) + var(--hud-fab-gap, 4px)) * 3),
+    calc(var(--hud-safe-left) + var(--hud-pad))
+  ));
+  box-sizing: border-box;
+  padding: 3px 14px;
+  border-radius: 999px;
+  background-color: var(--parchment-base);
+  background-image: linear-gradient(180deg, var(--parchment-highlight) 0%, rgba(243, 230, 200, 0) 48%, rgba(212, 193, 154, 0.45) 100%);
+  border: 2px solid var(--wood-frame);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  box-shadow: inset 0 1px 0 var(--parchment-highlight), inset 0 -1px 0 rgba(166, 124, 82, 0.35), var(--hud-shadow);
+}
+
+.matchHudSide {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.matchHudRed {
+  color: var(--team-red);
+}
+
+.matchHudBlue {
+  color: var(--team-blue);
+}
+
+.matchHudScoreVal {
+  font-size: 16px;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 0 var(--parchment-highlight);
+}
+
+.matchHudMark {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+}
+
+.matchHudMarkSvg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+.matchHudSep {
+  width: 2px;
+  height: 14px;
+  background: var(--gold-spear);
+  flex-shrink: 0;
+  border-radius: 1px;
+  box-shadow: 0 1px 0 var(--gold-spear-shadow);
+}
+
+.matchHudClock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gold-spear);
+  font-size: 13px;
+  min-width: 4.6em;
+  text-shadow: 0 1px 0 var(--parchment-highlight);
+}
+
+.matchHudClock.isOvertime {
+  color: var(--gold-spear-highlight);
+}
+
+.matchHudClock.isResult {
+  color: var(--gold-spear);
+}
+
+@keyframes bombClockPulse {
+  0%,
+  100% {
+    color: #fef08a;
+    text-shadow: 0 0 8px rgba(239, 68, 68, 0.9);
+  }
+  50% {
+    color: #ff6b4a;
+    text-shadow: 0 0 14px rgba(251, 146, 60, 1);
+  }
+}
+
+.matchHudClock.isBombUrgent {
+  animation: bombClockPulse 0.45s ease-in-out infinite;
+  font-weight: 900;
+}
+
+.matchHudCluster[data-hold='red'] {
+  box-shadow: inset 0 1px 0 var(--parchment-highlight), inset 0 0 0 2px var(--team-red), var(--hud-shadow);
+}
+
+.matchHudCluster[data-hold='blue'] {
+  box-shadow: inset 0 1px 0 var(--parchment-highlight), inset 0 0 0 2px var(--team-blue), var(--hud-shadow);
+}
+
+@keyframes matchPointPulse {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 1px 0 var(--parchment-highlight),
+      inset 0 0 0 2px var(--gold-spear),
+      0 0 12px rgba(240, 201, 74, 0.55),
+      var(--hud-shadow);
+  }
+  50% {
+    box-shadow:
+      inset 0 1px 0 var(--parchment-highlight),
+      inset 0 0 0 2px var(--team-red-highlight),
+      0 0 20px rgba(226, 74, 74, 0.72),
+      var(--hud-shadow);
+  }
+}
+
+.matchHudCluster.isMatchPoint {
+  animation: matchPointPulse 1.35s ease-in-out infinite;
+}
+
+.matchHudToast {
+  position: absolute;
+  top: calc(var(--hud-safe-top) + var(--hud-pad) + 34px);
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--parchment-highlight);
+  min-height: 0;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  text-shadow: 0 1px 3px var(--outline-ui), 0 0 8px rgba(47, 36, 26, 0.65);
+  max-width: min(52vw, 420px);
+}
+
+.matchHudToast.isRallyWarn {
+  color: #fef08a;
+  background: rgba(185, 28, 28, 0.9);
+  border: 1.5px solid #fde047;
+  border-radius: 999px;
+  padding: 3px 12px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+.openingHud {
+  display: none;
+  position: absolute;
+  left: var(--stage-center-x, 50%);
+  top: 28%;
+  transform: translate(-50%, -50%);
+  z-index: 8;
+  pointer-events: none;
+  text-align: center;
+  color: var(--gold-spear-highlight);
+  font: 700 16px/1.2 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  text-shadow: 0 2px 0 var(--outline-ui), 0 4px 14px rgba(36, 22, 12, 0.72);
+  user-select: none;
+}
+
+.openingHud.isOn {
+  display: block;
+}
+
+.openingHud.isRespawn {
+  top: 32%;
+  background: none;
+}
+
+.openingHudNum {
+  font-size: clamp(64px, 16vmin, 124px);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 0.95;
+}
+
+.openingHud.isRespawn .openingHudNum {
+  font-size: clamp(28px, 5.6vmin, 44px);
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+}
+
+.openingHudHint {
+  margin-top: 8px;
+  color: var(--parchment-highlight);
+  font-size: clamp(13px, 2.3vmin, 17px);
+  font-weight: 700;
+  text-shadow: 0 1px 3px var(--outline-ui), 0 2px 8px rgba(36, 22, 12, 0.75);
+}
+
+.helpFab,
+.settingsFab,
+.techFab {
+  position: absolute;
+  top: calc(var(--hud-safe-top) + var(--hud-pad));
+  width: var(--hud-fab, 28px);
+  height: var(--hud-fab, 28px);
+  border-radius: 50%;
+  border: 2px solid var(--wood-frame);
+  background-color: var(--button-idle);
+  background-image: linear-gradient(180deg, var(--parchment-highlight) 0%, rgba(247, 237, 214, 0) 55%, rgba(212, 193, 154, 0.4) 100%);
+  color: var(--ink);
+  font: 700 15px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  cursor: pointer;
+  z-index: 28;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  box-shadow: inset 0 1px 0 var(--parchment-highlight), var(--hud-shadow);
+}
+
+.settingsFab {
+  right: calc(var(--hud-safe-right) + var(--hud-pad));
+}
+
+.helpFab {
+  right: calc(var(--hud-safe-right) + var(--hud-pad) + var(--hud-fab, 28px) + var(--hud-fab-gap, 4px));
+}
+
+.techFab {
+  right: calc(var(--hud-safe-right) + var(--hud-pad) + (var(--hud-fab, 28px) + var(--hud-fab-gap, 4px)) * 2);
+}
+
+.settingsFab svg {
+  display: block;
+}
+
+.helpFab.isOn,
+.helpFab:hover,
+.helpFab:active,
+.settingsFab.isOn,
+.settingsFab:hover,
+.settingsFab:active,
+.techFab.isOn,
+.techFab:hover,
+.techFab:active {
+  background: var(--button-pressed);
+  border-color: var(--wood-frame-dark);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(47, 36, 26, 0.22);
+}
+
+.helpOverlay,
+.resultOverlay,
+.settingsOverlay,
+.techOverlay {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: auto;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.helpOverlay,
+.resultOverlay,
+.settingsOverlay,
+.techOverlay {
+  background: rgba(47, 36, 26, 0.48);
+}
+
+.helpOverlay.isOn,
+.resultOverlay.isOn,
+.settingsOverlay.isOn,
+.techOverlay.isOn {
+  display: flex;
+}
+
+.settingsOverlay {
+  z-index: 26;
+}
+
+.techOverlay {
+  z-index: 27;
+}
+
+.resultOverlay {
+  z-index: 24;
+}
+
+.helpCard,
+.resultPanel,
+.settingsPanel,
+.techPanel {
+  position: relative;
+  width: min(420px, 92vw);
+  max-height: min(86vh, 640px);
+  overflow: auto;
+  padding: 18px 20px 16px;
+  border-radius: 16px;
+  font: 14px/1.5 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+}
+
+.techPanel {
+  width: min(520px, 94vw);
+  max-height: min(86vh, 700px);
+}
+
+.helpCard,
+.resultPanel,
+.settingsPanel,
+.techPanel {
+  background-color: var(--parchment-base);
+  background-image:
+    radial-gradient(circle at 12px 12px, rgba(92, 58, 26, 0.22) 0 3px, transparent 3.5px),
+    radial-gradient(circle at calc(100% - 12px) 12px, rgba(92, 58, 26, 0.22) 0 3px, transparent 3.5px),
+    radial-gradient(circle at 12px calc(100% - 12px), rgba(92, 58, 26, 0.22) 0 3px, transparent 3.5px),
+    radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), rgba(92, 58, 26, 0.22) 0 3px, transparent 3.5px),
+    linear-gradient(180deg, var(--parchment-highlight) 0%, rgba(243, 230, 200, 0) 38%, rgba(212, 193, 154, 0.42) 100%);
+  border: 2px solid var(--wood-frame);
+  color: var(--ink);
+  box-shadow:
+    inset 0 1px 0 var(--parchment-highlight),
+    inset 0 0 0 3px rgba(166, 124, 82, 0.26),
+    0 12px 28px rgba(24, 15, 8, 0.56),
+    var(--hud-shadow);
+}
+
+.resultPanel {
+  width: min(510px, 94vw);
+  max-height: min(90vh, 700px);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.helpCardHead,
+.techHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(166, 124, 82, 0.45);
+}
+
+.helpCard h2,
+.settingsTitle,
+.techTitle {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+  text-shadow: 0 1px 0 var(--parchment-highlight);
+}
+
+.resultPanelTitle {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.helpCardClose,
+.settingsClose,
+.resultPanelClose,
+.techClose {
+  width: 32px;
+  height: 32px;
+  border: 2px solid var(--wood-frame);
+  border-radius: 50%;
+  background: var(--button-idle);
+  color: var(--ink);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 var(--parchment-highlight), var(--hud-shadow);
+}
+
+.helpCardClose:hover,
+.helpCardClose:active,
+.settingsClose:hover,
+.settingsClose:active,
+.resultPanelClose:hover,
+.resultPanelClose:active,
+.techClose:hover,
+.techClose:active {
+  background: var(--button-pressed);
+  border-color: var(--wood-frame-dark);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(47, 36, 26, 0.22);
+}
+
+.resultPanelClose {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  z-index: 2;
+}
+
+.helpCardBlock {
+  margin-top: 6px;
+}
+
+.helpCardBlock h3 {
+  margin: 0 0 6px;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.helpCardBlock ul {
+  margin: 0;
+  padding-left: 1.15em;
+}
+
+.helpCardBlock li + li {
+  margin-top: 6px;
+}
+
+.resultPanelBurst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+  z-index: 0;
+}
+
+.resultPanelShard {
+  position: absolute;
+  top: 38px;
+  left: 50%;
+  width: 11px;
+  height: 20px;
+  margin-left: -5px;
+  background: var(--gold-spear);
+  border-radius: 2px 2px 7px 7px;
+  clip-path: polygon(50% 0, 100% 72%, 64% 100%, 36% 100%, 0 72%);
+  box-shadow: 0 1px 0 var(--gold-spear-shadow);
+  opacity: 0;
+  transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--rot, 0deg));
+}
+
+.resultPanelShard:nth-child(odd) {
+  background: var(--gold-spear-highlight);
+}
+
+.resultPanelShard:nth-child(3n) {
+  width: 8px;
+  height: 14px;
+  background: var(--gold-spear);
+}
+
+.resultPanelShard:nth-child(1) { --dx: -86px; --dy: -16px; --rot: -32deg; --spin: -48deg; animation-delay: 0ms; }
+.resultPanelShard:nth-child(2) { --dx: 82px; --dy: -12px; --rot: 28deg; --spin: 44deg; animation-delay: 30ms; }
+.resultPanelShard:nth-child(3) { --dx: -54px; --dy: 22px; --rot: -12deg; --spin: -36deg; animation-delay: 50ms; }
+.resultPanelShard:nth-child(4) { --dx: 58px; --dy: 18px; --rot: 18deg; --spin: 40deg; animation-delay: 20ms; }
+.resultPanelShard:nth-child(5) { --dx: -108px; --dy: 8px; --rot: -54deg; --spin: -62deg; animation-delay: 70ms; }
+.resultPanelShard:nth-child(6) { --dx: 104px; --dy: 4px; --rot: 50deg; --spin: 58deg; animation-delay: 40ms; }
+.resultPanelShard:nth-child(7) { --dx: -28px; --dy: -28px; --rot: -8deg; --spin: -24deg; animation-delay: 10ms; }
+.resultPanelShard:nth-child(8) { --dx: 32px; --dy: -26px; --rot: 10deg; --spin: 22deg; animation-delay: 60ms; }
+.resultPanelShard:nth-child(9) { --dx: -72px; --dy: 36px; --rot: -40deg; --spin: -18deg; animation-delay: 80ms; }
+.resultPanelShard:nth-child(10) { --dx: 76px; --dy: 34px; --rot: 42deg; --spin: 16deg; animation-delay: 90ms; }
+.resultPanelShard:nth-child(11) { --dx: 0px; --dy: -34px; --rot: 4deg; --spin: 12deg; animation-delay: 15ms; }
+.resultPanelShard:nth-child(12) { --dx: 6px; --dy: 40px; --rot: -6deg; --spin: -14deg; animation-delay: 100ms; }
+
+.resultPanel.isWin .resultPanelBurst.isBurst .resultPanelShard {
+  animation: resultShardBurst 0.72s cubic-bezier(0.16, 0.84, 0.32, 1) forwards;
+}
+
+.resultPanel.isLose .resultPanelShard {
+  opacity: 0.38;
+}
+
+.resultPanel.isLose .resultPanelShard:nth-child(n + 7) {
+  display: none;
+}
+
+@keyframes resultShardBurst {
+  0% {
+    opacity: 0;
+    transform: translate(0, 8px) rotate(var(--rot, 0deg)) scale(0.28);
+  }
+  42% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.94;
+    transform: translate(var(--dx), var(--dy)) rotate(calc(var(--rot, 0deg) + var(--spin, 28deg))) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .resultPanel.isWin .resultPanelShard {
+    animation: none;
+    opacity: 0.9;
+    transform: translate(var(--dx), var(--dy)) rotate(var(--rot, 0deg));
+  }
+}
+
+.resultPanelTitle {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  padding-right: 28px;
+  color: var(--ink);
+}
+
+.resultPanelTitle.isWin {
+  color: var(--gold-spear);
+  text-shadow: 0 2px 0 var(--outline-ui), 0 0 14px var(--gold-spear-highlight);
+}
+
+.resultPanelTitle.isLose {
+  color: var(--team-red);
+  text-shadow: 0 1px 0 var(--parchment-highlight);
+}
+
+.resultPanelReason,
+.resultPanelTime,
+.resultPanelTech {
+  position: relative;
+  z-index: 1;
+  margin: 6px 0 0;
+  text-align: center;
+  color: var(--ink-muted);
+}
+
+.resultPanelTech {
+  display: table;
+  margin: 10px auto 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--panel-border);
+  background: var(--button-idle);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.resultPanelTech:empty {
+  display: none;
+}
+
+.resultPanelScores {
+  position: relative;
+  z-index: 1;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--panel-border);
+  background: rgba(212, 193, 154, 0.34);
+  box-shadow: inset 0 1px 3px rgba(92, 58, 26, 0.14);
+  display: grid;
+  gap: 6px;
+}
+
+.resultPanelRow {
+  display: grid;
+  grid-template-columns: 1fr 64px 64px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.resultPanelRow.isHead {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.resultPanelRow.isTotal {
+  font-size: 20px;
+  font-weight: 800;
+  margin-bottom: 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed rgba(166, 124, 82, 0.5);
+  color: var(--ink);
+}
+
+.resultPanelRed {
+  color: var(--team-red);
+  font-weight: 700;
+  text-align: right;
+}
+
+.resultPanelBlue {
+  color: var(--team-blue);
+  font-weight: 700;
+  text-align: right;
+}
+
+.resultStatsSection {
+  position: relative;
+  z-index: 1;
+  margin-top: 10px;
+  padding: 8px 10px 9px;
+  border-radius: 12px;
+  border: 1.5px solid var(--panel-border);
+  background: rgba(212, 193, 154, 0.3);
+  box-shadow: inset 0 1px 3px rgba(92, 58, 26, 0.14);
+}
+
+.resultStatsSection[hidden] {
+  display: none;
+}
+
+.resultStatsHead {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+  text-align: left;
+}
+
+.resultStatsTableWrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.resultStatsTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.2px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.resultStatsTable th {
+  padding: 3px 5px 5px;
+  font-size: 11.2px;
+  font-weight: 800;
+  color: var(--ink-muted);
+  border-bottom: 1px solid rgba(166, 124, 82, 0.45);
+  white-space: nowrap;
+}
+
+.resultStatsTable th.isRiderCol {
+  text-align: left;
+}
+
+.resultStatsTable th.isNumCol {
+  text-align: right;
+}
+
+.resultStatsRow td {
+  padding: 4.5px 5px;
+  border-bottom: 1px dashed rgba(166, 124, 82, 0.28);
+  vertical-align: middle;
+}
+
+.resultStatsRow:last-child td {
+  border-bottom: none;
+}
+
+.resultStatsRow.isMe {
+  background: rgba(240, 196, 68, 0.22);
+  font-weight: 800;
+}
+
+.resultStatsRiderCell {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 116px;
+  white-space: nowrap;
+}
+
+.resultStatsRiderName {
+  color: var(--ink);
+  font-weight: 800;
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.resultStatsBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 4.5px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 900;
+  line-height: 1.15;
+  flex-shrink: 0;
+}
+
+.resultStatsBadge.isMeBadge {
+  background: rgba(196, 61, 61, 0.16);
+  border: 1px solid rgba(196, 61, 61, 0.55);
+  color: #8f221b;
+}
+
+.resultStatsBadge.isMvpBadge {
+  background: linear-gradient(180deg, #ffe58f 0%, #df9b22 100%);
+  border: 1px solid #6b430b;
+  color: #2b1604;
+  box-shadow: 0 1px 2px rgba(43, 22, 4, 0.25);
+}
+
+.resultStatsNumCell {
+  text-align: right;
+  color: var(--ink);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.resultStatsNumCell.isHeal {
+  color: #2b7a3e;
+}
+
+.resultStatsNumText {
+  display: block;
+}
+
+.resultStatsMiniTrack {
+  display: block;
+  width: 52px;
+  height: 3.5px;
+  margin: 2px 0 0 auto;
+  border-radius: 999px;
+  background: rgba(92, 58, 26, 0.16);
+  overflow: hidden;
+}
+
+.resultStatsMiniFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.resultStatsMiniFill.is-dmg {
+  background: linear-gradient(90deg, #d9653b 0%, #e09f24 100%);
+}
+
+.resultStatsMiniFill.is-taken {
+  background: linear-gradient(90deg, #4d79b8 0%, #7ba4db 100%);
+}
+
+.resultPanelAgain {
+  position: relative;
+  z-index: 1;
+  display: block;
+  margin-top: 16px;
+  font-size: 16px;
+}
+
+.settingsHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.settingsTabs {
+  display: flex;
+  gap: 6px;
+  margin: 4px 0 12px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--parchment-shadow);
+  border: 2px solid var(--wood-frame);
+}
+
+.settingsTab {
+  flex: 1;
+  min-height: 36px;
+  padding: 6px 4px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-muted);
+  font: 700 14px/1.2 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.settingsTab.isOn {
+  background: var(--button-idle);
+  color: var(--ink);
+  border-color: var(--wood-frame);
+  box-shadow: inset 0 1px 0 var(--parchment-highlight), var(--hud-shadow);
+}
+
+.settingsBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settingsWide,
+.settingsGmBtn,
+.resultPanelAgain {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 2px solid var(--wood-frame);
+  border-radius: 10px;
+  background: var(--button-idle);
+  color: var(--ink);
+  font: 700 15px/1.2 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  cursor: pointer;
+  box-shadow: var(--hud-shadow);
+}
+
+.settingsWide:hover,
+.settingsWide:active,
+.settingsGmBtn:hover:not(:disabled),
+.settingsGmBtn:active:not(:disabled),
+.resultPanelAgain:hover,
+.resultPanelAgain:active {
+  background: var(--button-pressed);
+  border-color: var(--wood-frame-dark);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(47, 36, 26, 0.22);
+}
+
+.settingsAudioCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 2px solid var(--panel-border);
+  border-radius: 10px;
+  background: var(--parchment-highlight);
+}
+
+.settingsAudioRow {
+  display: grid;
+  grid-template-columns: 74px 40px minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 8px;
+}
+
+.settingsAudioLabel {
+  color: var(--ink);
+  font: 700 13px/1.2 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+.settingsAudioToggle {
+  height: 28px;
+  padding: 0 6px;
+  border: 1.5px solid var(--wood-frame);
+  border-radius: 999px;
+  background: var(--parchment-shadow);
+  color: var(--ink-muted);
+  font: 800 12px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.settingsAudioToggle.isOn {
+  background: var(--wood-frame);
+  border-color: var(--wood-frame-dark);
+  color: var(--parchment-highlight);
+}
+
+.settingsAudioRange {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--wood-frame);
+  cursor: pointer;
+}
+
+.settingsAudioRange:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.settingsAudioPct {
+  color: var(--ink-muted);
+  font: 700 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.settingsGmBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.settingsGmGrant {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.settingsGmFloat {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink);
+  font: 700 14px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  pointer-events: none;
+  white-space: nowrap;
+  animation: settingsGmFloat 0.9s ease-out forwards;
+}
+
+@keyframes settingsGmFloat {
+  from {
+    opacity: 1;
+    transform: translateY(-50%);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(calc(-50% - 18px));
+  }
+}
+
+.settingsHint {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.techBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.techBalance {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  align-self: flex-start;
+  margin: 0;
+  padding: 4px 12px 4px 9px;
+  border-radius: 999px;
+  border: 2px solid var(--wood-frame);
+  background: var(--button-idle);
+  color: var(--ink);
+  box-shadow: inset 0 1px 0 var(--parchment-highlight), var(--hud-shadow);
+  font: 800 15px/1.2 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+}
+
+.techBalance::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #f5d77f 0%, #c88d22 72%, #8b5a2b 100%);
+  border: 1.5px solid var(--wood-frame-dark);
+  flex: none;
+}
+
+.techHint,
+.techStatus {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.techWarn {
+  margin: 0;
+  color: var(--team-red);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.techFlash {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.techFlash.isOk {
+  color: var(--ink);
+}
+
+.techFlash.isErr {
+  color: var(--team-red);
+}
+
+.techGroupTitle,
+.techDetailTitle {
+  margin: 0 0 6px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.techList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.techItem,
+.techBuy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 42px;
+  padding: 6px 10px;
+  border: 2px solid var(--wood-frame);
+  border-radius: 11px;
+  background-color: var(--button-idle);
+  background-image: linear-gradient(180deg, var(--parchment-highlight) 0%, rgba(247, 237, 214, 0) 55%);
+  color: var(--ink);
+  font: 700 14px/1.2 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 var(--parchment-highlight), var(--hud-shadow);
+  touch-action: manipulation;
+  min-width: 0;
+}
+
+.techItemLead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.techItemIcon,
+.techHeroCrest {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 50%;
+  border: 1.5px solid var(--wood-frame);
+  box-sizing: border-box;
+  object-fit: cover;
+  pointer-events: none;
+  box-shadow: 0 1px 3px rgba(47, 36, 26, 0.28);
+}
+
+.techHeroCard.isLocked .techHeroCrest {
+  filter: saturate(0.55) brightness(0.92);
+}
+
+.techItemName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.techItem.isOn,
+.techItem:hover,
+.techItem:active,
+.techBuy:hover,
+.techBuy:active {
+  background: var(--button-pressed);
+  border-color: var(--wood-frame-dark);
+}
+
+.techBuy:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.techItemMeta {
+  color: var(--ink-muted);
+  font-weight: 700;
+  font-size: 12px;
+  flex: 0 0 auto;
+}
+
+.techDetail {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--panel-border);
+  background: rgba(212, 193, 154, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settingsHeroRow,
+.settingsModeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 2px solid var(--wood-frame);
+  border-radius: 10px;
+  background: var(--parchment-base);
+  box-shadow: var(--hud-shadow);
+}
+
+.settingsHeroLabel,
+.settingsModeLabel {
+  flex: none;
+  color: var(--ink);
+  font: 700 15px/1.2 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+}
+
+.settingsHeroPick,
+.settingsModePick {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 32px;
+  min-width: 6.5em;
+  padding: 4px 28px 4px 8px;
+  border: 2px solid var(--wood-frame);
+  border-radius: 8px;
+  background-color: var(--button-idle);
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%),
+    linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+  background-position: calc(100% - 12px) calc(50% - 2px), calc(100% - 7px) calc(50% - 2px);
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  color: var(--ink);
+  font: 700 15px/1.2 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  cursor: pointer;
+  user-select: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.settingsHeroPick:hover,
+.settingsHeroPick:focus-visible,
+.settingsModePick:hover,
+.settingsModePick:focus-visible {
+  background-color: var(--button-pressed);
+  border-color: var(--wood-frame-dark);
+  outline: 2px solid var(--outline-ui);
+  outline-offset: -2px;
+}
+
+.settingsHeroPick option,
+.settingsModePick option {
+  background: var(--parchment-base);
+  color: var(--ink);
+}
+
+.settingsVerCard {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 2px solid var(--wood-frame);
+  border-radius: 12px;
+  background: var(--parchment-base);
+}
+
+.settingsVer {
+  margin: 0;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.settingsNotesTitle {
+  margin: 6px 0 0;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.settingsNotes {
+  margin: 0;
+  padding-left: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settingsFlash {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.settingsVerRow {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 2px solid var(--wood-frame);
+  border-radius: 12px;
+  background: var(--parchment-base);
+}
+
+.settingsVerMeta {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.settingsVerMeta span {
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.updatePrompt {
+  display: none;
+  position: absolute;
+  top: calc(var(--hud-safe-top) + var(--hud-pad) + 36px);
+  right: calc(var(--hud-safe-right) + var(--hud-pad));
+  z-index: 18;
+  width: min(272px, 40vw);
+  max-height: min(48vh, 340px);
+  overflow: hidden;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--wood-frame);
+  background-color: var(--parchment-base);
+  background-image: linear-gradient(180deg, var(--parchment-highlight) 0%, transparent 42%);
+  color: var(--ink);
+  box-shadow: inset 0 1px 0 var(--parchment-highlight), var(--hud-shadow);
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  font: 13px/1.45 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+}
+
+.updatePrompt.isOn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.updatePromptTitle {
+  margin: 0;
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--ink);
+  flex-shrink: 0;
+}
+
+.updatePromptList {
+  margin: 0;
+  padding-left: 1.15em;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: auto;
+  color: var(--ink-muted);
+}
+
+.updatePromptBtn {
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 2px solid var(--wood-frame);
+  border-radius: 10px;
+  background: var(--button-idle);
+  color: var(--ink);
+  font: 700 14px/1.2 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  box-shadow: inset 0 1px 0 var(--parchment-highlight), var(--hud-shadow);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.updatePromptBtn:hover,
+.updatePromptBtn:active {
+  background: var(--button-pressed);
+  border-color: var(--wood-frame-dark);
+  color: var(--ink);
+}
+
+.settingsSwitch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 2px;
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.settingsSwitch input {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 46px;
+  height: 26px;
+  margin: 0;
+  flex: none;
+  border: 2px solid var(--wood-frame);
+  border-radius: 999px;
+  background: var(--parchment-shadow);
+  position: relative;
+  cursor: pointer;
+}
+
+.settingsSwitch input::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--parchment-highlight);
+  transition: transform 0.16s ease;
+}
+
+.settingsSwitch input:checked {
+  background: var(--wood-frame);
+  border-color: var(--wood-frame-dark);
+}
+
+.settingsSwitch input:checked::after {
+  transform: translateX(20px);
+}
+
+.settingsGmGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settingsGmTitle {
+  margin: 2px 0 0;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.settingsGmGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.hpHud {
+  display: none;
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  min-width: 280px;
+  color: #e8ffff;
+  font: 13px/1.4 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  pointer-events: none;
+  user-select: none;
+  z-index: 6;
+}
+
+.hpHudRows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hpHudRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hpHudName {
+  width: 2.6em;
+  font-weight: 700;
+}
+
+.hpHudRow.isOut {
+  opacity: 0.55;
+}
+
+.hpHudTrack {
+  position: relative;
+  width: 140px;
+  height: 10px;
+  border-radius: 5px;
+  background: #102020;
+  overflow: hidden;
+}
+
+.hpHudFill {
+  display: block;
+  height: 100%;
+}
+
+.hpHudValue {
+  color: #c8f6f6;
+  font-variant-numeric: tabular-nums;
+}
+
+.hpHudLog {
+  margin-top: 8px;
+  max-width: 420px;
+  color: #9af6f6;
+  opacity: 0.88;
+}
+
+.hpHudAction {
+  margin-top: 8px;
+  max-width: 420px;
+  color: #c8f6f6;
+  opacity: 0.9;
+}
+
+.hpHudAction.isAiming {
+  color: #7ee8ff;
+  opacity: 1;
+}
+
+.hpHudAction.isFineTune {
+  color: #ffe08a;
+  opacity: 1;
+  text-shadow: 0 0 10px #ffe08a99;
+}
+
+.hpHudAction.isCharge {
+  color: #ffe08a;
+  opacity: 1;
+  font-weight: 800;
+  text-shadow: 0 0 12px #ffe08acc;
+}
+
+.hpHudFineTune {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid #ffe08a88;
+  color: #ffe08acc;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  opacity: 0.8;
+}
+
+.hpHudFineTune.isOn {
+  opacity: 1;
+  color: #102020;
+  background: #ffe08a;
+  border-color: #ffe08a;
+  box-shadow: 0 0 12px #ffe08acc;
+}
+
+.hpHudFineTune.isCharge {
+  opacity: 1;
+  color: #102020;
+  background: #ffe08a;
+  border-color: #ffb347;
+  box-shadow: 0 0 16px #ffe08add;
+  letter-spacing: 0.16em;
+}
+
+.touchLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* 左下半屏半浮动摇杆热区：拇指落在此区域任意处即可吸附唤起摇杆，消除按偏误触 */
+.touchStickZone {
+  display: none;
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: min(36%, 300px);
+  height: min(72%, 310px);
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  z-index: 3;
+}
+
+.touchStick {
+  display: none;
+  position: absolute;
+  left: calc(var(--hud-safe-left) + clamp(28px, 4.8vw, 48px));
+  bottom: calc(var(--hud-safe-bottom) + clamp(54px, 16.5vh, 84px));
+  width: 104px;
+  height: 104px;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  z-index: 4;
+  opacity: 0.56;
+  transform: translate(var(--stick-shift-x, 0px), var(--stick-shift-y, 0px));
+  transition: opacity 0.14s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.touchStick.isActive {
+  opacity: 1;
+}
+
+.touchStick.isFloated {
+  transition: opacity 0.12s ease;
+}
+
+@media (pointer: coarse), (any-pointer: coarse), (hover: none) {
+  .touchStick,
+  .touchStickZone {
+    display: block;
+  }
+}
+
+.touchLayer.isAimStickOn .touchStick,
+.touchLayer.isAimStickOn .touchStickZone,
+.touchStick.isForced,
+.touchStickZone.isForced {
+  display: block;
+}
+
+.touchStick.isOff,
+.touchStickZone.isOff {
+  display: none !important;
+  pointer-events: none;
+}
+
+.touchStickBase,
+.touchStickHead {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.touchStickBase {
+  inset: 0;
+  border: 1.5px solid rgba(255, 243, 210, 0.44);
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(255, 248, 228, 0.03) 0%,
+    rgba(255, 242, 206, 0.09) 70%,
+    rgba(255, 232, 180, 0.18) 100%
+  );
+  box-shadow:
+    inset 0 0 12px rgba(255, 244, 210, 0.1),
+    0 2px 10px rgba(26, 16, 8, 0.16);
+  overflow: hidden;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+
+.touchStickBase::before {
+  content: '';
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  border: 1px dashed rgba(255, 240, 198, 0.24);
+  pointer-events: none;
+}
+
+.touchStick.isActive .touchStickBase {
+  border-color: rgba(255, 226, 132, 0.78);
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(255, 244, 214, 0.08) 0%,
+    rgba(255, 220, 130, 0.16) 72%,
+    rgba(240, 178, 56, 0.24) 100%
+  );
+  box-shadow:
+    inset 0 0 14px rgba(255, 218, 110, 0.22),
+    0 0 14px rgba(245, 180, 48, 0.24);
+}
+
+.touchStickArc {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  transform: rotate(var(--stick-angle, 0deg));
+  background: conic-gradient(
+    from -34deg,
+    rgba(255, 218, 86, 0.64) 0deg 68deg,
+    transparent 68deg 360deg
+  );
+  -webkit-mask-image: radial-gradient(circle, transparent 28%, rgba(0, 0, 0, 0.92) 100%);
+  mask-image: radial-gradient(circle, transparent 28%, rgba(0, 0, 0, 0.92) 100%);
+  transition: opacity 0.1s ease;
+}
+
+.touchStick.isActive.hasDir .touchStickArc {
+  opacity: 1;
+}
+
+.touchStickTick {
+  position: absolute;
+  border-radius: 2px;
+  background: rgba(255, 242, 204, 0.44);
+  pointer-events: none;
+}
+
+.touchStickTick.isN {
+  width: 2px;
+  height: 7px;
+  left: 50%;
+  top: 5px;
+  transform: translateX(-50%);
+}
+
+.touchStickTick.isS {
+  width: 2px;
+  height: 7px;
+  left: 50%;
+  bottom: 5px;
+  transform: translateX(-50%);
+}
+
+.touchStickTick.isW {
+  width: 7px;
+  height: 2px;
+  left: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.touchStickTick.isE {
+  width: 7px;
+  height: 2px;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.touchStickHead {
+  left: 50%;
+  top: 50%;
+  width: 38%;
+  height: 38%;
+  margin: -19% 0 0 -19%;
+  border: 1.5px solid rgba(255, 247, 222, 0.62);
+  background: radial-gradient(
+    circle at 38% 34%,
+    rgba(255, 251, 240, 0.52) 0%,
+    rgba(232, 210, 162, 0.3) 75%,
+    rgba(196, 162, 104, 0.2) 100%
+  );
+  box-shadow: 0 2px 6px rgba(24, 14, 6, 0.2);
+  will-change: transform;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+
+.touchStickHead::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: rgba(255, 248, 224, 0.6);
+}
+
+.touchStick.isActive .touchStickHead {
+  border-color: rgba(255, 238, 172, 0.94);
+  background: radial-gradient(
+    circle at 36% 32%,
+    rgba(255, 252, 238, 0.88) 0%,
+    rgba(244, 206, 118, 0.68) 72%,
+    rgba(205, 148, 44, 0.52) 100%
+  );
+  box-shadow:
+    0 0 12px rgba(255, 205, 76, 0.56),
+    0 3px 8px rgba(24, 14, 6, 0.32);
+}
+
+/* === 3 主动小技能（1–3 舒展外弧）+ 右下中心大必杀（4）+ 常驻被动微章（P） === */
+.touchSkills {
+  --fan-w: 236px;
+  --fan-h: 210px;
+  --fan-ult: 82px;
+  --fan-btn: 68px;
+  --fan-passive: 44px;
+  --fan-cx: 152px;
+  --fan-cy: 150px;
+  --fan-r: 114px;
+  position: absolute;
+  left: auto;
+  right: calc(var(--hud-safe-right) + clamp(16px, 2.2vw, 28px));
+  top: auto;
+  bottom: calc(var(--hud-safe-bottom) + clamp(18px, 3.2vh, 34px));
+  width: var(--fan-w);
+  height: var(--fan-h);
+  display: block;
+  pointer-events: auto;
+  touch-action: none;
+  transform: none;
+}
+
+/* 外扩 14px 隐形拇指热区垫：手指略偏出圆边或点在两键缝隙内时自动吸附触发最近技能键 */
+.touchSkills::before {
+  content: '';
+  position: absolute;
+  inset: -14px;
+  pointer-events: auto;
+}
+
+.touchUlt {
+  position: absolute;
+  left: var(--fan-cx);
+  top: var(--fan-cy);
+  width: var(--fan-ult);
+  height: var(--fan-ult);
+  transform: translate(-50%, -50%);
+  z-index: 2;
+}
+
+.touchUltRing {
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+  border: 1.5px solid rgba(47, 36, 26, 0.72);
+  box-sizing: border-box;
+  background: conic-gradient(
+    from -90deg,
+    #d68924 0 calc(var(--ult-energy, 0) * 1turn),
+    rgba(243, 230, 200, 0.34) 0
+  );
+  box-shadow: 0 3px 8px rgba(34, 22, 12, 0.45);
+  transition: box-shadow 0.16s ease, border-color 0.16s ease, filter 0.16s ease;
+}
+
+.touchUlt.isUnavailable .touchUltRing {
+  border-color: rgba(62, 54, 46, 0.78);
+  background: conic-gradient(
+    from -90deg,
+    #8d8272 0 calc(var(--ult-energy, 0) * 1turn),
+    rgba(72, 64, 56, 0.48) 0
+  );
+  box-shadow: 0 2px 6px rgba(20, 14, 8, 0.4);
+}
+
+.touchUlt.isReady .touchUltRing {
+  border-color: #fff3b5;
+  background: conic-gradient(
+    from -90deg,
+    #ffe474 0%,
+    #f59e0b 48%,
+    #ffd84d 78%,
+    #fff5bc 100%
+  );
+  box-shadow:
+    0 0 12px rgba(255, 200, 56, 0.9),
+    0 0 22px rgba(245, 158, 11, 0.52),
+    0 3px 8px rgba(34, 22, 12, 0.45);
+  animation: ultRingReadyGlow 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes ultRingReadyGlow {
+  from {
+    filter: brightness(0.98);
+  }
+  to {
+    filter: brightness(1.16);
+  }
+}
+
+.touchUltBtn {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border-radius: 50%;
+  border: 2.5px solid var(--wood-frame);
+  background: var(--button-idle);
+  color: var(--ink);
+  font: 800 13px/1.1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  box-shadow: var(--hud-shadow);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.07s ease, box-shadow 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.touchUltBtn::after,
+.touchSkillBtn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 248, 226, 0.12) 0%,
+    transparent 34%,
+    transparent 56%,
+    rgba(24, 14, 6, 0.84) 86%,
+    rgba(16, 9, 3, 0.94) 100%
+  );
+  box-shadow: inset 0 1.5px 2.5px rgba(255, 248, 231, 0.46), inset 0 0 0 1.5px rgba(47, 36, 26, 0.5);
+}
+
+.touchUltBtn.isUnavailable {
+  background: #585047;
+  border-color: #3b342d;
+  color: rgba(232, 224, 208, 0.56);
+  box-shadow:
+    inset 0 2px 5px rgba(16, 12, 8, 0.55),
+    0 2px 5px rgba(20, 14, 8, 0.36);
+}
+
+.touchUltBtn.isUnavailable::after {
+  box-shadow: inset 0 1px 2px rgba(220, 214, 204, 0.16), inset 0 0 0 1.5px rgba(28, 24, 20, 0.62);
+}
+
+.touchUltBtn.isUnavailable .touchSkillIcon {
+  filter: grayscale(1) brightness(0.6) contrast(0.92);
+  opacity: 0.86;
+}
+
+.touchUltBtn.isAiming {
+  background: var(--button-pressed);
+  border-color: var(--wood-frame-dark);
+  box-shadow: 0 0 0 2.5px var(--parchment-highlight), 0 2px 8px rgba(34, 22, 12, 0.42);
+}
+
+.touchUltBtn:active,
+.touchUltBtn.isTapFlash {
+  background: var(--button-pressed);
+  border-color: var(--wood-frame-dark);
+  transform: scale(0.94);
+}
+
+.touchUltBtn.isUnavailable:active,
+.touchUltBtn.isUnavailable.isTapFlash {
+  background: #4e473f;
+  border-color: #332d27;
+  transform: scale(0.96);
+}
+
+.touchUltBtn.isReady {
+  border-color: #ffe280;
+  box-shadow:
+    0 0 0 2.5px rgba(255, 222, 104, 0.94),
+    0 0 16px rgba(255, 190, 44, 0.74),
+    var(--hud-shadow);
+}
+
+.touchUltBtn.isReady:not(.isAiming) .touchSkillIcon {
+  filter: brightness(1.14) contrast(1.06) saturate(1.18);
+}
+
+.touchUltName,
+.touchUltNeed {
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+  user-select: none;
+  text-shadow: 0 1px 2px var(--parchment-highlight);
+}
+
+.touchUltBtn.hasIcon .touchUltName {
+  opacity: 0;
+}
+
+.touchUltNeed {
+  position: absolute;
+  bottom: 22px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(30, 20, 12, 0.82);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--parchment-highlight);
+  text-shadow: 0 1px 2px var(--outline-ui);
+}
+
+.touchUltNeed:empty {
+  display: none;
+}
+
+.touchUltTodo {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 12px);
+  z-index: 8;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-border);
+  background: var(--parchment-base);
+  color: var(--ink);
+  font: 700 12.5px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  transform: translateX(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.touchUltTodo.isOn {
+  display: block;
+}
+
+.touchSkillSlot {
+  position: absolute;
+  width: var(--fan-btn);
+  height: var(--fan-btn);
+  transform: translate(-50%, -50%);
+  z-index: 2;
+}
+
+/* 同心顺时针三技舒展扇弧：1(186°) → 2(138°) → 3(90°)，相邻间距放大 ~33% 零误触 */
+.touchSkillSlot[data-slot-wrap='1'] {
+  left: calc(var(--fan-cx) - var(--fan-r) * 0.995);
+  top: calc(var(--fan-cy) + var(--fan-r) * 0.105);
+}
+
+.touchSkillSlot[data-slot-wrap='2'] {
+  left: calc(var(--fan-cx) - var(--fan-r) * 0.743);
+  top: calc(var(--fan-cy) - var(--fan-r) * 0.669);
+}
+
+.touchSkillSlot[data-slot-wrap='3'] {
+  left: var(--fan-cx);
+  top: calc(var(--fan-cy) - var(--fan-r));
+}
+
+/* 常驻被动状态微章（右上翼独立位，0 按键自动触发，按住/悬停可看详情） */
+.touchPassiveBadge {
+  position: absolute;
+  left: calc(var(--fan-cx) + var(--fan-r) * 0.56);
+  top: calc(var(--fan-cy) - var(--fan-r) * 0.8);
+  width: var(--fan-passive);
+  height: var(--fan-passive);
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  border-radius: 12px;
+  border: 2px solid rgba(220, 174, 86, 0.82);
+  background: radial-gradient(circle at 32% 28%, rgba(74, 52, 28, 0.95) 0%, rgba(28, 19, 11, 0.96) 100%);
+  box-shadow: 0 3px 10px rgba(18, 10, 4, 0.52), inset 0 0 0 1px rgba(255, 240, 200, 0.28);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  cursor: help;
+  pointer-events: auto;
+  touch-action: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+}
+
+.touchPassiveBadge.isActive {
+  border-color: #ffe88b;
+  box-shadow:
+    0 0 14px rgba(255, 206, 72, 0.88),
+    0 0 0 2px rgba(255, 232, 130, 0.6),
+    0 3px 10px rgba(18, 10, 4, 0.52);
+}
+
+.touchPassiveBadge.isCd .touchPassiveIcon {
+  filter: grayscale(0.75) brightness(0.62);
+}
+
+.touchPassiveBadge.isTutorialFocus {
+  border-color: #ffe88b;
+  box-shadow: 0 0 0 3px rgba(255, 224, 112, 0.85), 0 0 18px rgba(255, 198, 60, 0.8);
+}
+
+.touchPassiveIcon {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+
+.touchPassiveWipe {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  background: rgba(14, 9, 4, 0.66);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.touchPassiveTag {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1px;
+  z-index: 2;
+  text-align: center;
+  font: 800 9px/1.15 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  color: #fff3cc;
+  text-shadow: 0 1px 2px rgba(10, 5, 1, 0.98);
+  background: linear-gradient(180deg, transparent 0%, rgba(16, 10, 4, 0.86) 45%);
+  pointer-events: none;
+  user-select: none;
+}
+
+.touchPassiveStack {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  z-index: 3;
+  padding: 0 3px;
+  border-radius: 6px;
+  background: rgba(24, 14, 6, 0.88);
+  border: 1px solid rgba(255, 212, 110, 0.72);
+  color: #ffe694;
+  font: 900 9.5px/1.2 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  pointer-events: none;
+  user-select: none;
+}
+
+.touchPassiveStack:empty {
+  display: none;
+}
+
+.touchSkillSlot.isAiming::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+  border: 2px solid rgba(255, 224, 118, 0.92);
+  box-shadow: 0 0 14px rgba(255, 200, 56, 0.72);
+}
+
+/* 内嵌底部圆弧技能名：无外挂胶囊遮挡相邻按钮 */
+.touchSkillLabel {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: inline-block;
+  max-width: calc(100% - 8px);
+  box-sizing: border-box;
+  padding: 0 3px;
+  color: #fff6dc;
+  font: 800 10.5px/1.1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px rgba(10, 5, 1, 0.96), 0 0 5px rgba(10, 5, 1, 0.92);
+  pointer-events: none;
+  user-select: none;
+  transition: color 0.14s ease, opacity 0.14s ease;
+}
+
+.touchUlt > .touchSkillLabel {
+  bottom: 6px;
+  max-width: calc(100% - 10px);
+  font-size: 11px;
+}
+
+.touchSkillSlot.isCd > .touchSkillLabel,
+.touchUlt.isUnavailable > .touchSkillLabel {
+  color: rgba(243, 230, 200, 0.78);
+}
+
+.touchUlt.isReady > .touchSkillLabel {
+  color: #fff8d4;
+  text-shadow: 0 1px 3px rgba(24, 12, 2, 0.98), 0 0 6px rgba(245, 166, 24, 0.55);
+}
+
+.touchSkillSlot.isAiming > .touchSkillLabel,
+.touchUlt.isAiming > .touchSkillLabel,
+.touchSkillSlot.isTutorialFocus > .touchSkillLabel,
+.touchUlt.isTutorialFocus > .touchSkillLabel {
+  color: #fff9db;
+}
+
+.touchSkillBtn {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border-radius: 50%;
+  border: 2.5px solid var(--wood-frame);
+  background: var(--button-idle);
+  color: var(--ink);
+  font: 800 14px/1.1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  box-shadow: var(--hud-shadow);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.07s ease, box-shadow 0.09s ease;
+}
+
+.touchSkillIcon {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  border-radius: 50%;
+  z-index: 0;
+}
+
+.touchSkillIcon.isMiss,
+.touchSkillIcon[hidden] {
+  display: none;
+}
+
+.touchSkillName {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+  padding-bottom: 10px;
+  text-shadow: 0 1px 0 var(--parchment-highlight);
+}
+
+.touchSkillBtn.hasIcon .touchSkillName {
+  opacity: 0;
+}
+
+.touchSkillCdWipe {
+  display: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+  background: conic-gradient(
+    from -90deg,
+    transparent 0 calc((1 - var(--cd-remain, 0)) * 1turn),
+    var(--cd-mask) calc((1 - var(--cd-remain, 0)) * 1turn)
+  );
+}
+
+.touchSkillCdTime {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  place-items: center;
+  padding-bottom: 10px;
+  font: 800 15.5px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  color: var(--parchment-highlight);
+  text-shadow: 0 1px 3px var(--outline-ui), 0 0 7px rgba(34, 22, 12, 0.85);
+}
+
+.touchSkillBtn.isAiming {
+  background: var(--button-pressed);
+  border-color: var(--wood-frame-dark);
+  color: var(--ink);
+  box-shadow: 0 0 0 2.5px var(--parchment-highlight), 0 2px 6px rgba(34, 22, 12, 0.36);
+}
+
+.touchSkillBtn:active,
+.touchSkillBtn.isTapFlash {
+  background: var(--button-pressed);
+  border-color: var(--wood-frame-dark);
+  color: var(--ink);
+  transform: scale(0.94);
+  box-shadow: 0 1px 2px rgba(47, 36, 26, 0.25);
+}
+
+.touchSkillBtn.isAiming .touchSkillIcon,
+.touchUltBtn.isAiming .touchSkillIcon {
+  filter: brightness(1.22) contrast(1.08) saturate(1.14);
+}
+
+.touchSkillBtn.isCd {
+  background: var(--button-idle);
+}
+
+.touchSkillBtn.isCd:not(.hasIcon) .touchSkillName {
+  opacity: 0.22;
+}
+
+.touchSkillBtn.isCd .touchSkillCdWipe {
+  display: block;
+}
+
+.touchSkillBtn.isCd .touchSkillCdTime {
+  display: grid;
+}
+
+/* MOBA 按住技能滑拖时的迷你瞄准轮盘 */
+.touchSkillWheel {
+  display: none;
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.touchSkillWheel.isOn {
+  display: block;
+}
+
+.touchSkillWheelRing {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(255, 228, 128, 0.82);
+  background: radial-gradient(circle, rgba(255, 226, 122, 0.08) 0%, rgba(255, 210, 82, 0.16) 100%);
+  box-shadow: 0 0 12px rgba(255, 200, 62, 0.34);
+}
+
+.touchSkillWheelArrow {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  transform: rotate(var(--wheel-angle, 0deg));
+  background: conic-gradient(
+    from -22deg,
+    rgba(255, 226, 114, 0.56) 0deg 44deg,
+    transparent 44deg 360deg
+  );
+  -webkit-mask-image: radial-gradient(circle, transparent 36%, rgba(0, 0, 0, 0.92) 100%);
+  mask-image: radial-gradient(circle, transparent 36%, rgba(0, 0, 0, 0.92) 100%);
+}
+
+.touchSkillWheelKnob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  border: 1.5px solid #fff8dc;
+  background: radial-gradient(circle at 38% 34%, #fff9db 0%, #f5be42 100%);
+  box-shadow: 0 0 10px rgba(255, 210, 74, 0.82);
+  will-change: transform;
+}
+
+.touchSkillWheel.isCancelHot .touchSkillWheelRing {
+  border-color: rgba(255, 134, 134, 0.9);
+  background: radial-gradient(circle, rgba(220, 48, 48, 0.1) 0%, rgba(220, 48, 48, 0.24) 100%);
+  box-shadow: 0 0 12px rgba(235, 64, 64, 0.45);
+}
+
+.touchSkillWheel.isCancelHot .touchSkillWheelArrow {
+  opacity: 0.25;
+}
+
+.touchSkillWheel.isCancelHot .touchSkillWheelKnob {
+  border-color: #ffe2e2;
+  background: radial-gradient(circle at 38% 34%, #ff9c9c 0%, #c82828 100%);
+  box-shadow: 0 0 10px rgba(235, 64, 64, 0.85);
+}
+
+.skillTip {
+  display: none;
+  position: absolute;
+  z-index: 9;
+  pointer-events: none;
+  min-width: 88px;
+  max-width: min(200px, 38vw);
+  padding: 6px 9px 7px;
+  border-radius: 10px;
+  background-color: var(--parchment-base);
+  background-image: linear-gradient(180deg, var(--parchment-highlight) 0%, transparent 50%);
+  border: 1px solid var(--panel-border);
+  color: var(--ink);
+  font: 12px/1.3 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  box-shadow: var(--hud-shadow);
+  transform: translate(-50%, -100%);
+}
+
+.skillTip.isOn {
+  display: block;
+}
+
+.skillTipName {
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: 0.04em;
+}
+
+.skillTipEffect {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 右上红圈取消区：同时支持点按取消与 MOBA 滑拖入圈松手取消 */
+.touchCancel {
+  position: absolute;
+  right: 6px;
+  bottom: calc(100% + 12px);
+  left: auto;
+  top: auto;
+  z-index: 7;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 142, 142, 0.92);
+  background: radial-gradient(circle at 38% 32%, rgba(196, 46, 46, 0.92) 0%, rgba(118, 20, 20, 0.94) 100%);
+  color: #fff2f2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  box-shadow: 0 0 14px rgba(224, 52, 52, 0.45), 0 4px 10px rgba(20, 6, 6, 0.46);
+  pointer-events: auto;
+  touch-action: none;
+  white-space: nowrap;
+  font: 800 10px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  transition: transform 0.1s ease, box-shadow 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+}
+
+.touchCancel[hidden] {
+  display: none;
+}
+
+.touchCancel::before {
+  content: '×';
+  display: block;
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 0.95;
+}
+
+.touchCancel:active,
+.touchCancel.isHot {
+  transform: scale(1.14);
+  border-color: #ffd6d6;
+  background: radial-gradient(circle at 38% 32%, #e63939 0%, #991b1b 100%);
+  box-shadow:
+    0 0 0 3px rgba(255, 150, 150, 0.45),
+    0 0 22px rgba(240, 56, 56, 0.82),
+    0 4px 12px rgba(20, 6, 6, 0.55);
+}
+
+#app.isShortHud,
+.isShortHud {
+  --hud-fab: 26px;
+  --combat-stats-skill-clearance: 146px;
+}
+
+#app.isShortHud .matchHudCluster,
+.isShortHud .matchHudCluster {
+  min-height: 24px;
+  font-size: 12px;
+}
+
+#app.isShortHud .matchHudScoreVal,
+.isShortHud .matchHudScoreVal {
+  font-size: 13px;
+}
+
+#app.isShortHud .touchSkills,
+.isShortHud .touchSkills {
+  --fan-w: 222px;
+  --fan-h: 198px;
+  --fan-ult: 76px;
+  --fan-btn: 64px;
+  --fan-passive: 40px;
+  --fan-cx: 144px;
+  --fan-cy: 140px;
+  --fan-r: 108px;
+  right: calc(var(--hud-safe-right) + clamp(14px, 2vw, 24px));
+  bottom: calc(var(--hud-safe-bottom) + clamp(14px, 3.8vh, 26px));
+}
+
+#app.isShortHud .touchSkillBtn,
+.isShortHud .touchSkillBtn {
+  font-size: 13px;
+}
+
+#app.isShortHud .touchUltBtn,
+.isShortHud .touchUltBtn {
+  font-size: 12.5px;
+}
+
+#app.isShortHud .touchStick,
+.isShortHud .touchStick {
+  left: calc(var(--hud-safe-left) + clamp(24px, 4.4vw, 44px));
+  bottom: calc(var(--hud-safe-bottom) + clamp(50px, 15.5vh, 76px));
+  width: 100px;
+  height: 100px;
+}
+
+#app.isShortHud .touchSkillCdTime,
+.isShortHud .touchSkillCdTime {
+  font-size: 14.5px;
+}
+
+#app.isShortHud .touchSkillLabel,
+.isShortHud .touchSkillLabel {
+  bottom: 4px;
+  font-size: 10px;
+}
+
+#app.isShortHud .touchUlt > .touchSkillLabel,
+.isShortHud .touchUlt > .touchSkillLabel {
+  bottom: 5px;
+  font-size: 10.5px;
+}
+
+#app.isShortHud .touchCancel,
+.isShortHud .touchCancel {
+  width: 50px;
+  height: 50px;
+  bottom: calc(100% + 10px);
+}
+
+#app.isShortHud .openingHudNum,
+.isShortHud .openingHudNum {
+  font-size: clamp(56px, 16vmin, 96px);
+}
+
+/* 竖屏窄窗兜底：紧凑扇形确保五键不与左摇杆重叠 */
+#app.isPortrait .touchSkills,
+.isPortrait .touchSkills {
+  --fan-w: 190px;
+  --fan-h: 172px;
+  --fan-ult: 66px;
+  --fan-btn: 54px;
+  --fan-passive: 34px;
+  --fan-cx: 124px;
+  --fan-cy: 122px;
+  --fan-r: 92px;
+  right: calc(var(--hud-safe-right) + 10px);
+  bottom: calc(var(--hud-safe-bottom) + 18px);
+}
+
+#app.isPortrait .touchStick,
+.isPortrait .touchStick {
+  left: calc(var(--hud-safe-left) + 18px);
+  bottom: calc(var(--hud-safe-bottom) + 56px);
+  width: 96px;
+  height: 96px;
+}
+
+#app.isPortrait .touchSkillLabel,
+.isPortrait .touchSkillLabel {
+  bottom: 3px;
+  font-size: 9.5px;
+}
+
+#app.isPortrait .touchUlt > .touchSkillLabel,
+.isPortrait .touchUlt > .touchSkillLabel {
+  bottom: 4px;
+  font-size: 10px;
+}
+
+#app.isNarrowHud .matchHudCluster {
+  gap: 4px;
+  padding: 3px 8px;
+}
+
+#app.isNarrowHud .matchHudClock {
+  min-width: 3.8em;
+  font-size: 12px;
+}
+
+#app.isNarrowHud .matchHudScoreVal {
+  font-size: 14px;
+}
+
+/* 统计侧边钮与展开面板上移至右上功能钮下方，彻底腾空右下拇指扇形操作区 */
+.combatStats {
+  position: absolute;
+  right: calc(var(--hud-safe-right, 0px) + var(--hud-pad, 8px));
+  top: calc(var(--hud-safe-top, 0px) + var(--hud-pad, 8px) + var(--hud-fab, 28px) + 12px);
+  bottom: auto;
+  z-index: 6;
+  pointer-events: none;
+  transform: none;
+}
+
+#app.isShortHud .combatStats,
+.isShortHud .combatStats {
+  top: calc(var(--hud-safe-top, 0px) + var(--hud-pad, 8px) + var(--hud-fab, 26px) + 10px);
+  bottom: auto;
+}
+
+.combatStatsPanel,
+.combatStatsDock {
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.combatStatsPanel[hidden],
+.combatStatsDock[hidden] {
+  display: none;
+}
+
+.combatStatsPanel {
+  width: min(300px, 42vw);
+  min-width: 220px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  background-color: var(--parchment-base);
+  background-image: linear-gradient(180deg, var(--parchment-highlight) 0%, transparent 36%);
+  border: 2px solid var(--wood-frame);
+  box-shadow:
+    0 0 0 1px var(--gold-spear),
+    inset 0 0 0 1px var(--gold-spear-highlight),
+    var(--hud-shadow);
+  color: var(--ink);
+  font: 12px/1.3 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  overflow: hidden;
+}
+
+.combatStatsHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 8px;
+  background: linear-gradient(180deg, var(--wood-frame) 0%, var(--wood-frame-dark) 100%);
+}
+
+.combatStatsTabs {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+
+.combatStatsTab {
+  flex: 1;
+  min-height: 26px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--parchment-highlight);
+  font: 700 13px/1.1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.combatStatsTab.isOn {
+  background: var(--parchment-base);
+  color: var(--ink);
+  border-color: var(--gold-spear);
+  box-shadow: inset 0 1px 0 var(--parchment-highlight);
+}
+
+.combatStatsCollapse,
+.combatStatsDock {
+  box-sizing: border-box;
+  border: 2px solid var(--wood-frame);
+  background: var(--button-idle);
+  color: var(--ink);
+  font: 700 12px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px var(--gold-spear), var(--hud-shadow);
+}
+
+.combatStatsCollapse {
+  flex: none;
+  min-width: 40px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+}
+
+.combatStatsCollapse:active,
+.combatStatsDock:active,
+.combatStatsTab:active {
+  background: var(--button-pressed);
+  border-color: var(--wood-frame-dark);
+}
+
+.combatStatsList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px 10px;
+}
+
+.combatStatsRow {
+  display: grid;
+  grid-template-columns: minmax(3.2em, auto) minmax(40px, 1fr) 2.4em;
+  align-items: center;
+  gap: 6px;
+  min-height: 20px;
+}
+
+.combatStatsRow[data-team='red'] .combatStatsBarFill {
+  color: var(--team-red);
+}
+
+.combatStatsRow[data-team='blue'] .combatStatsBarFill {
+  color: var(--team-blue);
+}
+
+.combatStatsRow[data-team='red'] .combatStatsName,
+.combatStatsRow[data-team='red'] .combatStatsVal {
+  color: var(--team-red-shadow);
+}
+
+.combatStatsRow[data-team='blue'] .combatStatsName,
+.combatStatsRow[data-team='blue'] .combatStatsVal {
+  color: var(--team-blue-shadow);
+}
+
+.combatStatsName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.combatStatsBarTrack {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--parchment-shadow);
+  overflow: hidden;
+}
+
+.combatStatsBarFill {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: currentColor;
+}
+
+.combatStatsVal {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: right;
+}
+
+.combatStatsDock {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px 0 0 999px;
+  margin-right: calc(-1 * var(--hud-pad, 8px));
+}
+
+#app.isShortHud .combatStatsPanel {
+  width: min(260px, 46vw);
+}
+
+#app.isShortHud .combatStatsRow {
+  min-height: 18px;
+  gap: 4px;
+}
+
+#app.isShortHud .combatStatsTab {
+  min-height: 22px;
+  font-size: 12px;
+}

@@ -1,7 +1,8 @@
 import { LARGE_MAP_WIDTH } from './arenaBounds';
 import { createBallBody, type BallBody } from './ballBody';
 import { listGaleBoomerangs, listGaleCyclones, listGaleStormUlts } from './galeFields';
-import type { PveChapter1Controller, PveChapter1TickOut } from './pveChapter1';
+import { registerPveModeModule } from './modeModuleRegistry';
+import type { PveChapter1Controller, PveChapter1TickOut } from './pveChapterTypes';
 import type {
   PveActId,
   PveBossHudState,
@@ -879,3 +880,9 @@ export function createPveChapter9Controller(): PveChapter1Controller {
     },
   };
 }
+
+registerPveModeModule('pveCh9', {
+  timeLimitSec: PVE_CH9_TIME_LIMIT_SEC,
+  createRoster: createPveChapter9Roster,
+  createController: createPveChapter9Controller,
+});

@@ -10,7 +10,7 @@ export function scaleHardCc(duration: number, lastAt: number, now: number): numb
 }
 
 export function applyHardCc(target: BallBody, duration: number, now: number): number {
-  if (royaleIsCcImmune(target)) {
+  if (target.nonCombatNoDamage || royaleIsCcImmune(target)) {
     return 0;
   }
   const ccResist = target.gearMods?.ccResistPct ?? 0;

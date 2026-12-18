@@ -2,7 +2,7 @@ import type { BallBody } from './ballBody';
 import type { CollisionHit } from './collisionDamage';
 import type { HealPulse } from './combatFloat';
 import { royaleUltChargeMul } from './royalePerks';
-import { rallyUltChargeMul } from './ironRally';
+import { rallyUltChargeMul } from './ironRallyShared';
 
 export const ULT_ENERGY_MAX = 100;
 export const ULT_ENERGY_PASSIVE_PER_SEC = 2;

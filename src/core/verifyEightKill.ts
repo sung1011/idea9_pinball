@@ -569,7 +569,7 @@ export function verifyEightKill(): void {
   settings.open();
   assert(
     MATCH_MODE_IDS.join('/') ===
-      'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/kofDuel/ironRoyale/ironRally',
+      'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/kofDuel/ironRoyale/ironRally/bombTag/royalPinball/ringTilt',
     '八杀：玩法顺序应包含全部 PvP 匹配模式',
   );
   assert(

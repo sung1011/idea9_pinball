@@ -50,7 +50,7 @@ import {
   RALLY_CENTER_ISLAND,
   RALLY_NORTH_DIVIDER,
   RALLY_WEST_POST,
-} from './ironRally';
+} from './ironRallyShared';
 
 const EPS = 1e-8;
 const TIME_EPS = 1e-7;

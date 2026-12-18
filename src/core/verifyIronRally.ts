@@ -503,7 +503,10 @@ export function verifyIronRally(): void {
     );
 
     // 8. 竞速 AI 顺时针前进 + 历史最佳残影同屏回放 + 渲染/HUD/雷达/结算面板烟雾测试
-    const aiRoster = createRosterForMode('ironRally', { player: 'hook' });
+    const aiRoster = createRosterForMode('ironRally', {
+      player: 'hook',
+      botHeroes: ['gale', 'arc', 'quake', 'ring', 'mirror', 'chain', 'hook'],
+    });
     const aiSession = createMatchSession(aiRoster, { mode: 'ironRally', countdownSec: 0 });
     aiSession.setRallyBestGhost(reloadedRec.bestGhost);
     const bots = aiRoster.map((b) => ({ ball: b, ai: createSimpleBot(b) }));

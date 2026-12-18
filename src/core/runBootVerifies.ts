@@ -58,6 +58,20 @@ import { verifyPveChapter3 } from './verifyPveChapter3';
 import { verifyPveChapter4 } from './verifyPveChapter4';
 import { verifyPveChapter5 } from './verifyPveChapter5';
 import { verifyPveChapter6 } from './verifyPveChapter6';
+import './pveChapter1';
+import './pveChapter2';
+import './pveChapter3';
+import './pveChapter4';
+import './pveChapter5';
+import './pveChapter6';
+import './pveChapter7';
+import './pveChapter8';
+import './pveChapter9';
+import './pveTutorial';
+import './ironRoyale';
+import './ironRally';
+import './royalPinball';
+import './ringTilt';
 import { verifyPveTutorial } from './verifyPveTutorial';
 import { verifyQuake } from './verifyQuake';
 import { verifyGale } from './verifyGale';
@@ -71,6 +85,9 @@ import { verifyHeroPlaystyles } from './verifyHeroPlaystyles';
 import { verifyKnightGear } from './verifyKnightGear';
 import { verifyIronRoyale } from './verifyIronRoyale';
 import { verifyIronRally } from './verifyIronRally';
+import { verifyBombTag } from './verifyBombTag';
+import { verifyRoyalPinball } from './verifyRoyalPinball';
+import { verifyRingTilt } from './verifyRingTilt';
 import { verifyBootLoader } from '../ui/bootLoader';
 
 /**
@@ -150,6 +167,9 @@ export function runCoreBootVerifies(): void {
   verifyKnightGear();
   verifyIronRoyale();
   verifyIronRally();
+  verifyBombTag();
+  verifyRoyalPinball();
+  verifyRingTilt();
 }
 
 export function runHookRiderRunVerify(): void {

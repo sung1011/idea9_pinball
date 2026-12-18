@@ -3,7 +3,8 @@ import { createBallBody, type BallBody } from './ballBody';
 import { applyHpLoss } from './hpLoss';
 import { listMagnetWells } from './magnetWells';
 import type { KnockoutNotice } from './matchSession';
-import type { PveChapter1Controller, PveChapter1TickOut } from './pveChapter1';
+import { registerPveModeModule } from './modeModuleRegistry';
+import type { PveChapter1Controller, PveChapter1TickOut } from './pveChapterTypes';
 import type {
   PveActId,
   PveBossHudState,
@@ -1816,3 +1817,9 @@ export function createPveChapter2Controller(): PveChapter1Controller {
     },
   };
 }
+
+registerPveModeModule('pveCh2', {
+  timeLimitSec: PVE_CH2_TIME_LIMIT_SEC,
+  createRoster: createPveChapter2Roster,
+  createController: createPveChapter2Controller,
+});

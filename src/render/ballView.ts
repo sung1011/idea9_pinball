@@ -1045,8 +1045,9 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
     }
 
     hpBar.clear();
-    hpBar.visible = !hideChrome;
-    if (!hideChrome) {
+    const showHpBar = !hideChrome && !next.nonCombatNoDamage;
+    hpBar.visible = showHpBar;
+    if (showHpBar) {
       drawHpBar(hpBar, next);
     }
 

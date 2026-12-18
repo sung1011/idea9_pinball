@@ -8,6 +8,9 @@ export const MATCH_MODE_IDS = [
   'kofDuel',
   'ironRoyale',
   'ironRally',
+  'bombTag',
+  'royalPinball',
+  'ringTilt',
 ] as const;
 
 export type PvpMatchModeId = (typeof MATCH_MODE_IDS)[number];
@@ -36,6 +39,9 @@ export const MATCH_MODE_LABEL: Record<MatchModeId, string> = {
   kofDuel: '三骑车轮擂',
   ironRoyale: '铁骑吃鸡',
   ironRally: '铁蹄狂飙',
+  bombTag: '炙弹传劫',
+  royalPinball: '圣殿弹珠台',
+  ringTilt: '疾驰挑金环',
   pveCh1: '战役·第一章',
   pveCh2: '战役·第二章',
   pveCh3: '战役·第三章',
@@ -58,7 +64,10 @@ export function isMatchModeId(value: string): value is PvpMatchModeId {
     value === 'bounty8' ||
     value === 'kofDuel' ||
     value === 'ironRoyale' ||
-    value === 'ironRally'
+    value === 'ironRally' ||
+    value === 'bombTag' ||
+    value === 'royalPinball' ||
+    value === 'ringTilt'
   );
 }
 
@@ -96,6 +105,23 @@ export function isIronRoyaleMode(mode: MatchModeId): boolean {
 
 export function isIronRallyMode(mode: MatchModeId): boolean {
   return mode === 'ironRally';
+}
+
+export function isBombTagMode(mode: MatchModeId): boolean {
+  return mode === 'bombTag';
+}
+
+export function isRoyalPinballMode(mode: MatchModeId): boolean {
+  return mode === 'royalPinball';
+}
+
+export function isRingTiltMode(mode: MatchModeId): boolean {
+  return mode === 'ringTilt';
+}
+
+/** 皇家庆典非战斗休闲玩法（零伤害/无击杀、不扣荣耀杯、完赛照常给金币/封蜡/皇冠/悬赏） */
+export function isNonCombatMode(mode: MatchModeId): boolean {
+  return mode === 'royalPinball' || mode === 'ringTilt';
 }
 
 export function isTutorialMode(mode: MatchModeId): boolean {
@@ -137,11 +163,17 @@ export function isLargeMapMode(mode: MatchModeId): boolean {
 }
 
 export function modeRiderCount(mode: MatchModeId): number {
-  if (isPveMode(mode)) {
+  if (isPveMode(mode) || isRoyalPinballMode(mode)) {
     return 1;
   }
   if (isKofDuelMode(mode)) {
     return 2;
+  }
+  if (isRingTiltMode(mode)) {
+    return 4;
+  }
+  if (isBombTagMode(mode)) {
+    return 8;
   }
   return isLargeMapMode(mode) ? 8 : 4;
 }

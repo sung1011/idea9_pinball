@@ -8,7 +8,8 @@ import {
 } from './ballBody';
 import { applyHpLoss } from './hpLoss';
 import { spawnNailBurst } from './nailSkillFx';
-import type { PveChapter1Controller, PveChapter1TickOut } from './pveChapter1';
+import { registerPveModeModule } from './modeModuleRegistry';
+import type { PveChapter1Controller, PveChapter1TickOut } from './pveChapterTypes';
 import type {
   PveActId,
   PveBastionHudState,
@@ -2011,3 +2012,9 @@ export function createPveChapter3Controller(): PveChapter1Controller {
     },
   };
 }
+
+registerPveModeModule('pveCh3', {
+  timeLimitSec: PVE_CH3_TIME_LIMIT_SEC,
+  createRoster: createPveChapter3Roster,
+  createController: createPveChapter3Controller,
+});

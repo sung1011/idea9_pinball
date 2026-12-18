@@ -177,6 +177,7 @@ export type PhysicsStepResult = {
   collidedIds: number[];
   wallHitIds: number[];
   bellRamIds: number[];
+  contactPairs: Array<[number, number]>;
 };
 
 /** 每帧：沉磁井吸力 → 积分位移 → 墙/柱/桩/镜壁/路障/球/困圈夹边 → 枪尖碰撞掉血弹开 → 摩擦 / 保底 → 速度盖帽 → 场地信标 / 沉磁井爆炸 / 均血入账。 */
@@ -555,5 +556,6 @@ export function stepPhysics(
     collidedIds: [...collided],
     wallHitIds: [...wallHits],
     bellRamIds: [...bellRams],
+    contactPairs: pending.map((c) => [c.a.id, c.b.id] as [number, number]),
   };
 }

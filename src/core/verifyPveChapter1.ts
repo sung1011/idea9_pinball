@@ -18,7 +18,7 @@ export function verifyPveChapter1(): void {
   // 1. 章节英雄指定与 PvP 列表隔离校验：第一章钩刺、第二章磁环、第三章钉壳
   assert(
     MATCH_MODE_IDS.join('/') ===
-      'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/kofDuel/ironRoyale/ironRally',
+      'arenaBrawl/royalPolo/fourTeams/controlPoint/bounty8/eightKill/kofDuel/ironRoyale/ironRally/bombTag/royalPinball/ringTilt',
     'MATCH_MODE_IDS 应包含全部 PvP 匹配模式',
   );
   assert(isPveMode('pveCh1') && isLargeMapMode('pveCh1'), 'pveCh1 应识别为大地图 PvE 模式');
@@ -44,7 +44,7 @@ export function verifyPveChapter1(): void {
   assert(
     meta.unlockedHeroes().join('/') === 'hook' &&
       !meta.isHeroUnlocked('ring') &&
-      meta.unlockedPvpChoices().join('/') === 'arenaBrawl/ironRoyale/ironRally' &&
+      meta.unlockedPvpChoices().join('/') === 'arenaBrawl/ironRoyale/ironRally/bombTag/royalPinball/ringTilt' &&
       !meta.isPveUnlocked() &&
       !meta.isChapterUnlocked('ch1_hook'),
     '新档默认应仅解锁【钩刺】与初始开放 PvP 玩法，PvE 英雄战役初始锁定',

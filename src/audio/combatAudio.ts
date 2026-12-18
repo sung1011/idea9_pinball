@@ -1,3 +1,6 @@
+import type { BombTagSoundEvent } from '../core/bombTagShared';
+import type { RingTiltSoundEvent } from '../core/ringTiltShared';
+import type { PinballSoundEvent } from '../core/royalPinballShared';
 import type { BallBody } from '../core/ballBody';
 import { resolveHitAttackKind, type CollisionHit } from '../core/collisionDamage';
 import type { KnockoutNotice, MatchPhase, MatchWinner } from '../core/matchSession';
@@ -77,6 +80,12 @@ export type CombatAudio = {
   playModeEvent: (kind: 'goal' | 'midpoint' | 'respawn', isAlly?: boolean) => void;
   playRallyEvent: (kind: RallyAudioEventKind) => void;
   playRallyEvents: (events: readonly RallyAudioEventKind[]) => void;
+  playBombTagEvent: (kind: BombTagSoundEvent) => void;
+  playBombTagEvents: (events: readonly BombTagSoundEvent[]) => void;
+  playPinballEvent: (ev: PinballSoundEvent) => void;
+  playPinballEvents: (events: readonly PinballSoundEvent[]) => void;
+  playRingTiltEvent: (kind: RingTiltSoundEvent) => void;
+  playRingTiltEvents: (events: readonly RingTiltSoundEvent[]) => void;
   dispose: () => void;
 };
 
@@ -1620,6 +1629,250 @@ export function createCombatAudio(initialPrefs?: Partial<AudioPrefs>): CombatAud
     playRallyEvents(events) {
       for (const ev of events) {
         this.playRallyEvent(ev);
+      }
+    },
+    playBombTagEvent(kind) {
+      if (!prefs.sfxEnabled) {
+        return;
+      }
+      const g = ensureGraph();
+      if (!g) {
+        return;
+      }
+      if (kind === 'ignite') {
+        if (throttled('bomb-ignite', 240)) {
+          return;
+        }
+        playTone(g, { type: 'sawtooth', f0: 260, f1: 680, dur: 0.22, vol: 0.11, bus: g.fanfareBus, wet: 0.35 });
+        playTone(g, { type: 'triangle', f0: 520, f1: 880, dur: 0.18, vol: 0.09, delay: 0.09, bus: g.fanfareBus, wet: 0.4 });
+        return;
+      }
+      if (kind === 'pass') {
+        if (throttled('bomb-pass', 90)) {
+          return;
+        }
+        playTone(g, { type: 'triangle', f0: 440, f1: 960, dur: 0.13, vol: 0.12 });
+        playTone(g, { type: 'sine', f0: 980, f1: 660, dur: 0.11, vol: 0.08, delay: 0.06 });
+        return;
+      }
+      if (kind === 'clutchPass') {
+        if (throttled('bomb-clutch', 120)) {
+          return;
+        }
+        playTone(g, { type: 'triangle', f0: 587, f1: 1175, dur: 0.16, vol: 0.14, bus: g.fanfareBus, wet: 0.4 });
+        playTone(g, { type: 'sine', f0: 1568, f1: 1760, dur: 0.22, vol: 0.12, delay: 0.08, bus: g.fanfareBus, wet: 0.5 });
+        return;
+      }
+      if (kind === 'tick' || kind === 'tickUrgent') {
+        if (throttled('bomb-tick', kind === 'tickUrgent' ? 160 : 320)) {
+          return;
+        }
+        const f = kind === 'tickUrgent' ? 1280 : 880;
+        playTone(g, { type: 'square', f0: f, f1: f * 0.85, dur: 0.06, vol: kind === 'tickUrgent' ? 0.095 : 0.065 });
+        return;
+      }
+      if (kind === 'explode') {
+        if (throttled('bomb-explode', 180)) {
+          return;
+        }
+        duck(0.45, 0.35);
+        playSample(g, g.samples.warDrumLow, { vol: 0.36, rate: 0.72, bus: g.fanfareBus, priority: true });
+        playTone(g, { type: 'sawtooth', f0: 175, f1: 38, dur: 0.42, vol: 0.18, bus: g.fanfareBus, wet: 0.45 });
+        playTone(g, { type: 'triangle', f0: 320, f1: 72, dur: 0.3, vol: 0.12, delay: 0.04 });
+      }
+    },
+    playBombTagEvents(events) {
+      for (const ev of events) {
+        this.playBombTagEvent(ev);
+      }
+    },
+    playPinballEvent(ev) {
+      if (!prefs.sfxEnabled) {
+        return;
+      }
+      const g = ensureGraph();
+      if (!g) {
+        return;
+      }
+      if (ev.kind === 'bumper') {
+        if (throttled('pb-bumper', 48)) {
+          return;
+        }
+        // 大调五声音阶随连击爬升（C5/D5/E5/G5/A5/C6/D6/E6/G6/A6）
+        const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5, 1567.98, 1760];
+        const idx = Math.max(0, Math.min(scale.length - 1, Math.floor((ev.combo - 1) / 2)));
+        const f = scale[idx]!;
+        playTone(g, {
+          type: 'triangle',
+          f0: f,
+          f1: f * (ev.lead ? 1.18 : 1.06),
+          dur: ev.lead ? 0.19 : 0.13,
+          vol: ev.lead ? 0.14 : 0.1,
+          bus: g.fanfareBus,
+          wet: ev.lead ? 0.42 : 0.25,
+        });
+        if (ev.lead) {
+          playTone(g, {
+            type: 'sine',
+            f0: f * 1.5,
+            f1: f * 1.52,
+            dur: 0.22,
+            vol: 0.08,
+            delay: 0.03,
+            bus: g.fanfareBus,
+            wet: 0.45,
+          });
+        }
+        return;
+      }
+      if (ev.kind === 'target') {
+        if (throttled('pb-target', 45)) {
+          return;
+        }
+        playTone(g, { type: 'triangle', f0: 740, f1: 1120, dur: 0.09, vol: 0.1 });
+        return;
+      }
+      if (ev.kind === 'bankClear') {
+        if (throttled('pb-bank', 180)) {
+          return;
+        }
+        playTone(g, { type: 'triangle', f0: 587, f1: 880, dur: 0.16, vol: 0.13, bus: g.fanfareBus, wet: 0.35 });
+        playTone(g, { type: 'triangle', f0: 880, f1: 1175, dur: 0.2, vol: 0.12, delay: 0.08, bus: g.fanfareBus, wet: 0.45 });
+        return;
+      }
+      if (ev.kind === 'ramp') {
+        if (throttled('pb-ramp', 160)) {
+          return;
+        }
+        playTone(g, {
+          type: 'sine',
+          f0: ev.crossLoop ? 520 : 420,
+          f1: ev.crossLoop ? 1560 : 1080,
+          dur: ev.crossLoop ? 0.28 : 0.18,
+          vol: 0.12,
+          bus: g.fanfareBus,
+          wet: 0.35,
+        });
+        return;
+      }
+      if (ev.kind === 'orb') {
+        if (throttled('pb-orb', 40)) {
+          return;
+        }
+        playTone(g, { type: 'sine', f0: 1180, f1: 1580, dur: 0.075, vol: 0.08 });
+        return;
+      }
+      if (ev.kind === 'shrineHit') {
+        if (throttled('pb-shrine', 90)) {
+          return;
+        }
+        playTone(g, { type: 'triangle', f0: 440, f1: 880, dur: 0.16, vol: 0.14, bus: g.fanfareBus, wet: 0.35 });
+        return;
+      }
+      if (ev.kind === 'jackpot' || ev.kind === 'feverStart') {
+        if (throttled(`pb-${ev.kind}`, 250)) {
+          return;
+        }
+        const notes = ev.kind === 'jackpot' ? [523, 659, 784, 1047, 1319] : [440, 554, 659, 880, 1109];
+        notes.forEach((f, idx) => {
+          playTone(g, {
+            type: 'triangle',
+            f0: f,
+            f1: f * 1.04,
+            dur: 0.22,
+            vol: 0.13,
+            delay: idx * 0.06,
+            bus: g.fanfareBus,
+            wet: 0.48,
+          });
+        });
+        return;
+      }
+      if (ev.kind === 'wallRivet') {
+        if (throttled('pb-wall', 65)) {
+          return;
+        }
+        playTone(g, { type: 'triangle', f0: 360, f1: 540, dur: 0.07, vol: 0.07 });
+      }
+    },
+    playPinballEvents(events) {
+      for (const ev of events) {
+        this.playPinballEvent(ev);
+      }
+    },
+    playRingTiltEvent(kind) {
+      if (!prefs.sfxEnabled) {
+        return;
+      }
+      const g = ensureGraph();
+      if (!g) {
+        return;
+      }
+      if (kind === 'ringPass') {
+        if (throttled('rt-pass', 60)) {
+          return;
+        }
+        playTone(g, { type: 'triangle', f0: 784, f1: 1175, dur: 0.14, vol: 0.11 });
+        return;
+      }
+      if (kind === 'bullseye') {
+        if (throttled('rt-bull', 70)) {
+          return;
+        }
+        playTone(g, { type: 'triangle', f0: 880, f1: 1319, dur: 0.16, vol: 0.13, bus: g.fanfareBus, wet: 0.38 });
+        playTone(g, { type: 'sine', f0: 1319, f1: 1760, dur: 0.2, vol: 0.1, delay: 0.05, bus: g.fanfareBus, wet: 0.45 });
+        return;
+      }
+      if (kind === 'driftTilt') {
+        if (throttled('rt-drift', 80)) {
+          return;
+        }
+        playTone(g, { type: 'sine', f0: 659, f1: 1319, dur: 0.18, vol: 0.13, bus: g.fanfareBus, wet: 0.42 });
+        playTone(g, { type: 'triangle', f0: 988, f1: 1976, dur: 0.22, vol: 0.1, delay: 0.06, bus: g.fanfareBus, wet: 0.48 });
+        return;
+      }
+      if (kind === 'royalWarn') {
+        if (throttled('rt-warn', 350)) {
+          return;
+        }
+        playTone(g, { type: 'triangle', f0: 523, f1: 784, dur: 0.2, vol: 0.12, bus: g.fanfareBus, wet: 0.4 });
+        playTone(g, { type: 'triangle', f0: 784, f1: 1047, dur: 0.24, vol: 0.11, delay: 0.14, bus: g.fanfareBus, wet: 0.45 });
+        return;
+      }
+      if (kind === 'royalPass' || kind === 'arcSweep' || kind === 'finaleStart') {
+        if (throttled(`rt-${kind}`, 180)) {
+          return;
+        }
+        const notes =
+          kind === 'royalPass'
+            ? [659, 880, 1175, 1568]
+            : kind === 'arcSweep'
+              ? [587, 740, 880, 1175]
+              : [440, 587, 784, 1047];
+        notes.forEach((f, idx) => {
+          playTone(g, {
+            type: 'triangle',
+            f0: f,
+            f1: f * 1.03,
+            dur: 0.2,
+            vol: 0.13,
+            delay: idx * 0.055,
+            bus: g.fanfareBus,
+            wet: 0.45,
+          });
+        });
+        return;
+      }
+      if (kind === 'backWobble') {
+        if (throttled('rt-back', 140)) {
+          return;
+        }
+        playTone(g, { type: 'triangle', f0: 260, f1: 190, dur: 0.11, vol: 0.08 });
+      }
+    },
+    playRingTiltEvents(events) {
+      for (const ev of events) {
+        this.playRingTiltEvent(ev);
       }
     },
   };

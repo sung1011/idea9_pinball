@@ -12,12 +12,16 @@ import {
   type PendingLootDraft,
 } from '../core/knightGear';
 import {
+  isBombTagMode,
   isBounty8Mode,
   isFourTeamsMode,
   isIronRallyMode,
   isIronRoyaleMode,
   isLargeMapMode,
+  isNonCombatMode,
   isPveMode,
+  isRingTiltMode,
+  isRoyalPinballMode,
 } from '../core/matchMode';
 import type { MatchSnapshot } from '../core/matchSession';
 import type { MetaMatchSettlement, MetaStore } from '../core/metaSave';
@@ -35,6 +39,20 @@ export type RallyPersonalRecordSummary = {
   isNewLapRecord: boolean;
 };
 
+export type PinballPersonalRecordSummary = {
+  bestScore: number;
+  dailyBestScore: number;
+  isNewBestScore: boolean;
+  isNewDailyBest: boolean;
+};
+
+export type RingTiltPersonalRecordSummary = {
+  bestScore: number;
+  wins: number;
+  championships: number;
+  isNewBestScore: boolean;
+};
+
 export type ResultTechInfo = {
   practice?: boolean;
   granted?: boolean;
@@ -44,6 +62,8 @@ export type ResultTechInfo = {
   rank?: MetaMatchSettlement | null;
   lootDraft?: PendingLootDraft | null;
   rallyRecord?: RallyPersonalRecordSummary | null;
+  pinballRecord?: PinballPersonalRecordSummary | null;
+  ringTiltRecord?: RingTiltPersonalRecordSummary | null;
 };
 
 export type ResultPanelOpts = {
@@ -296,7 +316,132 @@ export function createResultPanel(
       return;
     }
     again.textContent = '再来一局';
-    if (isLargeMapMode(snap.mode)) {
+    if (isRoyalPinballMode(snap.mode) && snap.royalPinball) {
+      const pb = snap.royalPinball;
+      const win = pb.score >= 5500;
+      title.textContent = `圣殿弹珠台 · ${pb.grade} 级`;
+      title.classList.toggle('isWin', win);
+      title.classList.toggle('isLose', !win);
+      card.classList.toggle('isWin', win);
+      card.classList.toggle('isLose', !win);
+      reason.textContent = `今日台面「${pb.layoutName}」 · ${pb.score.toLocaleString()} 分`;
+
+      scores.replaceChildren();
+      addTextRow('总得分 / 评级', `${pb.score.toLocaleString()} 分 (${pb.grade})`, true);
+      addTextRow('最高连击 / FEVER 次数', `${pb.maxCombo} 连 · ${pb.feverCount} 次狂热`);
+      addTextRow('翻牌清组 / 累计续时', `${pb.bankClears} 组 · +${pb.timeBonusSec}s`);
+      addTextRow('圣箱 Jackpot / 双轨共振', `${pb.jackpots} 次 · ${pb.crossLoops} 次`);
+
+      const pbRec = tech?.pinballRecord;
+      if (pbRec) {
+        const recWrap = document.createElement('div');
+        recWrap.className = 'resultRoyaleBuild resultRallyRecord';
+        const recTitle = document.createElement('div');
+        recTitle.className = 'resultRoyaleBuildTitle';
+        recTitle.textContent = pbRec.isNewBestScore
+          ? '★ 刷新历史弹珠最高分！（已更新金色幽灵车轨迹）'
+          : pbRec.isNewDailyBest
+            ? '★ 刷新今日台面最高分！'
+            : '圣殿弹珠个人纪录';
+        const chipRow = document.createElement('div');
+        chipRow.className = 'resultRoyaleBuildChips';
+        const addBadge = (text: string, highlight = false): void => {
+          const chip = document.createElement('span');
+          chip.className = highlight
+            ? 'resultRoyalePerkChip is-legendary'
+            : 'resultRoyalePerkChip is-rare';
+          chip.textContent = text;
+          chipRow.appendChild(chip);
+        };
+        addBadge(`历史最高 ${pbRec.bestScore.toLocaleString()} 分`, pbRec.isNewBestScore);
+        addBadge(`今日最佳 ${pbRec.dailyBestScore.toLocaleString()} 分`, pbRec.isNewDailyBest);
+        recWrap.append(recTitle, chipRow);
+        scores.appendChild(recWrap);
+      }
+
+      elapsed.textContent = `用时 ${formatElapsed(snap.elapsedSec)}`;
+      return;
+    }
+
+    if (isRingTiltMode(snap.mode) && snap.ringTilt) {
+      const rt = snap.ringTilt;
+      const rank = rt.playerRank;
+      const win = rank <= 2;
+      title.textContent =
+        rank === 1 ? '挑环夺魁 · 第 1 名!' : rank === 2 ? '次席登榜 · 获胜!' : `第 ${rank} 名 · 完赛`;
+      title.classList.toggle('isWin', win);
+      title.classList.toggle('isLose', !win);
+      card.classList.toggle('isWin', win);
+      card.classList.toggle('isLose', !win);
+      reason.textContent = snap.finishReason || `皇家挑金环 · ${rt.playerScore} 分`;
+
+      scores.replaceChildren();
+      const head = document.createElement('div');
+      head.className = 'resultPanelRow isHead';
+      const h1 = document.createElement('span');
+      h1.textContent = '名次 · 骑士';
+      const h2 = document.createElement('span');
+      h2.className = 'resultPanelRed';
+      h2.textContent = '积分';
+      const h3 = document.createElement('span');
+      h3.className = 'resultPanelBlue';
+      h3.textContent = '挑环 / 心眼';
+      head.append(h1, h2, h3);
+      scores.appendChild(head);
+
+      for (const item of rt.riders) {
+        const row = document.createElement('div');
+        row.className = item.isPlayer ? 'resultPanelRow isTotal isSelfRow' : 'resultPanelRow';
+        const nameEl = document.createElement('span');
+        nameEl.className = 'resultPanelLabel';
+        const dot = document.createElement('i');
+        dot.className = 'resultRankTeamDot';
+        dot.style.background = teamMetaOf(item.team).css;
+        const txt = document.createElement('span');
+        txt.textContent = `#${item.rank} ${teamMetaOf(item.team).armyName}${item.isPlayer ? ' (我)' : ''}`;
+        nameEl.append(dot, txt);
+
+        const scoreEl = document.createElement('span');
+        scoreEl.className = 'resultPanelRed';
+        scoreEl.textContent = String(item.score);
+
+        const statEl = document.createElement('span');
+        statEl.className = 'resultPanelBlue';
+        statEl.textContent = `${item.rings}环 · 🎯${item.bullseyes}`;
+
+        row.append(nameEl, scoreEl, statEl);
+        scores.appendChild(row);
+      }
+
+      const wrap = document.createElement('div');
+      wrap.className = 'resultRoyaleBuild';
+      const bTitle = document.createElement('div');
+      bTitle.className = 'resultRoyaleBuildTitle';
+      bTitle.textContent = tech?.ringTiltRecord?.isNewBestScore
+        ? '★ 刷新个人挑环最高分！'
+        : '本局挑环技巧统计';
+      const chipRow = document.createElement('div');
+      chipRow.className = 'resultRoyaleBuildChips';
+      const addChip = (text: string, cls: string): void => {
+        const chip = document.createElement('span');
+        chip.className = `resultRoyalePerkChip ${cls}`;
+        chip.textContent = text;
+        chipRow.appendChild(chip);
+      };
+      addChip(`心眼完美 ${rt.playerBullseyes} 次`, rt.playerBullseyes >= 4 ? 'is-legendary' : 'is-rare');
+      addChip(`侧滑甩枪 ${rt.playerDriftTilts} 次`, rt.playerDriftTilts >= 2 ? 'is-epic' : 'is-rare');
+      addChip(`最高 ${rt.playerMaxStreak} 连挑`, rt.playerMaxStreak >= 6 ? 'is-legendary' : 'is-common');
+      if (tech?.ringTiltRecord) {
+        addChip(`历史最高 ${tech.ringTiltRecord.bestScore} 分`, tech.ringTiltRecord.isNewBestScore ? 'is-legendary' : 'is-common');
+      }
+      wrap.append(bTitle, chipRow);
+      scores.appendChild(wrap);
+
+      elapsed.textContent = `用时 ${formatElapsed(snap.elapsedSec)}`;
+      return;
+    }
+
+    if (isLargeMapMode(snap.mode) || isBombTagMode(snap.mode)) {
       const standings = snap.standings ?? [];
       const myEntry = standings.find((s) => s.isPlayerTeam);
       const rank = snap.playerRank ?? myEntry?.rank ?? (snap.winner === 'red' ? 1 : 4);
@@ -305,8 +450,12 @@ export function createResultPanel(
 
       const isRoyale = isIronRoyaleMode(snap.mode);
       const isRally = isIronRallyMode(snap.mode);
+      const isBombTag = isBombTagMode(snap.mode);
       if (isFourTeamsMode(snap.mode)) {
         title.textContent = rank === 1 ? '夺魁胜利' : rank === 2 ? '次席完赛' : `第 ${rank} 名`;
+      } else if (isBombTag) {
+        title.textContent =
+          rank === 1 ? '炙弹传劫 · 魁首!' : rank <= 3 ? `第 ${rank} 名 · 登榜胜` : `第 ${rank} 名 · 已引爆`;
       } else if (isRally) {
         title.textContent =
           rank === 1 ? '铁蹄夺魁 · 第 1 名!' : rank <= 3 ? `第 ${rank} 名 · 登榜胜` : `第 ${rank} 名`;
@@ -323,7 +472,7 @@ export function createResultPanel(
       card.classList.toggle('isLose', !isWin && !isPodium);
 
       const winnerLabel = snap.winner
-        ? isBounty8Mode(snap.mode) || isRoyale || isRally
+        ? isBounty8Mode(snap.mode) || isRoyale || isRally || isBombTag
           ? `${teamMetaOf(snap.winner).armyName}夺魁`
           : `${teamMetaOf(snap.winner).armyName}胜`
         : '混战结束';
@@ -333,19 +482,22 @@ export function createResultPanel(
       const head = document.createElement('div');
       head.className = 'resultPanelRow isHead';
       const headName = document.createElement('span');
-      headName.textContent = isBounty8Mode(snap.mode) || isRoyale || isRally ? '名次 · 骑士' : '名次 · 军团';
+      headName.textContent =
+        isBounty8Mode(snap.mode) || isRoyale || isRally || isBombTag ? '名次 · 骑士' : '名次 · 军团';
       const headScore = document.createElement('span');
       headScore.className = 'resultPanelRed';
-      headScore.textContent = isRally
-        ? '用时·进度'
-        : isRoyale
-          ? '进化'
-          : isBounty8Mode(snap.mode)
-            ? '赏金'
-            : '积分';
+      headScore.textContent = isBombTag
+        ? '甩锅'
+        : isRally
+          ? '用时·进度'
+          : isRoyale
+            ? '进化'
+            : isBounty8Mode(snap.mode)
+              ? '赏金'
+              : '积分';
       const headKills = document.createElement('span');
       headKills.className = 'resultPanelBlue';
-      headKills.textContent = '击破';
+      headKills.textContent = isBombTag ? '压秒/存活' : '击破';
       head.append(headName, headScore, headKills);
       scores.appendChild(head);
 
@@ -373,19 +525,28 @@ export function createResultPanel(
         txt.textContent = `#${item.rank} ${teamMetaOf(item.team).armyName}${suffix}`;
         nameEl.append(dot, txt);
 
+        const btRow = isBombTag
+          ? snap.bombTag?.standings.find((s) => s.team === item.team)
+          : undefined;
         const scoreEl = document.createElement('span');
         scoreEl.className = 'resultPanelRed';
-        scoreEl.textContent = isRally
-          ? item.rallyFinished && item.rallyFinishSec
-            ? formatElapsed(item.rallyFinishSec)
-            : `第${item.rallyLap ?? 1}圈`
-          : isRoyale
-            ? `Lv.${item.perkCount ?? 0}`
-            : String(item.score);
+        scoreEl.textContent = isBombTag
+          ? `${btRow?.passCount ?? item.score}次`
+          : isRally
+            ? item.rallyFinished && item.rallyFinishSec
+              ? formatElapsed(item.rallyFinishSec)
+              : `第${item.rallyLap ?? 1}圈`
+            : isRoyale
+              ? `Lv.${item.perkCount ?? 0}`
+              : String(item.score);
 
         const killEl = document.createElement('span');
         killEl.className = 'resultPanelBlue';
-        killEl.textContent = String(item.kills);
+        killEl.textContent = isBombTag
+          ? btRow && btRow.clutchPassCount > 0
+            ? `⚡${btRow.clutchPassCount} · ${Math.round(btRow.survivedSec)}s`
+            : `${Math.round(btRow?.survivedSec ?? snap.elapsedSec)}s`
+          : String(item.kills);
 
         row.append(nameEl, scoreEl, killEl);
         scores.appendChild(row);
@@ -458,6 +619,30 @@ export function createResultPanel(
         }
       }
 
+      if (isBombTag && snap.bombTag) {
+        const bt = snap.bombTag;
+        const wrap = document.createElement('div');
+        wrap.className = 'resultRoyaleBuild';
+        const bTitle = document.createElement('div');
+        bTitle.className = 'resultRoyaleBuildTitle';
+        bTitle.textContent = '炙弹传劫 · 个人甩锅战绩';
+        const chipRow = document.createElement('div');
+        chipRow.className = 'resultRoyaleBuildChips';
+        const addChip = (text: string, cls: string): void => {
+          const chip = document.createElement('span');
+          chip.className = `resultRoyalePerkChip ${cls}`;
+          chip.textContent = text;
+          chipRow.appendChild(chip);
+        };
+        addChip(`甩锅传弹 ${bt.playerPassCount} 次`, bt.playerPassCount >= 3 ? 'is-legendary' : 'is-rare');
+        if (bt.playerClutchCount > 0) {
+          addChip(`⚡ 惊险压秒甩锅 ${bt.playerClutchCount} 次`, 'is-legendary');
+        }
+        addChip(`第 ${bt.round} 轮 · 最终 #${bt.playerRank}`, bt.playerRank <= 3 ? 'is-epic' : 'is-common');
+        wrap.append(bTitle, chipRow);
+        scores.appendChild(wrap);
+      }
+
       elapsed.textContent = `用时 ${formatElapsed(snap.elapsedSec)}`;
       return;
     }
@@ -523,9 +708,12 @@ export function createResultPanel(
     const cupFlow = document.createElement('span');
     cupFlow.className = 'resultRankCups';
     const sign = rank.trophy.delta > 0 ? `+${rank.trophy.delta}` : `${rank.trophy.delta}`;
+    const nonCombatCasual = rank.note.includes('休闲模式');
     cupFlow.textContent = rank.practice
       ? `练习不计杯（${rank.trophy.after}杯）`
-      : `${rank.trophy.before} → ${rank.trophy.after} 杯`;
+      : nonCombatCasual
+        ? `休闲模式 · 不扣荣耀杯（${rank.trophy.after}杯）`
+        : `${rank.trophy.before} → ${rank.trophy.after} 杯`;
 
     const deltaPill = document.createElement('span');
     deltaPill.className =
@@ -534,7 +722,7 @@ export function createResultPanel(
         : rank.trophy.delta < 0
           ? 'resultRankDelta isDown'
           : 'resultRankDelta isFlat';
-    deltaPill.textContent = rank.practice ? '练习' : `${sign} 杯`;
+    deltaPill.textContent = rank.practice ? '练习' : nonCombatCasual ? '免扣杯' : `${sign} 杯`;
 
     mainRow.append(arenaBadge, cupFlow, deltaPill);
     rankBox.appendChild(mainRow);
@@ -598,7 +786,7 @@ export function createResultPanel(
     rows: readonly CombatTableRow[] | undefined,
   ): void => {
     statsTable.replaceChildren();
-    if (!rows || rows.length === 0 || snap.mode === 'pveTutorial') {
+    if (!rows || rows.length === 0 || snap.mode === 'pveTutorial' || isNonCombatMode(snap.mode)) {
       statsSection.hidden = true;
       return;
     }

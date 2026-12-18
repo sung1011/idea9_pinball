@@ -30,6 +30,7 @@ import {
 } from '../core/constants';
 import {
   isArenaBrawlMode,
+  isBombTagMode,
   isBounty8Mode,
   isControlPointMode,
   isEightKill,
@@ -38,6 +39,8 @@ import {
   isIronRoyaleMode,
   isKofDuelMode,
   isLargeMapMode,
+  isRingTiltMode,
+  isRoyalPinballMode,
   isRoyalPoloMode,
   type MatchModeId,
 } from '../core/matchMode';
@@ -744,6 +747,75 @@ function drawControlPointTerrain(): Container {
   }
   root.addChild(trim);
 
+  return root;
+}
+
+/** 炙弹传劫（热山芋狂飙 · 8 人同屏高压角斗场）：深玄武岩炉心石坪 + 炙铜追逐双环 + 四角焦土苔边，高对比突显炙弹引信与飞传弧线。 */
+function drawBombTagTerrain(): Container {
+  const root = new Container();
+  const g = new Graphics();
+  const cx = MAP_WIDTH / 2;
+  const cy = MAP_HEIGHT / 2;
+
+  // 深玄武岩角斗石坪底色
+  g.rect(0, 0, MAP_WIDTH, MAP_HEIGHT);
+  g.fill({ color: 0x342c28 });
+
+  // 石板砖缝暗纹（棋盘式暖灰玄岩，保持高清晰度不喧宾夺主）
+  const tileW = 3.6;
+  const tileH = 3.33;
+  for (let gx = 0; gx < MAP_WIDTH; gx += tileW) {
+    for (let gy = 0; gy < MAP_HEIGHT; gy += tileH) {
+      const idx = Math.floor(gx / tileW) + Math.floor(gy / tileH);
+      const shade = idx % 2 === 0 ? 0x3b322d : 0x302824;
+      g.rect(gx + 0.05, gy + 0.05, tileW - 0.1, tileH - 0.1);
+      g.fill({ color: shade, alpha: 0.92 });
+    }
+  }
+
+  // 四角焦土苔草弯道衬底
+  for (const [kx, ky] of [
+    [0, 0],
+    [MAP_WIDTH, 0],
+    [0, MAP_HEIGHT],
+    [MAP_WIDTH, MAP_HEIGHT],
+  ] as const) {
+    g.circle(kx, ky, 4.4);
+    g.fill({ color: 0x3e482b, alpha: 0.72 });
+    g.circle(kx, ky, 4.48);
+    g.stroke({ color: 0x6b4728, width: 0.1, alpha: 0.65 });
+  }
+
+  // 外环椭圆跑马追逐道 + 中心熔炉纹章圈
+  g.ellipse(cx, cy, 15.2, 7.2);
+  g.fill({ color: 0x453830, alpha: 0.45 });
+  g.ellipse(cx, cy, 15.2, 7.2);
+  g.stroke({ color: 0xc26a2b, width: 0.13, alpha: 0.52 });
+
+  g.ellipse(cx, cy, 10.2, 4.8);
+  g.stroke({ color: 0x8f4d22, width: 0.09, alpha: 0.46 });
+
+  g.circle(cx, cy, 3.3);
+  g.fill({ color: 0x4a3428, alpha: 0.68 });
+  g.stroke({ color: 0xf97316, width: 0.14, alpha: 0.62 });
+  g.circle(cx, cy, 2.0);
+  g.stroke({ color: 0xfbbf24, width: 0.075, alpha: 0.55 });
+
+  // 8 方位黄铜星芒指向线（呼应 8 骑环形开局与传弹角斗）
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i * Math.PI) / 4;
+    g.moveTo(cx + Math.cos(a) * 2.15, cy + Math.sin(a) * 2.15);
+    g.lineTo(cx + Math.cos(a) * 3.2, cy + Math.sin(a) * 3.2);
+    g.stroke({ color: 0xf59e0b, width: 0.085, alpha: 0.6 });
+  }
+
+  // 场边炙铜护框内描边
+  g.roundRect(0.16, 0.16, MAP_WIDTH - 0.32, MAP_HEIGHT - 0.32, Math.max(0.45, ARENA_CORNER_RADIUS - 0.14));
+  g.stroke({ color: 0x1c1411, width: 0.24, alpha: 0.92 });
+  g.roundRect(0.24, 0.24, MAP_WIDTH - 0.48, MAP_HEIGHT - 0.48, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
+  g.stroke({ color: 0xd97706, width: 0.065, alpha: 0.72 });
+
+  root.addChild(g);
   return root;
 }
 
@@ -1907,6 +1979,17 @@ function drawPerimeterWall(mode: MatchModeId): Graphics {
     return wall;
   }
 
+  if (mode === 'bombTag') {
+    wall.roundRect(-0.72, -0.72, w + 1.44, h + 1.44, ARENA_CORNER_RADIUS + 0.62);
+    wall.fill({ color: 0x1d1310 });
+    wall.roundRect(-0.52, -0.52, w + 1.04, h + 1.04, ARENA_CORNER_RADIUS + 0.44);
+    wall.fill({ color: 0x45271d });
+    wall.stroke({ color: 0x24130e, width: 0.08 });
+    wall.roundRect(-0.24, -0.24, w + 0.48, h + 0.48, ARENA_CORNER_RADIUS + 0.2);
+    wall.stroke({ color: 0xf97316, width: 0.1, alpha: 0.9 });
+    return wall;
+  }
+
   if (mode === 'royalPolo') {
     wall.roundRect(-0.72, -0.72, w + 1.44, h + 1.44, ARENA_CORNER_RADIUS + 0.62);
     wall.fill({ color: 0x3e3220 });
@@ -2052,6 +2135,66 @@ export function createArenaView(): ArenaView {
   const apronLarge = drawOuterTableApron(LARGE_MAP_WIDTH, LARGE_MAP_HEIGHT);
   root.addChild(apronClassic, apronLarge);
 
+function drawRoyalPinballTerrain(): Container {
+  const c = new Container();
+  const g = new Graphics();
+  // 温暖羊皮纸皇家大理石拼花弹珠台底面
+  g.rect(0, 0, MAP_WIDTH, MAP_HEIGHT);
+  g.fill({ color: 0xcab68c });
+
+  const tile = 3.2;
+  for (let gx = 0; gx < MAP_WIDTH; gx += tile) {
+    for (let gy = 0; gy < MAP_HEIGHT; gy += tile) {
+      const alt = (Math.floor(gx / tile) + Math.floor(gy / tile)) % 2 === 0;
+      g.rect(gx, gy, tile, tile);
+      g.fill({ color: alt ? 0xd4c39d : 0xc3ae82, alpha: 0.72 });
+    }
+  }
+  // 圣殿中庭鎏金菱纹与同心徽环
+  const cx = MAP_WIDTH * 0.5;
+  const cy = MAP_HEIGHT * 0.5;
+  g.circle(cx, cy, 7.6);
+  g.stroke({ color: 0xb08434, width: 0.14, alpha: 0.42 });
+  g.circle(cx, cy, 4.4);
+  g.stroke({ color: 0xc89b3c, width: 0.12, alpha: 0.5 });
+  g.moveTo(2.4, cy);
+  g.lineTo(MAP_WIDTH - 2.4, cy);
+  g.stroke({ color: 0x9b7430, width: 0.08, alpha: 0.28 });
+  g.moveTo(cx, 1.8);
+  g.lineTo(cx, MAP_HEIGHT - 1.8);
+  g.stroke({ color: 0x9b7430, width: 0.08, alpha: 0.28 });
+  c.addChild(g);
+  return c;
+}
+
+function drawRingTiltTerrain(): Container {
+  const c = new Container();
+  const g = new Graphics();
+  // 晴朗皇家庆典比武鲜草坪（明快条纹 + 庆典白金礼仪中圈）
+  const stripeW = MAP_WIDTH / 12;
+  for (let i = 0; i < 12; i += 1) {
+    g.rect(i * stripeW, 0, stripeW + 0.04, MAP_HEIGHT);
+    g.fill({ color: i % 2 === 0 ? 0x528836 : 0x477a2e });
+  }
+  const cx = MAP_WIDTH * 0.5;
+  const cy = MAP_HEIGHT * 0.5;
+  g.roundRect(1.8, 1.4, MAP_WIDTH - 3.6, MAP_HEIGHT - 2.8, 1.4);
+  g.stroke({ color: 0xf4ecd4, width: 0.12, alpha: 0.46 });
+  g.circle(cx, cy, 5.4);
+  g.stroke({ color: 0xf6df96, width: 0.14, alpha: 0.48 });
+  g.circle(cx, cy, 2.2);
+  g.stroke({ color: 0xf4ecd4, width: 0.1, alpha: 0.42 });
+  // 场地边缘小花点缀
+  for (let i = 0; i < 28; i += 1) {
+    const fx = 2.2 + hash01(i * 19.3 + 7) * (MAP_WIDTH - 4.4);
+    const fy = 1.6 + hash01(i * 31.7 + 13) * (MAP_HEIGHT - 3.2);
+    g.circle(fx, fy, 0.11);
+    g.fill({ color: i % 3 === 0 ? 0xfff7c2 : 0xfffdf5, alpha: 0.42 });
+  }
+  c.addChild(g);
+  return c;
+}
+
   const outerWalls: Record<MatchModeId, Graphics> = {
     arenaBrawl: drawPerimeterWall('arenaBrawl'),
     kofDuel: drawPerimeterWall('kofDuel'),
@@ -2062,6 +2205,9 @@ export function createArenaView(): ArenaView {
     bounty8: drawPerimeterWall('bounty8'),
     ironRoyale: drawPerimeterWall('ironRoyale'),
     ironRally: drawPerimeterWall('ironRally'),
+    bombTag: drawPerimeterWall('bombTag'),
+    royalPinball: drawPerimeterWall('royalPinball'),
+    ringTilt: drawPerimeterWall('ringTilt'),
     pveCh1: drawPerimeterWall('pveCh1'),
     pveCh2: drawPerimeterWall('pveCh2'),
     pveCh3: drawPerimeterWall('pveCh3'),
@@ -2083,6 +2229,9 @@ export function createArenaView(): ArenaView {
     outerWalls.bounty8,
     outerWalls.ironRoyale,
     outerWalls.ironRally,
+    outerWalls.bombTag,
+    outerWalls.royalPinball,
+    outerWalls.ringTilt,
     outerWalls.pveCh1,
     outerWalls.pveCh2,
     outerWalls.pveCh3,
@@ -2109,6 +2258,9 @@ export function createArenaView(): ArenaView {
     bounty8: drawBounty8Terrain(),
     ironRoyale: drawBounty8Terrain(),
     ironRally: drawBounty8Terrain(),
+    bombTag: drawBombTagTerrain(),
+    royalPinball: drawRoyalPinballTerrain(),
+    ringTilt: drawRingTiltTerrain(),
     pveCh1: drawPveCh1Terrain(),
     pveCh2: drawPveCh2Terrain(),
     pveCh3: drawPveCh3Terrain(),
@@ -2148,6 +2300,9 @@ export function createArenaView(): ArenaView {
     terrains.bounty8,
     terrains.ironRoyale,
     terrains.ironRally,
+    terrains.bombTag,
+    terrains.royalPinball,
+    terrains.ringTilt,
     terrains.pveCh1,
     terrains.pveCh2,
     terrains.pveCh3,
@@ -2199,6 +2354,9 @@ export function createArenaView(): ArenaView {
     const bountyOn = isBounty8Mode(mode);
     const royaleOn = isIronRoyaleMode(mode);
     const rallyOn = isIronRallyMode(mode);
+    const bombTagOn = isBombTagMode(mode);
+    const pinballOn = isRoyalPinballMode(mode);
+    const ringTiltOn = isRingTiltMode(mode);
     const ch1On = mode === 'pveCh1';
     const ch2On = mode === 'pveCh2';
     const ch3On = mode === 'pveCh3';
@@ -2233,6 +2391,9 @@ export function createArenaView(): ArenaView {
     outerWalls.bounty8.visible = bountyOn;
     outerWalls.ironRoyale.visible = royaleOn;
     outerWalls.ironRally.visible = rallyOn;
+    outerWalls.bombTag.visible = bombTagOn;
+    outerWalls.royalPinball.visible = pinballOn;
+    outerWalls.ringTilt.visible = ringTiltOn;
     outerWalls.pveCh1.visible = ch1On;
     outerWalls.pveCh2.visible = ch2On;
     outerWalls.pveCh3.visible = ch3On;
@@ -2253,6 +2414,9 @@ export function createArenaView(): ArenaView {
     terrains.bounty8.visible = bountyOn;
     terrains.ironRoyale.visible = royaleOn;
     terrains.ironRally.visible = rallyOn;
+    terrains.bombTag.visible = bombTagOn;
+    terrains.royalPinball.visible = pinballOn;
+    terrains.ringTilt.visible = ringTiltOn;
     terrains.pveCh1.visible = ch1On;
     terrains.pveCh2.visible = ch2On;
     terrains.pveCh3.visible = ch3On;
@@ -2264,12 +2428,12 @@ export function createArenaView(): ArenaView {
     terrains.pveCh9.visible = ch9On;
     terrains.pveTutorial.visible = tutOn;
 
-    leftPillar.visible = controlOn;
-    rightPillar.visible = controlOn;
+    leftPillar.visible = controlOn || bombTagOn;
+    rightPillar.visible = controlOn || bombTagOn;
     focalPads.visible = eightOn;
     largeFocalPads.visible = large && !rallyOn;
-    leftJoustPost.visible = eightOn || kofOn;
-    rightJoustPost.visible = eightOn || kofOn;
+    leftJoustPost.visible = eightOn || kofOn || ringTiltOn;
+    rightJoustPost.visible = eightOn || kofOn || ringTiltOn;
     largePosts.visible = large && !rallyOn;
 
     groundInteract.syncMode(mode);

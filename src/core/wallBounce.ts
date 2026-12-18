@@ -30,7 +30,8 @@ import {
   RALLY_NORTH_DIVIDER,
   RALLY_WEST_POST,
   resolveRoundedRectObstacle,
-} from './ironRally';
+} from './ironRallyShared';
+import { PINBALL_FINE_TUNE_SEC, PINBALL_SPEED_CAP } from './royalPinballShared';
 
 const EPS = 1e-8;
 
@@ -207,6 +208,26 @@ export function resolveArenaWall(ball: BallBody): boolean {
   if (rallyTrackEnabled && !ball.slideWalls && isRallyBumperWallHit(ball.x, ball.y, unx, uny)) {
     return applyRallyBumperBounce(ball, unx, uny);
   }
+  if (pinballTableEnabled && !ball.slideWalls) {
+    const vn = ball.vx * unx + ball.vy * uny;
+    if (vn < 0) {
+      const tx = ball.vx - vn * unx;
+      const ty = ball.vy - vn * uny;
+      ball.vx = tx * 0.99 - 0.95 * vn * unx;
+      ball.vy = ty * 0.99 - 0.95 * vn * uny;
+      const spd = hypot2(ball.vx, ball.vy);
+      const minSpd = ball.pinballBuff?.feverActive ? 7.2 : 6.2;
+      if (spd > EPS && spd < minSpd) {
+        const s = Math.min(PINBALL_SPEED_CAP, minSpd) / spd;
+        ball.vx *= s;
+        ball.vy *= s;
+      }
+      ball.fineTuneRemain = Math.max(ball.fineTuneRemain, PINBALL_FINE_TUNE_SEC);
+      ball.wallReboundReady = true;
+      return true;
+    }
+    return false;
+  }
   return bounceAlongInwardNormal(ball, unx, uny);
 }
 
@@ -275,6 +296,7 @@ let pillarsEnabled = true;
 let joustPostsEnabled = false;
 let poloPostsEnabled = false;
 let rallyTrackEnabled = false;
+let pinballTableEnabled = false;
 
 export function setArenaPillarsEnabled(on: boolean): void {
   pillarsEnabled = on;
@@ -306,6 +328,14 @@ export function setIronRallyTrackEnabled(on: boolean): void {
 
 export function ironRallyTrackEnabled(): boolean {
   return rallyTrackEnabled;
+}
+
+export function setPinballTableWallEnabled(on: boolean): void {
+  pinballTableEnabled = on;
+}
+
+export function pinballTableWallEnabled(): boolean {
+  return pinballTableEnabled;
 }
 
 export function resolveArenaObstacles(ball: BallBody): boolean {

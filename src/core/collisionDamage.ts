@@ -413,6 +413,9 @@ export function applyCollisionCombat(
   if (relSpeed <= EPS) {
     return [];
   }
+  if (a.nonCombatNoDamage || b.nonCombatNoDamage) {
+    return [];
+  }
   if (a.invincibleRemain > 0 || b.invincibleRemain > 0) {
     return [];
   }
@@ -520,6 +523,9 @@ export function applySpearReachCombat(
   roster?: readonly BallBody[],
 ): CollisionHit[] {
   if (a.phaseRemain > 0 || b.phaseRemain > 0 || a.hookYankRemain > 0 || b.hookYankRemain > 0) {
+    return [];
+  }
+  if (a.nonCombatNoDamage || b.nonCombatNoDamage) {
     return [];
   }
   if (a.invincibleRemain > 0 || b.invincibleRemain > 0) {

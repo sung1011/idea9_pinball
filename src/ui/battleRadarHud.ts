@@ -6,7 +6,7 @@ import {
   RALLY_CHECKPOINTS,
   RALLY_NORTH_DIVIDER,
   RALLY_WEST_POST,
-} from '../core/ironRally';
+} from '../core/ironRallyShared';
 import {
   isBounty8Mode,
   isIronRallyMode,

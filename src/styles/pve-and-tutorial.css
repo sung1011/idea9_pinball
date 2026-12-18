@@ -1,0 +1,1856 @@
+/* ==================== PvE 英雄战役大厅入口与章节卷宗 (v0.0.105) ==================== */
+.lobbyPveQuickBtn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: min(316px, 100%);
+  padding: 5px 9px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  border: 2px solid #2b170b;
+  background: linear-gradient(180deg, #5a221b 0%, #3d1410 100%);
+  color: #fff3d6;
+  box-shadow:
+    0 3px 0 #1f0d06,
+    inset 0 1px 0 rgba(255, 224, 130, 0.42);
+  cursor: pointer;
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+
+.lobbyPveQuickBtn:hover {
+  filter: brightness(1.08);
+}
+
+.lobbyPveQuickBtn:active {
+  transform: translateY(1px);
+}
+
+.lobbyPveQuickTag {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #ffd866 0%, #d9931a 100%);
+  color: #261408;
+  font-size: 10px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.lobbyPveQuickTitle {
+  flex: 1;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffe9b5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lobbyPveQuickBadge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 232, 168, 0.16);
+  border: 1px solid rgba(255, 214, 102, 0.55);
+  color: #ffd970;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.lobbyPveQuickBtn.isPveLocked {
+  background: linear-gradient(180deg, #3c3228 0%, #272019 100%);
+  border-color: #1f160f;
+  opacity: 0.88;
+}
+
+.lobbyPveQuickBtn.isPveLocked .lobbyPveQuickTag {
+  background: linear-gradient(180deg, #bfae91 0%, #8c7b60 100%);
+  color: #24190e;
+}
+
+.lobbyPveQuickBtn.isPveLocked .lobbyPveQuickTitle {
+  color: #d6c5a7;
+}
+
+.lobbyPveQuickBtn.isPveLocked .lobbyPveQuickBadge {
+  background: rgba(214, 197, 167, 0.14);
+  border-color: rgba(214, 197, 167, 0.38);
+  color: #e2d3b8;
+}
+
+.lobbyParchmentInner.isCampaign {
+  display: grid;
+  grid-template-columns: 230px 1fr;
+  gap: 12px;
+  padding: 9px 12px;
+}
+
+.campaignListCol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  border-right: 1.5px solid rgba(138, 98, 52, 0.38);
+  padding-right: 9px;
+}
+
+.campaignChapterList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.campaignChapterItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 2px solid #7d562d;
+  background: rgba(255, 246, 224, 0.72);
+  color: #2d1b0e;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.campaignChapterItem.isSelected {
+  background: linear-gradient(180deg, #fff6db 0%, #f5dc9c 100%);
+  border-color: #b56517;
+  box-shadow: 0 2px 0 rgba(78, 43, 14, 0.25);
+}
+
+.campaignChapterItem.isLocked {
+  opacity: 0.78;
+}
+
+.campaignItemMeta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.campaignItemTitle {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #2b190c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.campaignItemSub {
+  font-size: 10.5px;
+  color: #6b4b2a;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.campaignStatusChip {
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.campaignStatusChip.isOpen {
+  background: #2f7a34;
+  color: #f4ffe8;
+}
+
+.campaignStatusChip.isCleared {
+  background: linear-gradient(180deg, #ffda66 0%, #d68d14 100%);
+  color: #281406;
+  border: 1px solid #593608;
+}
+
+.campaignStatusChip.isSoon {
+  background: rgba(88, 66, 44, 0.18);
+  color: #6c5136;
+}
+
+.campaignStatusChip.isPrereq {
+  background: rgba(122, 68, 22, 0.18);
+  color: #7a4113;
+  border: 1px solid rgba(122, 68, 22, 0.36);
+}
+
+.campaignDetailCol {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.campaignHeroHeader {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(124, 83, 39, 0.11);
+  border: 1.5px solid rgba(135, 92, 46, 0.34);
+}
+
+.campaignStandeeBox {
+  width: 88px;
+  height: 88px;
+  flex: 0 0 88px;
+  border-radius: 10px;
+  background: radial-gradient(circle, #fff8e3 0%, #dfc493 100%);
+  border: 2px solid #5c3a1b;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.campaignStandeeImg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.campaignHeadInfo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.campaignTitleRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.campaignChapterBadge {
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: #6b241d;
+  color: #ffe8b8;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.campaignDetailTitle {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+  color: #261509;
+}
+
+.campaignHeroDesignation {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe37e 0%, #dda024 100%);
+  border: 1.5px solid #4d2f0a;
+  color: #261406;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.campaignDetailSub {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: #5c3e20;
+  letter-spacing: 0.02em;
+}
+
+.campaignTraitRibbon {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #7d2519;
+}
+
+.campaignRecordRow {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #6b4b2a;
+}
+
+.campaignActsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+}
+
+.campaignActCard {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 12px 11px;
+  border-radius: 10px;
+  background: rgba(255, 250, 236, 0.88);
+  border: 1.5px solid #a67c49;
+  box-shadow: inset 0 1px 0 #ffffff;
+}
+
+.campaignActHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.campaignActBadge {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #4b3119;
+  color: #ffe7b0;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+
+.campaignActTitle {
+  font-size: 14px;
+  font-weight: 900;
+  color: #2b180b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.campaignActDesc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #4a321c;
+  font-weight: 600;
+}
+
+.campaignSkillHl {
+  color: #9e2a17;
+  font-weight: 900;
+}
+
+.campaignLoadoutStrip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(114, 76, 36, 0.13);
+  border: 1.5px solid rgba(128, 86, 42, 0.36);
+}
+
+.campaignLoadoutLabel {
+  font-size: 11px;
+  font-weight: 900;
+  color: #4f2f12;
+  white-space: nowrap;
+}
+
+.campaignLoadoutPills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.campaignSkillChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px 2px 3px;
+  border-radius: 999px;
+  background: #fdf4dc;
+  border: 1.5px solid #7d562d;
+  color: #2b180a;
+  font-size: 10.5px;
+}
+
+.campaignSkillChip.isUlt {
+  background: linear-gradient(180deg, #fff3bd 0%, #f1cc6b 100%);
+  border-color: #5c380b;
+}
+
+.campaignSkillChipImg {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid #2b180a;
+  object-fit: cover;
+}
+
+.campaignSkillChipName {
+  font-weight: 800;
+}
+
+.campaignSkillChipStar {
+  color: #b45309;
+  font-size: 9.5px;
+  font-weight: 900;
+}
+
+.campaignActionRow {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.campaignLaunchBtn {
+  width: 100%;
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: 2.5px solid #261408;
+  background: linear-gradient(180deg, #ffda68 0%, #e09819 55%, #b8700b 100%);
+  color: #241205;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  box-shadow:
+    0 3px 0 #261408,
+    inset 0 1.5px 0 #fff6c8;
+  cursor: pointer;
+}
+
+.campaignLaunchBtn.isDisabled {
+  background: linear-gradient(180deg, #b8ab96 0%, #8c7e6a 100%);
+  color: #362c22;
+  cursor: not-allowed;
+}
+
+@media (max-height: 500px) {
+  .lobbyParchmentInner.isCampaign {
+    grid-template-columns: 196px 1fr;
+    gap: 8px;
+    padding: 6px 8px;
+  }
+  .campaignStandeeBox {
+    width: 56px;
+    height: 56px;
+    flex-basis: 56px;
+  }
+  .campaignDetailTitle {
+    font-size: 15px;
+  }
+  .campaignActCard {
+    padding: 5px 7px;
+    gap: 2px;
+  }
+  .campaignActDesc {
+    font-size: 10px;
+    line-height: 1.26;
+  }
+  .campaignLaunchBtn {
+    padding: 6px 12px;
+    font-size: 13.5px;
+  }
+}
+
+/* ==================== 局内 PvE 战场军令卡与主帅 Boss 架势血条 ==================== */
+.pveHudRoot {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 16;
+  display: none;
+}
+
+.pveHudRoot.isOn {
+  display: block;
+}
+
+.pveOrderCard {
+  position: absolute;
+  left: calc(var(--hud-safe-left) + var(--hud-pad));
+  top: calc(var(--hud-safe-top) + var(--hud-pad) + 108px);
+  width: min(248px, 34vw);
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 2px solid #2a180c;
+  background: rgba(36, 22, 12, 0.86);
+  color: #f9ebd0;
+  box-shadow:
+    0 4px 10px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 226, 152, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pveOrderHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.pveActChip {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #ffd966 0%, #cf8b16 100%);
+  color: #241306;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+
+.pveLivesChip {
+  font-size: 11px;
+  font-weight: 900;
+  color: #ff8787;
+}
+
+.pveObjectiveTitle {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #fff5d6;
+  line-height: 1.25;
+}
+
+.pveProgTrack {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+}
+
+.pveProgFill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59f00 0%, #ffe066 100%);
+  transition: width 0.18s ease;
+}
+
+.pveHookTip {
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: #e6cfa3;
+}
+
+.pveUrgentStrip {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: rgba(186, 42, 32, 0.88);
+  border: 1px solid #ffad66;
+  color: #fff4d6;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.pveUrgentStrip.isOn {
+  display: flex;
+}
+
+.pveUrgentStrip.isDone {
+  background: rgba(39, 118, 52, 0.9);
+  border-color: #a9e34b;
+}
+
+.pveUrgentStrip.isFail {
+  background: rgba(73, 80, 87, 0.85);
+  border-color: #adb5bd;
+}
+
+.pveComboPill {
+  display: none;
+  align-self: flex-start;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #d9480f 0%, #f59f00 100%);
+  color: #fff9db;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+
+.pveComboPill.isOn {
+  display: inline-block;
+}
+
+.pveBossBar {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--hud-safe-top) + var(--hud-pad) + 36px);
+  transform: translateX(-50%);
+  width: min(336px, 52vw);
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 2px solid #261409;
+  background: rgba(34, 18, 14, 0.9);
+  color: #fff3db;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
+  display: none;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pveBossBar.isOn {
+  display: flex;
+}
+
+.pveBossBar.isBroken {
+  border-color: #ffe066;
+  box-shadow:
+    0 0 14px rgba(255, 212, 59, 0.65),
+    0 4px 12px rgba(0, 0, 0, 0.42);
+}
+
+.pveBossTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pveBossName {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #ffd8a8;
+}
+
+.pveBossHpNum {
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffc9c9;
+}
+
+.pveBossHpTrack {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255, 200, 150, 0.35);
+  overflow: hidden;
+}
+
+.pveBossHpFill {
+  height: 100%;
+  background: linear-gradient(90deg, #c92a2a 0%, #ff6b6b 100%);
+  transition: width 0.12s ease;
+}
+
+.pveBossPostureRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pveBossPostureLabel {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #dee2e6;
+}
+
+.pveBossPostureTrack {
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.pveBossPostureFill {
+  height: 100%;
+  background: linear-gradient(90deg, #ced4da 0%, #ffffff 100%);
+  transition: width 0.12s ease;
+}
+
+.pveBossStateTag {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-align: center;
+  color: #ffe066;
+}
+
+@media (max-height: 480px) {
+  .pveOrderCard {
+    top: calc(var(--hud-safe-top) + var(--hud-pad) + 104px);
+    width: min(216px, 31vw);
+    padding: 5px 7px;
+    gap: 2px;
+  }
+  .pveHookTip {
+    font-size: 9.5px;
+    line-height: 1.2;
+  }
+}
+
+/* ==================== v0.0.108: 骑士名册 · 荣耀大道悬浮说明窗 · 英雄战役解锁徽章 ==================== */
+.armoryHeroTitleLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.armoryUnlockOrigin {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.armoryUnlockOrigin.isUnlocked {
+  background: rgba(46, 125, 59, 0.15);
+  border: 1px solid rgba(46, 125, 59, 0.45);
+  color: #215b2a;
+}
+
+.armoryUnlockOrigin.isLocked {
+  background: rgba(124, 83, 39, 0.16);
+  border: 1px solid rgba(124, 83, 39, 0.44);
+  color: #6a3b14;
+}
+
+.lobbyParchmentInner.isKnights .armoryHeroDesc {
+  margin: 3px 0 0;
+  font-size: 11.5px;
+  line-height: 1.38;
+  color: #4f3822;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.armorySkillsScroller {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 3px;
+}
+
+.armorySkillRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1.5px solid #997042;
+  background: rgba(255, 249, 233, 0.88);
+  box-shadow: inset 0 1px 0 #fffdf6;
+}
+
+.armorySkillRow.isUlt {
+  border-color: #b87a14;
+  background: linear-gradient(180deg, rgba(255, 248, 214, 0.95) 0%, rgba(247, 230, 176, 0.9) 100%);
+}
+
+.armorySkillMainCol {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.armorySkillHeadLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.armorySkillSlotBadge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #5a3a1b;
+  color: #ffeac0;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.armorySkillRow.isUlt .armorySkillSlotBadge {
+  background: linear-gradient(180deg, #bf5f12 0%, #87320d 100%);
+  color: #fff4ce;
+}
+
+.armorySkillCdBadge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(122, 86, 44, 0.14);
+  border: 1px solid rgba(122, 86, 44, 0.36);
+  color: #5b3e21;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.armorySkillBaseDesc {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.38;
+  color: #46301b;
+}
+
+.armoryRoadJumpBtn {
+  width: 100%;
+  margin-top: 2px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1.5px solid #8e7f6b;
+  background: linear-gradient(180deg, #eae1ce 0%, #ddd1ba 100%);
+  color: #2b1a0c;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  box-shadow: inset 0 1px 0 rgba(255, 250, 232, 0.82);
+  transition: filter 0.12s ease, transform 0.1s ease, border-color 0.12s ease;
+}
+
+.armoryRoadJumpBtn:hover {
+  filter: brightness(1.04);
+  border-color: #4f2f10;
+}
+
+.armoryRoadJumpBtn:active {
+  transform: translateY(1px);
+}
+
+/* 状态1：已解锁（绿色） */
+.armoryRoadJumpBtn.is-state-unlocked {
+  border-color: #2e7d32;
+  background: linear-gradient(180deg, #e8f6e5 0%, #d1ebcc 100%);
+}
+
+/* 状态2：可解锁（金色，杯数+金币均够） */
+.armoryRoadJumpBtn.is-state-claimable {
+  border-color: #9e6004;
+  background: linear-gradient(180deg, #fff5b8 0%, #f3c84b 100%);
+  box-shadow:
+    0 0 8px rgba(245, 192, 48, 0.6),
+    inset 0 1px 0 #fffdf0;
+}
+
+/* 状态3：不可解锁（红色，杯数已够但金币不足） */
+.armoryRoadJumpBtn.is-state-cannot {
+  border-color: #b84239;
+  background: linear-gradient(180deg, #fce7e4 0%, #f2cdc7 100%);
+}
+
+/* 状态4：未解锁（灰色，杯数未达标） */
+.armoryRoadJumpBtn.is-state-locked {
+  border-color: #8e7f6b;
+  background: linear-gradient(180deg, #eae1ce 0%, #ddd1ba 100%);
+}
+
+.armoryRoadJumpHead {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+}
+
+.armoryRoadJumpTitle {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #361f0a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.armoryRoadJumpStatus {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid #4a4640;
+  background: #6e6a63;
+  font-size: 10px;
+  font-weight: 900;
+  color: #f7f4ee;
+  white-space: nowrap;
+  flex: none;
+}
+
+.armoryRoadJumpStatus.is-state-unlocked {
+  background: #257930;
+  border-color: #17521f;
+  color: #fffdf6;
+}
+
+.armoryRoadJumpStatus.is-state-claimable {
+  background: #b86504;
+  border-color: #703b00;
+  color: #fff9db;
+}
+
+.armoryRoadJumpStatus.is-state-cannot {
+  background: #c02f27;
+  border-color: #7a1813;
+  color: #fff8f6;
+}
+
+.armoryRoadJumpStatus.is-state-locked {
+  background: #6e6a63;
+  border-color: #4a4640;
+  color: #f7f4ee;
+}
+
+.armoryRoadJumpArrow {
+  margin-left: auto;
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #7d3c0d;
+  white-space: nowrap;
+  flex: none;
+}
+
+.roadPopoverStatus.isCannotUnlock {
+  color: #b4261e;
+  font-weight: 900;
+}
+
+/* 荣耀大道：节点可点击高亮 + 任意节点悬浮说明窗 */
+.roadHintChip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px dashed rgba(124, 86, 46, 0.65);
+  background: rgba(255, 248, 228, 0.72);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #5c3d1e;
+  white-space: nowrap;
+}
+
+.roadNode {
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+}
+
+.roadNode:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.03);
+}
+
+.roadNode.isFocused {
+  border-color: #24150b;
+  box-shadow:
+    0 0 0 2.5px #ffd43b,
+    0 0 16px rgba(255, 200, 48, 0.9),
+    0 4px 10px rgba(24, 14, 5, 0.38);
+  transform: translateY(-3px);
+  z-index: 4;
+}
+
+.roadMilestonePopover {
+  position: absolute;
+  top: 40px;
+  left: 16px;
+  width: min(336px, calc(100% - 20px));
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 2.5px solid #24150b;
+  background: linear-gradient(180deg, #fcf4e0 0%, #ebd6ab 100%);
+  color: #2a190c;
+  box-shadow:
+    inset 0 2px 0 #fffdf5,
+    inset 0 0 0 2px rgba(176, 134, 76, 0.28),
+    0 12px 26px rgba(12, 8, 3, 0.62);
+  box-sizing: border-box;
+  z-index: 35;
+  text-align: left;
+}
+
+.roadPopoverHead {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.roadPopoverIconWrap {
+  width: 42px;
+  height: 42px;
+  border-radius: 9px;
+  border: 2px solid #24150b;
+  background: #3b2616;
+  overflow: hidden;
+  flex: none;
+  box-shadow: 0 2px 5px rgba(18, 12, 5, 0.35);
+}
+
+.roadPopoverIcon {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.roadPopoverTitleCol {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.roadPopoverTitleRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.roadPopoverTitle {
+  font-size: 14.5px;
+  font-weight: 900;
+  color: #261508;
+}
+
+.roadPopoverCupBadge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #4f3116;
+  color: #ffe7ad;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+
+.roadPopoverSubRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.roadPopoverSub {
+  font-size: 11px;
+  font-weight: 800;
+  color: #694927;
+}
+
+.roadPopoverStatus {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.roadPopoverStatus.isUnlocked {
+  background: #2f7a34;
+  color: #fffdf5;
+}
+
+.roadPopoverStatus.isClaimable {
+  background: linear-gradient(180deg, #ffe57a 0%, #df9d16 100%);
+  border: 1px solid #4a2d08;
+  color: #261405;
+}
+
+.roadPopoverStatus.isLocked {
+  background: rgba(74, 52, 30, 0.16);
+  border: 1px solid rgba(110, 78, 44, 0.4);
+  color: #5c3e20;
+}
+
+.roadPopoverClose {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1.5px solid #6b4b2a;
+  background: rgba(124, 86, 44, 0.14);
+  color: #3a2310;
+  font: 900 16px/1 system-ui, sans-serif;
+  cursor: pointer;
+  flex: none;
+  align-self: flex-start;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.roadPopoverClose:hover {
+  background: rgba(124, 86, 44, 0.26);
+}
+
+.roadPopoverDesc {
+  margin: 7px 0 0;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(138, 98, 52, 0.4);
+  font-size: 12px;
+  line-height: 1.44;
+  color: #3d2713;
+}
+
+.roadPopoverActions {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* 英雄战役：章节通关解锁骑士徽章 */
+.campaignUnlockChip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(180, 62, 28, 0.14);
+  border: 1.5px solid #9c3b1e;
+  color: #7d2512;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+
+.campaignUnlockChip.isOwned {
+  background: rgba(47, 122, 52, 0.16);
+  border-color: #2f7a34;
+  color: #1f5c24;
+}
+
+@media (max-width: 780px) {
+  .roadHintChip {
+    display: none;
+  }
+}
+
+@media (max-height: 500px) {
+  .lobbyParchmentInner.isKnights {
+    grid-template-columns: 186px 1fr;
+    gap: 8px;
+    padding: 6px 8px;
+  }
+  .armoryHeroBanner {
+    padding: 4px 8px;
+    gap: 8px;
+  }
+  .armoryStandeeImg {
+    width: 76px;
+    height: 52px;
+  }
+  .lobbyParchmentInner.isKnights .armoryHeroDesc {
+    font-size: 10.5px;
+    line-height: 1.28;
+  }
+  .armorySkillRow {
+    padding: 5px 7px;
+    gap: 7px;
+  }
+  .armorySkillBaseDesc,
+  .armoryRoadJumpDesc {
+    font-size: 10.5px;
+    line-height: 1.28;
+  }
+  .roadMilestonePopover {
+    top: 34px;
+    width: min(312px, calc(100% - 16px));
+    padding: 7px 10px;
+  }
+  .roadPopoverIconWrap {
+    width: 34px;
+    height: 34px;
+  }
+  .roadPopoverTitle {
+    font-size: 13px;
+  }
+  .roadPopoverDesc {
+    margin-top: 5px;
+    padding-top: 4px;
+    font-size: 11px;
+    line-height: 1.32;
+  }
+  .roadPopoverActions {
+    margin-top: 5px;
+  }
+}
+
+/* ==================== v0.0.109: 初始零英雄 PvE 准入锁 · 战役与局内分色醒目主目标 ==================== */
+.lobbyStandeeWrap.isPreviewLocked .lobbyStandeeImg {
+  filter: saturate(0.72) brightness(0.92);
+}
+
+.lobbyStandeeWrap.isPreviewLocked::after {
+  content: '通关战役第一章永久解锁【钩刺】';
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(34, 18, 10, 0.86);
+  border: 1.5px solid #ffd866;
+  color: #ffe8a3;
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.lobbyModePill.isPvpLocked {
+  opacity: 0.54;
+  filter: grayscale(0.45);
+}
+
+.lobbyModeLock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-left: 1px;
+}
+
+.lobbyOakMatchBtn.isPvpLocked .lobbyGoldMatchPlate {
+  background: linear-gradient(180deg, #6b5d50 0%, #4d4136 56%, #392f27 100%);
+  border-color: #24170c;
+  box-shadow:
+    inset 0 2px 0 rgba(235, 220, 200, 0.25),
+    inset 0 -3px 0 rgba(22, 14, 8, 0.72);
+}
+
+.lobbyOakMatchBtn.isPvpLocked .lobbyMatchBtnTitle {
+  font-size: 18.5px;
+  color: #ffe9b8;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+}
+
+.lobbyOakMatchBtn.isPvpLocked .lobbyMatchBtnStake {
+  font-size: 11.5px;
+  color: #ffd875;
+}
+
+.lobbyPveQuickBtn.isMustPlay {
+  border-color: #ffd866;
+  background: linear-gradient(180deg, #8a2c1e 0%, #5c1911 100%);
+  box-shadow:
+    0 0 0 2px rgba(255, 212, 59, 0.45),
+    0 4px 14px rgba(255, 168, 38, 0.42),
+    inset 0 1.5px 0 rgba(255, 240, 178, 0.65);
+}
+
+.lobbyPveQuickBtn.isMustPlay .lobbyPveQuickBadge {
+  background: linear-gradient(180deg, #ffe066 0%, #e09914 100%);
+  border-color: #3d2206;
+  color: #261305;
+  font-weight: 900;
+}
+
+.campaignRecordRow.isFirstGate {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(196, 62, 28, 0.16) 0%, rgba(230, 148, 24, 0.16) 100%);
+  border: 1px solid rgba(186, 78, 26, 0.42);
+  color: #8a2414;
+  font-weight: 900;
+}
+
+/* 战役详情三幕卡片：醒目分色主目标条 */
+.campaignActCard.is-tone-flag {
+  border-color: #c78d20;
+}
+.campaignActCard.is-tone-siege {
+  border-color: #d95d18;
+}
+.campaignActCard.is-tone-boss {
+  border-color: #c92a2a;
+}
+
+.campaignActGoal {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  border-radius: 6px;
+  border: 1.5px solid transparent;
+  line-height: 1.25;
+}
+
+.campaignActGoalTag {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.campaignActGoalText {
+  font-size: 11.5px;
+  font-weight: 900;
+}
+
+.campaignActGoal.is-flag {
+  background: linear-gradient(90deg, #fff3bf 0%, #ffe066 100%);
+  border-color: #b87d14;
+}
+.campaignActGoal.is-flag .campaignActGoalTag {
+  background: #664206;
+  color: #fff3bf;
+}
+.campaignActGoal.is-flag .campaignActGoalText {
+  color: #422703;
+}
+
+.campaignActGoal.is-siege {
+  background: linear-gradient(90deg, #ffe3c2 0%, #ffa94d 100%);
+  border-color: #c2490c;
+}
+.campaignActGoal.is-siege .campaignActGoalTag {
+  background: #7d2705;
+  color: #fff0db;
+}
+.campaignActGoal.is-siege .campaignActGoalText {
+  color: #4a1502;
+}
+
+.campaignActGoal.is-boss {
+  background: linear-gradient(90deg, #ffd6d6 0%, #ff8787 100%);
+  border-color: #a61e1e;
+}
+.campaignActGoal.is-boss .campaignActGoalTag {
+  background: #7a0f14;
+  color: #fff0f0;
+}
+.campaignActGoal.is-boss .campaignActGoalText {
+  color: #4a0609;
+}
+
+/* 局内左上 PvE 军令卡：按三幕分色高亮主目标 */
+.pveOrderCard {
+  width: min(266px, 35vw);
+  gap: 5px;
+}
+
+.pveGoalBox {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 7px;
+  border-radius: 7px;
+  background: rgba(255, 224, 102, 0.14);
+  border: 1.5px solid rgba(255, 212, 59, 0.65);
+}
+
+.pveGoalTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.pveGoalTag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #ffd43b;
+  color: #241404;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.pveGoalCount {
+  font-size: 11px;
+  font-weight: 900;
+  color: #ffe066;
+  font-variant-numeric: tabular-nums;
+}
+
+.pveOrderCard[data-tone='flag'] {
+  border-color: #e09f1f;
+}
+.pveOrderCard[data-tone='flag'] .pveGoalBox {
+  background: linear-gradient(180deg, rgba(245, 179, 18, 0.24) 0%, rgba(168, 106, 8, 0.18) 100%);
+  border-color: #ffd43b;
+}
+.pveOrderCard[data-tone='flag'] .pveObjectiveTitle {
+  color: #ffe680;
+  font-size: 13.5px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+.pveOrderCard[data-tone='siege'] {
+  border-color: #f76707;
+}
+.pveOrderCard[data-tone='siege'] .pveGoalBox {
+  background: linear-gradient(180deg, rgba(247, 103, 7, 0.28) 0%, rgba(156, 54, 8, 0.22) 100%);
+  border-color: #ff922b;
+}
+.pveOrderCard[data-tone='siege'] .pveGoalTag {
+  background: #ff922b;
+  color: #260d02;
+}
+.pveOrderCard[data-tone='siege'] .pveGoalCount {
+  color: #ffc078;
+}
+.pveOrderCard[data-tone='siege'] .pveObjectiveTitle {
+  color: #ffb866;
+  font-size: 13px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+.pveOrderCard[data-tone='siege'] .pveProgFill {
+  background: linear-gradient(90deg, #e8590c 0%, #ffa94d 100%);
+}
+
+.pveOrderCard[data-tone='boss'] {
+  border-color: #fa5252;
+}
+.pveOrderCard[data-tone='boss'] .pveGoalBox {
+  background: linear-gradient(180deg, rgba(224, 49, 49, 0.3) 0%, rgba(122, 18, 24, 0.24) 100%);
+  border-color: #ff6b6b;
+}
+.pveOrderCard[data-tone='boss'] .pveGoalTag {
+  background: #ff6b6b;
+  color: #290406;
+}
+.pveOrderCard[data-tone='boss'] .pveGoalCount {
+  color: #ffa8a8;
+}
+.pveOrderCard[data-tone='boss'] .pveObjectiveTitle {
+  color: #ff8787;
+  font-size: 13.5px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+.pveOrderCard[data-tone='boss'] .pveProgFill {
+  background: linear-gradient(90deg, #c92a2a 0%, #ff8787 100%);
+}
+
+.pveSkillHighlight {
+  color: #ffe066;
+  font-weight: 900;
+}
+
+@media (max-height: 500px) {
+  .campaignActGoal {
+    padding: 2px 5px;
+  }
+  .campaignActGoalTag {
+    font-size: 8.5px;
+    padding: 1px 4px;
+  }
+  .campaignActGoalText {
+    font-size: 10px;
+  }
+  .lobbyOakMatchBtn.isPvpLocked .lobbyMatchBtnTitle {
+    font-size: 15.5px;
+  }
+  .lobbyOakMatchBtn.isPvpLocked .lobbyMatchBtnStake {
+    font-size: 10px;
+  }
+  .pveOrderCard {
+    width: min(232px, 33vw);
+    gap: 3px;
+  }
+  .pveGoalBox {
+    padding: 3px 5px;
+    gap: 2px;
+  }
+  .pveOrderCard[data-tone='flag'] .pveObjectiveTitle,
+  .pveOrderCard[data-tone='siege'] .pveObjectiveTitle,
+  .pveOrderCard[data-tone='boss'] .pveObjectiveTitle {
+    font-size: 11.5px;
+  }
+}
+
+/* ===== v0.0.112 新手引导 HUD & 1-5 快捷键角标 & 教学聚焦光晕 ===== */
+#app[data-app-scene='battle'] .updatePrompt {
+  display: none !important;
+}
+
+.touchKeyBadge {
+  position: absolute;
+  left: 2px;
+  top: -2px;
+  transform: none;
+  z-index: 6;
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, #4f3117 0%, #26160a 100%);
+  border: 1.2px solid #e6ba64;
+  box-shadow: 0 1.5px 3px rgba(0, 0, 0, 0.72);
+  color: #fff0c2;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 900;
+  line-height: 1;
+  text-align: center;
+  pointer-events: none;
+}
+
+.touchKeyBadge.isUltKey {
+  left: 4px;
+  top: -4px;
+  width: 19px;
+  height: 19px;
+  background: linear-gradient(180deg, #b86a14 0%, #6d3a08 100%);
+  border-color: #fff1aa;
+  color: #fffbe0;
+}
+
+@media (pointer: coarse) {
+  .touchKeyBadge {
+    display: none;
+  }
+}
+
+@keyframes tutorialSkillPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 3px #ffe066,
+      0 0 16px rgba(255, 196, 36, 0.88),
+      0 6px 14px rgba(0, 0, 0, 0.52);
+  }
+  50% {
+    box-shadow:
+      0 0 0 4.5px #fff3b0,
+      0 0 26px rgba(255, 212, 68, 1),
+      0 6px 16px rgba(0, 0, 0, 0.58);
+  }
+}
+
+.touchSkillBtn.isTutorialFocus {
+  animation: tutorialSkillPulse 1.15s ease-in-out infinite;
+  border-color: #ffe066 !important;
+}
+
+.touchUlt.isTutorialFocus .touchUltBtn {
+  animation: tutorialSkillPulse 1.15s ease-in-out infinite;
+  border-color: #ffe066 !important;
+}
+
+.lobbyTutorialBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 212, 118, 0.72);
+  background: linear-gradient(180deg, #5b3a18 0%, #37210c 100%);
+  color: #ffe8a8;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 238, 188, 0.25),
+    0 3px 8px rgba(0, 0, 0, 0.42);
+  transition: transform 0.12s ease, filter 0.12s ease;
+  white-space: nowrap;
+}
+
+.lobbyTutorialBtn:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+.lobbyTutorialBtn:active {
+  transform: translateY(0);
+}
+
+.lobbyTutorialIcon {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.tutorialHudRoot {
+  position: absolute;
+  top: calc(var(--hud-safe-top, 0px) + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(690px, calc(100% - 144px));
+  z-index: 28;
+  display: none;
+  pointer-events: none;
+}
+
+.tutorialHudRoot.isOn {
+  display: block;
+}
+
+.tutorialBannerCard {
+  background: linear-gradient(180deg, rgba(44, 28, 15, 0.95) 0%, rgba(26, 16, 8, 0.96) 100%);
+  border: 2px solid rgba(232, 184, 92, 0.82);
+  border-radius: 14px;
+  padding: 8px 13px 9px;
+  box-shadow:
+    0 8px 22px rgba(0, 0, 0, 0.56),
+    inset 0 1px 0 rgba(255, 236, 179, 0.22);
+  color: #fdf1d6;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tutorialHeadRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tutorialHeadLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.tutorialBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #e09f2d 0%, #a96910 100%);
+  color: #241203;
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+
+.tutorialTitle {
+  font-size: 15.5px;
+  font-weight: 900;
+  color: #ffe8a3;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+.tutorialDotsRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 2px;
+}
+
+.tutorialDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 224, 156, 0.22);
+  border: 1px solid rgba(255, 214, 130, 0.42);
+}
+
+.tutorialDot.isDone {
+  background: #4ade80;
+  border-color: #bbf7d0;
+}
+
+.tutorialDot.isActive {
+  width: 18px;
+  border-radius: 999px;
+  background: #ffd166;
+  border-color: #fff3b0;
+  box-shadow: 0 0 8px rgba(255, 209, 102, 0.75);
+}
+
+.tutorialSkipBtn {
+  pointer-events: auto;
+  flex-shrink: 0;
+  height: 27px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 218, 148, 0.48);
+  background: rgba(74, 48, 24, 0.86);
+  color: #f8dfa5;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.tutorialSkipBtn:hover {
+  background: rgba(108, 70, 34, 0.95);
+  border-color: rgba(255, 228, 168, 0.85);
+}
+
+.tutorialComboRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tutorialStepPill {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 9px;
+  background: rgba(18, 11, 5, 0.62);
+  border: 1.5px solid rgba(255, 214, 132, 0.26);
+  color: #ebd6b3;
+  font-size: 12.5px;
+  font-weight: 700;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tutorialStepPill.isActive {
+  background: rgba(88, 54, 14, 0.78);
+  border-color: #ffd166;
+  color: #fff6db;
+  box-shadow: 0 0 12px rgba(255, 198, 66, 0.35);
+}
+
+.tutorialStepPill.isDone {
+  background: rgba(20, 74, 42, 0.82);
+  border-color: #4ade80;
+  color: #dcfce7;
+}
+
+.tutorialStepPill.isDone .tutorialKeycap {
+  background: linear-gradient(180deg, #bbf7d0 0%, #4ade80 100%);
+  border-color: #ecfdf5;
+  box-shadow:
+    0 2px 0 #166534,
+    0 3px 5px rgba(0, 0, 0, 0.45);
+  color: #052e16;
+}
+
+.tutorialComboArrow {
+  color: #ffd166;
+  font-weight: 900;
+  font-size: 14px;
+}
+
+.tutorialKeycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 21px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #fff4d2 0%, #e4be70 100%);
+  border: 1px solid #fff9e6;
+  box-shadow:
+    0 2px 0 #8c5c16,
+    0 3px 5px rgba(0, 0, 0, 0.45);
+  color: #261404;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.tutorialMouseCap {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(255, 224, 142, 0.18);
+  border: 1px solid rgba(255, 214, 122, 0.65);
+  color: #ffe599;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.tutorialSubTip {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: #dec8a4;
+}
+
+.resultPanelRow.isTextRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 2px;
+}
+
+.resultPanelRow.isTextRow .resultPanelRed {
+  display: none;
+}
+
+.resultPanelRow.isTextRow .resultPanelLabel {
+  flex-shrink: 0;
+  font-weight: 800;
+}
+
+.resultPanelRow.isTextRow .resultPanelBlue {
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  text-align: right;
+  font-size: 12.5px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+@media (max-height: 500px) {
+  .resultPanelRow.isTextRow {
+    padding: 3px 2px;
+  }
+  .resultPanelRow.isTextRow .resultPanelBlue {
+    font-size: 11px;
+  }
+  .lobbyTutorialBtn {
+    height: 30px;
+    padding: 0 9px;
+    font-size: 11.5px;
+  }
+  .tutorialHudRoot {
+    top: calc(var(--hud-safe-top, 0px) + 3px);
+    width: min(760px, calc(100% - 110px));
+  }
+  .tutorialBannerCard {
+    padding: 3px 8px 4px;
+    gap: 2px;
+    border-radius: 9px;
+  }
+  .tutorialHeadLeft {
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+  .tutorialBadge {
+    font-size: 9.5px;
+    padding: 1px 6px;
+  }
+  .tutorialTitle {
+    font-size: 11.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tutorialSkipBtn {
+    height: 20px;
+    padding: 0 7px;
+    font-size: 10px;
+  }
+  .tutorialComboRow {
+    flex-wrap: nowrap;
+    gap: 4px;
+    overflow: hidden;
+  }
+  .tutorialStepPill {
+    padding: 1px 6px;
+    font-size: 9.5px;
+    gap: 3px;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  .tutorialKeycap {
+    min-width: 16px;
+    height: 15px;
+    padding: 0 4px;
+    font-size: 9.5px;
+  }
+  .tutorialMouseCap {
+    padding: 1px 4px;
+    font-size: 9.5px;
+  }
+  .tutorialSubTip {
+    display: none;
+  }
+}

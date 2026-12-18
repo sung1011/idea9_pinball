@@ -1,8 +1,9 @@
 import { LARGE_MAP_HEIGHT, LARGE_MAP_POSTS, LARGE_MAP_POST_RADIUS, LARGE_MAP_WIDTH } from './arenaBounds';
 import { createBallBody, type BallBody } from './ballBody';
-import type { CollisionHit } from './collisionDamage';
 import { applyHpLoss } from './hpLoss';
-import type { BountyFloatNotice, KnockoutNotice, MatchEvent } from './matchSession';
+import { registerPveModeModule } from './modeModuleRegistry';
+import type { PveChapter1Controller, PveChapter1TickOut } from './pveChapterTypes';
+export type { PveChapter1Controller, PveChapter1TickOut } from './pveChapterTypes';
 import type {
   PveActId,
   PveBossHudState,
@@ -58,25 +59,6 @@ type UnitMeta = {
 };
 
 type BossMode = 'stalk' | 'bullWindup' | 'bullCharge' | 'chainRitual' | 'broken' | 'stagger';
-
-export type PveChapter1TickOut = {
-  extraHits: CollisionHit[];
-  knockouts: KnockoutNotice[];
-  floats: BountyFloatNotice[];
-  events: MatchEvent[];
-  playerDied: boolean;
-  finished: 'win' | 'lose' | null;
-  finishReason: string;
-};
-
-export type PveChapter1Controller = {
-  reset: (roster: BallBody[]) => void;
-  tick: (roster: BallBody[], dt: number, frameHits: readonly CollisionHit[], elapsedSec: number) => PveChapter1TickOut;
-  snapshot: (roster: readonly BallBody[], elapsedSec: number) => PveSnapshot;
-  gateBarrierX: () => number | null;
-  respawnRemainOf: (playerId: number) => number;
-  debugForceAct: (roster: BallBody[], act: PveActId) => void;
-};
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
@@ -1913,3 +1895,9 @@ export function createPveChapter1Controller(): PveChapter1Controller {
     },
   };
 }
+
+registerPveModeModule('pveCh1', {
+  timeLimitSec: PVE_CH1_TIME_LIMIT_SEC,
+  createRoster: createPveChapter1Roster,
+  createController: createPveChapter1Controller,
+});

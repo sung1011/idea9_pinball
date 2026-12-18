@@ -1,21 +1,25 @@
 import { HERO_IDS, heroZh, type HeroId } from '../heroes/heroIds';
 import {
+  isBombTagMode,
   isBounty8Mode,
   isFourTeamsMode,
   isIronRallyMode,
   isIronRoyaleMode,
   isKofDuelMode,
+  isRingTiltMode,
+  isRoyalPinballMode,
   MATCH_MODE_LABEL,
   type MatchModeId,
   type PvpMatchModeId,
 } from './matchMode';
+import { RING_TILT_TEAM_IDS } from './ringTiltShared';
 import { BOUNTY8_TEAM_IDS, FOUR_TEAM_IDS, TEAM_META, type TeamId } from './teamMeta';
 import type { HookTechId } from './techIds';
 
 export type LobbyModeChoice = MatchModeId | 'random';
 export type PvpUnlockChoice = PvpMatchModeId | 'random';
 
-/** PvP 玩法按序解锁链（铁骑吃鸡、铁蹄狂飙默认即刻解锁） */
+/** PvP 玩法按序解锁链（铁骑吃鸡、铁蹄狂飙、炙弹传劫、圣殿弹珠台、疾驰挑金环默认即刻解锁） */
 export const PVP_CHOICE_UNLOCK_ORDER: readonly PvpUnlockChoice[] = [
   'arenaBrawl',
   'royalPolo',
@@ -26,6 +30,9 @@ export const PVP_CHOICE_UNLOCK_ORDER: readonly PvpUnlockChoice[] = [
   'kofDuel',
   'ironRoyale',
   'ironRally',
+  'bombTag',
+  'royalPinball',
+  'ringTilt',
   'random',
 ] as const;
 
@@ -109,6 +116,27 @@ export const PVP_MODE_BRIEFS: Readonly<Record<PvpUnlockChoice, PvpModeBrief>> = 
     scaleTag: '8人 竞速',
     goalTag: '3圈冲线 / 前3胜',
     summary: '8 骑环形赛道竞速 3 圈，贴金铆弹墙漂移加速，技能互坑击破 3 秒检查点回档，率先冲线夺魁！',
+  },
+  bombTag: {
+    choice: 'bombTag',
+    title: '炙弹传劫',
+    scaleTag: '8人 同屏派对',
+    goalTag: '甩锅淘汰 / 前3胜',
+    summary: '8 骑同屏热山芋！持火冠享移速压弯加成，撞人或技能命中瞬间甩锅，倒计时归零引爆淘汰，末骑夺魁！',
+  },
+  royalPinball: {
+    choice: 'royalPinball',
+    title: '圣殿弹珠台',
+    scaleTag: '单骑 非战斗',
+    goalTag: '90秒连击冲榜',
+    summary: '零伤害弹珠冲榜！撞响金钟翻牌叠倍率、清组续秒，引爆 FEVER 召白银副弹珠轰圣箱（不扣杯）。',
+  },
+  ringTilt: {
+    choice: 'ringTilt',
+    title: '疾驰挑金环',
+    scaleTag: '4骑 非战斗',
+    goalTag: '挑环竞分 / 前2胜',
+    summary: '4 骑无伤技巧比武！枪尖顺箭挑穿彩环，侧滑甩枪与心眼挑穿享高倍分，技能抢环零掉血（不扣杯）。',
   },
   random: {
     choice: 'random',
@@ -724,7 +752,10 @@ export function generateMatchCardRoster(opts: {
     return out;
   }
 
-  if (opts.mode && (isBounty8Mode(opts.mode) || isIronRoyaleMode(opts.mode) || isIronRallyMode(opts.mode))) {
+  if (
+    opts.mode &&
+    (isBounty8Mode(opts.mode) || isIronRoyaleMode(opts.mode) || isIronRallyMode(opts.mode) || isBombTagMode(opts.mode))
+  ) {
     const botPool: HeroId[] = [
       opts.allyHero,
       opts.blue1Hero,
@@ -749,6 +780,47 @@ export function generateMatchCardRoster(opts: {
       const cups = nearTrophies();
       return {
         slot: `bounty${idx + 1}`,
+        team,
+        name: `${TEAM_META[team].short}·${takeName().split('·').pop() ?? '游骑'}`,
+        title: titleFor(cups),
+        hero: botPool[idx - 1] ?? pickHero(idx),
+        trophies: cups,
+        isPlayer: false,
+      };
+    });
+  }
+
+  if (opts.mode && isRoyalPinballMode(opts.mode)) {
+    return [
+      {
+        slot: 'player',
+        team: 'red',
+        name: '我方主骑',
+        title: opts.playerTitle || '见习骑士',
+        hero: opts.playerHero,
+        trophies: opts.playerTrophies,
+        isPlayer: true,
+      },
+    ];
+  }
+
+  if (opts.mode && isRingTiltMode(opts.mode)) {
+    const botPool: HeroId[] = [opts.blue1Hero, opts.allyHero, opts.blue2Hero];
+    return RING_TILT_TEAM_IDS.map((team, idx) => {
+      if (idx === 0) {
+        return {
+          slot: 'tilt1',
+          team,
+          name: '我方主骑',
+          title: opts.playerTitle || '见习骑士',
+          hero: opts.playerHero,
+          trophies: opts.playerTrophies,
+          isPlayer: true,
+        };
+      }
+      const cups = nearTrophies();
+      return {
+        slot: `tilt${idx + 1}`,
         team,
         name: `${TEAM_META[team].short}·${takeName().split('·').pop() ?? '游骑'}`,
         title: titleFor(cups),

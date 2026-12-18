@@ -6,11 +6,15 @@ import {
   normalizeKofLineup,
 } from '../core/kofDuel';
 import {
+  isBombTagMode,
   isBounty8Mode,
   isFourTeamsMode,
   isIronRallyMode,
   isIronRoyaleMode,
   isKofDuelMode,
+  isNonCombatMode,
+  isRingTiltMode,
+  isRoyalPinballMode,
   MATCH_MODE_IDS,
   MATCH_MODE_LABEL,
   modeRiderCount,
@@ -100,8 +104,9 @@ function resolveMode(choice: LobbyModeChoice): MatchModeId {
   if (choice !== 'random') {
     return choice;
   }
-  const idx = Math.floor(Math.random() * MATCH_MODE_IDS.length);
-  return MATCH_MODE_IDS[idx] ?? 'arenaBrawl';
+  const combatPool = MATCH_MODE_IDS.filter((m) => !isNonCombatMode(m));
+  const idx = Math.floor(Math.random() * combatPool.length);
+  return combatPool[idx] ?? 'arenaBrawl';
 }
 
 const MODE_GOAL_TAG: Record<MatchModeId, string> = {
@@ -114,6 +119,9 @@ const MODE_GOAL_TAG: Record<MatchModeId, string> = {
   bounty8: '大地图八骑 Elo 猎赏 · 先达 300 夺魁',
   ironRoyale: '大地图八骑开箱进化 · 烈焰缩圈吃鸡（前 3 胜）',
   ironRally: '大地图八骑环形竞速 3 圈 · 弹墙漂移冲线（前 3 胜）',
+  bombTag: '8 骑同屏热山芋 · 撞击/技能甩锅 · 火冠引爆即淘汰（前 3 胜）',
+  royalPinball: '单骑非战斗 · 90 秒连击冲榜 · FEVER 白银双球',
+  ringTilt: '4 骑非战斗 · 枪尖顺箭挑环 · 侧滑绝技竞分（前 2 胜）',
   pveCh1: '英雄战役 · 第一章：铁索断关',
   pveCh2: '英雄战役 · 第二章：星磁双极',
   pveCh3: '英雄战役 · 第三章：玄甲孤城',
@@ -297,24 +305,53 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
       return;
     }
 
-    if (isBounty8Mode(plan.mode) || isIronRoyaleMode(plan.mode) || isIronRallyMode(plan.mode)) {
+    if (isRoyalPinballMode(plan.mode)) {
       const grid = el('div', 'mmVersusGrid isBounty8');
-      const badge = isIronRallyMode(plan.mode)
-        ? '3圈竞速'
-        : isIronRoyaleMode(plan.mode)
-          ? '开箱进化'
-          : '赏金 100';
+      for (const p of plan.roster) {
+        grid.appendChild(makeTeamRow(p, '单骑弹珠冲榜', gearByParticipant.get(p)));
+      }
+      const hint = el('p', 'mmVersusHint', '圣殿弹珠台即将启幕 · 休闲模式不扣荣耀杯 · 点击任意处立刻进场');
+      card.append(header, grid, hint);
+      return;
+    }
+
+    if (isRingTiltMode(plan.mode)) {
+      const grid = el('div', 'mmVersusGrid isBounty8');
+      for (const p of plan.roster) {
+        grid.appendChild(makeTeamRow(p, '挑环庆典', gearByParticipant.get(p)));
+      }
+      const hint = el('p', 'mmVersusHint', '皇家挑金环草场即将开闸 · 零掉血不扣杯 · 点击任意处立刻进场');
+      card.append(header, grid, hint);
+      return;
+    }
+
+    if (
+      isBounty8Mode(plan.mode) ||
+      isIronRoyaleMode(plan.mode) ||
+      isIronRallyMode(plan.mode) ||
+      isBombTagMode(plan.mode)
+    ) {
+      const grid = el('div', 'mmVersusGrid isBounty8');
+      const badge = isBombTagMode(plan.mode)
+        ? '热山芋甩锅'
+        : isIronRallyMode(plan.mode)
+          ? '3圈竞速'
+          : isIronRoyaleMode(plan.mode)
+            ? '开箱进化'
+            : '赏金 100';
       for (const p of plan.roster) {
         grid.appendChild(makeTeamRow(p, badge, gearByParticipant.get(p)));
       }
       const hint = el(
         'p',
         'mmVersusHint',
-        isIronRallyMode(plan.mode)
-          ? '荒原赛道即将开闸 · 点击任意处立刻进场'
-          : isIronRoyaleMode(plan.mode)
-            ? '荒原吃鸡战场即将开闸 · 点击任意处立刻进场'
-            : '八门猎场即将开闸 · 点击任意处立刻进场',
+        isBombTagMode(plan.mode)
+          ? '炙焰角斗场即将开闸 · 撞人甩锅别被炸飞 · 点击任意处立刻进场'
+          : isIronRallyMode(plan.mode)
+            ? '荒原赛道即将开闸 · 点击任意处立刻进场'
+            : isIronRoyaleMode(plan.mode)
+              ? '荒原吃鸡战场即将开闸 · 点击任意处立刻进场'
+              : '八门猎场即将开闸 · 点击任意处立刻进场',
       );
       card.append(header, grid, hint);
       return;
@@ -439,10 +476,19 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
       };
 
       const modeLabel = opts.modeChoice === 'random' ? '随机轮换' : MATCH_MODE_LABEL[mode];
-      const queueMs = opts.queueMs ?? 1150;
-      const versusMs = opts.versusMs ?? 1550;
+      const queueMs = isRoyalPinballMode(mode) ? 0 : (opts.queueMs ?? 1150);
+      const versusMs = opts.versusMs ?? (isRoyalPinballMode(mode) ? 950 : 1550);
 
       overlay.classList.add('isOn');
+      if (isRoyalPinballMode(mode)) {
+        renderVersus(readyPlan, arena.name);
+        if (versusMs <= 0) {
+          finishToBattle();
+          return;
+        }
+        timers.push(window.setTimeout(() => finishToBattle(), versusMs));
+        return;
+      }
       renderQueue(arena.name, opts.playerTrophies, modeLabel, opts.modeChoice, 1, totalSlots);
 
       if (queueMs <= 0 && versusMs <= 0) {
