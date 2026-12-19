@@ -703,7 +703,9 @@ type RunLayer = {
 
 type RunRig = {
   root: Container;
-  spec: HeroRiderSpec;
+  mountSpec: HeroRiderSpec;
+  mountScale: number;
+  riderSpec: HeroRiderSpec;
   body: Sprite;
   rider: Sprite;
   tail: RunLayer;
@@ -713,49 +715,62 @@ type RunRig = {
   hr: RunLayer;
 };
 
-function bindRunLayerGeometry(layer: RunLayer, spec: HeroRiderSpec, joint: { x: number; y: number }): void {
-  layer.sprite.width = spec.bodyWorldW;
-  layer.sprite.height = spec.bodyWorldH;
+function bindRunLayerGeometry(
+  layer: RunLayer,
+  spec: HeroRiderSpec,
+  joint: { x: number; y: number },
+  scale = 1,
+): void {
+  layer.sprite.width = spec.bodyWorldW * scale;
+  layer.sprite.height = spec.bodyWorldH * scale;
   layer.sprite.anchor.set(joint.x / spec.bodyTexW, joint.y / spec.bodyTexH);
   const pos = heroRiderSpecJointLocal(spec, joint.x, joint.y);
-  layer.baseX = pos.x;
-  layer.baseY = pos.y;
-  layer.sprite.position.set(pos.x, pos.y);
+  layer.baseX = pos.x * scale;
+  layer.baseY = pos.y * scale;
+  layer.sprite.position.set(layer.baseX, layer.baseY);
 }
 
 function makeRunLayer(texture: Texture, spec: HeroRiderSpec, joint: { x: number; y: number }): RunLayer {
   const sprite = new Sprite(texture);
   sprite.eventMode = 'none';
   const layer: RunLayer = { sprite, baseX: 0, baseY: 0 };
-  bindRunLayerGeometry(layer, spec, joint);
+  bindRunLayerGeometry(layer, spec, joint, 1);
   return layer;
 }
 
-function bindRunBodyGeometry(sprite: Sprite, spec: HeroRiderSpec): void {
+function bindRunBodyGeometry(sprite: Sprite, spec: HeroRiderSpec, scale = 1): void {
   sprite.anchor.set(spec.bodyAnchorX, spec.bodyAnchorY);
-  sprite.width = spec.bodyWorldW;
-  sprite.height = spec.bodyWorldH;
+  sprite.width = spec.bodyWorldW * scale;
+  sprite.height = spec.bodyWorldH * scale;
 }
 
 function makeRunBodySprite(texture: Texture, spec: HeroRiderSpec): Sprite {
   const sprite = new Sprite(texture);
-  bindRunBodyGeometry(sprite, spec);
+  bindRunBodyGeometry(sprite, spec, 1);
   sprite.eventMode = 'none';
   return sprite;
 }
 
-function rebindRunRigGeometry(rig: RunRig, spec: HeroRiderSpec): void {
-  if (rig.spec === spec) {
+function rebindMountGeometry(rig: RunRig, spec: HeroRiderSpec, scale: number): void {
+  if (rig.mountSpec === spec && Math.abs(rig.mountScale - scale) < 1e-4) {
     return;
   }
-  rig.spec = spec;
-  bindRunBodyGeometry(rig.body, spec);
-  bindRunBodyGeometry(rig.rider, spec);
-  bindRunLayerGeometry(rig.tail, spec, spec.joints.tail);
-  bindRunLayerGeometry(rig.fl, spec, spec.joints.fl);
-  bindRunLayerGeometry(rig.fr, spec, spec.joints.fr);
-  bindRunLayerGeometry(rig.hl, spec, spec.joints.hl);
-  bindRunLayerGeometry(rig.hr, spec, spec.joints.hr);
+  rig.mountSpec = spec;
+  rig.mountScale = scale;
+  bindRunBodyGeometry(rig.body, spec, scale);
+  bindRunLayerGeometry(rig.tail, spec, spec.joints.tail, scale);
+  bindRunLayerGeometry(rig.fl, spec, spec.joints.fl, scale);
+  bindRunLayerGeometry(rig.fr, spec, spec.joints.fr, scale);
+  bindRunLayerGeometry(rig.hl, spec, spec.joints.hl, scale);
+  bindRunLayerGeometry(rig.hr, spec, spec.joints.hr, scale);
+}
+
+function rebindRiderGeometry(rig: RunRig, spec: HeroRiderSpec): void {
+  if (rig.riderSpec === spec) {
+    return;
+  }
+  rig.riderSpec = spec;
+  bindRunBodyGeometry(rig.rider, spec, 1);
 }
 
 function makeRunRig(art: HookRiderRunArt, spec: HeroRiderSpec, team?: BallBody['team']): RunRig {
@@ -771,7 +786,135 @@ function makeRunRig(art: HookRiderRunArt, spec: HeroRiderSpec, team?: BallBody['
   root.addChild(hl.sprite, hr.sprite, fl.sprite, fr.sprite, body, tail.sprite, rider);
   root.eventMode = 'none';
   root.visible = false;
-  return { root, spec, body, rider, tail, fl, fr, hl, hr };
+  return { root, mountSpec: spec, mountScale: 1, riderSpec: spec, body, rider, tail, fl, fr, hl, hr };
+}
+
+/**
+ * 绘制 T6/跨系异变神驹的双肩能量光翼（直接画在底层 fx 上，位于坐骑精灵之下、展开自然不遮披风）与
+ * T3~T5 额甲、颈脊鬃辉、皇家金冠（画在坐骑额头/鞍边独立 mountDecor 层）。
+ */
+function drawMountEvolutionDecor(
+  wingsGfx: Graphics,
+  decorGfx: Graphics,
+  ball: BallBody,
+  bodyY: number,
+  rot: number,
+  alpha: number,
+  phase: number,
+): void {
+  decorGfx.clear();
+  const mods = ball.mountMods;
+  if (!mods) {
+    return;
+  }
+  const tier = mods.tier;
+  const sc = mods.visualScale;
+  const primary = mods.primaryColor;
+  const secondary = mods.secondaryColor;
+  const outline = 0x26160b;
+  const pulse = 0.72 + 0.28 * Math.sin(phase * 1.9);
+  const gallop = ball.gallopCharge ?? 0;
+  const cos = Math.cos(rot);
+  const sin = Math.sin(rot);
+  const rx = (lx: number, ly: number): number => lx * cos - ly * sin;
+  const ry = (lx: number, ly: number): number => lx * sin + ly * cos;
+
+  // T6 或跨系隐藏异变神驹：双肩展开动态呼吸双色能量光翼（底层不挡骑士，坐标对齐 HeroRiderSpec 世界尺寸）
+  if (mods.isHybrid || tier >= 6) {
+    const spread = (1.16 + 0.18 * gallop + 0.09 * Math.sin(phase * 2.4)) * sc;
+    const flapY = Math.sin(phase * 2.4) * 0.09;
+    for (const side of [-1, 1] as const) {
+      const sx = side * 0.34 * sc;
+      const sy = bodyY - 0.24 * sc;
+      const tipX = side * (1.18 * spread);
+      const tipY = bodyY + 0.42 * sc + flapY;
+      const midX = side * (0.86 * spread);
+      const midY = bodyY - 0.1 * sc - flapY * 0.4;
+      const c2x = side * 0.64 * spread;
+      const c2y = bodyY + 0.56 * sc;
+      const e2x = side * 0.28 * sc;
+      const e2y = bodyY + 0.24 * sc;
+      wingsGfx.moveTo(rx(sx, sy), ry(sx, sy));
+      wingsGfx.quadraticCurveTo(rx(midX, midY), ry(midX, midY), rx(tipX, tipY), ry(tipX, tipY));
+      wingsGfx.quadraticCurveTo(rx(c2x, c2y), ry(c2x, c2y), rx(e2x, e2y), ry(e2x, e2y));
+      wingsGfx.closePath();
+      wingsGfx.fill({ color: primary, alpha: (0.56 + 0.22 * pulse) * alpha });
+      wingsGfx.stroke({ color: outline, width: 0.044, join: 'round', alpha: 0.8 * alpha });
+
+      const isy = sy + 0.07 * sc;
+      const imx = side * 0.68 * spread;
+      const imy = bodyY + 0.04 * sc;
+      const itx = side * 0.9 * spread;
+      const ity = bodyY + 0.34 * sc + flapY * 0.7;
+      const ic2x = side * 0.5 * spread;
+      const ic2y = bodyY + 0.36 * sc;
+      const ie2x = side * 0.26 * sc;
+      const ie2y = bodyY + 0.18 * sc;
+      wingsGfx.moveTo(rx(sx, isy), ry(sx, isy));
+      wingsGfx.quadraticCurveTo(rx(imx, imy), ry(imx, imy), rx(itx, ity), ry(itx, ity));
+      wingsGfx.quadraticCurveTo(rx(ic2x, ic2y), ry(ic2x, ic2y), rx(ie2x, ie2y), ry(ie2x, ie2y));
+      wingsGfx.closePath();
+      wingsGfx.fill({ color: secondary, alpha: (0.64 + 0.22 * pulse) * alpha });
+    }
+  }
+
+  // T3+：马额银铁/鎏金额甲护面 + 血脉晶石（精准贴合坐骑前额 y ≈ -0.94）
+  if (tier >= 3) {
+    const armorColor = tier >= 4 ? 0xf3c24d : 0xd0d8e2;
+    const fy = bodyY - 0.94 * sc;
+    decorGfx.moveTo(0, fy - 0.19 * sc);
+    decorGfx.lineTo(0.16 * sc, fy + 0.04 * sc);
+    decorGfx.lineTo(0, fy + 0.17 * sc);
+    decorGfx.lineTo(-0.16 * sc, fy + 0.04 * sc);
+    decorGfx.closePath();
+    decorGfx.fill({ color: armorColor, alpha: 0.94 });
+    decorGfx.stroke({ color: outline, width: 0.036, join: 'round' });
+
+    decorGfx.circle(0, fy + 0.02 * sc, 0.058 * sc);
+    decorGfx.fill({ color: primary, alpha: 0.98 });
+    decorGfx.stroke({ color: 0xfff8e7, width: 0.02, alpha: 0.88 });
+  }
+
+  // T4+：颈脊血脉流光鬃纹（位于双耳后至鞍前 y = -0.68 ~ -0.30）
+  if (tier >= 4) {
+    decorGfx.moveTo(0, bodyY - 0.68 * sc);
+    decorGfx.lineTo(0, bodyY - 0.3 * sc);
+    decorGfx.stroke({ color: primary, width: 0.095, cap: 'round', alpha: 0.5 + 0.22 * pulse });
+    decorGfx.moveTo(0, bodyY - 0.64 * sc);
+    decorGfx.lineTo(0, bodyY - 0.34 * sc);
+    decorGfx.stroke({ color: secondary, width: 0.045, cap: 'round', alpha: 0.84 });
+  }
+
+  // T5+：皇家三尖金冠额饰（稳稳戴在坐骑两耳正中 y ≈ -0.76）+ 尾根光晕
+  if (tier >= 5) {
+    const cy = bodyY - 0.76 * sc;
+    decorGfx.moveTo(-0.18 * sc, cy + 0.09 * sc);
+    decorGfx.lineTo(-0.22 * sc, cy - 0.08 * sc);
+    decorGfx.lineTo(-0.08 * sc, cy + 0.01 * sc);
+    decorGfx.lineTo(0, cy - 0.16 * sc);
+    decorGfx.lineTo(0.08 * sc, cy + 0.01 * sc);
+    decorGfx.lineTo(0.22 * sc, cy - 0.08 * sc);
+    decorGfx.lineTo(0.18 * sc, cy + 0.09 * sc);
+    decorGfx.closePath();
+    decorGfx.fill({ color: 0xffd24a, alpha: 0.98 });
+    decorGfx.stroke({ color: outline, width: 0.032, join: 'round' });
+
+    const ty = bodyY + 0.96 * sc;
+    wingsGfx.circle(rx(0, ty), ry(0, ty), (0.18 + 0.05 * pulse) * sc);
+    wingsGfx.fill({ color: secondary, alpha: 0.4 * pulse * alpha });
+  }
+
+  // 血脉特技触发瞬间：周身绽放血脉脉冲环
+  const flash = Math.max(0, Math.min(1, (ball.mountTraitFlashRemain ?? 0) / 0.65));
+  if (flash > 0.02) {
+    const ringR = BALL_RADIUS * (0.95 + 0.55 * (1 - flash));
+    const cx = rx(0, bodyY);
+    const cy = ry(0, bodyY);
+    wingsGfx.circle(cx, cy, ringR);
+    wingsGfx.stroke({ color: primary, width: 0.08 * flash + 0.02, alpha: 0.88 * flash * alpha });
+    wingsGfx.circle(cx, cy, ringR * 0.78);
+    wingsGfx.stroke({ color: secondary, width: 0.045 * flash + 0.015, alpha: 0.72 * flash * alpha });
+  }
 }
 
 function applyRunPose(rig: RunRig, pose: HookRiderGaitPose): void {
@@ -798,6 +941,12 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
   const mark = new Graphics();
   mark.eventMode = 'none';
   const fx = new Graphics();
+  const mountDecorLayer = new Container();
+  mountDecorLayer.eventMode = 'none';
+  const mountDecor = new Graphics();
+  mountDecor.eventMode = 'none';
+  mountDecor.visible = false;
+  mountDecorLayer.addChild(mountDecor);
   const body = new Graphics();
   const riderGear = new Graphics();
   riderGear.eventMode = 'none';
@@ -822,7 +971,7 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
   if (runRig) {
     root.addChild(runRig.root);
   }
-  root.addChild(body, riderGear, lanceShaft);
+  root.addChild(mountDecorLayer, body, riderGear, lanceShaft);
   if (rider) {
     root.addChild(rider.spear);
   }
@@ -848,6 +997,8 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
     if (!next.inPlay) {
       resetSpeedFxState(speedState);
       fx.clear();
+      mountDecor.clear();
+      mountDecor.visible = false;
       riderGear.clear();
       riderGear.visible = false;
       lanceShaft.clear();
@@ -901,6 +1052,8 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
     riderGear.clear();
     lanceShaft.clear();
     weaponHead.clear();
+    mountDecor.clear();
+    mountDecor.visible = false;
     if (hideChrome) {
       slotLabel.visible = false;
       bountyLabel.visible = false;
@@ -912,19 +1065,25 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
       const activePack = resolveRiderPack(next.hero);
       const activeSpec = activePack ? activePack.spec : LEGACY_HOOK_SPEC;
       const activeRunArt = activePack ? activePack.run : getHookRiderRunArt();
+      // 真·实体换乘：装备伴骑时坐骑六层独立切换到伴骑物种精灵包，骑士上身与武器严格归属本英雄
+      const mountHeroId = next.mountMods?.spriteHeroId ?? next.hero;
+      const mountPack = mountHeroId !== next.hero ? (resolveRiderPack(mountHeroId) ?? activePack) : activePack;
+      const mountSpec = mountPack ? mountPack.spec : activeSpec;
+      const mountRunArt = mountPack?.run ?? activeRunArt;
+
       const fade = next.invincibleRemain > 0 || next.phaseRemain > 0 ? 0.72 : 1;
       const rot = hookRiderRotation(dir.x, dir.y);
-      const bodyTex = activePack
+      const bodyTex = mountPack
         ? next.team === 'red'
-          ? activePack.staticBodyRed
-          : activePack.staticBody
+          ? mountPack.staticBodyRed
+          : mountPack.staticBody
         : hookRiderBodyTexture(next.team);
       if (bodyTex && rider.horse.texture !== bodyTex) {
         rider.horse.texture = bodyTex;
       }
-      rider.horse.anchor.set(activeSpec.bodyAnchorX, activeSpec.bodyAnchorY);
-      rider.horse.width = activeSpec.bodyWorldW;
-      rider.horse.height = activeSpec.bodyWorldH;
+      rider.horse.anchor.set(mountSpec.bodyAnchorX, mountSpec.bodyAnchorY);
+      rider.horse.width = mountSpec.bodyWorldW;
+      rider.horse.height = mountSpec.bodyWorldH;
 
       const spearTex = activePack ? activePack.spear : getHookRiderArt()?.spear;
       if (spearTex && rider.spear.texture !== spearTex) {
@@ -932,10 +1091,13 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
       }
 
       const teamTint = teamMetaOf(next.team).spriteTint;
-      const useRun = showRun && !!runRig && !!activeRunArt;
+      const mountTint =
+        next.mountMods && teamTint === 0xffffff ? next.mountMods.coatTint : teamTint;
+      const mountVisualScale = next.mountMods?.visualScale ?? 1;
+      const useRun = showRun && !!runRig && !!activeRunArt && !!mountRunArt;
       rider.horse.visible = !useRun;
       rider.spear.visible = true;
-      rider.horse.tint = teamTint;
+      rider.horse.tint = mountTint;
       rider.horse.alpha = fade;
       rider.spear.alpha = fade;
       rider.horse.rotation = rot;
@@ -943,10 +1105,11 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
       rider.spear.position.set(dir.x * SPEAR_TIP_DIST, dir.y * SPEAR_TIP_DIST);
 
       let pose = hookRiderRunIdentity();
-      if (runRig && activeRunArt) {
-        rebindRunRigGeometry(runRig, activeSpec);
+      if (runRig && activeRunArt && mountRunArt) {
+        rebindMountGeometry(runRig, mountSpec, mountVisualScale);
+        rebindRiderGeometry(runRig, activeSpec);
         const red = next.team === 'red';
-        const runBody = red ? activeRunArt.bodyRed : activeRunArt.body;
+        const runBody = red ? mountRunArt.bodyRed : mountRunArt.body;
         const runRider = red ? activeRunArt.riderRed : activeRunArt.rider;
         if (runRig.body.texture !== runBody) {
           runRig.body.texture = runBody;
@@ -954,22 +1117,27 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
         if (runRig.rider.texture !== runRider) {
           runRig.rider.texture = runRider;
         }
-        runRig.body.tint = teamTint;
+        runRig.body.tint = mountTint;
+        runRig.tail.sprite.tint = mountTint;
+        runRig.fl.sprite.tint = mountTint;
+        runRig.fr.sprite.tint = mountTint;
+        runRig.hl.sprite.tint = mountTint;
+        runRig.hr.sprite.tint = mountTint;
         runRig.rider.tint = teamTint;
-        if (runRig.tail.sprite.texture !== activeRunArt.tail) {
-          runRig.tail.sprite.texture = activeRunArt.tail;
+        if (runRig.tail.sprite.texture !== mountRunArt.tail) {
+          runRig.tail.sprite.texture = mountRunArt.tail;
         }
-        if (runRig.fl.sprite.texture !== activeRunArt.fl) {
-          runRig.fl.sprite.texture = activeRunArt.fl;
+        if (runRig.fl.sprite.texture !== mountRunArt.fl) {
+          runRig.fl.sprite.texture = mountRunArt.fl;
         }
-        if (runRig.fr.sprite.texture !== activeRunArt.fr) {
-          runRig.fr.sprite.texture = activeRunArt.fr;
+        if (runRig.fr.sprite.texture !== mountRunArt.fr) {
+          runRig.fr.sprite.texture = mountRunArt.fr;
         }
-        if (runRig.hl.sprite.texture !== activeRunArt.hl) {
-          runRig.hl.sprite.texture = activeRunArt.hl;
+        if (runRig.hl.sprite.texture !== mountRunArt.hl) {
+          runRig.hl.sprite.texture = mountRunArt.hl;
         }
-        if (runRig.hr.sprite.texture !== activeRunArt.hr) {
-          runRig.hr.sprite.texture = activeRunArt.hr;
+        if (runRig.hr.sprite.texture !== mountRunArt.hr) {
+          runRig.hr.sprite.texture = mountRunArt.hr;
         }
         runRig.root.visible = useRun;
         runRig.root.rotation = rot;
@@ -982,7 +1150,7 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
                 facingX: dir.x,
                 facingY: dir.y,
                 dt: opts.runDt ?? 0,
-                tuning: activeSpec.gait,
+                tuning: mountSpec.gait,
                 gallopCharge: next.gallopCharge,
                 turnLean: next.turnLean,
                 reining: next.reiningIntensity,
@@ -990,6 +1158,12 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
             : hookRiderRunIdentity();
         if (useRun) {
           applyRunPose(runRig, pose);
+          if (next.mountMods) {
+            mountDecor.visible = true;
+            mountDecor.rotation = rot;
+            mountDecor.alpha = fade;
+            drawMountEvolutionDecor(fx, mountDecor, next, pose.bodyY, rot, fade, bobPhase);
+          }
         } else {
           applyRunPose(runRig, hookRiderRunIdentity());
         }

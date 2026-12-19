@@ -37,6 +37,13 @@ import {
   generateBotGearLoadout,
   type OwnedGearItem,
 } from '../core/knightGear';
+import {
+  MOUNT_SPECIES,
+  MOUNT_TIER_META,
+  generateBotMountForArena,
+  mountDisplayTitle,
+  type OwnedMount,
+} from '../core/mountStable';
 import { FOUR_TEAM_IDS, teamMetaOf, type TeamId } from '../core/teamMeta';
 
 export type MatchPlan = {
@@ -48,6 +55,8 @@ export type MatchPlan = {
   roster: MatchCardParticipant[];
   playerGear?: readonly OwnedGearItem[];
   botGearList?: readonly (readonly OwnedGearItem[])[];
+  playerMount?: OwnedMount | null;
+  botMounts?: readonly (OwnedMount | null)[];
   kofRedLineup?: readonly [HeroId, HeroId, HeroId];
   kofBlueLineup?: readonly [HeroId, HeroId, HeroId];
 };
@@ -65,6 +74,7 @@ export type StartMatchmakingOpts = {
   playerTrophies: number;
   playerTitle: string;
   playerGear?: readonly OwnedGearItem[];
+  playerMount?: OwnedMount | null;
   kofRedLineup?: readonly [HeroId, HeroId, HeroId];
   onReady: (plan: MatchPlan) => void;
   onCancel?: () => void;
@@ -237,6 +247,7 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
     p: MatchCardParticipant,
     extraTag?: string,
     gear?: readonly OwnedGearItem[],
+    mount?: OwnedMount | null,
   ): HTMLElement => {
     const row = el('div', p.isPlayer ? 'mmKnightRow isSelf' : 'mmKnightRow');
     const portrait = makePortrait(p.hero, p.team);
@@ -245,15 +256,28 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
       ? `${heroZh(p.hero)} · ${p.trophies}杯 · ${extraTag}`
       : `${p.title} · ${heroZh(p.hero)} · ${p.trophies}杯`;
     info.append(el('strong', 'mmKnightName', p.name), el('span', 'mmKnightMeta', metaStr));
-    if (gear && gear.length > 0) {
+    if ((gear && gear.length > 0) || mount) {
       const pips = el('div', 'mmGearPips');
-      for (const item of gear) {
-        const tpl = GEAR_TEMPLATES[item.templateId];
-        const sm = GEAR_SLOT_META[item.slot];
-        const rm = GEAR_RARITY_META[item.rarity];
-        const pip = el('span', `mmGearPip isRarity-${item.rarity}`, `${sm.short}·${tpl.name.slice(0, 2)}`);
-        pip.title = `[${rm.label}] ${tpl.name}（${sm.label}）`;
-        pips.appendChild(pip);
+      if (gear) {
+        for (const item of gear) {
+          const tpl = GEAR_TEMPLATES[item.templateId];
+          const sm = GEAR_SLOT_META[item.slot];
+          const rm = GEAR_RARITY_META[item.rarity];
+          const pip = el('span', `mmGearPip isRarity-${item.rarity}`, `${sm.short}·${tpl.name.slice(0, 2)}`);
+          pip.title = `[${rm.label}] ${tpl.name}（${sm.label}）`;
+          pips.appendChild(pip);
+        }
+      }
+      if (mount) {
+        const mSpec = MOUNT_SPECIES[mount.speciesId];
+        const tMeta = MOUNT_TIER_META[mount.tier];
+        const mPip = el(
+          'span',
+          `mmMountPip isTier-${mount.tier}${mSpec.isHybrid ? ' isHybrid' : ''}`,
+          `驹·${tMeta.short}${mSpec.shortName.slice(0, 2)}`,
+        );
+        mPip.title = `伴骑 [${tMeta.short}] ${mountDisplayTitle(mount)} · ${mSpec.traitName}`;
+        pips.appendChild(mPip);
       }
       info.appendChild(pips);
     }
@@ -268,12 +292,15 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
     card.replaceChildren();
 
     const gearByParticipant = new Map<MatchCardParticipant, readonly OwnedGearItem[]>();
+    const mountByParticipant = new Map<MatchCardParticipant, OwnedMount | null>();
     let botCursor = 0;
     for (const p of plan.roster) {
       if (p.isPlayer) {
         gearByParticipant.set(p, plan.playerGear ?? []);
+        mountByParticipant.set(p, plan.playerMount ?? null);
       } else {
         gearByParticipant.set(p, plan.botGearList?.[botCursor] ?? []);
+        mountByParticipant.set(p, plan.botMounts?.[botCursor] ?? null);
         botCursor += 1;
       }
     }
@@ -297,7 +324,7 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
         badge.style.color = '#fff8ea';
         col.appendChild(badge);
         for (const p of plan.roster.filter((item) => item.team === team)) {
-          col.appendChild(makeTeamRow(p, undefined, gearByParticipant.get(p)));
+          col.appendChild(makeTeamRow(p, undefined, gearByParticipant.get(p), mountByParticipant.get(p)));
         }
         grid.appendChild(col);
       }
@@ -309,7 +336,7 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
     if (isRoyalPinballMode(plan.mode)) {
       const grid = el('div', 'mmVersusGrid isBounty8');
       for (const p of plan.roster) {
-        grid.appendChild(makeTeamRow(p, '弹珠乱斗', gearByParticipant.get(p)));
+        grid.appendChild(makeTeamRow(p, '弹珠乱斗', gearByParticipant.get(p), mountByParticipant.get(p)));
       }
       const hint = el('p', 'mmVersusHint', '圣殿弹珠台即将启幕 · 娱乐互坑不扣荣耀杯 · 点击任意处立刻进场');
       card.append(header, grid, hint);
@@ -319,7 +346,7 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
     if (isRingTiltMode(plan.mode)) {
       const grid = el('div', 'mmVersusGrid isBounty8');
       for (const p of plan.roster) {
-        grid.appendChild(makeTeamRow(p, '挑环互坑', gearByParticipant.get(p)));
+        grid.appendChild(makeTeamRow(p, '挑环互坑', gearByParticipant.get(p), mountByParticipant.get(p)));
       }
       const hint = el('p', 'mmVersusHint', '疾驰挑金环草场即将开闸 · 娱乐互坑不扣荣耀杯 · 点击任意处立刻进场');
       card.append(header, grid, hint);
@@ -341,7 +368,7 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
             ? '开箱进化'
             : '赏金 100';
       for (const p of plan.roster) {
-        grid.appendChild(makeTeamRow(p, badge, gearByParticipant.get(p)));
+        grid.appendChild(makeTeamRow(p, badge, gearByParticipant.get(p), mountByParticipant.get(p)));
       }
       const hint = el(
         'p',
@@ -369,7 +396,7 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
         const col = el('div', team === 'red' ? 'mmTeamCol isRed' : 'mmTeamCol isBlue');
         col.appendChild(el('div', team === 'red' ? 'mmTeamBadge isRed' : 'mmTeamBadge isBlue', badgeText));
         if (p) {
-          col.appendChild(makeTeamRow(p, '三骑车轮', gearByParticipant.get(p)));
+          col.appendChild(makeTeamRow(p, '三骑车轮', gearByParticipant.get(p), mountByParticipant.get(p)));
         }
         const strip = el('div', 'mmKofLineupRow');
         lineup.forEach((hero, idx) => {
@@ -402,7 +429,7 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
     const redCol = el('div', 'mmTeamCol isRed');
     redCol.appendChild(el('div', 'mmTeamBadge isRed', '红方阵营'));
     for (const p of plan.roster.filter((item) => item.team === 'red')) {
-      redCol.appendChild(makeTeamRow(p, undefined, gearByParticipant.get(p)));
+      redCol.appendChild(makeTeamRow(p, undefined, gearByParticipant.get(p), mountByParticipant.get(p)));
     }
 
     const vsMid = el('div', 'mmVsBadge', 'VS');
@@ -410,7 +437,7 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
     const blueCol = el('div', 'mmTeamCol isBlue');
     blueCol.appendChild(el('div', 'mmTeamBadge isBlue', '蓝方阵营'));
     for (const p of plan.roster.filter((item) => item.team === 'blue')) {
-      blueCol.appendChild(makeTeamRow(p, undefined, gearByParticipant.get(p)));
+      blueCol.appendChild(makeTeamRow(p, undefined, gearByParticipant.get(p), mountByParticipant.get(p)));
     }
 
     grid.append(redCol, vsMid, blueCol);
@@ -463,6 +490,12 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
       const arena = arenaForTrophies(opts.playerTrophies);
       const botHeroes = roster.filter((r) => !r.isPlayer).map((r) => r.hero);
       const botGearList = botHeroes.map((hero) => generateBotGearLoadout(hero, arena.index));
+      const botMounts = botHeroes.map((hero, idx) =>
+        generateBotMountForArena(
+          arena.index,
+          opts.playerTrophies + idx * 97 + hero.charCodeAt(0) * 31,
+        ),
+      );
       readyPlan = {
         mode,
         allyHero: botHeroes[0] ?? kits.ally,
@@ -472,6 +505,8 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
         roster,
         playerGear: opts.playerGear ?? [],
         botGearList,
+        playerMount: opts.playerMount ?? null,
+        botMounts,
         kofRedLineup: redLineup,
         kofBlueLineup: blueLineup,
       };

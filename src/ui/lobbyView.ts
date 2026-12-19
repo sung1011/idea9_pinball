@@ -74,9 +74,14 @@ import { buildBountyModalOverlay } from './lobbyBountyModal';
 import { renderCampaignTabView } from './lobbyCampaignTab';
 import { renderKnightsTabView, type KnightsTabState } from './lobbyKnightsTab';
 import { renderRoadTabView, type RoadTabState } from './lobbyRoadTab';
+import {
+  renderPlayMountCard,
+  renderStableTab,
+  type StableTabState,
+} from './lobbyStableTab';
 import type { LobbySkillDemoBridge } from '../render/skillDemoSandbox';
 
-export type LobbyTabId = 'play' | 'campaign' | 'knights' | 'forge' | 'road';
+export type LobbyTabId = 'play' | 'campaign' | 'knights' | 'forge' | 'stable' | 'road';
 
 export type LobbyView = {
   show: (tab?: LobbyTabId) => void;
@@ -135,6 +140,14 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     selectedUid: null,
     hero: opts.getHero(),
     flashCraftUid: null,
+  };
+  const stableState: StableTabState = {
+    hero: opts.getHero(),
+    selectedUid: null,
+    subTab: 'detail',
+    flashUid: null,
+    flashMutated: false,
+    pendingHybrid: null,
   };
   let chestDropModal: ChestDropModalData | null = null;
 
@@ -462,6 +475,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     bountyDrawerOpen = false;
     chestDropModal = null;
     forgeState.flashCraftUid = null;
+    stableState.flashUid = null;
+    stableState.pendingHybrid = null;
     if (nextTab !== 'road') {
       roadState.openMilestoneId = null;
       roadState.focusedMilestoneId = null;
@@ -478,11 +493,22 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       const curHero = opts.getHero();
       forgeState.hero = unlocked.includes(curHero) ? curHero : (unlocked[0] ?? 'hook');
       opts.meta.markAllGearSeen();
+    } else if (nextTab === 'stable') {
+      const unlocked = opts.meta.unlockedHeroes();
+      const curHero = opts.getHero();
+      stableState.hero = unlocked.includes(curHero) ? curHero : (unlocked[0] ?? 'hook');
+      opts.meta.markAllMountsSeen();
     } else if (nextTab === 'campaign' && prevTab !== 'campaign') {
       selectedChapterId = pickFrontierCampaignChapter();
       savedCampaignScrollTop = 0;
     }
-    if (nextTab === 'play' || nextTab === 'campaign' || nextTab === 'knights' || nextTab === 'forge') {
+    if (
+      nextTab === 'play' ||
+      nextTab === 'campaign' ||
+      nextTab === 'knights' ||
+      nextTab === 'forge' ||
+      nextTab === 'stable'
+    ) {
       opts.meta.markLobbyTabSeen(nextTab);
     }
     render();
@@ -692,11 +718,14 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     } else {
       const claimCount = opts.meta.claimableMilestones().length;
       const unseenGear = opts.meta.unseenGearCount();
+      const stableBadge =
+        opts.meta.claimableMountCodexCount() + (opts.meta.mergeableMountPairCount() > 0 ? 1 : 0);
       const subNav = el('nav', 'lobbySubNavPill');
       subNav.setAttribute('aria-label', '大厅分页');
       const items: readonly { id: LobbyTabId; label: string; badge?: number }[] = [
         { id: 'knights', label: '骑士名册' },
         { id: 'forge', label: '铁匠铺', badge: unseenGear },
+        { id: 'stable', label: '皇家马厩', badge: stableBadge },
         { id: 'campaign', label: '英雄战役' },
         { id: 'road', label: '荣耀大道', badge: claimCount },
       ];
@@ -707,7 +736,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         tabBtn.classList.toggle('isOn', activeTab === item.id);
         const tabIsNew =
           activeTab !== item.id &&
-          (item.id === 'campaign' || item.id === 'knights' || item.id === 'forge') &&
+          (item.id === 'campaign' || item.id === 'knights' || item.id === 'forge' || item.id === 'stable') &&
           opts.meta.isLobbyTabNew(item.id);
         tabBtn.dataset.isNew = tabIsNew ? '1' : '0';
         tabBtn.appendChild(el('span', 'lobbyTabLabel', item.label));
@@ -1235,6 +1264,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
             goldGranted: opened.goldGranted,
             waxGranted: opened.waxGranted ?? 1,
             gear: opened.gearGranted,
+            mountBonus: opened.mountBonus,
           };
         }
         opts.onChanged?.();
@@ -1827,6 +1857,17 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     }
 
     bottomRightCol.append(modeSelectorWrap, startFrame);
+    const mountCard = renderPlayMountCard({
+      meta: opts.meta,
+      hero: showHero,
+      onOpenStable: () => {
+        stableState.hero = showHero;
+        stableState.selectedUid = opts.meta.getHeroMount(showHero)?.uid ?? null;
+        stableState.subTab = 'detail';
+        stableState.pendingHybrid = null;
+        switchNavTab('stable');
+      },
+    });
     const gearRack = renderPlayGearRack({
       meta: opts.meta,
       hero: showHero,
@@ -1837,7 +1878,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         switchNavTab('forge');
       },
     });
-    grid.append(centerCol, gearRack, bottomLeftDock, bottomRightCol, bountyModalOverlay);
+    grid.append(centerCol, mountCard, gearRack, bottomLeftDock, bottomRightCol, bountyModalOverlay);
     stageBody.appendChild(grid);
   };
 
@@ -1939,6 +1980,27 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     stageBody.appendChild(board);
   };
 
+  const renderStableBoard = (): void => {
+    const board = el('div', 'lobbyOakBoard');
+    const sheet = el('div', 'lobbyParchmentInner isStable');
+    renderStableTab({
+      body: sheet,
+      meta: opts.meta,
+      stableState,
+      showToast,
+      onChanged: () => opts.onChanged?.(),
+      onRerender: () => render(),
+      onSwitchHero: (nextHero) => {
+        if (opts.meta.isHeroUnlocked(nextHero)) {
+          opts.onPickHero(nextHero);
+        }
+      },
+    });
+    board.appendChild(sheet);
+    attachBoardCloseBtn(board);
+    stageBody.appendChild(board);
+  };
+
   const render = (): void => {
     const prevRoadScroller = stageBody.querySelector<HTMLElement>('.roadScroller');
     if (prevRoadScroller) {
@@ -1971,6 +2033,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       renderKnightsTab();
     } else if (activeTab === 'forge') {
       renderForgeBoard();
+    } else if (activeTab === 'stable') {
+      renderStableBoard();
     } else {
       renderRoadTab();
     }
@@ -2069,10 +2133,22 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       forgeState.hero = opts.getHero();
       forgeState.flashCraftUid = null;
       knightsState.inspectSkillSlot = DEFAULT_ROSTER_SKILL_SLOT;
+      stableState.hero = opts.getHero();
+      stableState.flashUid = null;
+      stableState.pendingHybrid = null;
       if (activeTab === 'forge') {
         opts.meta.markAllGearSeen();
       }
-      if (activeTab === 'play' || activeTab === 'campaign' || activeTab === 'knights' || activeTab === 'forge') {
+      if (activeTab === 'stable') {
+        opts.meta.markAllMountsSeen();
+      }
+      if (
+        activeTab === 'play' ||
+        activeTab === 'campaign' ||
+        activeTab === 'knights' ||
+        activeTab === 'forge' ||
+        activeTab === 'stable'
+      ) {
         opts.meta.markLobbyTabSeen(activeTab);
       }
       visible = true;
@@ -2103,6 +2179,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       modeDrawerOpen = false;
       chestDropModal = null;
       forgeState.flashCraftUid = null;
+      stableState.flashUid = null;
+      stableState.pendingHybrid = null;
       inspectModeChoice = null;
       if (tab !== 'road') {
         roadState.openMilestoneId = null;
@@ -2116,6 +2194,11 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         forgeState.hero = opts.getHero();
         opts.meta.markAllGearSeen();
         opts.meta.markLobbyTabSeen('forge');
+      }
+      if (tab === 'stable') {
+        stableState.hero = opts.getHero();
+        opts.meta.markAllMountsSeen();
+        opts.meta.markLobbyTabSeen('stable');
       }
       if (tab === 'campaign' && activeTab !== 'campaign') {
         selectedChapterId = pickFrontierCampaignChapter();

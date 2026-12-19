@@ -23,11 +23,13 @@ import {
   isRoyalPinballMode,
 } from '../core/matchMode';
 import type { MatchSnapshot } from '../core/matchSession';
-import type { MetaMatchSettlement, MetaStore } from '../core/metaSave';
+import type { MetaMatchSettlement, MetaStore, MountDropBonus } from '../core/metaSave';
+import { MOUNT_TIER_META, mountDisplayTitle } from '../core/mountStable';
 import { CROWN_CHEST_TARGET, pvpChoiceLabel } from '../core/rankSystem';
 import { teamMetaOf } from '../core/teamMeta';
 import { heroZh, type HeroId } from '../heroes/heroIds';
 import { gearItemSvg, waxSealSvg } from './gearIcons';
+import { catalystHerbSvg, oatBundleSvg } from './mountIcons';
 
 export type RallyPersonalRecordSummary = {
   finishSec: number | null;
@@ -63,6 +65,7 @@ export type ResultTechInfo = {
   rallyRecord?: RallyPersonalRecordSummary | null;
   pinballRecord?: PinballPersonalRecordSummary | null;
   ringTiltRecord?: RingTiltPersonalRecordSummary | null;
+  mountBonus?: MountDropBonus | null;
 };
 
 export type ResultPanelOpts = {
@@ -1036,6 +1039,39 @@ export function createResultPanel(
 
       claimedRow.append(iconBox, info, eqBtn);
       lootBox.append(head, claimedRow);
+      const claimedMountBonus = tech?.mountBonus ?? tech?.rank?.mountBonus ?? null;
+      if (
+        claimedMountBonus &&
+        (claimedMountBonus.oats > 0 || claimedMountBonus.catalysts > 0 || claimedMountBonus.mount)
+      ) {
+        const mBar = document.createElement('div');
+        mBar.className = 'resultMountBonusBar';
+        mBar.dataset.resultMountBonus = '1';
+        const cap = document.createElement('span');
+        cap.className = 'resultMountBonusCap';
+        cap.textContent = '皇家马厩附赠';
+        mBar.appendChild(cap);
+        if (claimedMountBonus.oats > 0) {
+          const oatSpan = document.createElement('span');
+          oatSpan.className = 'resultMountBonusPill isOat';
+          oatSpan.innerHTML = `${oatBundleSvg(14)}<span>燕麦 +${claimedMountBonus.oats}</span>`;
+          mBar.appendChild(oatSpan);
+        }
+        if (claimedMountBonus.catalysts > 0) {
+          const catSpan = document.createElement('span');
+          catSpan.className = 'resultMountBonusPill isCat';
+          catSpan.innerHTML = `${catalystHerbSvg(14)}<span>灵犀草 +${claimedMountBonus.catalysts}</span>`;
+          mBar.appendChild(catSpan);
+        }
+        if (claimedMountBonus.mount) {
+          const m = claimedMountBonus.mount;
+          const foalSpan = document.createElement('span');
+          foalSpan.className = `resultMountBonusPill isFoal isTier-${m.tier}`;
+          foalSpan.textContent = `喜获 [${MOUNT_TIER_META[m.tier].short}]${mountDisplayTitle(m)}`;
+          mBar.appendChild(foalSpan);
+        }
+        lootBox.appendChild(mBar);
+      }
       return;
     }
 
@@ -1154,6 +1190,37 @@ export function createResultPanel(
     }
 
     lootBox.append(head, sub, grid);
+
+    const mountBonus = tech?.mountBonus ?? tech?.rank?.mountBonus ?? null;
+    if (mountBonus && (mountBonus.oats > 0 || mountBonus.catalysts > 0 || mountBonus.mount)) {
+      const mBar = document.createElement('div');
+      mBar.className = 'resultMountBonusBar';
+      mBar.dataset.resultMountBonus = '1';
+      const cap = document.createElement('span');
+      cap.className = 'resultMountBonusCap';
+      cap.textContent = '皇家马厩附赠';
+      mBar.appendChild(cap);
+      if (mountBonus.oats > 0) {
+        const oatSpan = document.createElement('span');
+        oatSpan.className = 'resultMountBonusPill isOat';
+        oatSpan.innerHTML = `${oatBundleSvg(14)}<span>燕麦 +${mountBonus.oats}</span>`;
+        mBar.appendChild(oatSpan);
+      }
+      if (mountBonus.catalysts > 0) {
+        const catSpan = document.createElement('span');
+        catSpan.className = 'resultMountBonusPill isCat';
+        catSpan.innerHTML = `${catalystHerbSvg(14)}<span>灵犀草 +${mountBonus.catalysts}</span>`;
+        mBar.appendChild(catSpan);
+      }
+      if (mountBonus.mount) {
+        const m = mountBonus.mount;
+        const foalSpan = document.createElement('span');
+        foalSpan.className = `resultMountBonusPill isFoal isTier-${m.tier}`;
+        foalSpan.textContent = `喜获 [${MOUNT_TIER_META[m.tier].short}]${mountDisplayTitle(m)}`;
+        mBar.appendChild(foalSpan);
+      }
+      lootBox.appendChild(mBar);
+    }
   };
 
   again.addEventListener('click', (ev) => {

@@ -74,6 +74,17 @@ import {
   processGearCombatFrame,
   triggerGearOnUltCast,
 } from './core/gearCombat';
+import {
+  compileMountModifiers,
+  generateBotMountForArena,
+  type OwnedMount,
+} from './core/mountStable';
+import {
+  attachMountModsToBall,
+  clearMountCombatField,
+  createMountCombatField,
+  processMountCombatFrame,
+} from './core/mountCombat';
 import type { LobbyModeChoice } from './core/rankSystem';
 import { createLobbyView } from './ui/lobbyView';
 import { createMatchmakingOverlay, type MatchPlan } from './ui/matchmakingOverlay';
@@ -116,6 +127,7 @@ import { createArcSkillFxView } from './render/arcSkillFxView';
 import { createWellSkillFxView } from './render/wellSkillFxView';
 import { createMirrorSkillFxView } from './render/mirrorSkillFxView';
 import { createNewHeroesFxView } from './render/newHeroesFxView';
+import { createMountFxView } from './render/mountFxView';
 import { createCombatFeel } from './render/combatFeel';
 import { createCombatFloatView } from './render/combatFloatView';
 import { createCombatHitFxView } from './render/combatHitFx';
@@ -460,6 +472,9 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   world.addChild(rallyTrackUnderSlot);
   const hoofDust = createHoofDustView();
   world.addChild(hoofDust.root);
+  const mountCombatField = createMountCombatField();
+  const mountFxView = createMountFxView();
+  world.addChild(mountFxView.root);
   const hookSkillFx = createHookSkillFxView();
   const ringSkillFx = createRingSkillFxView();
   const chainSkillFx = createChainSkillFxView();
@@ -902,6 +917,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   arena.syncStalls(match.snapshot().stalls);
 
   let activeBotGearList: readonly (readonly OwnedGearItem[])[] = [];
+  let activeBotMountList: readonly (OwnedMount | null)[] = [];
 
   const applyBattleGearLoadouts = (): void => {
     const arenaIndex = metaStore.currentArena().index;
@@ -913,13 +929,20 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       wins: mState.wins,
       wonPvpModes: mState.wonPvpModes,
     });
+    const mountSpritesToLoad = new Set<HeroId>();
     if (isTutorialMode(matchMode)) {
       attachGearModsToBall(player, undefined, { resetHp: true, applyStartUlt: false });
+      attachMountModsToBall(player, undefined);
     } else {
       attachGearModsToBall(player, metaStore.getHeroGearMods(player.hero), {
         resetHp: true,
         applyStartUlt: true,
       });
+      const pMountMods = metaStore.getHeroMountMods(player.hero);
+      attachMountModsToBall(player, pMountMods);
+      if (pMountMods) {
+        mountSpritesToLoad.add(pMountMods.spriteHeroId);
+      }
     }
     botHandles.forEach(({ ball }, idx) => {
       if (isPveMode(matchMode) || ball.pveRole || pvpTier === 'rookie') {
@@ -927,6 +950,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
         ball.gearReboundCritRemain = 0;
         ball.gearUltBuffRemain = 0;
         ball.gearAegisUsed = false;
+        attachMountModsToBall(ball, undefined);
         return;
       }
       const plannedGear = activeBotGearList[idx];
@@ -937,13 +961,25 @@ async function boot(bootLoader: BootLoader): Promise<void> {
         ball.gearReboundCritRemain = 0;
         ball.gearUltBuffRemain = 0;
         ball.gearAegisUsed = false;
-        return;
+      } else {
+        attachGearModsToBall(ball, compileGearModifiers(gearItems, arenaIndex), {
+          resetHp: true,
+          applyStartUlt: true,
+        });
       }
-      attachGearModsToBall(ball, compileGearModifiers(gearItems, arenaIndex), {
-        resetHp: true,
-        applyStartUlt: true,
-      });
+      const plannedMount =
+        idx < activeBotMountList.length
+          ? activeBotMountList[idx]
+          : generateBotMountForArena(arenaIndex, mState.trophies + idx * 97 + ball.hero.charCodeAt(0) * 31);
+      const bMountMods = compileMountModifiers(plannedMount, arenaIndex);
+      attachMountModsToBall(ball, bMountMods);
+      if (bMountMods) {
+        mountSpritesToLoad.add(bMountMods.spriteHeroId);
+      }
     });
+    if (mountSpritesToLoad.size > 0) {
+      void ensureHeroRiderPacks([...mountSpritesToLoad]);
+    }
   };
 
   const restart = (keepBotKits = false): void => {
@@ -953,6 +989,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     lastTechReward = null;
     if (!keepBotKits) {
       activeBotGearList = [];
+      activeBotMountList = [];
     }
     if (isPveMode(matchMode)) {
       const designatedHero = isTutorialMode(matchMode)
@@ -979,6 +1016,8 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     }
     applyBattleGearLoadouts();
     resetMatchFieldFx();
+    clearMountCombatField(mountCombatField);
+    mountFxView.clear();
     combatHitFx.clear();
     knockoutSpectacle.clear();
     combatFloats.clear();
@@ -1139,6 +1178,11 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       lobbySync();
       return res.ok;
     },
+    onGrantStablePack: () => {
+      const res = metaStore.gmGrantStablePack();
+      lobbySync();
+      return res.ok;
+    },
     onUnlockAllHeroes: () => {
       const res = metaStore.gmUnlockAllHeroes();
       settings.setHero(player.hero);
@@ -1295,6 +1339,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       activeCampaignId = null;
       practice = false;
       activeBotGearList = plan.botGearList ?? [];
+      activeBotMountList = plan.botMounts ?? [];
       if (!metaStore.isHeroUnlocked(player.hero)) {
         control.setHero(player, firstUnlockedHero());
       }
@@ -1308,6 +1353,17 @@ async function boot(bootLoader: BootLoader): Promise<void> {
         ...(plan.kofRedLineup ?? []),
         ...(plan.kofBlueLineup ?? []),
       ];
+      const arenaIdx = metaStore.currentArena().index;
+      const pMountPreload = metaStore.getHeroMountMods(player.hero);
+      if (pMountPreload) {
+        matchHeroes.push(pMountPreload.spriteHeroId);
+      }
+      for (const bm of activeBotMountList) {
+        const bMod = compileMountModifiers(bm, arenaIdx);
+        if (bMod) {
+          matchHeroes.push(bMod.spriteHeroId);
+        }
+      }
       void ensureHeroRiderPacks(matchHeroes);
       if (isKofDuelMode(plan.mode) && plan.kofRedLineup) {
         savedPvpHero = metaStore.isHeroUnlocked(player.hero) ? player.hero : firstUnlockedHero();
@@ -1349,7 +1405,12 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       control.setHero(player, firstUnlockedHero());
     }
     const kofLineup = metaStore.getKofLineup(player.hero);
-    void ensureHeroRiderPacks([player.hero, ...kofLineup]);
+    const preloadHeroes: HeroId[] = [player.hero, ...kofLineup];
+    const pMountMod = metaStore.getHeroMountMods(player.hero);
+    if (pMountMod) {
+      preloadHeroes.push(pMountMod.spriteHeroId);
+    }
+    void ensureHeroRiderPacks(preloadHeroes);
     activeCampaignId = null;
     help.close();
     settings.close();
@@ -1362,6 +1423,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       playerTrophies: mState.trophies,
       playerTitle: mState.equippedTitle,
       playerGear: metaStore.getHeroGearList(player.hero),
+      playerMount: metaStore.getHeroMount(player.hero),
       kofRedLineup: kofLineup,
       onReady: (plan) => enterBattleWithPlan(plan),
       onCancel: () => returnToLobby(),
@@ -1677,6 +1739,11 @@ async function boot(bootLoader: BootLoader): Promise<void> {
           resetHp: false,
           applyStartUlt: false,
         });
+        const nextMountMods = metaStore.getHeroMountMods(player.hero);
+        attachMountModsToBall(player, nextMountMods);
+        if (nextMountMods) {
+          void ensureHeroRiderPacks([nextMountMods.spriteHeroId]);
+        }
         player.hp = Math.min(player.maxHp, keepHp);
         player.ultEnergy = keepUlt;
         player.invincibleRemain = keepInv;
@@ -1690,10 +1757,17 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       const shieldAbsorbs = takeShieldAbsorbs();
       const shieldGrants = takeHookShieldGrants();
       const hookPullTags = takeHookPullTags();
-      const allHits = [...frameHits, ...extraHits];
+      const baseHits = [...frameHits, ...extraHits];
+      const mountFrame = processMountCombatFrame(mountCombatField, balls, baseHits, dt, {
+        stalled: snap.phase === 'countdown',
+      });
+      const allHits = [...baseHits, ...mountFrame.zoneHits];
       const gearFrame = processGearCombatFrame(balls, allHits, knockouts);
       combatStats.applyHits(frameHits);
       combatStats.applyHits(extraHits);
+      if (mountFrame.zoneHits.length > 0) {
+        combatStats.applyHits(mountFrame.zoneHits);
+      }
       combatStats.applyHeals(step.heals);
       combatStats.applyHeals(gearFrame.heals);
       combatStats.applyKnockouts(knockouts);
@@ -1710,6 +1784,9 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       }
       for (const gt of gearFrame.tags) {
         combatFloats.spawnTag(gt.x, gt.y, gt.text, gt.color, gt.scaleMul ?? 1.14, 1.28);
+      }
+      for (const mt of mountFrame.tags) {
+        combatFloats.spawnTag(mt.x, mt.y, mt.text, mt.color, mt.scaleMul ?? 1.1, 1.22);
       }
       combatFeel.onCombatFrame(allHits, knockouts, balls);
       combatFeel.trackSpearReady(balls);
@@ -1803,6 +1880,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
         isPveMode(matchMode) ? balls.filter((b) => !b.pveRole || b.pveRole === 'scout') : balls,
         dt,
       );
+      mountFxView.sync(mountCombatField, dt);
       combatStatsPanel.sync(isPveMode(matchMode) ? [player] : balls, player.id);
     }
     combatHitFx.tick(rawDt);
@@ -1924,6 +2002,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
           practice: false,
           rank: null,
           lootDraft: pveRec.lootDraft ?? null,
+          mountBonus: pveRec.mountBonus ?? null,
           note: pveCleared ? clearParts.join(' · ') : '闯关未竟，重整旗鼓再战敌营（不扣排位荣耀杯）',
         };
         settledMatchId = next.matchId;
@@ -2101,6 +2180,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
           rallyRecord,
           pinballRecord,
           ringTiltRecord,
+          mountBonus: rank.mountBonus ?? null,
         };
         if (rank.settled || rank.duplicate || rank.practice) {
           settledMatchId = next.matchId;

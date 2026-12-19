@@ -48,6 +48,10 @@ export type DailyBountyStageSpec = {
   goldReward: number;
   /** 领取该阶段奖励时赠送的重铸火漆枚数（衔接皇家铁匠铺词条重铸与淬火升品） */
   waxReward: number;
+  /** 领取该阶段奖励时赠送的金穗燕麦份数（衔接皇家马厩幼驹召唤） */
+  oatReward: number;
+  /** 领取该阶段奖励时赠送的星霜灵犀草株数（提高跨系杂交隐藏异变概率） */
+  catalystReward: number;
   /** 领取该阶段奖励时削减段位宝箱倒计时的秒数（超出单箱剩余时自动顺延至下一待解锁宝箱） */
   chestSpeedupSec: number;
   doubleVoucher: number;
@@ -60,6 +64,8 @@ export const DAILY_BOUNTY_STAGES: readonly DailyBountyStageSpec[] = [
     title: '初露锋芒',
     goldReward: 50,
     waxReward: 1,
+    oatReward: 2,
+    catalystReward: 0,
     chestSpeedupSec: 10 * 60,
     doubleVoucher: 0,
   },
@@ -69,6 +75,8 @@ export const DAILY_BOUNTY_STAGES: readonly DailyBountyStageSpec[] = [
     title: '势如破竹',
     goldReward: 70,
     waxReward: 1,
+    oatReward: 6,
+    catalystReward: 0,
     chestSpeedupSec: 15 * 60,
     doubleVoucher: 0,
   },
@@ -78,6 +86,8 @@ export const DAILY_BOUNTY_STAGES: readonly DailyBountyStageSpec[] = [
     title: '骁勇善战',
     goldReward: 90,
     waxReward: 1,
+    oatReward: 4,
+    catalystReward: 0,
     chestSpeedupSec: 20 * 60,
     doubleVoucher: 0,
   },
@@ -87,6 +97,8 @@ export const DAILY_BOUNTY_STAGES: readonly DailyBountyStageSpec[] = [
     title: '王庭满勋',
     goldReward: 140,
     waxReward: 1,
+    oatReward: 6,
+    catalystReward: 1,
     chestSpeedupSec: 30 * 60,
     doubleVoucher: 1,
   },
@@ -172,6 +184,8 @@ export type ClaimDailyBountyStageResult = {
   goldGranted: number;
   goldAfter: number;
   waxGranted: number;
+  oatsGranted?: number;
+  catalystsGranted?: number;
   voucherGranted: number;
   speedupAppliedSec: number;
   spedUpChestSlots: number[];

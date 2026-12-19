@@ -177,7 +177,8 @@ export function stepWarhorseGait(ball: BallBody, input: WarhorseGaitInput): void
   const bombCarrierTurnMul = ball.bombTag?.holdingBomb ? BOMB_TAG_CARRIER_TURN_MUL : 1;
   const turnGearMul =
     (1 + (gm?.turnRatePct ?? 0)) * archTurnMul * galeWindTurnMul * wellNearTurnMul * bombCarrierTurnMul;
-  const accelGearScale = gm?.accelScale ?? 1;
+  const mountAccelMul = (ball.mountAccelBurstRemain ?? 0) > 0 ? 1.48 : 1;
+  const accelGearScale = (gm?.accelScale ?? 1) * mountAccelMul;
   const haunchRateMul = (1 + (gm?.haunchRateBonus ?? 0)) * archBrakeScale;
 
   if ((ball.steerLockRemain ?? 0) > 0) {

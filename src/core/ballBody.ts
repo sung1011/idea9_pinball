@@ -335,6 +335,30 @@ export type BallBody = {
   galeWindRemain?: number;
   /** 井绳被动「熟地游猎」是否身处己方索桩 5.5 格内 */
   wellStakeNear?: boolean;
+  /** 皇家马厩伴骑实时战斗修正与真实换乘渲染参数（未装备/单测为 undefined，零侵入原始公式） */
+  mountMods?: import('./mountStable').MountCombatModifiers;
+  /** 血脉特技内置冷却剩余秒数 */
+  mountTraitCd?: number;
+  /** 持续高蓄势直冲累计秒数 */
+  mountGallopHoldSec?: number;
+  /** 持续高速勒马急刹累计秒数 */
+  mountReinHoldSec?: number;
+  /** 持续高速压弯累计秒数 */
+  mountBankHoldSec?: number;
+  /** 脱战松缰/开局巡航累计秒数 */
+  mountCoastSec?: number;
+  /** 御风系/极光系直道加速增益剩余秒数 */
+  mountAccelBurstRemain?: number;
+  /** 烈性基因移速微增剩余秒数 */
+  mountFieryBurstRemain?: number;
+  /** 玄铁系急刹震波附带的短暂稳态抗打断剩余秒数 */
+  mountPoiseRemain?: number;
+  /** 被敌方赤焰蹄火带轻度减速的剩余秒数 */
+  mountSlowRemain?: number;
+  /** 血脉特技触发瞬间坐骑光环脉动剩余秒数（供渲染层读取） */
+  mountTraitFlashRemain?: number;
+  /** 开局/复活首冲是否已触发先手御风 */
+  mountSpawnSurgeReady?: boolean;
 };
 
 export function createBallBody(init: {
@@ -514,7 +538,9 @@ export function speedCapOf(ball: BallBody): number {
   const bombCarrierMul = ball.bombTag?.holdingBomb ? BOMB_TAG_CARRIER_SPEED_MUL : 1;
   const base = archCap * potionMul * galeWindMul * wellNearMul * bombCarrierMul + royaleSpeedCapAdd(ball);
   const scale = Number.isFinite(ball.combatSpeedCapScale) && ball.combatSpeedCapScale > 0 ? ball.combatSpeedCapScale : 1;
-  const afterRally = rallyAdjustedSpeedCap(ball, base * scale * royaleSpeedSlowMul(ball));
+  const fieryMul = (ball.mountFieryBurstRemain ?? 0) > 0 ? 1.04 : 1;
+  const slowMul = (ball.mountSlowRemain ?? 0) > 0 ? 0.88 : 1;
+  const afterRally = rallyAdjustedSpeedCap(ball, base * scale * royaleSpeedSlowMul(ball) * fieryMul * slowMul);
   const afterPinball = pinballAdjustedSpeedCap(ball, afterRally);
   return ringTiltAdjustedSpeedCap(ball, afterPinball);
 }

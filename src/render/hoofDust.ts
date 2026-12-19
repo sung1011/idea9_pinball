@@ -70,6 +70,8 @@ type Puff = {
   /** 侧滑/反向/急刹贴地犁痕强度 0..1 */
   skid: number;
   owner: number;
+  /** 坐骑血脉蹄印粒子色（0 表示普通尘土） */
+  accentColor: number;
 };
 
 function clamp01(x: number): number {
@@ -197,6 +199,7 @@ function makePuff(): Puff {
     clodSide: 0,
     skid: 0,
     owner: -1,
+    accentColor: 0,
   };
 }
 
@@ -213,7 +216,8 @@ function puffEnvelope(t: number): number {
  * 分层绘制马蹄扬尘（轻卡通高辨识草地对比度，且严格压低上沿不遮挡血条/倒三角）：
  * 1. 侧滑/反向/急刹时的贴地深褐+浅沙双色蹄铁犁痕；
  * 2. 贴地暗土影瓣 + 轻卡通柔边翻滚双子烟云团 + 受光暖沙亮冠；
- * 3. 铁蹄刨飞的深褐泥块与比武场草皮碎屑（短促微跳落草）。
+ * 3. 铁蹄刨飞的深褐泥块与比武场草皮碎屑（短促微跳落草）；
+ * 4. 伴骑血脉蹄印光尘（赤焰火星 / 星霜冰屑 / 青岚风叶 / 异变双色粒子）。
  */
 function drawPuffs(g: Graphics, puffs: readonly Puff[]): void {
   g.clear();
@@ -244,7 +248,7 @@ function drawPuffs(g: Graphics, puffs: readonly Puff[]): void {
     g.moveTo(puff.ox, puff.oy);
     g.lineTo(puff.x - dx * 0.15, puff.y - dy * 0.15);
     g.stroke({
-      color: HOOF_DUST.colors[1],
+      color: puff.accentColor || HOOF_DUST.colors[1],
       width: puff.size * 0.32 * sf,
       cap: 'round',
       alpha: Math.min(HOOF_DUST.maxAlpha, 0.28 * sf),
@@ -280,17 +284,17 @@ function drawPuffs(g: Graphics, puffs: readonly Puff[]): void {
     g.circle(lx, ly, radius * 0.66);
     g.fill({ color: puff.color, alpha: baseAlpha * 0.92 });
 
-    // 3. 受光暖沙亮冠（初生至中段清晰提亮）
+    // 3. 受光暖沙亮冠（伴骑装备时混入血脉光泽）
     if (t < 0.68) {
       const hf = 1 - t / 0.68;
       g.circle(puff.x - radius * 0.18, puff.y - radius * 0.16, radius * 0.48);
       g.fill({
-        color: HOOF_DUST.highlightColor,
-        alpha: Math.min(HOOF_DUST.maxAlpha, baseAlpha * 0.78 * hf),
+        color: puff.accentColor || HOOF_DUST.highlightColor,
+        alpha: Math.min(HOOF_DUST.maxAlpha, baseAlpha * 0.82 * hf),
       });
     }
 
-    // 4. 铁蹄刨飞的泥块与草皮碎屑（带深色描边，全屏视角下清晰可见）
+    // 4. 铁蹄刨飞的泥块、草皮或血脉火星碎屑
     if (puff.clodKind !== 0 && t < 0.82) {
       const ct = t / 0.82;
       const cf = 1 - ct * ct;
@@ -300,7 +304,7 @@ function drawPuffs(g: Graphics, puffs: readonly Puff[]): void {
       const cx = puff.ox + dx * 1.24 - dy * puff.clodSide * 0.16;
       const cy = puff.oy + dy * 1.24 + dx * puff.clodSide * 0.16 - hop;
       const cr = Math.max(0.055, puff.size * (0.28 + 0.09 * puff.intensity) * (1 - 0.2 * ct));
-      const clodColor = HOOF_DUST.clodColors[puff.clodKind - 1];
+      const clodColor = puff.accentColor || HOOF_DUST.clodColors[puff.clodKind - 1];
       const clodAlpha = Math.min(HOOF_DUST.maxAlpha, (0.33 + 0.065 * puff.intensity) * cf);
       g.ellipse(cx, cy, cr * 1.32, cr * 0.86);
       g.fill({ color: clodColor, alpha: clodAlpha });
@@ -444,6 +448,13 @@ export function createHoofDustView(): HoofDustView {
       puff.clodKind = stamp % 3 === 0 ? 0 : ((stamp % 2 === 0 ? 2 : 1) as 1 | 2);
       puff.clodSide = (hoofIdx === 0 ? -1 : 1) * (0.5 + 0.5 * hash01(stamp * 13));
       puff.skid = skidBase;
+      const mountMods = ball.mountMods;
+      if (mountMods && mountMods.tier >= 2) {
+        const useSecond = (mountMods.isHybrid || mountMods.tier >= 4) && (stamp & 1) === 1;
+        puff.accentColor = useSecond ? mountMods.secondaryColor : mountMods.primaryColor;
+      } else {
+        puff.accentColor = 0;
+      }
     }
   };
 

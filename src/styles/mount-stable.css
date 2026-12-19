@@ -1,0 +1,1251 @@
+/* ============================================================================
+ * 皇家马厩 · 合成玩法坐骑培养系统（大厅左侧伴骑挂牌 + 4×4 阳光草场棋盘 + 跨系杂交 + 图鉴）
+ * ============================================================================ */
+
+@keyframes mountIdleBob {
+  0%, 100% {
+    transform: rotate(-24deg) translateY(0) scale(var(--m-scale, 1));
+  }
+  50% {
+    transform: rotate(-22deg) translateY(-2px) scale(var(--m-scale, 1));
+  }
+}
+
+@keyframes stableMergePulseGold {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.95), 0 0 14px rgba(251, 191, 36, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgba(253, 224, 71, 1), 0 0 20px rgba(251, 191, 36, 0.85);
+  }
+}
+
+@keyframes stableMergePulseHybrid {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(192, 132, 252, 0.95), 0 0 14px rgba(168, 85, 247, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgba(103, 232, 249, 1), 0 0 20px rgba(192, 132, 252, 0.88);
+  }
+}
+
+@keyframes stableFlashBurst {
+  0% {
+    transform: scale(0.84);
+    filter: brightness(1.65);
+  }
+  55% {
+    transform: scale(1.06);
+    filter: brightness(1.22);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+/* 主大厅中央战马左侧对称伴骑挂牌（与右侧 .lobbyGearRackA 左右呼应） */
+.lobbyMountCardA {
+  position: absolute;
+  right: calc(50% + 146px);
+  top: 41%;
+  transform: translateY(-52%);
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 82px;
+  padding: 5px 5px 6px;
+  border-radius: 13px;
+  border: 2.2px solid #24150B;
+  background: linear-gradient(180deg, rgba(44, 27, 13, 0.88) 0%, rgba(28, 17, 8, 0.93) 100%);
+  box-shadow:
+    0 6px 14px rgba(10, 14, 5, 0.42),
+    inset 0 1px 0 rgba(246, 212, 146, 0.25);
+  box-sizing: border-box;
+}
+
+.lobbyMountCapA {
+  font-size: 9.5px;
+  font-weight: 900;
+  color: #F7D896;
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.lobbyMountBtnA {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 70px;
+  min-height: 112px;
+  padding: 6px 4px 5px;
+  border-radius: 10px;
+  border: 2px solid rgba(226, 194, 136, 0.45);
+  background: radial-gradient(circle at 50% 35%, rgba(86, 128, 52, 0.42), rgba(22, 14, 7, 0.72));
+  color: #FFF4DC;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.lobbyMountBtnA:hover {
+  transform: translateY(-2px);
+  border-color: #F6CF69;
+  box-shadow: 0 5px 14px rgba(245, 192, 74, 0.34);
+}
+
+.lobbyMountBtnA.isTier-3 { border-color: #34d399; }
+.lobbyMountBtnA.isTier-4 { border-color: #c084fc; }
+.lobbyMountBtnA.isTier-5 { border-color: #f59e0b; box-shadow: inset 0 0 12px rgba(245, 158, 11, 0.28); }
+.lobbyMountBtnA.isTier-6,
+.lobbyMountBtnA.isHybrid {
+  border-color: #fb7185;
+  background: radial-gradient(circle at 50% 32%, rgba(168, 85, 247, 0.34), rgba(24, 14, 10, 0.84));
+  box-shadow: inset 0 0 14px rgba(251, 113, 133, 0.32);
+}
+
+.lobbyMountDefaultIconA {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(255, 232, 178, 0.12);
+  border: 1.5px dashed rgba(246, 207, 105, 0.48);
+}
+
+.lobbyMountTierPip {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  padding: 1px 4px;
+  border-radius: 6px;
+  font-size: 8.5px;
+  font-weight: 900;
+  color: #1c1008;
+  background: #cbd5e1;
+  border: 1px solid #24150b;
+  line-height: 1.15;
+}
+.lobbyMountTierPip.isTier-2 { background: #60a5fa; color: #081c36; }
+.lobbyMountTierPip.isTier-3 { background: #34d399; color: #062c22; }
+.lobbyMountTierPip.isTier-4 { background: #c084fc; color: #240740; }
+.lobbyMountTierPip.isTier-5 { background: #fbbf24; color: #361904; }
+.lobbyMountTierPip.isTier-6 { background: linear-gradient(135deg, #fb7185, #fbbf24); color: #2a0a0f; }
+
+.lobbyMountNameA {
+  font-size: 10px;
+  font-weight: 900;
+  color: #FFF4DC;
+  line-height: 1.15;
+  text-align: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lobbyMountTraitA {
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #F6CF69;
+  line-height: 1.1;
+  opacity: 0.92;
+}
+
+.lobbyMountStatusChip {
+  margin-top: 2px;
+  padding: 1.5px 5px;
+  border-radius: 999px;
+  font-size: 8.5px;
+  font-weight: 900;
+  background: rgba(255, 245, 224, 0.14);
+  color: #E7D6B6;
+  white-space: nowrap;
+}
+.lobbyMountStatusChip.isHot {
+  background: linear-gradient(180deg, #FBD35D 0%, #DF8D1B 100%);
+  color: #2B1506;
+  border: 1px solid #3B1F0A;
+}
+
+.lobbyMountAlertDot {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ff5f56, #c81e1e);
+  border: 1.5px solid #2b1408;
+  color: #fff9eb;
+  font-size: 9px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+/* 1:1 真实战场坐骑贴图徽章预览组件 */
+.mountVisualBadge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+.mountVisualBadge.isSize-sm { width: 46px; height: 46px; }
+.mountVisualBadge.isSize-md { width: 54px; height: 54px; }
+.mountVisualBadge.isSize-lg { width: 76px; height: 76px; }
+
+.mountVisualAura {
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--m-primary, #f59e0b) 44%, transparent) 0%, transparent 72%);
+  opacity: 0.85;
+}
+.mountVisualBadge.isHybrid .mountVisualAura,
+.mountVisualBadge.isTier-6 .mountVisualAura {
+  background: radial-gradient(circle, color-mix(in srgb, var(--m-primary, #f97316) 52%, transparent) 0%, color-mix(in srgb, var(--m-secondary, #2dd4bf) 38%, transparent) 55%, transparent 76%);
+}
+
+.mountVisualWings {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mountVisualWings svg {
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+}
+
+.mountVisualSprite {
+  position: relative;
+  z-index: 2;
+  max-width: 78%;
+  max-height: 92%;
+  object-fit: contain;
+  transform: rotate(-24deg) scale(var(--m-scale, 1));
+  filter: drop-shadow(0 3px 4px rgba(18, 12, 5, 0.48));
+  animation: mountIdleBob 2.6s ease-in-out infinite;
+}
+
+.mountVisualCrown {
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  font-size: 13px;
+  line-height: 1;
+  color: #fde047;
+  text-shadow: 0 1px 2px #2b1506, 0 0 6px rgba(251, 191, 36, 0.85);
+}
+
+/* ==================== 皇家马厩全屏工作台 ==================== */
+.lobbyParchmentInner.isStable {
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.stableWorkspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr);
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+}
+
+.stableBoardCol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+
+.stableTopStrip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: nowrap;
+  padding: 4px 7px;
+  border-radius: 10px;
+  background: rgba(94, 58, 25, 0.14);
+  border: 1.5px solid rgba(94, 58, 25, 0.28);
+  flex-shrink: 0;
+}
+
+.stableResGroup {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.stableResPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 10.4px;
+  font-weight: 800;
+  color: #3a210c;
+  background: rgba(255, 248, 232, 0.88);
+  border: 1.2px solid rgba(105, 67, 29, 0.35);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.stableResPill.isPityFull {
+  background: linear-gradient(180deg, #e9d5ff, #c084fc);
+  color: #2e1065;
+  border-color: #7c3aed;
+}
+
+.stableHarvestBtn {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1.8px solid #5c3a18;
+  background: rgba(120, 86, 48, 0.22);
+  color: #4d2e13;
+  font-size: 10.4px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.stableHarvestBtn.isReady {
+  background: linear-gradient(180deg, #ffe07d 0%, #f59e0b 100%);
+  color: #2b1404;
+  border-color: #3f1d08;
+  box-shadow: 0 2px 8px rgba(217, 119, 6, 0.35);
+}
+.stableHarvestBtn:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+/* 4×4 阳光草场围栏棋盘 */
+.stablePaddockGrid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 7px;
+  border-radius: 14px;
+  border: 2.5px solid #593517;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(95, 146, 56, 0.94) 0px,
+      rgba(95, 146, 56, 0.94) 32px,
+      rgba(86, 136, 49, 0.94) 32px,
+      rgba(86, 136, 49, 0.94) 64px
+    );
+  box-shadow:
+    inset 0 2px 10px rgba(24, 42, 10, 0.42),
+    0 3px 0 #3a200b;
+}
+
+.stableCell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1px;
+  padding: 3px 4px 3px;
+  min-height: 0;
+  border-radius: 10px;
+  border: 2px solid rgba(52, 33, 14, 0.45);
+  background: rgba(255, 250, 232, 0.14);
+  cursor: pointer;
+  user-select: none;
+  overflow: hidden;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.stableCell .mountVisualBadge.isSize-sm {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  height: auto;
+  max-height: 54px;
+}
+.stableCell .mountVisualSprite {
+  max-width: 72%;
+  max-height: 92%;
+}
+.stableCell .mountVisualWings svg {
+  max-height: 44px;
+  width: auto;
+}
+.stableCell .mountVisualCrown {
+  top: 0;
+  font-size: 11px;
+}
+
+.stableCell.isEmpty {
+  border-style: dashed;
+  border-color: rgba(255, 245, 215, 0.3);
+  justify-content: center;
+}
+.stableEmptyGrass {
+  font-size: 10px;
+  font-weight: 700;
+  color: rgba(245, 255, 224, 0.48);
+}
+
+.stableCell.isOccupied {
+  background: linear-gradient(180deg, rgba(255, 248, 228, 0.92) 0%, rgba(235, 218, 178, 0.94) 100%);
+  border-color: #4c2d13;
+  box-shadow: 0 2px 5px rgba(18, 28, 8, 0.34);
+}
+.stableCell.isOccupied:hover {
+  transform: translateY(-1px);
+  border-color: #d97706;
+}
+.stableCell.isHybridCard {
+  background: linear-gradient(180deg, #fdf4ff 0%, #f5e1ff 100%);
+  border-color: #7c3aed;
+}
+.stableCell.isSelected {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 2.5px #fbbf24, 0 4px 12px rgba(245, 158, 11, 0.45);
+}
+.stableCell.isMergeSame {
+  border-color: #eab308;
+  animation: stableMergePulseGold 1.15s ease-in-out infinite;
+}
+.stableCell.isMergeHybrid {
+  border-color: #a855f7;
+  animation: stableMergePulseHybrid 1.15s ease-in-out infinite;
+}
+.stableCell.isDragOver {
+  transform: scale(1.04);
+  border-color: #fffbeb;
+}
+.stableCell.isDragging {
+  opacity: 0.45;
+}
+.stableCell.isFlashMerge,
+.stableCell.isFlashMutated {
+  animation: stableFlashBurst 0.55s ease-out;
+}
+
+.stableCellTopLeft {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  display: flex;
+  gap: 2px;
+  z-index: 4;
+}
+.stableCellTag {
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 8.5px;
+  font-weight: 900;
+  line-height: 1.3;
+  color: #fff;
+}
+.stableCellTag.isRiding { background: #dc2626; }
+.stableCellTag.isShared { background: #2563eb; }
+.stableCellTag.isLocked { background: #475569; }
+
+.stableCellTier {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  z-index: 4;
+  padding: 0 4px;
+  border-radius: 5px;
+  font-size: 9px;
+  font-weight: 900;
+  border: 1px solid #2b1608;
+  background: #e2e8f0;
+  color: #1e293b;
+}
+.stableCellTier.isTier-2 { background: #93c5fd; color: #0c2754; }
+.stableCellTier.isTier-3 { background: #6ee7b7; color: #064e3b; }
+.stableCellTier.isTier-4 { background: #d8b4fe; color: #3b0764; }
+.stableCellTier.isTier-5 { background: #fcd34d; color: #451a03; }
+.stableCellTier.isTier-6,
+.stableCellTier.isHybrid { background: linear-gradient(135deg, #fb7185, #fde047); color: #3b0712; }
+
+.stableCellMergeHint {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 900;
+  color: #fff;
+  border: 1.5px solid #2b1608;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.stableCellMergeHint.isSame { background: linear-gradient(180deg, #f59e0b, #b45309); }
+.stableCellMergeHint.isHybrid { background: linear-gradient(180deg, #a855f7, #6d28d9); }
+
+.stableCellFoot {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  z-index: 3;
+  flex-shrink: 0;
+  padding: 1px 2px 0;
+  border-radius: 5px;
+  background: rgba(255, 249, 234, 0.78);
+}
+.stableCellName {
+  font-size: 9.6px;
+  font-weight: 900;
+  color: #361e0c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.25;
+}
+.stableCellGene {
+  padding: 0 3.5px;
+  border-radius: 4px;
+  font-size: 8.5px;
+  font-weight: 900;
+  color: #fff;
+  line-height: 1.3;
+  flex-shrink: 0;
+}
+
+/* 底部召驹与快合栏 */
+.stableActionBar {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.stableSummonBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  border: 2px solid #351b09;
+  font-size: 11px;
+  font-weight: 900;
+  color: #2c1506;
+  background: linear-gradient(180deg, #fde68a, #f59e0b);
+  cursor: pointer;
+  box-shadow: 0 2px 0 #351b09;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.stableSummonBtn.isFree {
+  background: linear-gradient(180deg, #86efac, #16a34a);
+  color: #052e16;
+}
+.stableSummonBtn.isGold {
+  background: linear-gradient(180deg, #fff1c2, #e5a93c);
+}
+.stableSummonBtn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.stableUtilBtn {
+  padding: 5px 9px;
+  border-radius: 9px;
+  border: 1.8px solid #593517;
+  background: rgba(255, 247, 227, 0.9);
+  color: #3d220d;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.stableUtilBtn.isLocked {
+  background: #e2e8f0;
+  border-color: #475569;
+}
+
+.stableBoardTip {
+  font-size: 9.8px;
+  font-weight: 700;
+  color: #6b4423;
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+/* ==================== 右栏：详情 / 杂交仪式 / 图鉴 / 马驿 ==================== */
+.stableSideCol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.stableSubTabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.stableSubTabBtn {
+  position: relative;
+  padding: 5px 6px;
+  border-radius: 9px;
+  border: 1.6px solid rgba(89, 53, 23, 0.38);
+  background: rgba(255, 246, 225, 0.72);
+  color: #543214;
+  font-size: 11.2px;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.stableSubTabBtn.isActive {
+  background: linear-gradient(180deg, #6b3f19, #45240b);
+  color: #fff4d6;
+  border-color: #291305;
+}
+.stableSubTabBadge {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 900;
+}
+
+.stableSideBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 2px;
+}
+
+/* 骑士快切条 */
+.stableHeroStrip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 9px;
+  background: rgba(94, 58, 25, 0.1);
+  border: 1px solid rgba(94, 58, 25, 0.22);
+}
+.stableHeroStripCap {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #5a3414;
+  white-space: nowrap;
+}
+.stableHeroList {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  flex: 1 1 auto;
+}
+.stableHeroChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px 2px 3px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(94, 58, 25, 0.35);
+  background: rgba(255, 249, 235, 0.85);
+  color: #3d220d;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.stableHeroChip.isActive {
+  background: linear-gradient(180deg, #fde68a, #f59e0b);
+  border-color: #3a1d08;
+}
+.stableHeroChipAv {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid #3a1d08;
+}
+.stableHeroChipTier {
+  padding: 0 3px;
+  border-radius: 4px;
+  font-size: 8.5px;
+  font-weight: 900;
+  background: #3a210c;
+  color: #fde047;
+}
+
+/* 坐骑详情主卡 */
+.stableDetailCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  border: 2px solid #593517;
+  background: linear-gradient(180deg, rgba(255, 251, 238, 0.96) 0%, rgba(244, 229, 196, 0.95) 100%);
+  box-shadow: 0 3px 10px rgba(48, 28, 10, 0.14);
+}
+.stableDetailCard.isHybrid {
+  border-color: #7c3aed;
+  background: linear-gradient(180deg, #fdf8ff 0%, #f3e8ff 100%);
+}
+
+.stableDetailHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.stableDetailTitleCol {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.stableDetailBadges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.stableLineageChip,
+.stableTierChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+  background: rgba(89, 53, 23, 0.12);
+  color: #42240c;
+}
+.stableDetailName {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+  color: #2b1506;
+  line-height: 1.2;
+}
+.stableDetailArmor {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #047857;
+}
+.stableDetailGraze {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #92400e;
+}
+
+.stableTraitBox {
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(65, 38, 15, 0.08);
+  border: 1.2px solid rgba(89, 53, 23, 0.24);
+}
+.stableTraitHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 3px;
+}
+.stableTraitName {
+  font-size: 11.8px;
+  font-weight: 900;
+  color: #2d1606;
+}
+.stableTraitCd {
+  font-size: 10.2px;
+  font-weight: 800;
+  color: #7c2d12;
+  background: rgba(251, 191, 36, 0.35);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+.stableTraitDesc {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.42;
+  color: #4b2d15;
+  font-weight: 600;
+}
+
+.stableGenesBox {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.stableGeneRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.8px;
+}
+.stableGeneTag {
+  padding: 1.5px 6px;
+  border-radius: 6px;
+  color: #fff;
+  font-weight: 900;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.stableGeneDesc {
+  color: #3f240e;
+  font-weight: 700;
+}
+.stableGeneSlotHint,
+.stableOwnersLine {
+  font-size: 10px;
+  font-weight: 700;
+  color: #78502c;
+}
+
+.stableDetailActions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.stableDetailSubActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.stablePrimaryBtn {
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 2px solid #2e1607;
+  background: linear-gradient(180deg, #fcd34d 0%, #ea9316 100%);
+  color: #2a1204;
+  font-size: 12.2px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #2e1607;
+}
+.stablePrimaryBtn.isCompact {
+  padding: 5px 9px;
+  font-size: 11px;
+}
+.stablePrimaryBtn.isHybridConfirm {
+  background: linear-gradient(180deg, #c084fc 0%, #7c3aed 100%);
+  color: #fff;
+}
+.stablePrimaryBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.stableGhostBtn {
+  padding: 7px 11px;
+  border-radius: 10px;
+  border: 1.8px solid #6b4423;
+  background: rgba(255, 249, 236, 0.88);
+  color: #4a2a10;
+  font-size: 11.5px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.stableDangerBtn {
+  padding: 6px 9px;
+  border-radius: 9px;
+  border: 1.6px solid #991b1b;
+  background: rgba(254, 226, 226, 0.9);
+  color: #991b1b;
+  font-size: 10.8px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.stableDangerBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 跨系秘典杂交仪式面板 */
+.stableRitualCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 2.2px solid #6d28d9;
+  background: linear-gradient(180deg, #faf5ff 0%, #ede9fe 100%);
+  box-shadow: 0 4px 16px rgba(109, 40, 217, 0.22);
+}
+.stableRitualTitle {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 900;
+  color: #4c1d95;
+  text-align: center;
+}
+.stableRitualPair {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 6px;
+}
+.stableRitualParent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  text-align: center;
+}
+.stableRitualCard .mountVisualBadge.isSize-md {
+  width: 42px;
+  height: 42px;
+}
+.stableRitualParentName { font-size: 10.5px; font-weight: 900; color: #2e1065; }
+.stableRitualParentRole { font-size: 9px; font-weight: 700; color: #6d28d9; }
+.stableRitualPlus { font-size: 18px; font-weight: 900; color: #7c3aed; }
+
+.stableRitualTarget {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1.5px solid rgba(124, 58, 237, 0.38);
+}
+.stableRitualTargetInfo { display: flex; flex-direction: column; gap: 1.5px; min-width: 0; }
+.stableRitualTargetName { font-size: 11.8px; font-weight: 900; color: #3b0764; }
+.stableRitualRate { font-size: 10.6px; font-weight: 900; color: #be123c; }
+.stableRitualTrait { font-size: 10px; font-weight: 700; color: #4c1d95; line-height: 1.3; }
+
+.stableRitualCatRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.74);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #1e293b;
+  cursor: pointer;
+}
+.stableRitualCatText { display: inline-flex; align-items: center; gap: 4px; }
+.stableRitualGeneHint { font-size: 10px; font-weight: 700; color: #5b21b6; }
+.stableRitualBtns { display: grid; grid-template-columns: 1.5fr 1fr; gap: 6px; }
+
+/* 百骏图鉴与马驿兑换 */
+.stableCodexWrap,
+.stableShopWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.stableCodexSecTitle {
+  font-size: 11px;
+  font-weight: 900;
+  color: #5a3414;
+  padding-top: 2px;
+}
+.stableCodexCard,
+.stableShopItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(89, 53, 23, 0.28);
+  background: rgba(255, 250, 238, 0.88);
+}
+.stableCodexCard.isLocked {
+  opacity: 0.68;
+  filter: grayscale(0.45);
+}
+.stableCodexInfo,
+.stableShopInfo {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.stableCodexTitle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.stableCodexName,
+.stableShopName {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #2b1506;
+}
+.stableCodexFormula {
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 900;
+  background: #ede9fe;
+  color: #6d28d9;
+}
+.stableCodexFormula.isBase {
+  background: #fef3c7;
+  color: #92400e;
+}
+.stableCodexTrait,
+.stableShopDesc {
+  font-size: 10px;
+  font-weight: 700;
+  color: #5c3a1a;
+  line-height: 1.3;
+}
+.stableCodexClaimBtn {
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1.5px solid #3f1d08;
+  background: linear-gradient(180deg, #fde047, #f59e0b);
+  color: #2c1506;
+  font-size: 10px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.stableCodexDone,
+.stableCodexLocked {
+  font-size: 9.8px;
+  font-weight: 800;
+  color: #785535;
+  white-space: nowrap;
+}
+.stableShopBalance {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: rgba(251, 191, 36, 0.22);
+  border: 1.4px solid rgba(180, 83, 9, 0.36);
+  font-size: 11.2px;
+  font-weight: 800;
+  color: #451a03;
+}
+.stableShopIconBox {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: rgba(168, 85, 247, 0.14);
+}
+.stableEmptySide {
+  padding: 20px 12px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: #6b4423;
+}
+
+/* 匹配卡、开箱弹框与结算面板中的坐骑微标与附赠条 */
+.mmMountPip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 9.2px;
+  font-weight: 900;
+  background: #475569;
+  color: #fff;
+  border: 1px solid rgba(255, 248, 224, 0.4);
+}
+.mmMountPip.isTier-2 { background: #2563eb; }
+.mmMountPip.isTier-3 { background: #059669; }
+.mmMountPip.isTier-4 { background: #7c3aed; }
+.mmMountPip.isTier-5 { background: #d97706; }
+.mmMountPip.isTier-6,
+.mmMountPip.isHybrid { background: linear-gradient(135deg, #db2777, #d97706); }
+
+.lobbyChestModalResPill.isOat,
+.lobbyChestModalResPill.isCat {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.lobbyChestMountBonus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1.5px solid rgba(16, 185, 129, 0.4);
+  font-size: 11.5px;
+  color: #064e3b;
+}
+.lobbyChestMountBonusNote {
+  font-size: 10px;
+  font-weight: 700;
+  color: #047857;
+}
+
+.resultMountBonusBar {
+  margin-top: 7px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: rgba(22, 163, 74, 0.12);
+  border: 1.4px solid rgba(22, 163, 74, 0.34);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.resultMountBonusCap {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #166534;
+}
+.resultMountBonusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1.5px 7px;
+  border-radius: 999px;
+  font-size: 10.2px;
+  font-weight: 900;
+  background: rgba(255, 251, 235, 0.9);
+  border: 1px solid rgba(22, 101, 52, 0.28);
+  color: #365314;
+}
+.resultMountBonusPill.isFoal {
+  background: linear-gradient(180deg, #fef08a, #f59e0b);
+  color: #451a03;
+  border-color: #78350f;
+}
+
+/* 手机横屏紧凑适配（956×440 / 844×390） */
+@media (max-height: 520px), (max-width: 980px) {
+  .lobbyMountCardA {
+    right: calc(50% + 144px);
+    width: 72px;
+    padding: 4px 4px 5px;
+    gap: 3px;
+  }
+  .lobbyMountBtnA {
+    width: 62px;
+    min-height: 94px;
+    padding: 4px 3px;
+    gap: 2px;
+  }
+  .lobbyMountBtnA .mountVisualBadge.isSize-md {
+    width: 42px;
+    height: 42px;
+  }
+  .lobbyParchmentInner.isStable {
+    padding: 5px 8px;
+  }
+  .stableWorkspace {
+    gap: 8px;
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+  }
+  .stableTopStrip {
+    padding: 3px 5px;
+  }
+  .stableResPill {
+    font-size: 9.4px;
+    padding: 1px 5px;
+  }
+  .stableHarvestBtn {
+    font-size: 9.6px;
+    padding: 2px 6px;
+  }
+  .stablePaddockGrid {
+    gap: 4px;
+    padding: 5px;
+  }
+  .stableCell {
+    padding: 2px 2px 2px;
+  }
+  .stableCell .mountVisualBadge.isSize-sm {
+    max-height: 30px;
+  }
+  .stableCellFoot {
+    gap: 2px;
+    padding: 0 2px;
+  }
+  .stableCellName {
+    font-size: 8.2px;
+  }
+  .stableCellGene {
+    font-size: 7.5px;
+    padding: 0 2.5px;
+  }
+  .stableSummonBtn,
+  .stableUtilBtn {
+    padding: 4px 7px;
+    font-size: 10px;
+  }
+  .stableBoardTip {
+    display: none;
+  }
+  .stableDetailCard {
+    padding: 7px 8px;
+    gap: 5px;
+  }
+  .stableDetailCard .mountVisualBadge.isSize-lg {
+    width: 54px;
+    height: 54px;
+  }
+  .stableDetailName {
+    font-size: 13.5px;
+  }
+  .stablePrimaryBtn {
+    padding: 6px 10px;
+    font-size: 11px;
+  }
+}

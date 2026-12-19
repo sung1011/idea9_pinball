@@ -11,8 +11,10 @@ import {
   type GearSlot,
   type OwnedGearItem,
 } from '../core/knightGear';
-import type { MetaStore } from '../core/metaSave';
+import type { MetaStore, MountDropBonus } from '../core/metaSave';
+import { MOUNT_TIER_META, mountDisplayTitle } from '../core/mountStable';
 import { forgeAnvilSvg, gearItemSvg, gearSlotSvg, waxSealSvg } from './gearIcons';
+import { catalystHerbSvg, oatBundleSvg } from './mountIcons';
 
 export type ForgeTabState = {
   filterSlot: GearSlot | 'all';
@@ -27,6 +29,7 @@ export type ChestDropModalData = {
   waxGranted: number;
   gear: OwnedGearItem;
   equippedToHero?: HeroId;
+  mountBonus?: MountDropBonus;
 };
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -684,6 +687,16 @@ export function renderChestDropModal(opts: {
     el('span', 'lobbyChestModalResPill isGold', `金币 +${data.goldGranted}`),
     el('span', 'lobbyChestModalResPill isWax', `重铸火漆 +${data.waxGranted}`),
   );
+  if (data.mountBonus && data.mountBonus.oats > 0) {
+    const oatPill = el('span', 'lobbyChestModalResPill isOat');
+    oatPill.innerHTML = `${oatBundleSvg(14)}<span>燕麦 +${data.mountBonus.oats}</span>`;
+    resRow.appendChild(oatPill);
+  }
+  if (data.mountBonus && data.mountBonus.catalysts > 0) {
+    const catPill = el('span', 'lobbyChestModalResPill isCat');
+    catPill.innerHTML = `${catalystHerbSvg(14)}<span>灵犀草 +${data.mountBonus.catalysts}</span>`;
+    resRow.appendChild(catPill);
+  }
 
   const gearBox = el('div', `lobbyChestModalGearBox isRarity-${data.gear.rarity}`);
   const iconBox = el('div', `lobbyChestModalIcon isRarity-${data.gear.rarity}`);
@@ -703,6 +716,17 @@ export function renderChestDropModal(opts: {
     info.appendChild(subs);
   }
   gearBox.append(iconBox, info);
+
+  let mountStrip: HTMLElement | null = null;
+  if (data.mountBonus?.mount) {
+    const m = data.mountBonus.mount;
+    mountStrip = el('div', 'lobbyChestMountBonus');
+    mountStrip.append(
+      el('span', `mmMountPip isTier-${m.tier}`, `${MOUNT_TIER_META[m.tier].short}`),
+      el('strong', '', `皇家马厩喜获「${mountDisplayTitle(m)}」`),
+      el('span', 'lobbyChestMountBonusNote', data.mountBonus.note ?? '已送入牧场'),
+    );
+  }
 
   const actions = el('div', 'lobbyChestModalActions');
   const isEq = Boolean(data.equippedToHero);
@@ -736,7 +760,11 @@ export function renderChestDropModal(opts: {
   });
 
   actions.append(eqBtn, forgeBtn, okBtn);
-  card.append(ribbon, resRow, gearBox, actions);
+  card.append(ribbon, resRow, gearBox);
+  if (mountStrip) {
+    card.appendChild(mountStrip);
+  }
+  card.appendChild(actions);
   backdrop.appendChild(card);
 
   backdrop.addEventListener('click', (ev) => {

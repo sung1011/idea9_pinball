@@ -238,11 +238,25 @@ export function syncBallSpeedFx(
         alpha: (0.18 + 0.18 * wf) * env,
       });
 
-      // 阵营/琥珀过渡边
+      // 阵营/琥珀过渡边（T4+ 或加速触发态融入伴骑血脉流光）
+      const mountMods = ball.mountMods;
+      const useMountStream =
+        Boolean(mountMods) &&
+        (mountMods!.tier >= 4 ||
+          mountMods!.isHybrid ||
+          (ball.mountAccelBurstRemain ?? 0) > 0 ||
+          (ball.mountFieryBurstRemain ?? 0) > 0);
+      const streamColor = useMountStream
+        ? lane.gold
+          ? mountMods!.secondaryColor
+          : mountMods!.primaryColor
+        : lane.gold && (metrics.surgeFactor > 0.28 || of > 0.08)
+          ? WIND_AMBER
+          : ball.color;
       g.moveTo(x0, y0);
       g.quadraticCurveTo(xm, ym, x1, y1);
       g.stroke({
-        color: lane.gold && (metrics.surgeFactor > 0.28 || of > 0.08) ? WIND_AMBER : ball.color,
+        color: streamColor,
         width: (0.072 + 0.036 * wf) * env * SKIN,
         cap: 'round',
         alpha: (0.38 + 0.34 * wf) * env,

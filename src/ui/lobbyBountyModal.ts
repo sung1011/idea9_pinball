@@ -236,6 +236,16 @@ export function buildBountyModalOverlay(params: RenderBountyModalParams): HTMLDi
           ),
         );
       }
+      if (inspectedStage.oatReward > 0) {
+        popRewards.appendChild(
+          el('span', 'lobbyBountyRewardTag isOat', `🌾 +${inspectedStage.oatReward} 燕麦`),
+        );
+      }
+      if (inspectedStage.catalystReward > 0) {
+        popRewards.appendChild(
+          el('span', 'lobbyBountyRewardTag isCat', `🌿 +${inspectedStage.catalystReward} 灵犀草`),
+        );
+      }
 
       pop.append(popHead, popRewards);
       pop.addEventListener('click', (ev) => {

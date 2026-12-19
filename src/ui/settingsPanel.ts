@@ -40,6 +40,8 @@ export type SettingsActions = {
   onInstantChests?: () => boolean;
   /** 仅 GM 页赐予多品质战具与重铸火漆（可选）。 */
   onGrantGearPack?: () => boolean;
+  /** 仅 GM 页赐予高阶与异变神驹、燕麦与灵犀草（可选）。 */
+  onGrantStablePack?: () => boolean;
   /** 仅 GM 页解锁所有英雄（可选）。 */
   onUnlockAllHeroes?: () => boolean;
   /** 仅 GM 页解锁全部 PvP 模式（可选）。 */
@@ -420,6 +422,23 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
       });
       gearRow.appendChild(gearBtn);
       body.appendChild(gearRow);
+    }
+
+    if (actions.onGrantStablePack) {
+      const stableRow = el('div', 'settingsGmGrant');
+      const stableBtn = el('button', 'settingsGmBtn', '赐予御厩神驹礼包');
+      stableBtn.type = 'button';
+      stableBtn.setAttribute('data-touch-control', '');
+      stableBtn.setAttribute('data-gm-grant', 'stable-pack');
+      stableBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (actions.onGrantStablePack?.()) {
+          spawnGmFloat(stableRow, '御厩神驹礼包已送达');
+        }
+      });
+      stableRow.appendChild(stableBtn);
+      body.appendChild(stableRow);
     }
 
     if (actions.onUnlockAllHeroes) {

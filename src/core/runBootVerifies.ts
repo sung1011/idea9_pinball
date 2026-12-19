@@ -91,6 +91,7 @@ import { verifyIronRally } from './verifyIronRally';
 import { verifyBombTag } from './verifyBombTag';
 import { verifyRoyalPinball } from './verifyRoyalPinball';
 import { verifyRingTilt } from './verifyRingTilt';
+import { verifyMountStable } from './verifyMountStable';
 import { verifyBootLoader } from '../ui/bootLoader';
 
 /**
@@ -175,6 +176,7 @@ export function runCoreBootVerifies(): void {
   verifyBombTag();
   verifyRoyalPinball();
   verifyRingTilt();
+  verifyMountStable();
 }
 
 export function runHookRiderRunVerify(): void {
