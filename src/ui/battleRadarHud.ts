@@ -25,6 +25,7 @@ export type BattleRadarHud = {
     player: BallBody,
     cam: BattleCameraSnapshot,
     visible: boolean,
+    viewQuad?: readonly { x: number; y: number }[] | null,
   ) => void;
   dispose: () => void;
 };
@@ -105,6 +106,7 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
     balls: readonly BallBody[],
     player: BallBody,
     cam: BattleCameraSnapshot,
+    viewQuad?: readonly { x: number; y: number }[] | null,
   ): void => {
     const sx = MINIMAP_W / LARGE_MAP_WIDTH;
     const sy = MINIMAP_H / LARGE_MAP_HEIGHT;
@@ -497,7 +499,21 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
     const vh = Math.min(MINIMAP_H - vy, (cam.viewMaxY - cam.viewMinY) * sy);
     ctx.strokeStyle = 'rgba(255, 244, 206, 0.88)';
     ctx.lineWidth = 1.25;
-    ctx.strokeRect(vx, vy, vw, vh);
+    if (viewQuad && viewQuad.length === 4) {
+      const clampX = (wx: number): number => Math.max(0.5, Math.min(MINIMAP_W - 0.5, wx * sx));
+      const clampY = (wy: number): number => Math.max(0.5, Math.min(MINIMAP_H - 0.5, wy * sy));
+      ctx.beginPath();
+      ctx.moveTo(clampX(viewQuad[0].x), clampY(viewQuad[0].y));
+      for (let qi = 1; qi < 4; qi += 1) {
+        ctx.lineTo(clampX(viewQuad[qi].x), clampY(viewQuad[qi].y));
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255, 244, 206, 0.08)';
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.strokeRect(vx, vy, vw, vh);
+    }
 
     // 场上存活单位点位
     for (const b of balls) {
@@ -738,7 +754,7 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
   };
 
   return {
-    sync(snap, balls, player, cam, visible) {
+    sync(snap, balls, player, cam, visible, viewQuad) {
       const on = visible && isLargeMapMode(snap.mode);
       root.classList.toggle('isOn', on);
       if (!on) {
@@ -747,7 +763,7 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
       pulseClock += 1 / 60;
       const ctx = ensureCanvasSize();
       if (ctx) {
-        paintMinimap(ctx, snap, balls, player, cam);
+        paintMinimap(ctx, snap, balls, player, cam, viewQuad);
       }
       if (isPveMode(snap.mode)) {
         tag.textContent = snap.pve ? `${snap.pve.chapterTitle}` : '战役·第一章';

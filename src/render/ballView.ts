@@ -25,6 +25,19 @@ import { drawHeroLanceShaft, drawHeroRiderGear, drawHeroWeaponHead } from './her
 import { LIGHT_25D } from './depth25dView';
 import { createSpeedFxState, resetSpeedFxState, syncBallSpeedFx } from './speedFx';
 
+export type BallView25DOpts = {
+  /** 2.5D 倾角进度 0..1 */
+  tilt: number;
+  /** 单位脚底投影到屏幕的像素坐标 X */
+  screenX: number;
+  /** 单位脚底投影到屏幕的像素坐标 Y */
+  screenY: number;
+  /** 该深度下 1 逻辑格对应的屏幕像素缩放（近大远小） */
+  worldPxScale: number;
+  /** 该深度下地面投影 Y 轴压扁比 */
+  ySquash: number;
+};
+
 export type BallViewSyncOpts = {
   charging?: boolean;
   /** 仅本地玩家血条上方金色倒三角；队友/敌方不要传 true */
@@ -41,6 +54,8 @@ export type BallViewSyncOpts = {
   spearReady?: number;
   /** 轻 2.5D 伪 Z 轴浮升高度（逻辑格，默认 0；>0 时平滑上移并轻微透视放大，不改逻辑碰撞） */
   visualZ?: number;
+  /** 2.5D 斜视角参数：传入且 tilt > 0 时启用 7 层 Z 轴立体错位、接触投影与腾空离地 */
+  view25d?: BallView25DOpts | null;
 };
 
 export type BallView = {
@@ -920,12 +935,28 @@ function drawMountEvolutionDecor(
   }
 }
 
-function applyRunPose(rig: RunRig, pose: HookRiderGaitPose): void {
-  rig.body.position.set(0, pose.bodyY);
+type RunLift25D = {
+  rot: number;
+  leg: number;
+  body: number;
+  rider: number;
+};
+
+function applyRunPose(rig: RunRig, pose: HookRiderGaitPose, lift?: RunLift25D): void {
+  const sinR = lift ? Math.sin(lift.rot) : 0;
+  const cosR = lift ? Math.cos(lift.rot) : 1;
+  const upX = (l: number): number => (lift ? -sinR * l : 0);
+  const upY = (l: number): number => (lift ? -cosR * l : 0);
+
+  const bLift = lift?.body ?? 0;
+  const rLift = lift?.rider ?? 0;
+  const lLift = lift?.leg ?? 0;
+
+  rig.body.position.set(upX(bLift), pose.bodyY + upY(bLift));
   rig.body.rotation = 0;
-  rig.rider.position.set(0, pose.riderY);
+  rig.rider.position.set(upX(rLift), pose.riderY + upY(rLift));
   rig.rider.rotation = pose.riderRot;
-  rig.tail.sprite.position.set(rig.tail.baseX, rig.tail.baseY);
+  rig.tail.sprite.position.set(rig.tail.baseX + upX(bLift), rig.tail.baseY + upY(bLift));
   rig.tail.sprite.rotation = pose.tailRot;
   const legs = [
     [rig.fl, pose.fl],
@@ -934,9 +965,41 @@ function applyRunPose(rig: RunRig, pose: HookRiderGaitPose): void {
     [rig.hr, pose.hr],
   ] as const;
   for (const [layer, p] of legs) {
-    layer.sprite.position.set(layer.baseX + p.dx, layer.baseY + p.dy);
+    layer.sprite.position.set(layer.baseX + p.dx + upX(lLift), layer.baseY + p.dy + upY(lLift));
     layer.sprite.rotation = p.rot;
   }
+}
+
+/** 2.5D 脚底接触影、日光斜影与轻透阵营碰撞基环（锚定在真实地面 z=0，腾空时自然缩小淡化） */
+function draw25DGroundShadow(
+  g: Graphics,
+  ball: BallBody,
+  tilt: number,
+  ySquash: number,
+  airLift: number,
+): void {
+  const airRatio = Math.max(0, Math.min(1, airLift / 1.45));
+  const shScale = 1 - airRatio * 0.42;
+  const fade = ball.invincibleRemain > 0 || ball.phaseRemain > 0 ? 0.6 : 1;
+  const alphaMul = tilt * (1 - airRatio * 0.46) * fade;
+  const rx = BALL_RADIUS * 1.06 * shScale;
+  const ry = BALL_RADIUS * 0.84 * ySquash * shScale;
+
+  // 日光右下偏斜投影
+  g.ellipse(0.16 * tilt, 0.14 * tilt * ySquash, rx * 1.08, ry * 1.04);
+  g.fill({ color: 0x120d08, alpha: 0.24 * alphaMul });
+
+  // 蹄下紧实接触影
+  g.ellipse(0, 0.05 * tilt * ySquash, rx * 0.84, ry * 0.78);
+  g.fill({ color: 0x0b0805, alpha: 0.34 * alphaMul });
+
+  // 地面阵营碰撞圆基环（类似 pinball_godot 的 team_ring，确保 2.5D 立体抬升后碰撞中心 100% 清晰可读）
+  const ringRx = BALL_RADIUS * 0.96;
+  const ringRy = BALL_RADIUS * 0.96 * ySquash;
+  g.ellipse(0, 0, ringRx, ringRy);
+  g.stroke({ color: ball.color, width: 0.068 * SKIN, alpha: 0.5 * tilt * fade });
+  g.ellipse(0, 0, ringRx * 0.9, ringRy * 0.9);
+  g.stroke({ color: 0xfff8e7, width: 0.022 * SKIN, alpha: 0.24 * tilt * fade });
 }
 
 export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): BallView {
@@ -984,6 +1047,7 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
   let showRun = init.showRun !== false && !!runRig;
   let hideChrome = init.hideChrome === true;
   let bobPhase = 0;
+  let airPeakRemain = 0;
 
   const sync = (next: BallBody, opts: BallViewSyncOpts = {}): void => {
     if (typeof opts.selfMark === 'boolean') {
@@ -995,13 +1059,22 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
     if (typeof opts.hideChrome === 'boolean') {
       hideChrome = opts.hideChrome;
     }
+    const v25 = opts.view25d && opts.view25d.tilt > 1e-4 ? opts.view25d : null;
+    const tilt = v25 ? Math.max(0, Math.min(1, v25.tilt)) : 0;
+
     root.visible = next.inPlay;
     const z = Math.max(0, opts.visualZ ?? 0);
     const zLift = z > 0.004 ? z * LIGHT_25D.liftY : 0;
     const zScale = z > 0.004 ? 1 + z * LIGHT_25D.scalePerZ : 1;
-    root.position.set(next.x, next.y - zLift);
-    root.scale.set(zScale);
+    if (v25) {
+      root.position.set(v25.screenX, v25.screenY);
+      root.scale.set(v25.worldPxScale * (z > 0.004 ? 1 + z * LIGHT_25D.scalePerZ * 0.45 : 1));
+    } else {
+      root.position.set(next.x, next.y - zLift);
+      root.scale.set(zScale);
+    }
     if (!next.inPlay) {
+      airPeakRemain = 0;
       resetSpeedFxState(speedState);
       fx.clear();
       mountDecor.clear();
@@ -1029,21 +1102,57 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
       return;
     }
 
+    // 计算腾空抛物线高度（融合 airborneRemain 与轻 2.5D visualZ 步态/跃空高度）
+    let airLift = 0;
+    if (next.airborneRemain > 0.01) {
+      if (next.airborneRemain > airPeakRemain) {
+        airPeakRemain = next.airborneRemain;
+      }
+      const denom = Math.max(0.22, airPeakRemain);
+      const u = Math.max(0, Math.min(1, 1 - next.airborneRemain / denom));
+      const arch = Math.max(0.45, 4 * u * (1 - u));
+      airLift = arch * 1.45 * tilt;
+    } else {
+      airPeakRemain = 0;
+    }
+    if (tilt > 0 && zLift > 0) {
+      airLift = Math.max(airLift, zLift * 0.92 * tilt);
+    }
+
+    // 7 层 Z 轴立体抬升量（2D 经典模式下全为 0，100% 保持原样）
+    const liftLeg = tilt > 0 ? 0.05 * tilt + airLift : 0;
+    const liftBody = tilt > 0 ? 0.28 * tilt + airLift : 0;
+    const liftDecor = tilt > 0 ? 0.4 * tilt + airLift : 0;
+    const liftWeapon = tilt > 0 ? 0.44 * tilt + airLift : 0;
+    const liftRider = tilt > 0 ? 0.58 * tilt + airLift : 0;
+    const liftHud = tilt > 0 ? 0.72 * tilt + airLift : 0;
+
     syncBallSpeedFx(fx, speedState, next, {
       charging: opts.charging,
       dt: opts.runDt,
     });
+    if (v25) {
+      draw25DGroundShadow(fx, next, tilt, v25.ySquash, airLift);
+    }
     if (next.bountyGold > 0 && isBountyLeaderTier(next)) {
       const pulse = 0.65 + 0.35 * Math.sin(bobPhase * 1.4);
       const haloR = BALL_RADIUS * 1.18;
-      fx.circle(0, 0, haloR);
-      fx.stroke({ color: 0x3b2208, width: 0.08 * SKIN, alpha: 0.38 * pulse });
-      fx.circle(0, 0, haloR);
-      fx.stroke({ color: 0xffe066, width: 0.044 * SKIN, alpha: 0.72 * pulse });
+      if (v25) {
+        fx.ellipse(0, 0, haloR, haloR * v25.ySquash);
+        fx.stroke({ color: 0x3b2208, width: 0.08 * SKIN, alpha: 0.38 * pulse });
+        fx.ellipse(0, 0, haloR, haloR * v25.ySquash);
+        fx.stroke({ color: 0xffe066, width: 0.044 * SKIN, alpha: 0.72 * pulse });
+      } else {
+        fx.circle(0, 0, haloR);
+        fx.stroke({ color: 0x3b2208, width: 0.08 * SKIN, alpha: 0.38 * pulse });
+        fx.circle(0, 0, haloR);
+        fx.stroke({ color: 0xffe066, width: 0.044 * SKIN, alpha: 0.72 * pulse });
+      }
     }
 
     mark.clear();
     mark.rotation = 0;
+    mark.position.set(0, -liftHud);
     const showMark = selfMarkActive(marked, true) && !hideChrome;
     mark.visible = showMark;
     if ((opts.runDt ?? 0) > 0) {
@@ -1056,17 +1165,25 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
 
     const dir = next.hasAim ? unit(next.aimX, next.aimY) : unit(next.facingX, next.facingY);
     body.clear();
+    body.position.set(0, -liftBody);
     riderGear.clear();
     lanceShaft.clear();
+    lanceShaft.position.set(0, -liftWeapon);
     weaponHead.clear();
+    weaponHead.position.set(0, -liftWeapon);
     mountDecor.clear();
     mountDecor.visible = false;
+    mountDecorLayer.position.set(0, -liftDecor);
     if (hideChrome) {
       slotLabel.visible = false;
       bountyLabel.visible = false;
     } else {
       syncSlotLabel(slotLabel, next);
       syncBountyLabel(bountyLabel, next);
+      if (liftHud > 0) {
+        slotLabel.position.y -= liftHud;
+        bountyLabel.position.y -= liftHud;
+      }
     }
     if (rider) {
       const activePack = resolveRiderPack(next.hero);
@@ -1091,6 +1208,7 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
       rider.horse.anchor.set(mountSpec.bodyAnchorX, mountSpec.bodyAnchorY);
       rider.horse.width = mountSpec.bodyWorldW;
       rider.horse.height = mountSpec.bodyWorldH;
+      rider.horse.position.set(0, -liftBody);
 
       const spearTex = activePack ? activePack.spear : getHookRiderArt()?.spear;
       if (spearTex && rider.spear.texture !== spearTex) {
@@ -1109,7 +1227,7 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
       rider.spear.alpha = fade;
       rider.horse.rotation = rot;
       rider.spear.rotation = rot;
-      rider.spear.position.set(dir.x * SPEAR_TIP_DIST, dir.y * SPEAR_TIP_DIST);
+      rider.spear.position.set(dir.x * SPEAR_TIP_DIST, dir.y * SPEAR_TIP_DIST - liftWeapon);
 
       let pose = hookRiderRunIdentity();
       if (runRig && activeRunArt && mountRunArt) {
@@ -1163,8 +1281,10 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
                 reining: next.reiningIntensity,
               })
             : hookRiderRunIdentity();
+        const runLift =
+          tilt > 0 ? { rot, leg: liftLeg, body: liftBody, rider: liftRider } : undefined;
         if (useRun) {
-          applyRunPose(runRig, pose);
+          applyRunPose(runRig, pose, runLift);
           if (next.mountMods) {
             mountDecor.visible = true;
             mountDecor.rotation = rot;
@@ -1172,7 +1292,7 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
             drawMountEvolutionDecor(fx, mountDecor, next, pose.bodyY, rot, fade, bobPhase);
           }
         } else {
-          applyRunPose(runRig, hookRiderRunIdentity());
+          applyRunPose(runRig, hookRiderRunIdentity(), runLift);
         }
       }
 
@@ -1180,7 +1300,7 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
       riderGear.rotation = rot + (useRun ? pose.riderRot : 0);
       riderGear.position.set(
         useRun ? -Math.sin(rot) * pose.riderY : 0,
-        useRun ? Math.cos(rot) * pose.riderY : 0,
+        (useRun ? Math.cos(rot) * pose.riderY : 0) - liftRider,
       );
       drawHeroRiderGear(riderGear, next, fade);
 
@@ -1204,7 +1324,14 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
     const hurt = Math.max(0, Math.min(1, opts.hurtFlash ?? 0));
     if (hurt > 0.01) {
       const jitter = Math.sin(hurt * Math.PI * 5) * 0.09 * hurt;
-      root.position.set(next.x + jitter, next.y - zLift - Math.abs(jitter) * 0.45);
+      if (v25) {
+        root.position.set(
+          v25.screenX + jitter * v25.worldPxScale,
+          v25.screenY - Math.abs(jitter) * 0.45 * v25.worldPxScale,
+        );
+      } else {
+        root.position.set(next.x + jitter, next.y - zLift - Math.abs(jitter) * 0.45);
+      }
       body.circle(0, 0, BALL_RADIUS * (0.95 + 0.16 * (1 - hurt)));
       body.fill({ color: 0xfff8e6, alpha: 0.42 * hurt });
       body.stroke({ color: 0xffd166, width: 0.09 * hurt + 0.02, alpha: 0.88 * hurt });
@@ -1228,6 +1355,7 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
     }
 
     hpBar.clear();
+    hpBar.position.set(0, -liftHud);
     const showHpBar = !hideChrome && !next.nonCombatNoDamage;
     hpBar.visible = showHpBar;
     if (showHpBar) {
@@ -1235,6 +1363,7 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
     }
 
     spear.clear();
+    spear.position.set(0, -liftWeapon);
     if (rider) {
       spear.visible = false;
     } else {

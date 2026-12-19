@@ -1,5 +1,6 @@
 import { Application, Container } from 'pixi.js';
-import { setLargeArenaEnabled } from './core/arenaBounds';
+import { LARGE_MAP_WIDTH, setLargeArenaEnabled } from './core/arenaBounds';
+import { MAP_WIDTH } from './core/constants';
 import { pickArenaBrawlRookieEnemyHero } from './core/arenaBrawl';
 import { pvpBotTuning, resolvePvpDifficultyTier } from './core/pvpDifficulty';
 import { applyHeroArchetype, consumeAimBreak, skillsBlocked, type BallBody } from './core/ballBody';
@@ -102,7 +103,17 @@ import { createAimPreview } from './render/aimPreview';
 import { createArenaView } from './render/arenaView';
 import { createBallView, type BallView } from './render/ballView';
 import { createBattleCamera } from './render/battleCamera';
+import {
+  computeVisibleWorldTrapezoid,
+  createBattle25DCompositor,
+  createBattle25DController,
+  projectFlatToScreen,
+  projectLogicalToScreen,
+  unprojectScreenToLogical,
+} from './render/battle25d';
 import { createBattleScarsView } from './render/battleScars';
+import { createDioramaBackdrop } from './render/dioramaBackdrop';
+import { createDioramaExtrusion } from './render/dioramaExtrusion';
 import { createBombTagView } from './render/bombTagView';
 import { createDepth25dView } from './render/depth25dView';
 import { createPoloView } from './render/poloView';
@@ -639,6 +650,80 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     },
   };
   app.stage.addChild(world);
+  const ballsLayerOrigIndex = world.getChildIndex(ballsLayer);
+  const groundContainers25D: readonly Container[] = [
+    arena.root,
+    poloView.under,
+    bombTagView.under,
+    pinballUnderSlot,
+    ringTiltUnderSlot,
+    pveStageUnderSlot,
+    rallyTrackUnderSlot,
+    hoofDust.root,
+    battleScars.root,
+    mountFxView.root,
+    hookSkillFx.under,
+    ringSkillFx.under,
+    chainSkillFx.under,
+    nailSkillFx.under,
+    arcSkillFx.under,
+    wellSkillFx.under,
+    mirrorSkillFx.under,
+    newHeroesFx.under,
+    royaleLootUnderSlot,
+    knockoutSpectacle.under,
+    depth25d.under,
+    fields.root,
+    aimPreview.root,
+  ];
+  const overContainers25D: readonly Container[] = [
+    poloView.over,
+    pveStageOverSlot,
+    hookSkillFx.over,
+    ringSkillFx.over,
+    chainSkillFx.over,
+    nailSkillFx.over,
+    arcSkillFx.over,
+    wellSkillFx.over,
+    mirrorSkillFx.over,
+    newHeroesFx.over,
+    royaleLootOverSlot,
+    rallyTrackOverSlot,
+    bombTagView.over,
+    pinballOverSlot,
+    ringTiltOverSlot,
+    combatHitFx.root,
+    knockoutSpectacle.over,
+    depth25d.over,
+  ];
+  const camera25d = createBattle25DController();
+  const battle25dCompositor = createBattle25DCompositor();
+  const dioramaBackdrop = createDioramaBackdrop();
+  const dioramaExtrusion = createDioramaExtrusion();
+  battle25dCompositor.backdropSlot.addChild(dioramaBackdrop.root);
+  dioramaExtrusion.mountTo(battle25dCompositor.dioramaLayer);
+  app.stage.addChild(battle25dCompositor.root);
+
+  const cam25dFab = document.createElement('button');
+  cam25dFab.type = 'button';
+  cam25dFab.className = 'cam25dFab';
+  cam25dFab.setAttribute('data-touch-control', '');
+  cam25dFab.setAttribute('aria-label', '切换 2.5D 斜视角与经典俯视');
+  const syncCam25dFab = (enabled: boolean): void => {
+    cam25dFab.textContent = enabled ? '2.5D' : '俯视';
+    cam25dFab.classList.toggle('is25D', enabled);
+    cam25dFab.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+    host.dataset.camera25d = enabled ? '25d' : 'topdown';
+  };
+  syncCam25dFab(camera25d.isEnabled());
+  camera25d.subscribe(syncCam25dFab);
+  cam25dFab.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    camera25d.toggle();
+    cam25dFab.blur();
+  });
+  host.appendChild(cam25dFab);
+
   const impactOverlay = createImpactOverlay();
   app.stage.addChild(impactOverlay.root);
   const ultCutin = createUltCutinBanner(host);
@@ -753,6 +838,16 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   bindPcInput({
     canvas: app.canvas,
     getTransform: () => liveWorldTransform,
+    screenToLogicalOverride: (sx, sy) => {
+      const p25 = camera25d.getParams(app.screen.width, app.screen.height);
+      return unprojectScreenToLogical(sx, sy, liveWorldTransform, p25);
+    },
+    onToggleCamera25D: () => {
+      if (appScene !== 'battle' || settings.isOpen() || help.isOpen()) {
+        return;
+      }
+      camera25d.toggle();
+    },
     bus,
     getAimingSlot: () => control.getAimingSlot(),
     getHero: () => player.hero,
@@ -767,6 +862,19 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     appScene = scene;
     if (scene === 'battle') {
       skillDemoSandbox.ensureBattleClean();
+      camera25d.setLargeMap(isLargeMapMode(matchMode));
+      camera25d.setInBattle(true);
+    } else {
+      camera25d.setInBattle(false, true);
+      dioramaExtrusion.setVisible(false);
+      combatFloats.setProjector(null);
+      battle25dCompositor.restoreFlatWorld({
+        world,
+        ballsLayer,
+        ballsOrigIndex: ballsLayerOrigIndex,
+        knightRoots: viewHandles.map((h) => h.view.root),
+        combatFloatsRoot: combatFloats.root,
+      });
     }
     host.dataset.appScene = scene;
     host.classList.toggle('isLobby', scene !== 'battle');
@@ -882,6 +990,13 @@ async function boot(bootLoader: BootLoader): Promise<void> {
           ai: createSimpleBot(ball, { rankTier: metaStore.currentArena().index }),
         }));
       syncBotsRankTier();
+      battle25dCompositor.restoreFlatWorld({
+        world,
+        ballsLayer,
+        ballsOrigIndex: ballsLayerOrigIndex,
+        knightRoots: viewHandles.map((h) => h.view.root),
+        combatFloatsRoot: combatFloats.root,
+      });
       for (const item of viewHandles) {
         item.view.root.destroy({ children: true });
       }
@@ -1156,6 +1271,10 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     onReturnLobby: () => returnToLobby(),
     canReturnLobby: () => true,
     audio: combatAudio,
+    camera25d: {
+      isEnabled: () => camera25d.isEnabled(),
+      setEnabled: (enabled) => camera25d.setEnabled(enabled),
+    },
     getHero: () => player.hero,
     getMode: () => matchMode,
     getUnlockedHeroes: () => metaStore.unlockedHeroes(),
@@ -1627,6 +1746,23 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       for (let i = 0; i < viewHandles.length; i += 1) {
         viewHandles[i].view.root.visible = false;
       }
+      dioramaBackdrop.sync({
+        screenW: app.screen.width,
+        screenH: app.screen.height,
+        mode: matchMode,
+        tilt: 0,
+        dt: rawDt,
+        horizonY: 0,
+      });
+      dioramaExtrusion.setVisible(false);
+      combatFloats.setProjector(null);
+      battle25dCompositor.restoreFlatWorld({
+        world,
+        ballsLayer,
+        ballsOrigIndex: ballsLayerOrigIndex,
+        knightRoots: viewHandles.map((h) => h.view.root),
+        combatFloatsRoot: combatFloats.root,
+      });
       skillDemoSandbox.tickAndRenderInLobby(rawDt, transform);
       applyWorldTransform(world, transform);
       battleRadarHud.sync(
@@ -2050,6 +2186,9 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       zoomPunch,
     });
     liveWorldTransform = camSnap.worldTransform;
+    camera25d.setLargeMap(isLargeMapMode(next.mode));
+    const tilt25d = camera25d.tick(rawDt);
+    const params25d = camera25d.getParams(app.screen.width, app.screen.height);
     applyWorldTransform(world, liveWorldTransform);
     impactOverlay.sync(app.screen.width, app.screen.height, flashAlpha, flashColor, damageVignetteAlpha);
     refreshPcPointer();
@@ -2302,7 +2441,14 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     const windup = control.getWindup();
     const aimHint = control.getAimHint();
     matchHud.sync(next, balls, player.id);
-    battleRadarHud.sync(next, balls, player, camSnap, true);
+    battleRadarHud.sync(
+      next,
+      balls,
+      player,
+      camSnap,
+      true,
+      tilt25d > 1e-4 ? computeVisibleWorldTrapezoid(liveWorldTransform, params25d) : null,
+    );
     royaleDraftHud?.sync(next.ironRoyale, next.phase !== 'result');
     pveHud.sync(next, true);
     tutorialHud.sync({
@@ -2379,19 +2525,109 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       hurtFlashOf: (id) => combatFeel.hurtFlashOf(id),
       zOut: visualZMap,
     });
-    ballsLayer.sortableChildren = true;
-    for (let i = 0; i < viewHandles.length; i += 1) {
-      const item = viewHandles[i];
-      const visualZ = visualZMap.get(item.ball.id) ?? 0;
-      item.view.root.zIndex = item.ball.y + visualZ * 2.5;
-      item.view.sync(item.ball, {
-        charging: next.openingChargeRemain > 0,
-        selfMark: item.ball.id === player.id,
-        runDt: dt,
-        hurtFlash: combatFeel.hurtFlashOf(item.ball.id),
-        spearReady: combatFeel.spearReadyOf(item.ball.id),
-        visualZ,
+
+    if (tilt25d > 1e-4) {
+      for (let i = 0; i < viewHandles.length; i += 1) {
+        const item = viewHandles[i];
+        const visualZ = visualZMap.get(item.ball.id) ?? 0;
+        const p25 = projectLogicalToScreen(
+          item.ball.x,
+          item.ball.y,
+          0,
+          liveWorldTransform,
+          params25d,
+        );
+        item.view.sync(item.ball, {
+          charging: next.openingChargeRemain > 0,
+          selfMark: item.ball.id === player.id,
+          runDt: dt,
+          hurtFlash: combatFeel.hurtFlashOf(item.ball.id),
+          spearReady: combatFeel.spearReadyOf(item.ball.id),
+          visualZ,
+          view25d: {
+            tilt: tilt25d,
+            screenX: p25.x,
+            screenY: p25.y,
+            worldPxScale: liveWorldTransform.scale * p25.depthScale,
+            ySquash: p25.ySquash,
+          },
+        });
+      }
+      combatFloats.setProjector((wx, wy, wz) => {
+        const p = projectLogicalToScreen(wx, wy, wz, liveWorldTransform, params25d);
+        return { x: p.x, y: p.y, scale: liveWorldTransform.scale * p.depthScale };
       });
+      const horizonY = isLargeMapMode(next.mode)
+        ? projectFlatToScreen(app.screen.width * 0.5, 0, 0, liveWorldTransform.scale, params25d).y
+        : projectLogicalToScreen(
+            (isLargeMapMode(next.mode) ? LARGE_MAP_WIDTH : MAP_WIDTH) * 0.5,
+            0,
+            1.05,
+            liveWorldTransform,
+            params25d,
+          ).y;
+      dioramaBackdrop.sync({
+        screenW: app.screen.width,
+        screenH: app.screen.height,
+        mode: next.mode,
+        tilt: tilt25d,
+        dt: rawDt,
+        horizonY,
+      });
+      dioramaExtrusion.sync({
+        snap: next,
+        transform: liveWorldTransform,
+        params: params25d,
+        dt: rawDt,
+      });
+      battle25dCompositor.composeFrame({
+        app,
+        world,
+        worldTransform: liveWorldTransform,
+        params: params25d,
+        groundContainers: groundContainers25D,
+        overContainers: overContainers25D,
+        ballsLayer,
+        knightEntries: viewHandles.map((h) => ({
+          y: h.ball.y + (visualZMap.get(h.ball.id) ?? 0) * 1.5,
+          root: h.view.root,
+        })),
+        combatFloatsRoot: combatFloats.root,
+      });
+    } else {
+      dioramaBackdrop.sync({
+        screenW: app.screen.width,
+        screenH: app.screen.height,
+        mode: next.mode,
+        tilt: 0,
+        dt: rawDt,
+        horizonY: 0,
+      });
+      dioramaExtrusion.setVisible(false);
+      combatFloats.setProjector(null);
+      battle25dCompositor.restoreFlatWorld({
+        world,
+        ballsLayer,
+        ballsOrigIndex: ballsLayerOrigIndex,
+        knightRoots: viewHandles.map((h) => h.view.root),
+        combatFloatsRoot: combatFloats.root,
+      });
+      ballsLayer.sortableChildren = true;
+      for (let i = 0; i < viewHandles.length; i += 1) {
+        const item = viewHandles[i];
+        const visualZ = visualZMap.get(item.ball.id) ?? 0;
+        item.view.root.zIndex = item.ball.y + visualZ * 2.5;
+        item.view.sync(item.ball, {
+          charging: next.openingChargeRemain > 0,
+          selfMark: item.ball.id === player.id,
+          runDt: dt,
+          hurtFlash: combatFeel.hurtFlashOf(item.ball.id),
+          spearReady: combatFeel.spearReadyOf(item.ball.id),
+          visualZ,
+          view25d: null,
+        });
+      }
+      applyWorldTransform(world, liveWorldTransform);
     }
   });
 

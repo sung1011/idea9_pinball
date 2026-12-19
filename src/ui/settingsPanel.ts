@@ -32,6 +32,11 @@ export type SettingsActions = {
   canReturnLobby?: () => boolean;
   /** 战斗音效与战鼓/马蹄氛围偏好控制（可选）。 */
   audio?: SettingsAudioAdapter;
+  /** 战斗 2.5D 斜视角 / 经典正俯视切换（可选）。 */
+  camera25d?: {
+    isEnabled: () => boolean;
+    setEnabled: (enabled: boolean) => void;
+  };
   /** 仅 GM 页段位杯数增减（可选）。 */
   onGrantTrophies?: (delta: number) => boolean;
   /** 仅 GM 页金币增减（可选）。 */
@@ -248,6 +253,36 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
       buildRow('sfx', '战斗音效', 'sfxEnabled', 'sfxVolume');
       buildRow('ambience', '配乐与马蹄', 'ambienceEnabled', 'ambienceVolume');
       body.appendChild(card);
+    }
+
+    if (actions.camera25d) {
+      const camApi = actions.camera25d;
+      const camCard = el('div', 'settingsAudioCard');
+      const row = el('div', 'settingsAudioRow');
+      const nameEl = el('span', 'settingsAudioLabel', '战斗视角');
+      const is25d = camApi.isEnabled();
+      const toggle = el('button', 'settingsAudioToggle', is25d ? '2.5D 斜视' : '经典俯视');
+      toggle.type = 'button';
+      toggle.dataset.camera25dToggle = '1';
+      toggle.classList.toggle('isOn', is25d);
+      toggle.setAttribute('aria-pressed', is25d ? 'true' : 'false');
+      toggle.style.minWidth = '78px';
+      const note = el('span', 'settingsAudioPct', '局内 V 键可切');
+      note.style.minWidth = 'auto';
+      note.style.fontSize = '11px';
+
+      toggle.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        const next = !camApi.isEnabled();
+        camApi.setEnabled(next);
+        toggle.textContent = next ? '2.5D 斜视' : '经典俯视';
+        toggle.classList.toggle('isOn', next);
+        toggle.setAttribute('aria-pressed', next ? 'true' : 'false');
+      });
+
+      row.append(nameEl, toggle, note);
+      camCard.appendChild(row);
+      body.appendChild(camCard);
     }
 
     addHint(body, kitSettingsHint(currentHero));

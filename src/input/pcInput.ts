@@ -81,13 +81,16 @@ function trackPointer(
   canvas: HTMLCanvasElement,
   getTransform: () => WorldTransform,
   bus: ActionBus,
+  screenToLogicalOverride?: (sx: number, sy: number) => { x: number; y: number },
 ): { x: number; y: number } | null {
   if (isAimUiTarget(ev.target)) {
     return null;
   }
   const frame = canvas.parentElement ?? canvas;
   const local = clientToHostLocal(frame, ev.clientX, ev.clientY);
-  const world = screenToLogical(local.x, local.y, getTransform());
+  const world = screenToLogicalOverride
+    ? screenToLogicalOverride(local.x, local.y)
+    : screenToLogical(local.x, local.y, getTransform());
   bus.setPointerLogical(world.x, world.y);
   return world;
 }
@@ -102,11 +105,15 @@ function markStrokeMoved(stroke: TouchAimStroke, ev: PointerEvent): void {
   }
 }
 
-/** PC：鼠标持续设 targetDir；技能 1–4，第五键必杀用 5；左键释放；右键 / Esc 取消。R 只重开一局。触屏瞄准中点空白=瞄向并释放，滑动只改向。 */
+/** PC：鼠标持续设 targetDir；技能 1–4，第五键必杀用 5；左键释放；右键 / Esc 取消；V 键切换 2.5D / 正俯视镜头。触屏瞄准中点空白=瞄向并释放，滑动只改向。 */
 export function bindPcInput(opts: {
   bus: ActionBus;
   canvas: HTMLCanvasElement;
   getTransform: () => WorldTransform;
+  /** 2.5D 斜视角下覆写屏幕像素→逻辑地面坐标的精确逆投影反算 */
+  screenToLogicalOverride?: (sx: number, sy: number) => { x: number; y: number };
+  /** 按下 V 键切换 2.5D 斜视角 / 经典正俯视镜头 */
+  onToggleCamera25D?: () => void;
   getAimingSlot: () => SkillSlot | 0;
   /** 提供当前英雄时，1/2/3 映射至该英雄的 3 主动技、4 与 Space 映射至必杀（仍兼容 5） */
   getHero?: () => HeroId;
@@ -189,7 +196,9 @@ export function bindPcInput(opts: {
     }
     const frame = opts.canvas.parentElement ?? opts.canvas;
     const local = clientToHostLocal(frame, lastMouseClient.x, lastMouseClient.y);
-    const world = screenToLogical(local.x, local.y, opts.getTransform());
+    const world = opts.screenToLogicalOverride
+      ? opts.screenToLogicalOverride(local.x, local.y)
+      : screenToLogical(local.x, local.y, opts.getTransform());
     opts.bus.setPointerLogical(world.x, world.y);
   });
 
@@ -213,7 +222,13 @@ export function bindPcInput(opts: {
     if (ev.pointerType === 'mouse' && !isAimUiTarget(ev.target)) {
       lastMouseClient = { x: ev.clientX, y: ev.clientY };
     }
-    const world = trackPointer(ev, opts.canvas, opts.getTransform, opts.bus);
+    const world = trackPointer(
+      ev,
+      opts.canvas,
+      opts.getTransform,
+      opts.bus,
+      opts.screenToLogicalOverride,
+    );
     if (ev.pointerType === 'mouse' && world) {
       recordMouseArenaPoint(ev.clientX, ev.clientY, world);
     }
@@ -226,7 +241,13 @@ export function bindPcInput(opts: {
     if (ev.pointerType === 'mouse') {
       lastMouseClient = { x: ev.clientX, y: ev.clientY };
     }
-    const world = trackPointer(ev, opts.canvas, opts.getTransform, opts.bus);
+    const world = trackPointer(
+      ev,
+      opts.canvas,
+      opts.getTransform,
+      opts.bus,
+      opts.screenToLogicalOverride,
+    );
     if (ev.pointerType === 'mouse' && world) {
       recordMouseArenaPoint(ev.clientX, ev.clientY, world);
     }
@@ -256,7 +277,7 @@ export function bindPcInput(opts: {
     if (dragged || isAimUiTarget(ev.target) || opts.getAimingSlot() === 0) {
       return;
     }
-    trackPointer(ev, opts.canvas, opts.getTransform, opts.bus);
+    trackPointer(ev, opts.canvas, opts.getTransform, opts.bus, opts.screenToLogicalOverride);
     opts.bus.pushRelease();
   };
 
@@ -270,10 +291,17 @@ export function bindPcInput(opts: {
     if (ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) {
       return;
     }
+    const key = ev.key.toLowerCase();
+    const targetTag = ev.target instanceof HTMLElement ? ev.target.tagName : '';
+    const isFormInput = targetTag === 'INPUT' || targetTag === 'TEXTAREA' || targetTag === 'SELECT';
+    if (key === 'v' && opts.onToggleCamera25D && !isFormInput) {
+      ev.preventDefault();
+      opts.onToggleCamera25D();
+      return;
+    }
     if (isAimUiTarget(ev.target)) {
       return;
     }
-    const key = ev.key.toLowerCase();
     if (key === 'escape') {
       ev.preventDefault();
       opts.bus.pushCancel();

@@ -9,25 +9,34 @@ import {
   type CombatFloatEvent,
 } from '../core/combatFloat';
 
+export type CombatFloatProjector = (
+  wx: number,
+  wy: number,
+  wz: number,
+) => { x: number; y: number; scale: number };
+
 export type CombatFloatView = {
   root: Container;
   spawn: (events: readonly CombatFloatEvent[]) => void;
   spawnTag: (x: number, y: number, text: string, color?: number, scaleMul?: number, lifeMul?: number) => void;
   tick: (dt: number) => void;
   clear: () => void;
+  setProjector: (projector: CombatFloatProjector | null) => void;
 };
 
 type FloatItem = {
   text: Text;
   age: number;
   life: number;
-  x: number;
-  y: number;
+  wx: number;
+  wy: number;
+  baseOffsetY: number;
+  scaleMul: number;
 };
 
 const TEXT_SCALE = 0.018;
 
-function makeLabel(event: CombatFloatEvent, stack: number): Text {
+function makeLabel(event: CombatFloatEvent, stack: number): { text: Text; scaleMul: number; wx: number; wy: number; baseOffsetY: number } {
   const tagged = Boolean(event.tag);
   const heavy = tagged || (event.kind === 'damage' && event.amount >= 25);
   const light = !tagged && event.kind === 'damage' && event.amount < 13;
@@ -47,16 +56,30 @@ function makeLabel(event: CombatFloatEvent, stack: number): Text {
   const off = combatFloatStackOffset(stack);
   label.anchor.set(0.5, 1);
   label.scale.set(TEXT_SCALE * scaleMul);
-  label.position.set(event.x + off.dx, event.y - BALL_RADIUS * 1.24 + off.dy);
+  const baseOffsetY = -BALL_RADIUS * 1.24 + off.dy;
+  label.position.set(event.x + off.dx, event.y + baseOffsetY);
   label.eventMode = 'none';
-  return label;
+  return { text: label, scaleMul, wx: event.x + off.dx, wy: event.y, baseOffsetY };
 }
 
-/** 结算点冒出：短上浮后淡出。世界坐标，不挡 HTML 技能键与顶中比分。 */
+/** 结算点冒出：短上浮后淡出。支持 2D 世界坐标与 2.5D 正交清晰屏幕投影。 */
 export function createCombatFloatView(): CombatFloatView {
   const root = new Container();
   root.eventMode = 'none';
   const items: FloatItem[] = [];
+  let projector: CombatFloatProjector | null = null;
+
+  const positionItem = (item: FloatItem, rise: number): void => {
+    if (projector) {
+      const wz = Math.max(0.8, -item.baseOffsetY) + rise * 0.9;
+      const p = projector(item.wx, item.wy, wz);
+      item.text.position.set(p.x, p.y);
+      item.text.scale.set(TEXT_SCALE * item.scaleMul * p.scale);
+    } else {
+      item.text.position.set(item.wx, item.wy + item.baseOffsetY - rise);
+      item.text.scale.set(TEXT_SCALE * item.scaleMul);
+    }
+  };
 
   const spawn = (events: readonly CombatFloatEvent[]): void => {
     const stacks = new Map<number, number>();
@@ -66,9 +89,19 @@ export function createCombatFloatView(): CombatFloatView {
       }
       const stack = stacks.get(event.unitId) ?? 0;
       stacks.set(event.unitId, stack + 1);
-      const text = makeLabel(event, stack);
-      root.addChild(text);
-      items.push({ text, age: 0, life: COMBAT_FLOAT_LIFE, x: text.x, y: text.y });
+      const built = makeLabel(event, stack);
+      root.addChild(built.text);
+      const item: FloatItem = {
+        text: built.text,
+        age: 0,
+        life: COMBAT_FLOAT_LIFE,
+        wx: built.wx,
+        wy: built.wy,
+        baseOffsetY: built.baseOffsetY,
+        scaleMul: built.scaleMul,
+      };
+      positionItem(item, 0);
+      items.push(item);
     }
   };
 
@@ -94,17 +127,22 @@ export function createCombatFloatView(): CombatFloatView {
       },
     });
     label.anchor.set(0.5, 1);
+    const baseOffsetY = -BALL_RADIUS * (scaleMul >= 1.15 ? 1.82 : 1.56);
     label.scale.set(TEXT_SCALE * scaleMul);
-    label.position.set(x, y - BALL_RADIUS * (scaleMul >= 1.15 ? 1.82 : 1.56));
+    label.position.set(x, y + baseOffsetY);
     label.eventMode = 'none';
     root.addChild(label);
-    items.push({
+    const item: FloatItem = {
       text: label,
       age: 0,
       life: COMBAT_FLOAT_LIFE * Math.max(0.5, lifeMul),
-      x: label.x,
-      y: label.y,
-    });
+      wx: x,
+      wy: y,
+      baseOffsetY,
+      scaleMul,
+    };
+    positionItem(item, 0);
+    items.push(item);
   };
 
   const tick = (dt: number): void => {
@@ -114,7 +152,7 @@ export function createCombatFloatView(): CombatFloatView {
       item.age += step;
       const t = Math.min(1, item.age / item.life);
       const rise = COMBAT_FLOAT_RISE * (1 - (1 - t) * (1 - t));
-      item.text.position.set(item.x, item.y - rise);
+      positionItem(item, rise);
       item.text.alpha = t < 0.58 ? 1 : 1 - (t - 0.58) / 0.42;
       if (item.age >= item.life) {
         item.text.destroy();
@@ -130,5 +168,14 @@ export function createCombatFloatView(): CombatFloatView {
     items.length = 0;
   };
 
-  return { root, spawn, spawnTag, tick, clear };
+  const setProjector = (next: CombatFloatProjector | null): void => {
+    projector = next;
+    for (const item of items) {
+      const t = Math.min(1, item.age / item.life);
+      const rise = COMBAT_FLOAT_RISE * (1 - (1 - t) * (1 - t));
+      positionItem(item, rise);
+    }
+  };
+
+  return { root, spawn, spawnTag, tick, clear, setProjector };
 }

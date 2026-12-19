@@ -6,7 +6,8 @@
 #app.isLobby .combatStats,
 #app.isLobby .helpFab,
 #app.isLobby .settingsFab,
-#app.isLobby .techFab {
+#app.isLobby .techFab,
+#app.isLobby .cam25dFab {
   display: none !important;
 }
 
