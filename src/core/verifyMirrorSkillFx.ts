@@ -130,13 +130,11 @@ export function verifyMirrorSkillFx(): void {
     ally.y = 8;
     const hitWall = resolveAllMirrorWalls(ally);
     assert(
-      hitWall &&
-        ally.activeRamRemain > 0 &&
-        listMirrorBursts().some((b) => b.kind === 'wallBounce' && b.isAlly),
-      '镜卫特效：友军撞击镜壁开启主动撞窗时应触发黄金飞翼推进特效',
+      hitWall && listMirrorBursts().some((b) => b.kind === 'wallBounce' && b.isAlly),
+      '镜卫特效：友军撞击镜壁反弹时应触发圣镜壁反弹特效',
     );
     view.sync([red, ally, blue], 0.016);
-    assert(gfxInstructions(view.over) >= 4, '镜卫特效：友军镜壁弹射应绘制双侧黄金飞翼羽片');
+    assert(gfxInstructions(view.over) >= 4, '镜卫特效：友军镜壁弹射应绘制圣镜反弹光效');
 
     // 5) 场域重置零残留
     resetMatchFieldFx();

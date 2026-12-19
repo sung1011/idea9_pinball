@@ -1,3 +1,4 @@
+import { arenaHeight, arenaWidth } from './arenaBounds';
 import { consumeAimBreak, grantBonusShield, skillsBlocked, type BallBody } from './ballBody';
 import type { CollisionHit } from './collisionDamage';
 import { triggerGearOnSkillMiss } from './gearCombat';
@@ -5,6 +6,7 @@ import { convoyBlocksSkillRelease } from './hookBrakeConvoy';
 import { tryWavePoloBall } from './poloBall';
 import {
   getPinnedPrismShuttle,
+  getPrismBoard,
   getPrismUltState,
   launchPrismShuttle,
   placePrismBoard,
@@ -23,7 +25,6 @@ import { canSpendUlt, spendUltEnergy } from './ultEnergy';
 import type { HeroId } from '../heroes/heroIds';
 import {
   PRISM_LOCK,
-  PRISM_SHUTTLE,
   PRISM_ULT,
   PRISM_WALL,
   prismBoardSegment,
@@ -114,6 +115,32 @@ export function createPrismCaster(getTechs?: () => CombatTechSnapshot): SkillCas
         target.steerLockSourceId = ball.id;
         target.steerLockSlamDamage = lockBranch === 'a' ? PRISM_LOCK.branchASlamDamage : 0;
         target.steerLockSlamStun = lockBranch === 'a' ? PRISM_LOCK.branchASlamStun : 0;
+        // 2B【反舵夺向镖】：命中立即劫持敌骑航向，强行掰向最近边墙或己方弹力斜板并以 7.8 速锁舵撞壁！
+        if (lockBranch === 'b' && !target.pinLocked && target.pveRole !== 'boss') {
+          const w = arenaWidth();
+          const h = arenaHeight();
+          const ownBoard = getPrismBoard(ball.id);
+          const candidates: Array<{ x: number; y: number; dist: number }> = [
+            { x: 0, y: target.y, dist: target.x },
+            { x: w, y: target.y, dist: w - target.x },
+            { x: target.x, y: 0, dist: target.y },
+            { x: target.x, y: h, dist: h - target.y },
+          ];
+          if (ownBoard) {
+            const bx = (ownBoard.x0 + ownBoard.x1) * 0.5;
+            const by = (ownBoard.y0 + ownBoard.y1) * 0.5;
+            candidates.push({ x: bx, y: by, dist: Math.hypot(bx - target.x, by - target.y) * 0.8 });
+          }
+          candidates.sort((a, b) => a.dist - b.dist);
+          const best = candidates[0];
+          const hijackDir = unitVec(best.x - target.x, best.y - target.y) ?? dir;
+          const nextSpd = Math.max(Math.hypot(target.vx, target.vy), PRISM_LOCK.branchBDeflectSpeed);
+          target.vx = hijackDir.x * nextSpd;
+          target.vy = hijackDir.y * nextSpd;
+          target.facingX = hijackDir.x;
+          target.facingY = hijackDir.y;
+          target.allowOverCap = true;
+        }
       }
       spawnPrismBurst({
         kind: 'lockDart',
@@ -128,18 +155,8 @@ export function createPrismCaster(getTechs?: () => CombatTechSnapshot): SkillCas
       return hits;
     }
 
-    // 未命中：基础进完整冷却并触发纹章补救；2B「空镖折返」180°无损掉头并退 30% 冷却
+    // 未命中：承担完整冷却并触发纹章补救（不再赠送免费 180° 折返与 30% 返冷保底）
     if (!hitBall) {
-      if (lockBranch === 'b') {
-        const curDir = unitVec(ball.vx, ball.vy) ?? dir;
-        const revSpd = Math.max(Math.hypot(ball.vx, ball.vy), PRISM_LOCK.branchBMissFlipSpeed);
-        ball.vx = -curDir.x * revSpd;
-        ball.vy = -curDir.y * revSpd;
-        ball.facingX = -curDir.x;
-        ball.facingY = -curDir.y;
-        ball.allowOverCap = true;
-        cds[1] = Math.max(0, cds[1] - PRISM_LOCK.cd * PRISM_LOCK.branchBMissCdRefundRatio);
-      }
       triggerGearOnSkillMiss(ball, 2, PRISM_LOCK.cd);
     }
     spawnPrismBurst({
@@ -288,10 +305,9 @@ export function createPrismCaster(getTechs?: () => CombatTechSnapshot): SkillCas
 
       const press = sample.skillPress;
       if (press !== 0) {
-        // 1B 钉壁召回：飞梭未中钉在壁上时，再按 1 键立刻召回穿敌并返还 35% 冷却！
+        // 1B 钉壁回斩梭：飞梭未中钉在壁上时，再按 1 键立刻召回高伤定身贯穿敌骑（无免费返冷）
         if (press === 1 && getPinnedPrismShuttle(ball.id)) {
           if (recallPinnedPrismShuttle(ball)) {
-            cds[0] = Math.max(0, cds[0] - PRISM_SHUTTLE.cd * PRISM_SHUTTLE.branchBRecallCdRefundRatio);
             aimingSlot = 0;
             return;
           }

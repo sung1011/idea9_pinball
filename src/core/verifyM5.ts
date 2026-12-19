@@ -199,9 +199,12 @@ export function verifyM5(): void {
   const missBallB = createBallBody({ x: 8, y: 6, color: 0xe24a4a, team: 'red', facingX: 1 });
   fire(missB, missBallB, 1, 1, 0);
   advance(missB, missBallB, [missBallB], HOOK_PULL.windup + 0.05);
-  assert(Math.abs(missB.getCds()[0] - HOOK_PULL.missCd) < 0.12, 'M5：1B 未勾中 CD 应变 4s');
+  assert(
+    Math.abs(missB.getCds()[0] - (HOOK_PULL.cd - HOOK_PULL.windup - 0.05)) < 0.15,
+    'M5：1B 飞索破盾突进挥空不再白送 50% 冷却，应承担完整 8s 冷却',
+  );
 
-  // 钩矛射向近处边墙/立柱（未中敌骑）：不再触发抓墙自飞；1B 下返还 4s 短冷却
+  // 钩矛射向近处边墙/立柱（未中敌骑）：不再触发抓墙自飞且承担完整冷却
   const terrain = createSkillCaster('hook', { techs: withTech('hookPull', 'b') });
   const terrainBall = createBallBody({ x: 5, y: 6, color: 0xe24a4a, team: 'red', facingX: -1 });
   fire(terrain, terrainBall, 1, -1, 0);
@@ -209,8 +212,8 @@ export function verifyM5(): void {
   assert(
     !terrain.isDisplacing() &&
       terrainBall.vx > -5 &&
-      Math.abs(terrain.getCds()[0] - HOOK_PULL.missCd) < 0.12,
-    'M5：钩矛射向近墙不再抓墙自飞，1B 下按未中返还 4s 短冷却',
+      terrain.getCds()[0] > HOOK_PULL.missCd + 2,
+    'M5：钩矛射向近墙不再抓墙自飞，1B 挥空亦承担完整冷却',
   );
 
   // 基础远距钩仅造成 16 伤（无免费 26 狙击加成）；装备 1A「远距神钩」后解锁 26 伤 + 金字提示！
@@ -302,7 +305,7 @@ export function verifyM5(): void {
   fire(wall, wallRed, 1, 0, 1, [wallRed, wallBlue]);
   advance(wall, wallRed, [wallRed, wallBlue], HOOK_PULL.windup + 0.05);
   assert(wallBlue.hp === MAX_HP, 'M5：墙挡勾索不应命中');
-  assert(Math.abs(wall.getCds()[0] - HOOK_PULL.missCd) < 0.1, 'M5：1B 墙挡应按未中短 CD');
+  assert(wall.getCds()[0] > HOOK_PULL.missCd + 2, 'M5：1B 墙挡挥空应承担完整冷却');
 
   const allyA = createBallBody({ x: 8, y: 6, color: 0xe24a4a, team: 'red', facingX: 1 });
   const allyB = createBallBody({ x: 12, y: 6, color: 0xc43d3d, team: 'red', facingX: -1 });
@@ -310,7 +313,7 @@ export function verifyM5(): void {
   fire(ally, allyA, 1, 1, 0, [allyA, allyB]);
   advance(ally, allyA, [allyA, allyB], HOOK_PULL.windup + 0.05);
   assert(allyB.hp === MAX_HP, 'M5：不勾友军');
-  assert(Math.abs(ally.getCds()[0] - HOOK_PULL.missCd) < 0.1, 'M5：1B 勾友军应按未中');
+  assert(ally.getCds()[0] > HOOK_PULL.missCd + 2, 'M5：1B 勾友军挥空应承担完整冷却');
 
   const inv = createSkillCaster();
   const [invRed, invBlue] = redBlue(8, 6, 12, 6);

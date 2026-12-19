@@ -1,6 +1,12 @@
 import { Container, Graphics } from 'pixi.js';
 import type { BallBody } from '../core/ballBody';
 import {
+  galeSideScytheActive,
+  mirrorLightBladeBonusReach,
+  spearAimDir,
+  spearTipReachOf,
+} from '../core/collisionDamage';
+import {
   listGaleBoomerangs,
   listGaleBursts,
   listGaleCyclones,
@@ -220,6 +226,33 @@ export function createNewHeroesFxView(): NewHeroesFxView {
             overGfx.stroke({ color: 0xd946ef, width: 0.032, alpha: 0.95 });
           }
         }
+        // 镜卫【高账圣光刃】延伸光刃可视化
+        if (mirrorLightBladeBonusReach(b) > 0) {
+          const dir = spearAimDir(b);
+          const reach = spearTipReachOf(b);
+          const bx0 = b.x + dir.x * 1.45;
+          const by0 = b.y + dir.y * 1.45;
+          const bx1 = b.x + dir.x * reach;
+          const by1 = b.y + dir.y * reach;
+          const pulse = 0.78 + Math.sin(clock * 11) * 0.22;
+          overGfx.moveTo(bx0, by0);
+          overGfx.lineTo(bx1, by1);
+          overGfx.stroke({ color: 0xfbbf24, width: 0.24, cap: 'round', alpha: 0.42 * pulse });
+          overGfx.moveTo(bx0, by0);
+          overGfx.lineTo(bx1, by1);
+          overGfx.stroke({ color: 0xfef9c3, width: 0.09, cap: 'round', alpha: 0.92 * pulse });
+        }
+        // 风镰【侧舷弧形镰扫】就绪侧舷风刃弧可视化
+        if (b.spearCdRemain <= 0 && galeSideScytheActive(b)) {
+          const dir = spearAimDir(b);
+          const ang = Math.atan2(dir.y, dir.x);
+          const halfRad = (72 * Math.PI) / 180;
+          const r = b.radius + 1.45;
+          const pulse = 0.65 + Math.sin(clock * 10) * 0.25;
+          overGfx.moveTo(b.x + Math.cos(ang - halfRad) * r, b.y + Math.sin(ang - halfRad) * r);
+          overGfx.arc(b.x, b.y, r, ang - halfRad, ang + halfRad);
+          overGfx.stroke({ color: 0x5eead4, width: 0.065, cap: 'round', alpha: 0.46 * pulse });
+        }
       }
 
       // 3.5) 折星：弹力斜板（3·斜板）、折角飞梭（1·飞梭）与必杀星轨狂飙（5·星轨）
@@ -372,6 +405,15 @@ export function createNewHeroesFxView(): NewHeroesFxView {
           overGfx.moveTo(fx.x0, fx.y0);
           overGfx.lineTo(fx.x1, fx.y1);
           overGfx.stroke({ color: 0xf0fdfa, width: 0.08 * fade + 0.02, cap: 'round', alpha: 0.94 * fade });
+        } else if (fx.kind === 'scytheArc') {
+          const ang = Math.atan2(fx.dirY, fx.dirX);
+          const r = fx.radius * (0.82 + 0.22 * t);
+          overGfx.moveTo(fx.x + Math.cos(ang - fx.halfRad) * r, fx.y + Math.sin(ang - fx.halfRad) * r);
+          overGfx.arc(fx.x, fx.y, r, ang - fx.halfRad, ang + fx.halfRad);
+          overGfx.stroke({ color: 0x2dd4bf, width: 0.22 * fade + 0.04, cap: 'round', alpha: 0.62 * fade });
+          overGfx.moveTo(fx.x + Math.cos(ang - fx.halfRad) * r, fx.y + Math.sin(ang - fx.halfRad) * r);
+          overGfx.arc(fx.x, fx.y, r, ang - fx.halfRad, ang + fx.halfRad);
+          overGfx.stroke({ color: 0xf0fdfa, width: 0.08 * fade + 0.02, cap: 'round', alpha: 0.95 * fade });
         }
       }
 
@@ -389,6 +431,22 @@ export function createNewHeroesFxView(): NewHeroesFxView {
             overGfx.circle(fx.x1, fx.y1, 0.45 + 0.75 * t);
             overGfx.stroke({ color: 0xfef08a, width: 0.1 * fade, alpha: 0.92 * fade });
           }
+        } else if (fx.kind === 'starDart') {
+          const glowColor = fx.banked ? 0xfef08a : 0x67e8f9;
+          overGfx.moveTo(fx.x0, fx.y0);
+          if (fx.banked && fx.bx !== undefined && fx.by !== undefined) {
+            overGfx.lineTo(fx.bx, fx.by);
+          }
+          overGfx.lineTo(fx.x1, fx.y1);
+          overGfx.stroke({ color: glowColor, width: 0.2 * fade + 0.03, cap: 'round', join: 'round', alpha: 0.62 * fade });
+          overGfx.moveTo(fx.x0, fx.y0);
+          if (fx.banked && fx.bx !== undefined && fx.by !== undefined) {
+            overGfx.lineTo(fx.bx, fx.by);
+          }
+          overGfx.lineTo(fx.x1, fx.y1);
+          overGfx.stroke({ color: 0xffffff, width: 0.065 * fade + 0.015, cap: 'round', join: 'round', alpha: 0.95 * fade });
+          overGfx.circle(fx.x1, fx.y1, 0.36 + 0.55 * t);
+          overGfx.stroke({ color: glowColor, width: 0.08 * fade, alpha: 0.9 * fade });
         } else if (fx.kind === 'ricochet') {
           const r = 0.35 + 0.85 * t;
           overGfx.circle(fx.x, fx.y, r);

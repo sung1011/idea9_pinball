@@ -9,6 +9,7 @@ import {
   AUDIO_FAR_CUTOFF_GRID,
   computeSpatialMix,
   createCombatAudio,
+  resolveBgmTheme,
 } from '../audio/combatAudio';
 import { HERO_IDS } from '../heroes/heroIds';
 import type { AppVersions } from '../ui/appVersion';
@@ -39,8 +40,31 @@ function dummyVersions(): AppVersions {
   };
 }
 
-/** 战斗音频系统自检：空间衰减/立体声、偏好持久化、战鼓 BGM 强度状态机、9 英雄技能音色、马蹄节拍与设置面板联动。 */
+/** 战斗音频系统自检：空间衰减/立体声、偏好持久化、5 套自适应动态配乐状态机、10 英雄技能音色、马蹄节拍与设置面板联动。 */
 export function verifyCombatAudio(): void {
+  // 0) 玩法到 5 套动态配乐主题的映射校验
+  assert(resolveBgmTheme('ironRally') === 'rally', '音频：铁蹄狂飙应匹配 rally 竞速配乐主题');
+  assert(
+    resolveBgmTheme('royalPinball') === 'arcade' &&
+      resolveBgmTheme('bombTag') === 'arcade' &&
+      resolveBgmTheme('ringTilt') === 'arcade' &&
+      resolveBgmTheme('royalPolo') === 'arcade',
+    '音频：弹珠台/炙弹/挑环/马球应匹配 arcade 嘉年华配乐主题',
+  );
+  assert(
+    resolveBgmTheme('ironRoyale') === 'royale' &&
+      resolveBgmTheme('bounty8') === 'royale' &&
+      resolveBgmTheme('fourTeams') === 'royale',
+    '音频：吃鸡/八骑赏金/四军争霸应匹配 royale 暗调决圈配乐主题',
+  );
+  assert(
+    resolveBgmTheme('arenaBrawl') === 'arena' &&
+      resolveBgmTheme('eightKill') === 'arena' &&
+      resolveBgmTheme('kofDuel') === 'arena' &&
+      resolveBgmTheme('pveCh1') === 'arena',
+    '音频：经典擂台/八杀/车轮擂/战役应匹配 arena 骑枪战鼓配乐主题',
+  );
+
   // 1) 玩家中心空间混音与远端裁剪
   const selfMix = computeSpatialMix(14, 7, 12, 7, true);
   assert(selfMix.audible && selfMix.gainMul === 1 && selfMix.lowpassHz >= 16000, '音频：玩家本人事件应满动态清晰');
@@ -83,34 +107,88 @@ export function verifyCombatAudio(): void {
       '音频：偏好应可靠写入并从 localStorage 读回',
     );
 
-    // 3) 引擎状态机（BGM 强度切档、静音停振、全 9 英雄技能与马蹄安全执行）
+    // 3) 引擎状态机（5 套动态配乐切档、大厅庭院乐、赛点高潮、静音停振、全 10 英雄技能与马蹄安全执行）
     const audio = createCombatAudio({ sfxEnabled: true, sfxVolume: 0.8, ambienceEnabled: true, ambienceVolume: 0.6 });
     try {
       audio.syncBattleState({ inBattle: false, phase: 'countdown', timeLeft: 3, suddenDeath: false });
-      assert(audio.getBgmIntensity() === 'stopped', '音频：大厅中 BGM 应停振');
+      assert(audio.getBgmIntensity() === 'stopped', '音频：默认未启用大厅乐时 BGM 应停振');
 
-      audio.syncBattleState({ inBattle: true, phase: 'countdown', timeLeft: 3, suddenDeath: false });
+      audio.syncBattleState({ inBattle: false, lobbyMusic: true, phase: 'countdown', timeLeft: 0, suddenDeath: false });
+      assert(
+        audio.getBgmIntensity() === 'lobby' && audio.getBgmTheme() === 'lobby',
+        '音频：启用大厅庭院乐时应切入 lobby 鲁特竖琴主题',
+      );
+
+      audio.syncBattleState({ inBattle: true, mode: 'arenaBrawl', phase: 'countdown', timeLeft: 3, suddenDeath: false });
       assert(audio.getBgmIntensity() === 'stopped', '音频：开赛倒计时期间尚未启动循环战鼓');
 
-      audio.syncBattleState({ inBattle: true, phase: 'playing', timeLeft: 95, suddenDeath: false });
-      assert(audio.getBgmIntensity() === 'normal', '音频：开战后应切入常态战鼓号角 BGM');
+      audio.syncBattleState({ inBattle: true, mode: 'arenaBrawl', phase: 'playing', timeLeft: 95, suddenDeath: false });
+      assert(
+        audio.getBgmIntensity() === 'normal' && audio.getBgmTheme() === 'arena',
+        '音频：开战后应切入常态 arena 战鼓号角 BGM',
+      );
 
-      audio.syncBattleState({ inBattle: true, phase: 'playing', timeLeft: 18, suddenDeath: false });
+      audio.syncBattleState({ inBattle: true, mode: 'ironRally', phase: 'playing', timeLeft: 90, suddenDeath: false });
+      assert(
+        audio.getBgmIntensity() === 'normal' && audio.getBgmTheme() === 'rally',
+        '音频：铁蹄狂飙常规圈应切入 rally 常态竞速配乐',
+      );
+
+      audio.syncBattleState({
+        inBattle: true,
+        mode: 'ironRally',
+        phase: 'playing',
+        timeLeft: 90,
+        suddenDeath: false,
+        climaxEvent: true,
+      });
+      assert(
+        audio.getBgmIntensity() === 'climax' && audio.getBgmTheme() === 'rally',
+        '音频：铁蹄狂飙末圈（climaxEvent）即使剩余时间 >20s 也应立即切入高潮升调档',
+      );
+
+      audio.syncBattleState({
+        inBattle: true,
+        mode: 'ironRoyale',
+        phase: 'playing',
+        timeLeft: 70,
+        suddenDeath: false,
+      });
+      assert(
+        audio.getBgmIntensity() === 'normal' && audio.getBgmTheme() === 'royale',
+        '音频：铁骑吃鸡搜刮期应切入 royale 悬念配乐',
+      );
+
+      audio.syncBattleState({
+        inBattle: true,
+        mode: 'royalPinball',
+        phase: 'playing',
+        timeLeft: 70,
+        suddenDeath: false,
+        climaxEvent: true,
+      });
+      assert(
+        audio.getBgmIntensity() === 'climax' && audio.getBgmTheme() === 'arcade',
+        '音频：弹珠台狂热期应切入 arcade 高潮档',
+      );
+
+      audio.syncBattleState({ inBattle: true, mode: 'arenaBrawl', phase: 'playing', timeLeft: 18, suddenDeath: false });
       assert(audio.getBgmIntensity() === 'climax', '音频：最后 20 秒应切入决胜急促战鼓');
 
-      audio.syncBattleState({ inBattle: true, phase: 'playing', timeLeft: 15, suddenDeath: false, paused: true });
+      audio.syncBattleState({ inBattle: true, mode: 'arenaBrawl', phase: 'playing', timeLeft: 15, suddenDeath: false, paused: true });
       assert(audio.getBgmIntensity() === 'stopped', '音频：打开设置暂停时应暂停 BGM');
 
-      audio.syncBattleState({ inBattle: true, phase: 'overtime', timeLeft: 30, suddenDeath: true });
+      audio.syncBattleState({ inBattle: true, mode: 'arenaBrawl', phase: 'overtime', timeLeft: 30, suddenDeath: true });
       assert(audio.getBgmIntensity() === 'climax', '音频：加时/突然死亡应切入决胜战鼓');
 
       audio.setPrefs({ ambienceEnabled: false });
-      audio.syncBattleState({ inBattle: true, phase: 'playing', timeLeft: 60, suddenDeath: false });
-      assert(audio.getBgmIntensity() === 'stopped', '音频：关闭战鼓与马蹄开关后应停振 BGM');
+      audio.syncBattleState({ inBattle: true, mode: 'arenaBrawl', phase: 'playing', timeLeft: 60, suddenDeath: false });
+      assert(audio.getBgmIntensity() === 'stopped', '音频：关闭配乐与马蹄开关后应停振 BGM');
 
       audio.setPrefs({ ambienceEnabled: true });
       audio.syncBattleState({
         inBattle: true,
+        mode: 'arenaBrawl',
         phase: 'result',
         timeLeft: 0,
         suddenDeath: false,
@@ -120,9 +198,10 @@ export function verifyCombatAudio(): void {
       });
       assert(audio.getBgmIntensity() === 'stopped', '音频：进入结算后应停止循环 BGM');
 
-      // 冒烟测试全部 9 英雄技能音色、马蹄、命中、受击、击破与玩法事件
-      const p1 = createBallBody({ x: 10, y: 7, color: 0xe24a4a, team: 'red', hero: 'hook', hp: 60 });
-      const b1 = createBallBody({ x: 13, y: 7, color: 0x3b82f6, team: 'blue', hero: 'quake' });
+      // 冒烟测试全部 10 英雄技能音色、差异化普攻音色、马蹄、命中、受击、击破与玩法事件
+      assert(HERO_IDS.length === 10, '音频：英雄列表应覆盖全部 10 位骑士');
+      const p1 = createBallBody({ x: 10, y: 7, color: 0xe24a4a, team: 'red', hero: 'prism', hp: 60 });
+      const b1 = createBallBody({ x: 13, y: 7, color: 0x3b82f6, team: 'blue', hero: 'nail' });
       for (const hero of HERO_IDS) {
         for (const slot of [1, 2, 3, 4] as const) {
           audio.playSkillCast(hero, slot, { x: p1.x, y: p1.y }, true);
@@ -144,6 +223,7 @@ export function verifyCombatAudio(): void {
             hitKind: 'basic',
             joustResult: 'win',
             activeRamCrit: true,
+            spearReach: true,
           },
           {
             victimId: p1.id,
@@ -154,7 +234,7 @@ export function verifyCombatAudio(): void {
             knockback: 3,
             relSpeed: 5,
             threshold: 2,
-            hitKind: 'basic',
+            hitKind: 'skill',
           },
         ],
         [p1, b1],

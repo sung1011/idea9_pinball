@@ -134,24 +134,30 @@ export function verifyPrism(): void {
       stepPair(casterB, pB, [pB, foeB], 55, 0.02);
       const pinned = getPinnedPrismShuttle(pB.id);
       assert(pinned !== null && pinned.pinnedRemain > 0.5, '折星 1B 未命中应钉壁待召回');
-      // 将敌人挪到钉壁飞梭与折星之间，再按 1 召回穿敌并返 35% CD
+      // 将敌人挪到钉壁飞梭与折星之间，再按 1 召回高伤定身贯穿敌骑（无免费返冷）
       foeB.x = (pB.x + pinned!.x) * 0.5;
       foeB.y = (pB.y + pinned!.y) * 0.5;
       const cdBefore = casterB.getCds()[0];
       casterB.handleInput(pB, fireCast(1, 1, 0), [pB, foeB]);
       const cdAfter = casterB.getCds()[0];
       assert(
-        cdBefore - cdAfter >= PRISM_SHUTTLE.cd * PRISM_SHUTTLE.branchBRecallCdRefundRatio - 0.15,
-        '折星 1B 召回钉壁飞梭应立刻返还 35% 冷却',
+        Math.abs(cdBefore - cdAfter) < 0.05,
+        '折星 1B 召回钉壁飞梭应为伏击陷阱而非白送 35% 冷却',
       );
-      stepPair(casterB, pB, [pB, foeB], 35, 0.02);
+      let sawRecallPin = false;
+      for (let i = 0; i < 35; i += 1) {
+        stepPair(casterB, pB, [pB, foeB], 1, 0.02);
+        if (foeB.pinRemain > 0.1) {
+          sawRecallPin = true;
+        }
+      }
       assert(
-        MAX_HP - foeB.hp >= PRISM_SHUTTLE.branchBRecallDamage - 0.5,
-        `折星 1B 召回飞梭应沿途穿透敌骑造成 24 伤（实测=${(MAX_HP - foeB.hp).toFixed(1)}）`,
+        MAX_HP - foeB.hp >= PRISM_SHUTTLE.branchBRecallDamage - 0.5 && sawRecallPin,
+        `折星 1B 召回飞梭应沿途穿透敌骑造成 30 伤并定身（实测=${(MAX_HP - foeB.hp).toFixed(1)}, sawPin=${sawRecallPin}）`,
       );
     }
 
-    // 2. 【2·锁舵镖】命中锁死转向 1.5s；2A 撞壁碎舵 +26 伤 +0.6s 晕；2B 空镖 180° 折返返 30% 冷
+    // 2. 【2·锁舵镖】命中锁死转向 1.5s；2A 撞壁碎舵 +26 伤 +0.6s 晕；2B 反舵夺向镖劫持航向撞壁
     {
       resetMatchFieldFx();
       const p2 = createBallBody({ x: 10, y: 7, color: 0xe24a4a, team: 'red', hero: 'prism' });
@@ -205,10 +211,11 @@ export function verifyPrism(): void {
 
     {
       resetMatchFieldFx();
+      // 2B 反舵夺向镖：靠近上墙的敌骑原本水平行进，命中瞬间航向被劫持向上墙并以 ≥7.8 速锁舵撞壁
       const p2B = createBallBody({
         x: 10,
-        y: 7,
-        vx: 6,
+        y: 3.2,
+        vx: 4,
         vy: 0,
         facingX: 1,
         facingY: 0,
@@ -216,18 +223,27 @@ export function verifyPrism(): void {
         team: 'red',
         hero: 'prism',
       });
-      const foe2B = createBallBody({ x: 20, y: 12, color: 0x3d7cf0, team: 'blue', hero: 'hook' });
+      const foe2B = createBallBody({
+        x: 13.5,
+        y: 2.2,
+        vx: 5,
+        vy: 0,
+        facingX: 1,
+        facingY: 0,
+        color: 0x3d7cf0,
+        team: 'blue',
+        hero: 'hook',
+      });
       const caster2B = createSkillCaster('prism', { techs: makeTech({ prismLock: 'b' }) });
-      caster2B.handleInput(p2B, fireCast(2, 1, 0), [p2B, foe2B]);
-      stepPair(caster2B, p2B, [p2B, foe2B], 5, 0.02);
+      caster2B.handleInput(p2B, fireCast(2, 1, -0.28), [p2B, foe2B]);
+      stepPair(caster2B, p2B, [p2B, foe2B], 6, 0.02);
       assert(
-        p2B.vx <= -PRISM_LOCK.branchBMissFlipSpeed + 0.5 &&
-          caster2B.getCds()[1] <= PRISM_LOCK.cd * (1 - PRISM_LOCK.branchBMissCdRefundRatio) + 0.1,
-        `折星 2B 空镖折返应立刻 180° 反向高速折返并返还 30% 冷却（vx=${p2B.vx.toFixed(2)}, cd=${caster2B.getCds()[1].toFixed(2)}）`,
+        foe2B.vy < -5.0 && (foe2B.steerLockRemain ?? 0) > 1.2,
+        `折星 2B 反舵夺向镖命中应将敌骑强行掰向最近边墙并锁舵（vy=${foe2B.vy.toFixed(2)}, lock=${foe2B.steerLockRemain ?? 0}）`,
       );
     }
 
-    // 3. 【3·弹力斜板】基础纯 1.25× 镜面反弹（不附带免费伤害/冲撞）；3A 飞梭三散射；3B 冲能弹射板
+    // 3. 【3·弹力斜板】基础纯 1.25× 镜面反弹（不附带免费伤害/冲撞）；3A 飞梭三散射；3B 独占弹射板
     {
       resetMatchFieldFx();
       const p3 = createBallBody({ x: 8, y: 7, color: 0xe24a4a, team: 'red', hero: 'prism' });
@@ -274,18 +290,26 @@ export function verifyPrism(): void {
       const ally3B = createBallBody({ x: 13.8, y: 5.9, vx: -6.5, vy: 0, color: 0xe24a4a, team: 'red', hero: 'hook' });
       const foe3B = createBallBody({ x: 13.8, y: 8.1, vx: -6.5, vy: 0, color: 0x3d7cf0, team: 'blue', hero: 'hook' });
       foe3B.spearCdRemain = 5;
+      foe3B.gallopCharge = 1.0;
       const caster3B = createSkillCaster('prism', { techs: makeTech({ prismBoard: 'b' }) });
       caster3B.handleInput(p3B, fireCast(3, 1, 0, 11.4, 7), [p3B, ally3B, foe3B]);
       let sawAllyRam = false;
+      let sawFoeSteerLock = false;
       for (let i = 0; i < 30; i += 1) {
         stepPair(caster3B, p3B, [p3B, ally3B, foe3B], 1, 0.02);
         if (ally3B.activeRamRemain > 0) {
           sawAllyRam = true;
         }
+        if ((foe3B.steerLockRemain ?? 0) > 0.1) {
+          sawFoeSteerLock = true;
+        }
       }
       assert(
-        sawAllyRam && ally3B.quakeShieldHp >= PRISM_BOARD.branchBAllyShield - 0.5 && foe3B.hp <= MAX_HP - PRISM_BOARD.branchBEnemyDamage + 0.5,
-        `折星 3B 冲能弹射板应赋予友军主动撞窗与护盾，并对撞板敌骑造成 16 伤（ram=${sawAllyRam}, sh=${ally3B.quakeShieldHp}, foeHp=${foe3B.hp}）`,
+        sawAllyRam &&
+          ally3B.quakeShieldHp === 0 &&
+          sawFoeSteerLock &&
+          foe3B.hp <= MAX_HP - PRISM_BOARD.branchBEnemyDamage + 0.5,
+        `折星 3B 独占弹射板应赋予友军主动撞窗（不再白送护盾），并对撞板敌骑造成 16 伤与锁舵（ram=${sawAllyRam}, sh=${ally3B.quakeShieldHp}, lock=${sawFoeSteerLock}, foeHp=${foe3B.hp}）`,
       );
     }
 

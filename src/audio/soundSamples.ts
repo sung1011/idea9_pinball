@@ -2,9 +2,9 @@
  * 零外部请求的程序化高保真 PCM 采样库（AudioBuffer Cache）：
  * 在 AudioContext 首次解锁时一次性离线烘焙（总耗时 < 8ms），覆盖：
  * - 中古沙场双声道短混响脉冲（arenaReverbIr）
- * - 战鼓低音皮膜 / 军鼓边击 / 皇家铜管战号（BGM 与赛程号角）
+ * - 战鼓低音皮膜 / 军鼓边击 / 皇家铜管战号 / 鲁特拨弦 / 大提琴低音 / 圣钟晶鸣 / 竞速底鼓与沙锤（多场景自适应 BGM 与赛程号角）
  * - 四变体草沙马蹄与急刹刨土（战马动态节拍）
- * - 锻钢交鸣 / 铁链哗啦 / 晶镜碎裂 / 岩裂震地 / 旋刃破风 / 雷弧炸裂 / 熔岩吞噬（核心打击与 9 英雄专属材质）
+ * - 锻钢交鸣 / 铁链哗啦 / 晶镜碎裂 / 岩裂震地 / 旋刃破风 / 雷弧炸裂 / 熔岩吞噬 / 次低频重击底拳（核心打击与 10 英雄专属材质）
  */
 
 export type SoundSampleBank = {
@@ -22,11 +22,23 @@ export type SoundSampleBank = {
   arcZap: AudioBuffer;
   lavaRoar: AudioBuffer;
   brassHornNote: AudioBuffer;
+  lutePluck: AudioBuffer;
+  celloBass: AudioBuffer;
+  bellChime: AudioBuffer;
+  kickPunch: AudioBuffer;
+  hihatTick: AudioBuffer;
+  impactSub: AudioBuffer;
   noiseShort: AudioBuffer;
 };
 
 /** 基准铜管号角音高（D4 = 293.66Hz），播放时按半音比缩放 playbackRate 构成中古调式号角 */
 export const BRASS_HORN_BASE_HZ = 293.6648;
+/** 基准中古鲁特琴/竖琴拨弦音高（D4 = 293.66Hz） */
+export const LUTE_PLUCK_BASE_HZ = 293.6648;
+/** 基准低音弦乐/古提琴根音音高（D2 = 73.42Hz） */
+export const CELLO_BASS_BASE_HZ = 73.4162;
+/** 基准圣钟/星棱晶鸣音高（D5 = 587.33Hz） */
+export const BELL_CHIME_BASE_HZ = 587.3295;
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -394,6 +406,160 @@ function bakeBrassHornNote(ac: AudioContext): AudioBuffer {
   });
 }
 
+function bakeLutePluck(ac: AudioContext): AudioBuffer {
+  // 中古鲁特琴/竖琴拨弦（Karplus-Strong 物理建模 + 琴箱暖木共鸣，基准 D4 = 293.66Hz）
+  return makeMono(ac, 0.56, (out, sr) => {
+    const rng = mulberry32(114203);
+    const exactDelay = Math.max(8, sr / LUTE_PLUCK_BASE_HZ - 0.5);
+    const nInt = Math.floor(exactDelay);
+    const frac = exactDelay - nInt;
+    const ringLen = nInt + 2;
+    const ring = new Float32Array(ringLen);
+    // 用轻度柔化白噪初始化拨弦激励，模拟手指拨动羊肠弦而非刺耳金属丝
+    let seedLp = 0;
+    let dcSum = 0;
+    for (let i = 0; i < ringLen; i += 1) {
+      const r = rng() * 2 - 1;
+      seedLp = seedLp * 0.55 + r * 0.45;
+      ring[i] = seedLp;
+      dcSum += seedLp;
+    }
+    const dc = dcSum / ringLen;
+    for (let i = 0; i < ringLen; i += 1) {
+      ring[i] -= dc;
+    }
+    let write = 0;
+    let bodyLp = 0;
+    for (let i = 0; i < out.length; i += 1) {
+      const t = i / sr;
+      const r0 = (write - nInt + ringLen) % ringLen;
+      const r1 = (write - nInt - 1 + ringLen) % ringLen;
+      const r2 = (write - nInt + 1 + ringLen) % ringLen;
+      const delayed = ring[r0] * (1 - frac) + ring[r1] * frac;
+      const prev = ring[r2] * (1 - frac) + ring[r0] * frac;
+      const next = 0.9962 * 0.5 * (delayed + prev);
+      ring[write] = next;
+      write = (write + 1) % ringLen;
+      bodyLp = bodyLp * 0.34 + next * 0.66;
+      const woodBody = Math.sin(2 * Math.PI * LUTE_PLUCK_BASE_HZ * t) * Math.exp(-t * 11) * 0.16;
+      const env = Math.min(1, t / 0.0025) * Math.exp(-t * 3.8);
+      const tailFade = t > 0.5 ? Math.max(0, 1 - (t - 0.5) / 0.06) : 1;
+      out[i] = (bodyLp + woodBody) * env * tailFade;
+    }
+    normalizeSoft(out, 0.84);
+  });
+}
+
+function bakeCelloBass(ac: AudioContext): AudioBuffer {
+  // 中古低音大提琴/古提琴铺底（基准 D2 = 73.42Hz）：厚实弓弦泛音 + 柔和起弓 + 温暖低通
+  return makeMono(ac, 0.82, (out, sr) => {
+    const harmonics = [
+      { mult: 1, amp: 0.95 },
+      { mult: 2, amp: 0.62 },
+      { mult: 3, amp: 0.34 },
+      { mult: 4, amp: 0.19 },
+      { mult: 5, amp: 0.09 },
+    ];
+    let phase = 0;
+    let lp = 0;
+    for (let i = 0; i < out.length; i += 1) {
+      const t = i / sr;
+      const attack = Math.min(1, t / 0.052);
+      const release = t > 0.54 ? Math.max(0, 1 - (t - 0.54) / 0.28) : 1;
+      const vib = 1 + 0.003 * Math.sin(2 * Math.PI * 4.5 * t) * Math.min(1, t / 0.18);
+      phase += (2 * Math.PI * CELLO_BASS_BASE_HZ * vib) / sr;
+      let sum = 0;
+      for (const h of harmonics) {
+        sum += Math.sin(phase * h.mult) * h.amp;
+      }
+      lp = lp * 0.6 + sum * 0.4;
+      out[i] = lp * attack * release;
+    }
+    normalizeSoft(out, 0.84);
+  });
+}
+
+function bakeBellChime(ac: AudioContext): AudioBuffer {
+  // 皇家圣钟 / 星棱晶鸣（基准 D5 = 587.33Hz）：清透钟鸣泛音列，适配嘉年华/星棱与大招提示
+  const partials = [
+    { ratio: 1.0, amp: 0.68, decay: 5.0 },
+    { ratio: 2.0, amp: 0.36, decay: 7.8 },
+    { ratio: 2.996, amp: 0.2, decay: 10.6 },
+    { ratio: 4.02, amp: 0.11, decay: 14.2 },
+    { ratio: 5.4, amp: 0.055, decay: 18.5 },
+  ];
+  return makeMono(ac, 0.6, (out, sr) => {
+    for (let i = 0; i < out.length; i += 1) {
+      const t = i / sr;
+      const attack = Math.min(1, t / 0.0022);
+      const tail = t > 0.52 ? Math.max(0, 1 - (t - 0.52) / 0.08) : 1;
+      let sum = 0;
+      for (let k = 0; k < partials.length; k += 1) {
+        const p = partials[k];
+        sum += Math.sin(2 * Math.PI * BELL_CHIME_BASE_HZ * p.ratio * t) * p.amp * Math.exp(-t * p.decay);
+      }
+      out[i] = sum * attack * tail;
+    }
+    normalizeSoft(out, 0.82);
+  });
+}
+
+function bakeKickPunch(ac: AudioContext): AudioBuffer {
+  // 竞速/娱乐节奏紧凑底鼓：快速扫频下潜 + 轻脆槌头起音
+  return makeMono(ac, 0.18, (out, sr) => {
+    const rng = mulberry32(131071);
+    let phase = 0;
+    for (let i = 0; i < out.length; i += 1) {
+      const t = i / sr;
+      const f = 46 + 104 * Math.exp(-t * 44);
+      phase += (2 * Math.PI * f) / sr;
+      const body = Math.sin(phase) * Math.exp(-t * 14.5) * 0.94;
+      const click = (rng() * 2 - 1) * Math.exp(-t * 125) * 0.28;
+      const attack = Math.min(1, t / 0.0015);
+      const tail = t > 0.15 ? Math.max(0, 1 - (t - 0.15) / 0.03) : 1;
+      out[i] = (body + click) * attack * tail;
+    }
+    normalizeSoft(out, 0.9);
+  });
+}
+
+function bakeHihatTick(ac: AudioContext): AudioBuffer {
+  // 轻灵铃鼓/沙锤高频切分节拍（决胜加速/狂飙/嘉年华律动推进）
+  return makeMono(ac, 0.065, (out, sr) => {
+    const rng = mulberry32(142857);
+    let prev = 0;
+    for (let i = 0; i < out.length; i += 1) {
+      const t = i / sr;
+      const n = rng() * 2 - 1;
+      const hp = n - prev * 0.86;
+      prev = n;
+      const shimmer =
+        (Math.sin(2 * Math.PI * 6650 * t) * 0.18 + Math.sin(2 * Math.PI * 9180 * t) * 0.12) *
+        Math.exp(-t * 82);
+      const env = Math.min(1, t / 0.0012) * Math.exp(-t * 64);
+      out[i] = (hp * 0.72 + shimmer) * env;
+    }
+    normalizeSoft(out, 0.76);
+  });
+}
+
+function bakeImpactSub(ac: AudioContext): AudioBuffer {
+  // 次低频重击底拳：叠在拼枪破势、必杀开启与击破终结之下，赋予街机级厚重拳感而不糊高频
+  return makeMono(ac, 0.28, (out, sr) => {
+    let phase = 0;
+    for (let i = 0; i < out.length; i += 1) {
+      const t = i / sr;
+      const f = 36 + 52 * Math.exp(-t * 24);
+      phase += (2 * Math.PI * f) / sr;
+      const sub = Math.sin(phase) * 0.9 + Math.sin(phase * 2) * 0.22;
+      const env = Math.min(1, t / 0.003) * Math.exp(-t * 10.2);
+      const tail = t > 0.23 ? Math.max(0, 1 - (t - 0.23) / 0.05) : 1;
+      out[i] = sub * env * tail;
+    }
+    normalizeSoft(out, 0.92);
+  });
+}
+
 function bakeNoiseShort(ac: AudioContext): AudioBuffer {
   return makeMono(ac, 0.25, (out) => {
     const rng = mulberry32(99103);
@@ -430,6 +596,12 @@ export function getSoundSamples(ac: AudioContext): SoundSampleBank {
     arcZap: bakeArcZap(ac),
     lavaRoar: bakeLavaRoar(ac),
     brassHornNote: bakeBrassHornNote(ac),
+    lutePluck: bakeLutePluck(ac),
+    celloBass: bakeCelloBass(ac),
+    bellChime: bakeBellChime(ac),
+    kickPunch: bakeKickPunch(ac),
+    hihatTick: bakeHihatTick(ac),
+    impactSub: bakeImpactSub(ac),
     noiseShort: bakeNoiseShort(ac),
   };
   cache.set(ac, bank);

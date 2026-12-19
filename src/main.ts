@@ -95,12 +95,14 @@ import { applyOpeningCharge } from './core/openingCharge';
 import { createActionBus, isAimUiTarget } from './input/actionBus';
 import { bindPcInput } from './input/pcInput';
 import type { SkillSlot } from './input/actionTypes';
+import { applyMobileAimAssist } from './input/mobileAimAssist';
 import { createPlayerControl } from './input/playerControl';
 import { createTouchPad } from './input/touchPad';
 import { createAimPreview } from './render/aimPreview';
 import { createArenaView } from './render/arenaView';
 import { createBallView, type BallView } from './render/ballView';
 import { createBattleCamera } from './render/battleCamera';
+import { createBattleScarsView } from './render/battleScars';
 import { createBombTagView } from './render/bombTagView';
 import { createPoloView } from './render/poloView';
 import type { PveStageView } from './render/pveStageView';
@@ -131,6 +133,7 @@ import { createMountFxView } from './render/mountFxView';
 import { createCombatFeel } from './render/combatFeel';
 import { createCombatFloatView } from './render/combatFloatView';
 import { createCombatHitFxView } from './render/combatHitFx';
+import { createImpactOverlay } from './render/impactOverlay';
 import { createKnockoutSpectacleView } from './render/knockoutSpectacleView';
 import type { SkillDemoSandbox } from './render/skillDemoSandbox';
 import { createVisibleLockGate, createWorldViewSession, shiftWorldViewLayout } from './render/worldViewLock';
@@ -142,6 +145,7 @@ import { createMatchHud } from './ui/matchHud';
 import { createPveHud } from './ui/pveHud';
 import { createResultPanel } from './ui/resultPanel';
 import { createTutorialHud } from './ui/tutorialHud';
+import { createUltCutinBanner } from './ui/ultCutinBanner';
 import { createAppVersions, hardReload } from './ui/appVersion';
 import { createSettingsPanel } from './ui/settingsPanel';
 import { createUpdatePrompt } from './ui/updatePrompt';
@@ -472,6 +476,8 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   world.addChild(rallyTrackUnderSlot);
   const hoofDust = createHoofDustView();
   world.addChild(hoofDust.root);
+  const battleScars = createBattleScarsView();
+  world.addChild(battleScars.root);
   const mountCombatField = createMountCombatField();
   const mountFxView = createMountFxView();
   world.addChild(mountFxView.root);
@@ -628,6 +634,9 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     },
   };
   app.stage.addChild(world);
+  const impactOverlay = createImpactOverlay();
+  app.stage.addChild(impactOverlay.root);
+  const ultCutin = createUltCutinBanner(host);
 
   const standalone = isStandaloneDisplay();
   if (standalone) {
@@ -1023,6 +1032,8 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     combatFloats.clear();
     combatFeel.clear();
     hoofDust.clear();
+    battleScars.clear();
+    ultCutin.clear();
     arena.clearInteract();
     hookSkillFx.clear();
     poloView.clear();
@@ -1547,16 +1558,33 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     prevSkillCds.set(ball.id, [cds[0], cds[1], cds[2], cds[3]]);
   };
 
+  const HERO_ULT_FLASH_COLOR: Record<HeroId, number> = {
+    hook: 0xffd166,
+    ring: 0x38bdf8,
+    chain: 0x4ade80,
+    nail: 0xfb923c,
+    arc: 0xa855f7,
+    well: 0xf59e0b,
+    mirror: 0xe2e8f0,
+    quake: 0xf97316,
+    gale: 0x2dd4bf,
+    prism: 0x67e8f9,
+  };
+
   app.ticker.add((ticker) => {
     const rawDt = ticker.deltaMS / 1000;
     if (appScene !== 'battle') {
       combatAudio.syncBattleState({
         inBattle: false,
+        lobbyMusic: true,
         phase: 'countdown',
         timeLeft: 0,
         suddenDeath: false,
       });
       combatAudio.tickWarhorseFoley({ dt: rawDt, active: false, speed: 0 });
+      impactOverlay.sync(0, 0, 0, 0, 0);
+      battleScars.root.visible = false;
+      ultCutin.clear();
       prevSkillCds.clear();
       audioMatchId = '';
       liveWorldTransform = transform;
@@ -1639,13 +1667,22 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       viewHandles[i].view.root.visible = true;
     }
     match.tickRoyaleDraft(rawDt);
-    const { simDt, shakeX, shakeY } = combatFeel.tick(rawDt);
+    const {
+      simDt,
+      shakeX,
+      shakeY,
+      zoomPunch,
+      flashAlpha,
+      flashColor,
+      damageVignetteAlpha,
+    } = combatFeel.tick(rawDt);
     const dt = match.isRoyaleSlowMo() ? simDt * ROYALE_DRAFT_TIME_SCALE : simDt;
     const snap = match.snapshot();
     if (snap.phase === 'playing' || snap.phase === 'overtime') {
       freezeCombatTechs();
     }
-    const sample = bus.sample(player.x, player.y);
+    const rawSample = bus.sample(player.x, player.y);
+    const sample = applyMobileAimAssist(player, rawSample, control.getAimingSlot(), balls);
     if (dt > 0) {
       if (isTutorialMode(matchMode)) {
         consumeAimBreak(player);
@@ -1726,6 +1763,9 @@ async function boot(bootLoader: BootLoader): Promise<void> {
         if (pSpd > 3.2) {
           combatAudio.playWallBounce(pSpd > 6.5, { x: player.x, y: player.y });
           combatFeel.onWallBounce(pSpd > 6.5 ? 0.09 : 0.05);
+          if (pSpd > 6.5) {
+            battleScars.spawnWallDent(player.x, player.y, -player.vx, -player.vy);
+          }
         }
       }
       const frameHits = [...step.hits, ...skillHits];
@@ -1774,6 +1814,8 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       creditUltCombat(balls, allHits, step.heals);
       combatHitFx.spawnFromHits(allHits, balls);
       combatHitFx.spawnKnockouts(knockouts);
+      battleScars.spawnFromHits(allHits, balls);
+      battleScars.spawnFromKnockouts(knockouts);
       const streakTags = knockoutSpectacle.spawnFromKnockouts(
         knockouts,
         balls,
@@ -1788,14 +1830,35 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       for (const mt of mountFrame.tags) {
         combatFloats.spawnTag(mt.x, mt.y, mt.text, mt.color, mt.scaleMul ?? 1.1, 1.22);
       }
-      combatFeel.onCombatFrame(allHits, knockouts, balls);
+      combatFeel.onCombatFrame(allHits, knockouts, balls, {
+        playerId: player.id,
+        listenerPos: { x: player.x, y: player.y },
+        allowKoSlowMo:
+          !isIronRallyMode(matchMode) && !isRoyalPinballMode(matchMode) && !isRingTiltMode(matchMode),
+      });
       combatFeel.trackSpearReady(balls);
       combatAudio.playHits(allHits, balls, player.id);
       combatAudio.playKnockouts(knockouts, player.id, { x: player.x, y: player.y });
-      combatAudio.playRallyEvents(match.takeRallySoundEvents());
-      combatAudio.playBombTagEvents(match.takeBombTagSoundEvents());
-      combatAudio.playPinballEvents(match.takePinballSoundEvents());
-      combatAudio.playRingTiltEvents(match.takeRingTiltSoundEvents());
+      const rallySounds = match.takeRallySoundEvents();
+      const bombTagSounds = match.takeBombTagSoundEvents();
+      const pinballSounds = match.takePinballSoundEvents();
+      const ringTiltSounds = match.takeRingTiltSoundEvents();
+      combatAudio.playRallyEvents(rallySounds);
+      combatAudio.playBombTagEvents(bombTagSounds);
+      combatAudio.playPinballEvents(pinballSounds);
+      combatAudio.playRingTiltEvents(ringTiltSounds);
+      if (rallySounds.includes('perfectStart')) {
+        combatFeel.onImpactAccent('perfectStart', true);
+      }
+      if (bombTagSounds.includes('explode')) {
+        combatFeel.onImpactAccent('bombExplode', true);
+      }
+      if (pinballSounds.some((ev) => ev.kind === 'jackpot' || ev.kind === 'feverStart')) {
+        combatFeel.onImpactAccent('jackpot', true);
+      }
+      if (ringTiltSounds.includes('royalPass') || ringTiltSounds.includes('finaleStart')) {
+        combatFeel.onImpactAccent('jackpot', true);
+      }
 
       trackUnitSkillAudio(player, control.getSkillCds());
       for (const { ball, ai } of botHandles) {
@@ -1824,6 +1887,20 @@ async function boot(bootLoader: BootLoader): Promise<void> {
         }
         if (prev.ultFull && ball.ultEnergy < 1 && ball.inPlay) {
           combatAudio.playUltCast(ball.hero, { x: ball.x, y: ball.y }, isMe);
+          combatFeel.onUltCast({
+            isPlayer: isMe,
+            pos: { x: ball.x, y: ball.y },
+            listenerPos: { x: player.x, y: player.y },
+            color: HERO_ULT_FLASH_COLOR[ball.hero],
+          });
+          battleScars.spawnUltCrater(ball.x, ball.y, ball.hero);
+          ultCutin.trigger({
+            hero: ball.hero,
+            isPlayer: isMe,
+            isAlly: !isMe && ball.team === player.team,
+            pos: { x: ball.x, y: ball.y },
+            listenerPos: { x: player.x, y: player.y },
+          });
           const ultTag = triggerGearOnUltCast(ball);
           if (ultTag) {
             combatFloats.spawnTag(ultTag.x, ultTag.y, ultTag.text, ultTag.color, ultTag.scaleMul ?? 1.15, 1.25);
@@ -1834,7 +1911,11 @@ async function boot(bootLoader: BootLoader): Promise<void> {
 
       if (shieldAbsorbs.length > 0) {
         const s0 = shieldAbsorbs[0];
-        combatAudio.playShield('absorb', { x: s0.x, y: s0.y }, s0.unitId === player.id);
+        const isMeAbsorb = s0.unitId === player.id;
+        combatAudio.playShield('absorb', { x: s0.x, y: s0.y }, isMeAbsorb);
+        if (isMeAbsorb) {
+          combatFeel.onImpactAccent('parry', true);
+        }
       }
       if (shieldGrants.length > 0) {
         const g0 = shieldGrants[0];
@@ -1881,10 +1962,12 @@ async function boot(bootLoader: BootLoader): Promise<void> {
         dt,
       );
       mountFxView.sync(mountCombatField, dt);
+      battleScars.tick(dt);
       combatStatsPanel.sync(isPveMode(matchMode) ? [player] : balls, player.id);
     }
     combatHitFx.tick(rawDt);
     combatFloats.tick(rawDt);
+    ultCutin.tick(rawDt);
     const next = match.snapshot();
     if (next.matchId !== audioMatchId) {
       audioMatchId = next.matchId;
@@ -1898,8 +1981,10 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       const bg = next.blueGoals ?? 0;
       if (rg > prevRedGoals) {
         combatAudio.playModeEvent('goal', true);
+        combatFeel.onImpactAccent('goal', true);
       } else if (bg > prevBlueGoals) {
         combatAudio.playModeEvent('goal', false);
+        combatFeel.onImpactAccent('goal', false);
       }
       prevRedGoals = rg;
       prevBlueGoals = bg;
@@ -1912,11 +1997,22 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       }
       prevPlayerInPlay = player.inPlay;
     }
+    const climaxEvent = Boolean(
+      next.matchPoint ||
+        (next.kofDuel && (next.kofDuel.redDefeated >= 2 || next.kofDuel.blueDefeated >= 2)) ||
+        (next.ironRally && (next.ironRally.playerLap >= next.ironRally.totalLaps || next.ironRally.graceActive)) ||
+        (next.ironRoyale && (next.ironRoyale.stage === 'showdown' || next.ironRoyale.aliveCount <= 3)) ||
+        next.royalPinball?.feverActive ||
+        next.ringTilt?.finaleActive ||
+        (next.bombTag && (next.bombTag.aliveCount <= 3 || next.bombTag.minFuseRemain <= 3)),
+    );
     combatAudio.syncBattleState({
       inBattle: true,
+      mode: next.mode,
       phase: next.phase,
       timeLeft: next.timeLeft,
       suddenDeath: next.suddenDeath,
+      climaxEvent,
       paused: settings.isOpen(),
       winner: next.winner,
       playerWon: isBombTagMode(next.mode)
@@ -1940,9 +2036,11 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       dt: rawDt,
       shakeX,
       shakeY,
+      zoomPunch,
     });
     liveWorldTransform = camSnap.worldTransform;
     applyWorldTransform(world, liveWorldTransform);
+    impactOverlay.sync(app.screen.width, app.screen.height, flashAlpha, flashColor, damageVignetteAlpha);
     refreshPcPointer();
 
     if (next.phase === 'playing' || next.phase === 'overtime') {
@@ -2243,6 +2341,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       passiveIcdTotal: player.passiveIcdTotal,
       passiveActiveRemain: player.passiveActiveRemain,
       passiveStacks: player.passiveStacks,
+      magnetLocked: Boolean(sample.magnetTarget),
     });
     fields.sync(balls, {
       potion: next.potion,

@@ -92,6 +92,9 @@ import { verifyBombTag } from './verifyBombTag';
 import { verifyRoyalPinball } from './verifyRoyalPinball';
 import { verifyRingTilt } from './verifyRingTilt';
 import { verifyMountStable } from './verifyMountStable';
+import { verifyHeroIdentity } from './verifyHeroIdentity';
+import { verifyCombatFeel } from './verifyCombatFeel';
+import { verifySpectacleAndTouch } from './verifySpectacleAndTouch';
 import { verifyBootLoader } from '../ui/bootLoader';
 
 /**
@@ -169,6 +172,8 @@ export function runCoreBootVerifies(): void {
   verifySkillDemos();
   verifyUpdatesACB();
   verifyCombatAudio();
+  verifyCombatFeel();
+  verifySpectacleAndTouch();
   verifyHeroPlaystyles();
   verifyKnightGear();
   verifyIronRoyale();
@@ -177,6 +182,7 @@ export function runCoreBootVerifies(): void {
   verifyRoyalPinball();
   verifyRingTilt();
   verifyMountStable();
+  verifyHeroIdentity();
 }
 
 export function runHookRiderRunVerify(): void {

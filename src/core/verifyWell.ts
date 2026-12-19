@@ -314,24 +314,39 @@ export function verifyWell(): void {
   advance(stakeA, stakeARed, [stakeARed, slamVictim], WELL_STAKE.windup + 0.02);
   assert(slamVictim.hp <= MAX_HP - 28 + 1e-5, '井绳：3A 索桩砸地应对落点 2.7 格内敌人造成 ≥28 震伤与烈火灼烧');
 
-  // 基础索桩友军撞击只弹不开窗；3B「借力弹索桩」解锁友军撞桩开主动撞窗
+  // 3B「绞盘缠马桩」不再抄袭友军弹板，改为 3.0 格拖曳降速 + 敌骑撞桩 20 伤定身并返还【回索】3s 冷却
   resetTrapZones();
   resetStakes();
   const bounce = createSkillCaster('well', { techs: withTech('wellStake', 'b') });
-  const [bounceRed, bounceAlly] = redBlue(8, 6, 16, 6);
-  bounceAlly.team = 'red';
-  bounceAlly.hero = 'hook';
-  fire(bounce, bounceRed, 3, [bounceRed, bounceAlly], { pointerX: 11, pointerY: 6, hasPointer: true });
-  advance(bounce, bounceRed, [bounceRed, bounceAlly], WELL_STAKE.windup + 0.02);
+  const [bounceRed, bounceFoe] = redBlue(8, 6, 16, 6);
+  const bounceAlly = createBallBody({
+    x: 10.1,
+    y: 6,
+    vx: 6,
+    vy: 0,
+    color: 0xe24a4a,
+    team: 'red',
+    hero: 'hook',
+  });
+  fire(bounce, bounceRed, 3, [bounceRed, bounceAlly, bounceFoe], { pointerX: 11, pointerY: 6, hasPointer: true });
+  advance(bounce, bounceRed, [bounceRed, bounceAlly, bounceFoe], WELL_STAKE.windup + 0.02);
   bounceAlly.x = 10.1;
   bounceAlly.y = 6;
   bounceAlly.vx = 6;
   bounceAlly.vy = 0;
   bounceAlly.activeRamRemain = 0;
-  const ramBefore = bounceAlly.activeRamRemain;
-  advance(bounce, bounceRed, [bounceRed, bounceAlly], 0.2);
-  assert(bounceAlly.vx < 0, '井绳：己方撞桩应按壁反弹');
-  assert(bounceAlly.activeRamRemain > ramBefore, '井绳：3B 己方撞桩应开 0.25s 主动撞窗');
+  advance(bounce, bounceRed, [bounceRed, bounceAlly, bounceFoe], 0.16);
+  assert(bounceAlly.vx < 0 && bounceAlly.activeRamRemain === 0, '井绳：3B 友军撞桩按壁反弹但不白送弹板撞窗');
+  bounceFoe.x = 10.1;
+  bounceFoe.y = 6;
+  bounceFoe.vx = 6;
+  bounceFoe.vy = 0;
+  bounceFoe.hp = MAX_HP;
+  advance(bounce, bounceRed, [bounceRed, bounceFoe], 0.18);
+  assert(
+    bounceFoe.hp <= MAX_HP - (WELL_STAKE.enemyBounceDamage + 8) + 1e-4 && bounceFoe.pinRemain > 0.2,
+    '井绳：3B 绞盘缠马桩敌骑撞桩应受 20 伤并定身 0.45 秒',
+  );
 
   resetTrapZones();
   resetStakes();

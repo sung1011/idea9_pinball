@@ -258,6 +258,8 @@ export type BallBody = {
   reflectSlowOnCounter?: number;
   /** 钉壳甲垒流派B：扩域碎甲铁雨 */
   armorBurstRadiusOverride?: number;
+  /** 钉壳静态铁砧重甲反刺内置冷却（0.65s） */
+  nailAnvilReflectIcd?: number;
   /** 闪弧掠刃流派A：残血处决与回血 */
   grazeExecBonus?: number;
   grazeExecHeal?: number;
@@ -763,6 +765,9 @@ export function clearArmor(ball: BallBody): void {
 }
 
 export function tickArmor(ball: BallBody, dt: number, onIntactEnd?: (ball: BallBody) => void): void {
+  if ((ball.nailAnvilReflectIcd ?? 0) > 0) {
+    ball.nailAnvilReflectIcd = Math.max(0, (ball.nailAnvilReflectIcd ?? 0) - Math.max(0, dt));
+  }
   if (ball.armorRemain <= 0) {
     ball.armorRemain = 0;
     ball.armorMul = 1;

@@ -367,9 +367,9 @@ export function verifyNail(): void {
   const pinMiss = createSkillCaster('nail', { techs: withTech('nailPin', 'b') });
   fire(pinMiss, pinMissRed, 4, [pinMissRed]);
   tickPinned(pinMiss, pinMissRed, [pinMissRed], NAIL_PIN.windup + 0.02);
-  assert(pinMiss.getCds()[3] <= NAIL_PIN.missCd + 1e-6, '钉壳：4B 定锚未中敌应退还至 6s 路障短 CD');
+  assert(pinMiss.getCds()[3] > NAIL_PIN.missCd + 4, '钉壳：4B 战术布雷承担完整冷却不再白送半冷');
   const anchors = listNailAnchors();
-  assert(anchors.length === 1, '钉壳：4B 定锚未中敌应在地面钉入铁锚路障');
+  assert(anchors.length === 1, '钉壳：4B 定锚投向空地应在地面钉入铁锚路障');
   anchorVictim.x = anchors[0].x + 0.4;
   anchorVictim.y = anchors[0].y;
   anchorVictim.vx = -6;

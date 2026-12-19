@@ -19,7 +19,7 @@ export const HOOK_STAB_TECH = {
   interval: 1,
   damage: 6,
   execExtraRange: 0.7,
-  execLowHpBonus: 14,
+  execLowHpBonus: 20,
   execPenRatio: 0.5,
 } as const;
 
@@ -28,10 +28,10 @@ export const HOOK_SHOVE_TECH = {
   cost: 50,
   shieldHp: 20,
   shieldSec: 2,
-  slamPushMul: 1.45,
-  slamWindow: 0.55,
-  slamWallBonus: 18,
-  slamWallStun: 0.5,
+  slamPushMul: 1.5,
+  slamWindow: 0.6,
+  slamWallBonus: 24,
+  slamWallStun: 0.65,
 } as const;
 
 export const HOOK_BRAKE_TECH = {
@@ -129,15 +129,15 @@ export type HeroPlaystylePair = {
 export const HERO_PLAYSTYLES: Record<HeroId, HeroPlaystylePair> = {
   hook: {
     a: { name: '破阵锁链流', tag: '稳控协同', summary: '神钩返冷、连刺流血、护盾持阵与蓄势携友冲锋' },
-    b: { name: '孤骑处决流', tag: '突脸斩杀', summary: '飞索贴脸、破甲斩杀、重推撞墙与瞬爆破阵' },
+    b: { name: '孤骑处决流', tag: '高危突杀', summary: '飞索破盾、截脉处决、重撞碎墙与瞬爆破阵' },
   },
   ring: {
     a: { name: '超导磁暴流', tag: '高压爆发', summary: '强脉冲磁环、撞壁双爆、超导溅射与高压雷狱' },
-    b: { name: '引力控场流', tag: '聚敌调度', summary: '聚磁吸拉、逆向吸波、残轨助推与护盾弹射光环' },
+    b: { name: '引力控场流', tag: '聚敌共鸣', summary: '聚磁吸拉、易伤吸波、磁浮残轨与双极共鸣笼' },
   },
   nail: {
-    a: { name: '重甲反伤流', tag: '铁壁阵地', summary: '重锻自愈、荆棘回血、震荡护盾与铁锚要塞封路' },
-    b: { name: '破城攻城流', tag: '贯穿突阵', summary: '攻城尖甲、散射飞钉、贯穿冲阵与锁链连锚追杀' },
+    a: { name: '重甲反伤流', tag: '铁砧阵地', summary: '重锻自愈、荆棘回血、铁砧镇岳与破锚处刑' },
+    b: { name: '破城攻城流', tag: '贯穿突阵', summary: '攻城尖甲、散射飞钉、贯穿冲阵与铁锚布雷强拽' },
   },
   chain: {
     a: { name: '圣律护佑流', tag: '续航庇护', summary: '圣泉双链、持久汲盾、护佑铁索与净域群体驱散' },
@@ -149,11 +149,11 @@ export const HERO_PLAYSTYLES: Record<HeroId, HeroPlaystylePair> = {
   },
   well: {
     a: { name: '双心连爆流', tag: '共振轰炸', summary: '双震索爆、爆心双响、烈火灼桩与绊索震爆' },
-    b: { name: '猎马套索流', tag: '拉扯强控', summary: '聚心震晕、虚晃定桩、弹射绞桩与追魂远拽' },
+    b: { name: '猎马套索流', tag: '缠桩强控', summary: '聚心震晕、虚晃换桩、绞盘缠马桩与追魂套索' },
   },
   mirror: {
     a: { name: '棱镜重炮流', tag: '蓄账核爆', summary: '蓄能高账、重炮上限、血镜刷炮与增幅棱镜群爆' },
-    b: { name: '光幕阵列流', tag: '连射护阵', summary: '群体折光、半账贯射、碎晶控距与光门折跃护盾' },
+    b: { name: '光幕阵列流', tag: '护阵反弹', summary: '群体折光、半账贯射、碎晶控距与圣光吸弹壁' },
   },
   quake: {
     a: { name: '陨星破阵流', tag: '狂飙秒杀', summary: '疾驰重锤、裂隙飙速、裂岳刷冷与双次贯甲狂吼' },
@@ -165,7 +165,7 @@ export const HERO_PLAYSTYLES: Record<HeroId, HeroPlaystylePair> = {
   },
   prism: {
     a: { name: '折星连弹流', tag: '几何核爆', summary: '连弹倍增飞梭、撞壁碎舵、棱镜三散射与三层极光蓄锋' },
-    b: { name: '回锋诡变流', tag: '容错机动', summary: '钉壁召回飞梭、空镖折返掉头、冲能弹射板与顺壁获盾减冷' },
+    b: { name: '回锋诡变流', tag: '诡道控向', summary: '钉壁回斩飞梭、反舵夺向镖、独占弹射板与顺壁滑跃' },
   },
 };
 
@@ -213,9 +213,9 @@ export const HOOK_TECH_DEFS: readonly HookTechDef[] = [
         effect: '钩矛飞行 ≥7 格触发神钩（伤害升至 26 并返还 20% 冷却），且拼枪压制获胜额外返还【钩矛】1.5 秒冷却。',
       },
       b: {
-        name: '飞索与回绳',
+        name: '飞索破盾突进',
         tag: '孤骑处决',
-        effect: '勾中敌骑改为飞索贴脸开撞窗并返还【连刺】2 秒冷却；若钩矛挥空未中，立即返还 50% 冷却（失误补救）！',
+        effect: '高投入突脸：勾中敌骑飞索贴脸开撞窗、削减目标 35% 护盾与重甲、追加 12 点穿甲飞撞重击并返【连刺】2 秒冷！',
       },
     },
   },
@@ -239,7 +239,7 @@ export const HOOK_TECH_DEFS: readonly HookTechDef[] = [
       b: {
         name: '截脉处决刺',
         tag: '孤骑处决',
-        effect: '第 3 刺射程 +0.7 格、附带 0.4 秒硬直打断并破甲 50%（半血以下 +14 伤）；若前两刺挥空，第 3 刺自动前冲补距并返 25% 冷却！',
+        effect: '高危斩杀：第 3 刺射程 +0.7 格、附带 0.4 秒硬直打断并穿透 50% 减伤，命中半血以下目标重创追加 +20 处决伤！',
       },
     },
   },
@@ -263,7 +263,7 @@ export const HOOK_TECH_DEFS: readonly HookTechDef[] = [
       b: {
         name: '震墙碎盾冲',
         tag: '孤骑处决',
-        effect: '击退速度 +45% 并挂撞墙印记，撞墙/撞柱追加 18 伤眩晕 0.5 秒；若冲刺全程未撞中敌骑，返还 30% 冷却！',
+        effect: '重推壁杀：击退速度 +50% 并挂 0.6 秒撞墙印记，撞上边墙/矮柱追加 24 点碎盾重伤并眩晕 0.65 秒！',
       },
     },
   },
@@ -329,7 +329,7 @@ export const ROAD_ENHANCEMENT_DEFS: readonly HookTechDef[] = [
     source: 'armory',
     title: '斥波双派',
     name: skillNames('ring')[1],
-    effect: '解锁撞墙二段壁震重伤并返冷，或切换为逆磁吸波且挥空返冷。',
+    effect: '解锁撞墙二段壁震重伤并返冷，或切换为剥夺冲势且附加易伤的逆磁引力波。',
     branches: {
       a: {
         name: '震壁双爆',
@@ -337,9 +337,9 @@ export const ROAD_ENHANCEMENT_DEFS: readonly HookTechDef[] = [
         effect: '解锁壁震联动：斥波轰敌撞击边墙/矮柱追加 30 点壁震重伤，并立即返还 2 秒冷却！',
       },
       b: {
-        name: '逆磁吸波',
+        name: '逆磁引力波',
         tag: '引力控场',
-        effect: '射程 +1.2 格反转为引力吸波拉回敌骑；若未命中敌骑则立即返还 35% 冷却！',
+        effect: '射程 +1.2 格反转为引力吸波拉回敌骑，清零目标冲势并施加 1.8 秒 +18% 磁感易伤！',
       },
     },
   },
@@ -375,7 +375,7 @@ export const ROAD_ENHANCEMENT_DEFS: readonly HookTechDef[] = [
     source: 'armory',
     title: '囚环双派',
     name: skillNames('ring')[3],
-    effect: '囚环升级高压雷狱持续电灼，或解锁我方穿环电磁弹射跳板。',
+    effect: '囚环升级高压雷狱持续电灼，或升级为撞壁传导连锁电弧并向心吸拢的双极共鸣笼。',
     branches: {
       a: {
         name: '雷狱电网',
@@ -383,9 +383,9 @@ export const ROAD_ENHANCEMENT_DEFS: readonly HookTechDef[] = [
         effect: '囚环持续延长 +0.8 秒，圈内敌骑每秒额外受 10 点高压电灼，撞壁电震升至 22 点！',
       },
       b: {
-        name: '弹射光环',
+        name: '双极共鸣笼',
         tag: '引力控场',
-        effect: '空圈补救变形：囚环扩大 +0.6 格，解锁我方穿环 9.2 速电磁弹射、开撞窗、获 18 护盾并刷新枪尖！',
+        effect: '囚环扩大 +0.6 格，圈内敌骑撞壁触电时向 3.8 格周围敌骑溅射 18 点电弧并将 4.6 格内敌骑向笼心拉拢 1.2 格！',
       },
     },
   },
@@ -446,12 +446,12 @@ export const ROAD_ENHANCEMENT_DEFS: readonly HookTechDef[] = [
     source: 'armory',
     title: '顶冲双派',
     name: skillNames('nail')[2],
-    effect: '顶冲命中获盾震退，或切换为穿透全线的破阵贯穿冲锋。',
+    effect: '强化铁砧镇岳护盾与周围震定，或切换为穿透全线的破阵贯穿冲锋。',
     branches: {
       a: {
-        name: '铁壁震荡冲',
+        name: '铁砧镇岳撞',
         tag: '重甲反伤',
-        effect: '顶冲撞中敌骑立即获得 22 点重甲护盾（2.2 秒），并在撞击点震退周围 2.6 格敌人！',
+        effect: '顿撞撞中敌骑立即获得 26 点重甲护盾（2.4 秒）、延长当前重甲 +1.5 秒，并震定 3.0 格内周围敌骑 0.65 秒！',
       },
       b: {
         name: '破阵贯穿冲',
@@ -469,7 +469,7 @@ export const ROAD_ENHANCEMENT_DEFS: readonly HookTechDef[] = [
     source: 'armory',
     title: '钉锚双派',
     name: skillNames('nail')[3],
-    effect: '延长定锚并解锁破锚重伤联动，或解锁空放铁锚路障与回拽刷顶冲。',
+    effect: '延长定锚并解锁破锚重伤联动，或解锁空地布雷铁锚路障与命中强拽刷顿撞。',
     branches: {
       a: {
         name: '破锚处刑',
@@ -479,7 +479,7 @@ export const ROAD_ENHANCEMENT_DEFS: readonly HookTechDef[] = [
       b: {
         name: '铁锚路障链',
         tag: '破城攻城',
-        effect: '空放补救：未中敌骑则在落点钉入铁锚路障封路并返半冷（敌撞受 22 伤定身 0.5 秒）；命中敌骑回拽 1.5 格并返【顶冲】3 秒冷却！',
+        effect: '战术布雷：投向空地钉入实体铁锚陷阱封路（敌踩受 22 伤滞速定身 0.5 秒）；直中敌骑强拽 1.8 格进铁砧区并返【顶冲】3 秒冷！',
       },
     },
   },
@@ -728,7 +728,7 @@ export const ROAD_ENHANCEMENT_DEFS: readonly HookTechDef[] = [
     source: 'armory',
     title: '索桩双派',
     name: skillNames('well')[2],
-    effect: '解锁落桩砸地爆炸与灼烧，或解锁己方撞桩极速弹射刷回索。',
+    effect: '解锁落桩砸地爆炸与灼烧，或升级为持续拖曳减速、敌撞定身刷回索的绞盘缠马桩。',
     branches: {
       a: {
         name: '烈火共振桩',
@@ -736,9 +736,9 @@ export const ROAD_ENHANCEMENT_DEFS: readonly HookTechDef[] = [
         effect: '解锁落桩砸地 2.7 格 28 伤推开，索桩延寿 +2.5 秒并持续灼烧贴近 2.2 格敌骑！',
       },
       b: {
-        name: '弹射绞桩',
+        name: '绞盘缠马桩',
         tag: '猎马套索',
-        effect: '机关联动：解锁己方撞击索桩直接 9.4 破限弹射、开撞窗并立即返还【回索】3 秒冷却！',
+        effect: '缠桩强控：3.0 格内敌骑受绞盘持续拖曳降速与向桩拉扯；敌骑撞桩伤升至 20、定身 0.45 秒并立返【回索】3 秒冷却！',
       },
     },
   },
@@ -845,7 +845,7 @@ export const ROAD_ENHANCEMENT_DEFS: readonly HookTechDef[] = [
     source: 'armory',
     title: '镜壁双派',
     name: skillNames('mirror')[3],
-    effect: '加宽棱镜壁暴增吸账与折射群爆，或解锁我方触壁光门加速护盾。',
+    effect: '加宽棱镜壁暴增吸账与折射群爆，或升级为吸收敌方弹道并脉冲疗友的圣光吸弹壁。',
     branches: {
       a: {
         name: '增幅棱壁',
@@ -853,9 +853,9 @@ export const ROAD_ENHANCEMENT_DEFS: readonly HookTechDef[] = [
         effect: '镜壁加宽 +1.0 格、敌撞入账升至 22 点；反照折射群爆扩至 4.8 格且额外 +16 伤！',
       },
       b: {
-        name: '光门折跃壁',
+        name: '圣光吸弹壁',
         tag: '光幕阵列',
-        effect: '机动变形：镜壁延长 +1.8 秒，解锁我方触壁 9.2 速折跃推进、开撞窗与 20 护盾，敌撞壁眩晕 0.5 秒！',
+        effect: '护阵圣壁：镜壁延寿 +1.8 秒，拦截吸收敌方飞梭/风镰/光束并反击 20 伤光束；拦弹或敌撞壁时为镜卫入账 24 点并为 4.2 格友军脉冲回 16 血！',
       },
     },
   },
@@ -1058,7 +1058,7 @@ export const ROAD_ENHANCEMENT_DEFS: readonly HookTechDef[] = [
     source: 'armory',
     title: '飞梭双派',
     name: skillNames('prism')[0],
-    effect: '每次折返倍增伤害并多弹一次，或解锁未中钉壁二次召回穿敌返冷。',
+    effect: '每次折返倍增伤害并多弹一次，或解锁未中钉壁二次召回高伤定身贯穿。',
     branches: {
       a: {
         name: '连弹倍增',
@@ -1066,9 +1066,9 @@ export const ROAD_ENHANCEMENT_DEFS: readonly HookTechDef[] = [
         effect: '最大折射次数升至 3 次，每次弹墙或弹板伤害 +40% 且判定半径加宽，几何连弹爆发拉满！',
       },
       b: {
-        name: '钉壁召回',
+        name: '钉壁回斩梭',
         tag: '回锋诡变流',
-        effect: '失手补救：飞梭未命中敌人时钉在终点 3 秒，再按 1 键立刻召回直线贯穿敌骑（24 伤）并返还 35% 冷却！',
+        effect: '伏击陷阱：飞梭未命中敌骑时钉在终点 3 秒，再按 1 键立刻召回直线贯穿敌骑造成 30 伤、减速 45% 并定身 0.4 秒！',
       },
     },
   },
@@ -1081,7 +1081,7 @@ export const ROAD_ENHANCEMENT_DEFS: readonly HookTechDef[] = [
     source: 'armory',
     title: '锁舵双派',
     name: skillNames('prism')[1],
-    effect: '被锁舵敌骑撞墙引爆碎舵重伤眩晕，或空镖无损 180° 折返返冷。',
+    effect: '被锁舵敌骑撞墙引爆碎舵重伤眩晕，或切换为命中劫持航向撞壁的反舵夺向镖。',
     branches: {
       a: {
         name: '撞壁碎舵',
@@ -1089,9 +1089,9 @@ export const ROAD_ENHANCEMENT_DEFS: readonly HookTechDef[] = [
         effect: '锁舵期间敌骑撞上边墙、矮柱或斜板额外引爆 26 点碎舵重伤并眩晕 0.6 秒！',
       },
       b: {
-        name: '空镖折返',
+        name: '反舵夺向镖',
         tag: '回锋诡变流',
-        effect: '失手补救：锁舵镖未命中敌人时，自身立即无损 180° 高速折返（保底 7.8 速）并返还 30% 冷却！',
+        effect: '强迫撞墙：命中敌骑瞬间强行劫持其航向，将其以 7.8 速掰向最近边墙或己方斜板并锁死转向 1.5 秒！',
       },
     },
   },
@@ -1104,7 +1104,7 @@ export const ROAD_ENHANCEMENT_DEFS: readonly HookTechDef[] = [
     source: 'armory',
     title: '斜板双派',
     name: skillNames('prism')[2],
-    effect: '飞梭触己方斜板分裂成三道扇形棱镜光梭，或将斜板升级为友军冲能弹射板。',
+    effect: '飞梭触己方斜板分裂成三道扇形棱镜光梭，或将斜板升级为全游独占冲能弹射板。',
     branches: {
       a: {
         name: '棱镜三散射',
@@ -1114,7 +1114,7 @@ export const ROAD_ENHANCEMENT_DEFS: readonly HookTechDef[] = [
       b: {
         name: '冲能弹射板',
         tag: '回锋诡变流',
-        effect: '友军撞板立即获 9.4 极速、主动撞窗与 20 护盾；敌骑撞板受 16 点震伤并减速 40%！',
+        effect: '独占弹板：友军撞板立即获 9.6 极速与主动撞窗；敌骑撞板受 16 伤、减速 40%、削半冲势并锁舵 0.45 秒！',
       },
     },
   },

@@ -6,6 +6,8 @@ export const AIM_STICK_SIZE_SHORT_PX = 100;
 export const AIM_STICK_DEADZONE = 0.12;
 /** 浮动吸附时摇杆底边距离视窗底部的最小安全留白（px），杜绝向下拉动出界。 */
 export const AIM_STICK_FLOAT_BOTTOM_GUARD_PX = 50;
+/** 半浮动摇杆动态随行牵引半径倍率（超出 1.38 倍底座半径时底座轻随拇指移动，急停反打 180° 仅需轻拨） */
+export const AIM_STICK_LEASH_RATIO = 1.38;
 
 export type StickRead = {
   knobX: number;
@@ -14,6 +16,52 @@ export type StickRead = {
   dirY: number;
   active: boolean;
 };
+
+export type FloatLeashBounds = {
+  minCx: number;
+  maxCx: number;
+  minCy: number;
+  maxCy: number;
+};
+
+/** 浮动摇杆动态随行锚点计算：仅当拇指拉出 leashRatio*radius 后轻随牵引，并严格钳制在底部安全留白内 */
+export function computeFloatingLeashAnchor(
+  clientX: number,
+  clientY: number,
+  anchorCx: number,
+  anchorCy: number,
+  radius: number,
+  bounds: FloatLeashBounds,
+  leashRatio = AIM_STICK_LEASH_RATIO,
+): { cx: number; cy: number; moved: boolean } {
+  const maxDist = Math.max(1, radius * leashRatio);
+  const dx = clientX - anchorCx;
+  const dy = clientY - anchorCy;
+  const dist = Math.hypot(dx, dy);
+  if (dist <= maxDist || dist <= 1e-6) {
+    return { cx: anchorCx, cy: anchorCy, moved: false };
+  }
+  const pull = dist - maxDist;
+  const nextCx = Math.min(bounds.maxCx, Math.max(bounds.minCx, anchorCx + (dx / dist) * pull));
+  const nextCy = Math.min(bounds.maxCy, Math.max(bounds.minCy, anchorCy + (dy / dist) * pull));
+  const moved = Math.hypot(nextCx - anchorCx, nextCy - anchorCy) > 0.25;
+  return { cx: nextCx, cy: nextCy, moved };
+}
+
+function pulseStickHaptic(ms: number): void {
+  try {
+    if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') {
+      return;
+    }
+    const ua = (navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } }).userActivation;
+    if (ua && !ua.hasBeenActive) {
+      return;
+    }
+    navigator.vibrate(ms);
+  } catch {
+    // 忽略无震动能力环境
+  }
+}
 
 export type AimStick = {
   root: HTMLDivElement;
@@ -42,7 +90,7 @@ function coarseStickQuery(): string {
   return '(pointer: coarse), (any-pointer: coarse), (hover: none)';
 }
 
-/** 左侧淡化上移摇杆 + 左下半屏半浮动吸附热区。输出单位方向给现有瞄准，不写世界坐标点。 */
+/** 左侧淡化上移摇杆 + 左下半屏半浮动吸附热区（支持超距轻随牵引，反打 180° 更省力）。输出单位方向给现有瞄准，不写世界坐标点。 */
 export function createAimStick(host: HTMLElement, bus: ActionBus, opts: { forceOn?: boolean } = {}): AimStick {
   const zone = document.createElement('div');
   zone.className = 'touchStickZone';
@@ -79,6 +127,12 @@ export function createAimStick(host: HTMLElement, bus: ActionBus, opts: { forceO
   let enabled = true;
   let anchorCx = 0;
   let anchorCy = 0;
+  let restOriginCx = 0;
+  let restOriginCy = 0;
+  let floatBounds: FloatLeashBounds | null = null;
+  let isFloating = false;
+  let touchPointer = false;
+  let hadActiveDir = false;
   let anchorRadius = AIM_STICK_SIZE_PX / 2;
 
   const setShift = (dx: number, dy: number): void => {
@@ -105,14 +159,34 @@ export function createAimStick(host: HTMLElement, bus: ActionBus, opts: { forceO
   };
 
   const applyWithAnchor = (clientX: number, clientY: number): void => {
+    if (isFloating && floatBounds) {
+      const leashed = computeFloatingLeashAnchor(
+        clientX,
+        clientY,
+        anchorCx,
+        anchorCy,
+        anchorRadius,
+        floatBounds,
+      );
+      if (leashed.moved) {
+        anchorCx = leashed.cx;
+        anchorCy = leashed.cy;
+        setShift(anchorCx - restOriginCx, anchorCy - restOriginCy);
+      }
+    }
     const read = readStickOffset(clientX - anchorCx, clientY - anchorCy, anchorRadius);
     placeHead(read.knobX, read.knobY);
     if (read.active) {
+      if (!hadActiveDir && touchPointer) {
+        pulseStickHaptic(5);
+      }
+      hadActiveDir = true;
       const deg = (Math.atan2(read.dirY, read.dirX) * 180) / Math.PI + 90;
       root.style.setProperty('--stick-angle', `${deg.toFixed(1)}deg`);
       root.classList.add('hasDir');
       bus.holdStick(read.dirX, read.dirY);
     } else {
+      hadActiveDir = false;
       root.classList.remove('hasDir');
       bus.holdStick();
     }
@@ -130,6 +204,10 @@ export function createAimStick(host: HTMLElement, bus: ActionBus, opts: { forceO
   };
 
   const endStick = (): void => {
+    isFloating = false;
+    floatBounds = null;
+    hadActiveDir = false;
+    touchPointer = false;
     if (pointerId === null) {
       restVisuals();
       bus.releaseStick();
@@ -172,7 +250,12 @@ export function createAimStick(host: HTMLElement, bus: ActionBus, opts: { forceO
     const radius = Math.max(24, box.width / 2);
     const restCx = box.left + radius;
     const restCy = box.top + radius;
+    restOriginCx = restCx;
+    restOriginCy = restCy;
     anchorRadius = radius;
+    isFloating = floatToTouch;
+    touchPointer = ev.pointerType === 'touch' && ev.isTrusted;
+    hadActiveDir = false;
     if (floatToTouch) {
       const hostRect = host.getBoundingClientRect();
       const zoneRect = zone.getBoundingClientRect();
@@ -180,12 +263,14 @@ export function createAimStick(host: HTMLElement, bus: ActionBus, opts: { forceO
       const maxCx = Math.max(minCx, zoneRect.right - radius * 0.6);
       const minCy = hostRect.top + radius + 56;
       const maxCy = Math.max(minCy, hostRect.bottom - radius - AIM_STICK_FLOAT_BOTTOM_GUARD_PX);
+      floatBounds = { minCx, maxCx, minCy, maxCy };
       const clampedCx = Math.min(maxCx, Math.max(minCx, ev.clientX));
       const clampedCy = Math.min(maxCy, Math.max(minCy, ev.clientY));
       anchorCx = clampedCx;
       anchorCy = clampedCy;
       setShift(clampedCx - restCx, clampedCy - restCy);
     } else {
+      floatBounds = null;
       anchorCx = restCx;
       anchorCy = restCy;
     }

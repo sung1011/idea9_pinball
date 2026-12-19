@@ -76,6 +76,42 @@ export function applyNailReflect(
   return hit;
 }
 
+/** 钉壳静态铁砧重甲反刺：启用英雄底盘且披挂重甲期间，3.8 格内敌方近身击中钉壳触发 12 点铁棘反伤（0.65s 内冷）。 */
+export function applyNailAnvilSpikeReflect(
+  victim: BallBody,
+  source: BallBody,
+): CollisionHit | null {
+  if (!victim.archetypeApplied || victim.hero !== 'nail' || victim.armorRemain <= 0) {
+    return null;
+  }
+  if (!victim.inPlay || !source.inPlay || source.id === victim.id || source.invincibleRemain > 0) {
+    return null;
+  }
+  if (victim.team && source.team && victim.team === source.team) {
+    return null;
+  }
+  if ((victim.nailAnvilReflectIcd ?? 0) > 0) {
+    return null;
+  }
+  if (Math.hypot(source.x - victim.x, source.y - victim.y) > 3.8) {
+    return null;
+  }
+  victim.nailAnvilReflectIcd = 0.65;
+  const hit = applySkillDamage(source, victim, 12, { isReflect: true });
+  spawnNailBurst({
+    kind: 'thornCounter',
+    ownerId: victim.id,
+    x0: victim.x,
+    y0: victim.y,
+    x1: source.x,
+    y1: source.y,
+    heavy: false,
+    remain: 0.28,
+    life: 0.28,
+  });
+  return hit;
+}
+
 /** 定锚期间（流派A破锚处刑武装）被我方主动撞或钉壳自身枪尖刺中，触发破锚额外重伤。 */
 export function applyPinRamBonus(
   victim: BallBody,

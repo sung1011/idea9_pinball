@@ -246,7 +246,7 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
       };
 
       buildRow('sfx', '战斗音效', 'sfxEnabled', 'sfxVolume');
-      buildRow('ambience', '战鼓与马蹄', 'ambienceEnabled', 'ambienceVolume');
+      buildRow('ambience', '配乐与马蹄', 'ambienceEnabled', 'ambienceVolume');
       body.appendChild(card);
     }
 

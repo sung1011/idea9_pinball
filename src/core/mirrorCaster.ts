@@ -17,7 +17,12 @@ import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import { MIRROR_REFLECT_TECH } from './hookTech';
 import { triggerGearOnSkillMiss } from './gearCombat';
 import { consumeMirrorLedger } from './hpLoss';
-import { clearMirrorWall, getMirrorWall, placeMirrorWall } from './mirrorWalls';
+import {
+  clearMirrorWall,
+  getMirrorWall,
+  interceptProjectileByMirrorWall,
+  placeMirrorWall,
+} from './mirrorWalls';
 import { tryWavePoloBall } from './poloBall';
 import type { AimHint, SkillCaster, SkillCds, WindupInfo } from './skillCaster';
 import { applySkillDamage } from './skillHits';
@@ -231,6 +236,22 @@ export function createMirrorCaster(
         victims,
         remain: 0.48,
         life: 0.48,
+      });
+      return hits;
+    }
+
+    if (!hitsOwnWall && interceptProjectileByMirrorWall(ball.x, ball.y, rayEndX, rayEndY, ball.id, ball.team, roster, hits)) {
+      spawnMirrorBurst({
+        kind: 'reflectBeam',
+        ownerId: ball.id,
+        x0: ball.x,
+        y0: ball.y,
+        x1: rayEndX,
+        y1: rayEndY,
+        spent,
+        cap: beamCap,
+        remain: 0.36,
+        life: 0.36,
       });
       return hits;
     }

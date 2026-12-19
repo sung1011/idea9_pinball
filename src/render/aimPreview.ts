@@ -136,6 +136,20 @@ export function createAimPreview(): AimPreview {
     if (!slot) {
       return;
     }
+    if (aiming && sample.magnetTarget) {
+      // 触屏软磁吸锁定提示：在吸附敌骑周围绘制克制的碧金菱形锁定框与虚线准星
+      const tx = sample.magnetTarget.x - player.x;
+      const ty = sample.magnetTarget.y - player.y;
+      const r = BALL_RADIUS * 1.28;
+      root
+        .moveTo(tx, ty - r)
+        .lineTo(tx + r, ty)
+        .lineTo(tx, ty + r)
+        .lineTo(tx - r, ty)
+        .closePath()
+        .stroke({ color: 0x34d399, width: 0.075, alpha: 0.85 });
+      root.circle(tx, ty, BALL_RADIUS * 1.08).stroke({ color: 0xfef08a, width: 0.045, alpha: 0.72 });
+    }
     const ring = player.hero === 'ring';
     const chain = player.hero === 'chain';
     const nail = player.hero === 'nail';

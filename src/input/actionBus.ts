@@ -113,6 +113,7 @@ export function createActionBus() {
     let aimX = 0;
     let aimY = 0;
     let hasAim = false;
+    let aimSource: ActionSample['aimSource'];
     let outPointerX = pointerX;
     let outPointerY = pointerY;
     let outHasPointer = hasPointer;
@@ -121,6 +122,7 @@ export function createActionBus() {
       aimX = pendingSkillAimRelease.x;
       aimY = pendingSkillAimRelease.y;
       hasAim = true;
+      aimSource = 'skillDrag';
       outPointerX = playerX + aimX * 6;
       outPointerY = playerY + aimY * 6;
       outHasPointer = true;
@@ -129,6 +131,7 @@ export function createActionBus() {
       aimX = skillAimX;
       aimY = skillAimY;
       hasAim = true;
+      aimSource = 'skillDrag';
       outPointerX = playerX + skillAimX * 6;
       outPointerY = playerY + skillAimY * 6;
       outHasPointer = true;
@@ -136,6 +139,7 @@ export function createActionBus() {
       aimX = stickX;
       aimY = stickY;
       hasAim = true;
+      aimSource = 'stick';
       outPointerX = playerX + stickX * 6;
       outPointerY = playerY + stickY * 6;
       outHasPointer = true;
@@ -149,6 +153,7 @@ export function createActionBus() {
         aimX = dx / len;
         aimY = dy / len;
         hasAim = true;
+        aimSource = 'mouse';
       }
     }
 
@@ -163,6 +168,7 @@ export function createActionBus() {
       pointerX: outPointerX,
       pointerY: outPointerY,
       hasPointer: outHasPointer,
+      aimSource,
     };
     skillPress = 0;
     confirmRelease = false;

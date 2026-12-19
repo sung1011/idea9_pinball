@@ -14,8 +14,9 @@ export const PRISM_SHUTTLE = {
   branchABounceDmgMul: 0.4,
   branchABounceRadiusAdd: 0.16,
   branchBPinSec: 3.0,
-  branchBRecallDamage: 24,
-  branchBRecallCdRefundRatio: 0.35,
+  branchBRecallDamage: 30,
+  branchBRecallPinSec: 0.4,
+  branchBRecallCdRefundRatio: 0,
   maxLifeSec: 1.2,
 } as const;
 
@@ -29,8 +30,9 @@ export const PRISM_LOCK = {
   lockDuration: 1.5,
   branchASlamDamage: 26,
   branchASlamStun: 0.6,
+  branchBDeflectSpeed: 7.8,
   branchBMissFlipSpeed: 7.8,
-  branchBMissCdRefundRatio: 0.3,
+  branchBMissCdRefundRatio: 0,
 } as const;
 
 export const PRISM_BOARD = {
@@ -48,11 +50,12 @@ export const PRISM_BOARD = {
   branchASplitDeg: 22,
   branchASplitDmgMul: 0.65,
   branchAExtendSec: 1.2,
-  branchBAllySpeed: 9.4,
-  branchBAllyShield: 20,
-  branchBAllyShieldSec: 2.0,
+  branchBAllySpeed: 9.6,
+  branchBAllyShield: 0,
+  branchBAllyShieldSec: 0,
   branchBEnemyDamage: 16,
   branchBEnemySlowMul: 0.6,
+  branchBEnemySteerLockSec: 0.45,
 } as const;
 
 export const PRISM_WALL = {

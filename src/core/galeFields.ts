@@ -8,6 +8,7 @@ import {
   GALE_ULT,
 } from '../heroes/galeKit';
 import { GALE_BLADE_TECH } from './hookTech';
+import { interceptProjectileByMirrorWall } from './mirrorWalls';
 import { activePoloBody } from './poloBall';
 import { applySkillDamage } from './skillHits';
 import { distToSegment, pickEnemiesAround, unitVec } from './skillQuery';
@@ -102,6 +103,18 @@ export type GaleBurstFx =
       y0: number;
       x1: number;
       y1: number;
+      remain: number;
+      life: number;
+    }
+  | {
+      kind: 'scytheArc';
+      ownerId: number;
+      x: number;
+      y: number;
+      dirX: number;
+      dirY: number;
+      radius: number;
+      halfRad: number;
       remain: number;
       life: number;
     };
@@ -551,6 +564,8 @@ export function tickGaleFields(balls: readonly BallBody[], dt: number): Collisio
       }
     }
 
+    const prevBx = blade.x;
+    const prevBy = blade.y;
     if (blade.phase === 'out') {
       const move = GALE_BOOMERANG.outSpeed * step;
       blade.x = Math.max(0.6, Math.min(w - 0.6, blade.x + blade.dirX * move));
@@ -622,6 +637,14 @@ export function tickGaleFields(balls: readonly BallBody[], dt: number): Collisio
       const move = Math.min(distOwner, GALE_BOOMERANG.returnSpeed * step);
       blade.x += u.x * move;
       blade.y += u.y * move;
+    }
+
+    if (
+      blade.phase !== 'hover' &&
+      interceptProjectileByMirrorWall(prevBx, prevBy, blade.x, blade.y, blade.ownerId, blade.ownerTeam, balls, hits)
+    ) {
+      boomerangs.splice(bi, 1);
+      continue;
     }
 
     const effRadius =

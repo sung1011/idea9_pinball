@@ -347,6 +347,11 @@ export function createRingCaster(
           item.target.vx = pullDir.x * pullSpd;
           item.target.vy = pullDir.y * pullSpd;
           item.target.allowOverCap = true;
+          item.target.gallopCharge = 0;
+          if (item.target.invincibleRemain <= 0) {
+            item.target.vulnRemain = Math.max(item.target.vulnRemain ?? 0, 1.8);
+            item.target.vulnMul = Math.max(item.target.vulnMul ?? 1, 1.18);
+          }
         }
       } else {
         item.target.vx = dir.x * RING_WAVE.knockback;
@@ -363,9 +368,6 @@ export function createRingCaster(
     }
     const hitBall = tryWavePoloBall(ball, dir.x, dir.y, halfRad, waveRange);
     if (picked.length === 0 && !hitBall) {
-      if (waveBranch === 'b') {
-        cds[1] = Math.max(0, cds[1] - RING_WAVE.cd * 0.35);
-      }
       triggerGearOnSkillMiss(ball, 2, RING_WAVE.cd);
     }
     spawnRingBurst({

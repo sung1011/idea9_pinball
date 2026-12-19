@@ -291,7 +291,6 @@ export function createNailCaster(
     );
     if (!picked) {
       if (pinBranch === 'b') {
-        cds[3] = Math.min(cds[3], NAIL_PIN.missCd);
         const hazard = placeNailAnchor(
           ball,
           ball.x + dir.x * NAIL_PIN.hazardDist,
@@ -336,7 +335,7 @@ export function createNailCaster(
         const dist = Math.hypot(dx, dy);
         const minGap = ball.radius + picked.target.radius + 0.15;
         if (dist > minGap) {
-          const pull = Math.min(1.5, dist - minGap);
+          const pull = Math.min(1.8, dist - minGap);
           picked.target.x += (dx / dist) * pull;
           picked.target.y += (dy / dist) * pull;
           resolveArenaObstacles(picked.target);
@@ -536,6 +535,8 @@ export function createNailCaster(
     if (effect?.kind !== 'dash') {
       return;
     }
+    // 铁砧顿撞冲锋期间免控霸体（区别于钩刺盾冲）
+    ball.stunRemain = 0;
     ball.vx = effect.dirX * effect.speed;
     ball.vy = effect.dirY * effect.speed;
     ball.facingX = effect.dirX;
@@ -716,13 +717,26 @@ export function createNailCaster(
       if (dmg) {
         hits.push(dmg);
       }
+      // 铁砧顿撞（区分钩刺长击退盾冲）：将敌骑顿停钉在钉壳身前 0.55 秒并清零冲势，方便接刺盾/定锚反打
+      touched.vx = effect.dirX * 1.4;
+      touched.vy = effect.dirY * 1.4;
+      touched.gallopCharge = 0;
+      if (touched.invincibleRemain <= 0) {
+        applyPin(touched, ramBranch === 'a' ? 0.65 : 0.55, ball.team);
+      }
       if (ramBranch === 'a') {
-        grantBonusShield(ball, 22, 2.2);
-        for (const { target } of pickEnemiesAround(ball, roster, touched.x, touched.y, 2.6)) {
-          const pd = unitVec(target.x - ball.x, target.y - ball.y) ?? { x: effect.dirX, y: effect.dirY };
-          target.vx = pd.x * 6.5;
-          target.vy = pd.y * 6.5;
-          target.allowOverCap = true;
+        grantBonusShield(ball, 26, 2.4);
+        if (ball.armorRemain > 0) {
+          ball.armorRemain = Math.min(6.0, ball.armorRemain + 1.5);
+        }
+        for (const { target } of pickEnemiesAround(ball, roster, touched.x, touched.y, 3.0)) {
+          if (target.id === touched.id || target.invincibleRemain > 0) {
+            continue;
+          }
+          target.vx *= 0.25;
+          target.vy *= 0.25;
+          target.gallopCharge = 0;
+          applyPin(target, 0.65, ball.team);
         }
       }
       spawnNailBurst({

@@ -315,26 +315,42 @@ export function verifyMirror(): void {
   advance(ultPreserve, ultRed, [ultRed, ultBlue], 0.25);
   assert(ultBlue.hp < MAX_HP - 40 && Math.abs(ultRed.mirrorLedger - 36) < 1e-6, '镜卫：大招圣镜棱光应吃账本增幅但不清空账本');
 
-  // 基础镜壁友军撞击只弹不开窗；4B「圣镜助推壁」解锁友军撞镜壁提速并开主动撞窗
+  // 4B「圣光吸弹壁」不再抄袭折星弹板（友军撞壁不开撞窗），改为敌撞壁入账 24 + 脉冲疗友 16 并吸收反击敌方弹道
   resetTrapZones();
   resetMirrorWalls();
   const wall = createSkillCaster('mirror', { techs: withTech('mirrorWall', 'b') });
-  const [wallRed, wallAlly] = redBlue(8, 6, 16, 6);
-  wallAlly.team = 'red';
-  wallAlly.hero = 'hook';
-  fire(wall, wallRed, 4, [wallRed, wallAlly]);
+  const [wallRed, wallBlue] = redBlue(8, 6, 16, 6);
+  const wallAlly = createBallBody({
+    x: 8.6,
+    y: 6.4,
+    color: 0xe24a4a,
+    label: '红友',
+    team: 'red',
+    facingX: 1,
+    hero: 'hook',
+  });
+  wallAlly.hp = 200;
+  fire(wall, wallRed, 4, [wallRed, wallAlly, wallBlue]);
   assert(Math.abs(wall.getCds()[3] - MIRROR_WALL.cd) < 1e-6, '镜卫：镜壁应进 12s CD');
   const peg = getMirrorWall(wallRed.id);
-  assert(!!peg && peg.remain > 3.2, '镜卫：应在身前落下 3.4s 宽镜壁');
+  assert(!!peg && peg.remain > 3.2, '镜卫：应在身前落下 3.4s+ 宽镜壁');
   wallAlly.x = 10.6;
   wallAlly.y = 6;
   wallAlly.vx = -6;
   wallAlly.vy = 0;
   wallAlly.activeRamRemain = 0;
-  const ramBefore = wallAlly.activeRamRemain;
-  advance(wall, wallRed, [wallRed, wallAlly], 0.2);
-  assert(wallAlly.vx > 0, '镜卫：己方撞镜壁应反弹');
-  assert(wallAlly.activeRamRemain > ramBefore, '镜卫：4B 己方撞镜壁应开主动撞窗');
+  advance(wall, wallRed, [wallRed, wallAlly, wallBlue], 0.14);
+  assert(wallAlly.vx > 0 && wallAlly.activeRamRemain === 0, '镜卫：4B 圣光壁友军反弹不再抄袭折星弹板主动撞窗');
+  wallBlue.x = 10.6;
+  wallBlue.y = 6;
+  wallBlue.vx = -6;
+  wallBlue.vy = 0;
+  wallRed.mirrorLedger = 0;
+  advance(wall, wallRed, [wallRed, wallAlly, wallBlue], 0.14);
+  assert(
+    wallRed.mirrorLedger >= 24 && wallAlly.hp >= 216,
+    '镜卫：4B 圣光吸弹壁遭敌撞壁应入账 24 并脉冲治疗 4.2 格友军 +16 血',
+  );
 
   resetTrapZones();
   resetMirrorWalls();

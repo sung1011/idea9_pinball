@@ -1,11 +1,10 @@
-import { grantBonusShield, openActiveRam, type BallBody, type TeamId } from './ballBody';
+import type { BallBody, TeamId } from './ballBody';
 import type { CollisionHit } from './collisionDamage';
 import { RING_TRAP } from '../heroes/ringKit';
 import { spawnTrapRimSlam } from './ringSkillFx';
 import { applySkillDamage } from './skillHits';
-import { unitVec } from './skillQuery';
 import type { TechBranch } from './techIds';
-import { ironRallyTrackEnabled } from './wallBounce';
+import { ironRallyTrackEnabled, resolveArenaObstacles } from './wallBounce';
 
 const RIM_EPS = 1e-8;
 
@@ -204,9 +203,7 @@ function clampToRim(ball: BallBody, zone: TrapZone): boolean {
 }
 
 /**
- * 物理关死 + 撞环电击 + 己方磁轨弹射跳板：
- * - 已进圈的敌不能滑出，撞击圈壁时触发紫电反震伤害（每圈对单敌最多 2 次）；
- * - 己方（含施法者）运动中踏入自家囚环，获得一次性磁轨加速并开启主动撞窗（空圈也有战术跳板价值）。
+ * 物理关死 + 撞环电击（4B【双极共鸣笼】：敌骑撞环触发电击时，向 3.8 格内周围敌骑传导 18 点共鸣电弧并将 4.6 格内敌骑向笼心拉扯 1.2 格）。
  */
 export function resolveTrapCages(
   balls: readonly BallBody[],
@@ -225,25 +222,6 @@ export function resolveTrapCages(
         continue;
       }
       if (!isEnemyOfZone(zone, ball)) {
-        if (
-          zone.branch === 'b' &&
-          outHits &&
-          !zone.boostedAllyIds.has(ball.id) &&
-          isInsideTrap(zone, ball.x, ball.y)
-        ) {
-          const spd = Math.hypot(ball.vx, ball.vy);
-          if (spd >= 1.2) {
-            zone.boostedAllyIds.add(ball.id);
-            const dir = unitVec(ball.vx, ball.vy) ?? unitVec(ball.facingX, ball.facingY) ?? { x: 1, y: 0 };
-            const boost = Math.max(spd, RING_TRAP.allyBoostSpeed);
-            ball.vx = dir.x * boost;
-            ball.vy = dir.y * boost;
-            ball.allowOverCap = true;
-            openActiveRam(ball);
-            grantBonusShield(ball, 18, 2.2);
-            ball.spearCdRemain = 0;
-          }
-        }
         continue;
       }
       if (!zone.containedIds.has(ball.id)) {
@@ -265,6 +243,34 @@ export function resolveTrapCages(
             const dmg = applySkillDamage(ball, owner, shockDmg, { allowOfflineSource: true });
             if (dmg) {
               outHits.push(dmg);
+            }
+            if (zone.branch === 'b') {
+              for (const other of balls) {
+                if (!other.inPlay || other.id === ball.id || !isEnemyOfZone(zone, other)) {
+                  continue;
+                }
+                const dx = zone.x - other.x;
+                const dy = zone.y - other.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist <= 3.8 + other.radius) {
+                  const arc = applySkillDamage(other, owner, 18, { allowOfflineSource: true });
+                  if (arc) {
+                    outHits.push(arc);
+                  }
+                }
+                if (
+                  dist > zone.radius * 0.5 &&
+                  dist <= 4.6 + other.radius &&
+                  other.invincibleRemain <= 0 &&
+                  !other.pinLocked &&
+                  other.pveRole !== 'boss'
+                ) {
+                  const pull = Math.min(1.2, dist - 0.5);
+                  other.x += (dx / dist) * pull;
+                  other.y += (dy / dist) * pull;
+                  resolveArenaObstacles(other);
+                }
+              }
             }
           }
         }

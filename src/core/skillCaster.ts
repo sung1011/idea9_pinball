@@ -745,12 +745,8 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       remain: 0.35,
     };
     if (!target) {
-      const pullBranchMiss = resolveTechBranch(techsOf(), 'hookPull');
       const hookedBall = tryHookPoloBall(ball, fallbackDir.x, fallbackDir.y, HOOK_PULL.range);
       if (!hookedBall) {
-        if (pullBranchMiss === 'b') {
-          cds[0] = Math.min(cds[0], HOOK_PULL.missCd);
-        }
         triggerGearOnSkillMiss(ball, 1, pullFullCd);
       }
       spawnHookBurst({
@@ -827,12 +823,26 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       openActiveRam(ball);
       ball.spearCdRemain = 0;
       if (isValidTechEnemy(ball, target)) {
+        // 高投入飞索破盾突进：无空钩返冷，但命后削弱目标 35% 护盾/重甲并追加 12 点穿甲飞撞重击
+        target.quakeShieldHp *= 0.65;
+        target.hookShoveShieldHp *= 0.65;
+        target.potionShieldHp *= 0.65;
+        if (target.armorRemain > 0) {
+          target.armorRemain *= 0.65;
+        }
+        if (target.shieldRemain > 0) {
+          target.shieldRemain *= 0.65;
+        }
+        const lungeHit = applySkillDamage(target, ball, 12, { penetrateMitigationRatio: 0.5 });
+        if (lungeHit) {
+          hits.push(lungeHit);
+        }
         cds[1] = Math.max(0, cds[1] - HOOK_PULL_TECH.zipStabCdRefund);
       }
       pushHookPullTag({
         x: ball.x,
         y: ball.y - 0.85,
-        text: '★ 飞索突进!',
+        text: '★ 飞索破盾!',
         color: 0xffb347,
         scaleMul: 1.24,
       });
@@ -996,12 +1006,6 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     const thrustLife = stepIdx === 2 ? 0.44 : 0.36;
     if (pickedList.length === 0) {
       if (isFinisher && !stabLanded[0] && !stabLanded[1]) {
-        if (stabBranch === 'b') {
-          ball.vx = dir.x * 8.2;
-          ball.vy = dir.y * 8.2;
-          ball.allowOverCap = true;
-          cds[1] = Math.max(0, cds[1] - HOOK_STAB.cd * 0.25);
-        }
         triggerGearOnSkillMiss(ball, 2, HOOK_STAB.cd);
       }
       spawnHookBurst({
@@ -1464,9 +1468,6 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
       return hits;
     }
     if (wallHit) {
-      if (resolveTechBranch(techsOf(), 'hookShove') === 'b') {
-        cds[2] = Math.max(0, cds[2] - HOOK_SHOVE.cd * 0.3);
-      }
       triggerGearOnSkillMiss(ball, 3, HOOK_SHOVE.cd);
       effect = null;
       syncVisualFx(ball);
@@ -1475,9 +1476,6 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     effect.remainTime -= Math.max(0, dt);
     effect.remainDist -= effect.speed * Math.max(0, dt);
     if (effect.remainTime <= TIME_EPS || effect.remainDist <= EPS) {
-      if (resolveTechBranch(techsOf(), 'hookShove') === 'b') {
-        cds[2] = Math.max(0, cds[2] - HOOK_SHOVE.cd * 0.3);
-      }
       triggerGearOnSkillMiss(ball, 3, HOOK_SHOVE.cd);
       effect = null;
     }

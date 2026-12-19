@@ -396,7 +396,7 @@ export function verifyRing(): void {
   assert(baseAllyCage.activeRamRemain === 0, '磁环：基础囚环友军穿环不再免费赋予主动撞窗');
 
   resetTrapZones();
-  const [allyCageRed] = redBlue(10, 6, 16, 6);
+  const [allyCageRed, trappedBlue] = redBlue(10, 6, 10.6, 6);
   const allyCage = createBallBody({
     x: 18,
     y: 6,
@@ -405,26 +405,44 @@ export function verifyRing(): void {
     facingX: 1,
     hero: 'hook',
   });
+  const nearbyBlue = createBallBody({
+    x: 10,
+    y: 12.5,
+    color: 0x3d7cf0,
+    team: 'blue',
+    facingX: -1,
+    hero: 'hook',
+  });
   const allyTrap = createSkillCaster('ring', { techs: withTech('ringTrap', 'b') });
-  fire(allyTrap, allyCageRed, 4, [allyCageRed, allyCage]);
-  advance(allyTrap, allyCageRed, [allyCageRed, allyCage], RING_TRAP.windup + 0.05);
+  fire(allyTrap, allyCageRed, 4, [allyCageRed, allyCage, trappedBlue, nearbyBlue]);
+  advance(allyTrap, allyCageRed, [allyCageRed, allyCage, trappedBlue, nearbyBlue], RING_TRAP.windup + 0.05);
   const allyZone = listTrapZones()[0];
-  assert(!!allyZone, '磁环：4B 友军关死对照应有困圈');
+  assert(!!allyZone, '磁环：4B 双极共鸣笼应落圈');
   allyCageRed.x = 2;
   allyCageRed.y = 2;
   allyCageRed.vx = 0;
   allyCageRed.vy = 0;
-  allyCage.x = allyZone.x + 0.2;
-  allyCage.y = allyZone.y;
-  allyCage.vx = 4;
+  allyCage.x = allyZone.x + 0.4;
+  allyCage.y = allyZone.y - 1.3;
+  allyCage.vx = 6.5;
   allyCage.vy = 0;
-  advance(allyTrap, allyCageRed, [allyCageRed, allyCage], 0.08);
+  trappedBlue.x = allyZone.x + allyZone.radius - 0.3;
+  trappedBlue.y = allyZone.y + 0.8;
+  trappedBlue.vx = 9;
+  trappedBlue.vy = 0;
+  nearbyBlue.x = allyZone.x;
+  nearbyBlue.y = allyZone.y + 3.6;
+  nearbyBlue.hp = MAX_HP;
+  const nearYBefore = nearbyBlue.y;
+  const nearHpBefore = nearbyBlue.hp;
+  advance(allyTrap, allyCageRed, [allyCageRed, allyCage, trappedBlue, nearbyBlue], 0.14);
   assert(
-    Math.hypot(allyCage.vx, allyCage.vy) >= RING_TRAP.allyBoostSpeed - 0.6 && allyCage.activeRamRemain > 0,
-    '磁环：4B 移动友军穿过己方囚环应获得电磁弹射加速与主动撞窗',
+    nearbyBlue.hp <= nearHpBefore - 18 + 1e-4 && nearbyBlue.y < nearYBefore - 0.5,
+    '磁环：4B 双极共鸣笼内敌撞壁触电应向 3.8 格敌骑传导 18 伤并向笼心拉拢',
   );
-  advance(allyTrap, allyCageRed, [allyCageRed, allyCage], 0.48);
-  assert(allyCage.x > allyZone.x + RING_TRAP.radius + 0.3, '磁环：友军应能滑出困圈');
+  assert(allyCage.activeRamRemain === 0, '磁环：4B 不再附带同质友军弹板主动撞窗');
+  advance(allyTrap, allyCageRed, [allyCageRed, allyCage, trappedBlue, nearbyBlue], 0.65);
+  assert(allyCage.x > allyZone.x + RING_TRAP.radius + 0.3, '磁环：友军应能自由滑出困圈');
 
   resetTrapZones();
   const [inRed] = redBlue(10, 6, 16, 6);

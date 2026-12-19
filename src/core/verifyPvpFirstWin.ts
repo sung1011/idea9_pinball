@@ -300,6 +300,7 @@ export function verifyPvpFirstWin(): void {
   for (let i = 3; i < bountyRoster.length; i += 1) {
     bountyRoster[i]!.inPlay = false;
   }
+  hunter.hero = 'hook';
   hunter.x = 20;
   hunter.y = 14;
   hunter.vx = 0;

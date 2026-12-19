@@ -2,6 +2,7 @@ import { NAIL_ARMOR } from '../heroes/nailKit';
 import { outgoingDamageMul, type BallBody } from './ballBody';
 import type { CollisionHit } from './collisionDamage';
 import { applyHpLoss, type HpLossOpts } from './hpLoss';
+import { spawnNailBurst } from './nailSkillFx';
 import { royaleSkillDamageMul } from './royalePerks';
 
 export type SkillDamageOpts = HpLossOpts & {
@@ -13,6 +14,8 @@ export type SkillDamageOpts = HpLossOpts & {
   noUltCredit?: boolean;
   /** 贯甲重击：无视目标护盾/叠甲/折光减伤比例（0..1） */
   penetrateMitigationRatio?: number;
+  /** 反伤标记：避免反伤彼此递归 */
+  isReflect?: boolean;
 };
 
 /** 技能直伤：不走枪尖门闩 / 碰撞公式。无敌或同队不结算（自伤除外）；吃护盾减伤与钉壳叠甲技能减伤（不判破甲）。 */
@@ -49,17 +52,52 @@ export function applySkillDamage(
       ? 1 - (1 - victim.armorMul) * NAIL_ARMOR.skillReductionScale
       : 1;
   const armorSkillMul = 1 - (1 - rawArmorSkillMul) * (1 - pen);
+  const nailAnvilMul =
+    !selfHit &&
+    !opts.isReflect &&
+    victim.archetypeApplied &&
+    victim.hero === 'nail' &&
+    Math.hypot(victim.vx, victim.vy) <= 3.8
+      ? 0.85
+      : 1;
   const applied = applyHpLoss(
     victim,
     damage *
       shieldMul *
       armorSkillMul *
+      nailAnvilMul *
       outgoingDamageMul(source) *
       (selfHit ? 1 : royaleSkillDamageMul(source, victim)),
     pen > 0 ? { ...opts, penetrateRefractRatio: pen } : opts,
   );
   if (applied <= 0) {
     return null;
+  }
+  // 钉壳静态铁砧重甲反刺：披甲期间遭 3.8 格内敌方近身技能命中反震 12 点铁棘伤（0.65s 内冷）
+  if (
+    !opts.isReflect &&
+    !selfHit &&
+    victim.archetypeApplied &&
+    victim.hero === 'nail' &&
+    victim.armorRemain > 0 &&
+    source.inPlay &&
+    source.invincibleRemain <= 0 &&
+    (victim.nailAnvilReflectIcd ?? 0) <= 0 &&
+    Math.hypot(source.x - victim.x, source.y - victim.y) <= 3.8
+  ) {
+    victim.nailAnvilReflectIcd = 0.65;
+    applyHpLoss(source, 12);
+    spawnNailBurst({
+      kind: 'thornCounter',
+      ownerId: victim.id,
+      x0: victim.x,
+      y0: victim.y,
+      x1: source.x,
+      y1: source.y,
+      heavy: false,
+      remain: 0.28,
+      life: 0.28,
+    });
   }
   return {
     victimId: victim.id,

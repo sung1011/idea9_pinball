@@ -35,6 +35,8 @@ export type TouchPadStatus = {
   passiveIcdTotal?: number;
   passiveActiveRemain?: number;
   passiveStacks?: number;
+  /** 触屏技能滑拖软磁吸当前是否锁定敌骑（点亮迷你轮盘碧金锁定环） */
+  magnetLocked?: boolean;
 };
 
 export type TouchPad = {
@@ -55,16 +57,82 @@ export const SKILL_DRAG_AIM_SLOP_PX = 14;
 /** 技能迷你瞄准轮盘的最大拖动视觉半径（px）。 */
 export const SKILL_DRAG_WHEEL_RADIUS_PX = 42;
 /** 滑拖取消红圈的磁吸外扩半径（px），便于快速甩向右上角取消施法。 */
-export const CANCEL_DROP_SLOP_PX = 24;
+export const CANCEL_DROP_SLOP_PX = 28;
+
+function pulseTouchHaptic(ms: number): void {
+  try {
+    if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') {
+      return;
+    }
+    const ua = (navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } }).userActivation;
+    if (ua && !ua.hasBeenActive) {
+      return;
+    }
+    navigator.vibrate(ms);
+  } catch {
+    // 忽略无震动能力环境
+  }
+}
+
+let pageGesturesBound = false;
+
+function isScrollableOverflow(val: string): boolean {
+  return val === 'auto' || val === 'scroll' || val === 'overlay';
+}
+
+/**
+ * 判断单指触屏滑动是否位于可滚动容器或原生表单控件（如骑士名册列表、下拉框、音量滑条、荣耀大道横轨）内：
+ * - 命中战场触控区（data-touch-control）直接拦截，确保摇杆与技能滑拖绝不误滚页面；
+ * - 命中 <select> / <input> / <textarea> 或具备溢出可滚动区域的面板时放行原生滑动。
+ */
+export function shouldAllowNativeTouchMove(target: EventTarget | null): boolean {
+  let el: Element | null =
+    target instanceof Element
+      ? target
+      : target instanceof Node
+        ? target.parentElement
+        : null;
+  while (el && el !== document.body && el !== document.documentElement) {
+    if (el.hasAttribute('data-touch-control')) {
+      return false;
+    }
+    const tag = el.tagName;
+    if (tag === 'SELECT' || tag === 'OPTION' || tag === 'INPUT' || tag === 'TEXTAREA') {
+      return true;
+    }
+    const style = typeof window !== 'undefined' ? window.getComputedStyle(el) : null;
+    if (style) {
+      if (isScrollableOverflow(style.overflowY) && el.scrollHeight > el.clientHeight + 1) {
+        return true;
+      }
+      if (isScrollableOverflow(style.overflowX) && el.scrollWidth > el.clientWidth + 1) {
+        return true;
+      }
+    }
+    el = el.parentElement;
+  }
+  return false;
+}
 
 function preventPageGestures(): void {
-  const block = (ev: Event): void => {
+  if (pageGesturesBound) {
+    return;
+  }
+  pageGesturesBound = true;
+  const blockTouchMove = (ev: TouchEvent): void => {
+    // 单指位于可滚动面板或下拉/滑条控件内时放行原生滚动；画布、非滚动底板与双指捏合仍阻止页面橡皮筋缩放
+    if (ev.touches.length <= 1 && shouldAllowNativeTouchMove(ev.target)) {
+      return;
+    }
     ev.preventDefault();
   };
-  document.addEventListener('touchmove', block, { passive: false });
-  document.addEventListener('gesturestart', block);
-  document.addEventListener('gesturechange', block);
-  document.addEventListener('gestureend', block);
+  const blockGesture = (ev: Event): void => {
+    ev.preventDefault();
+  };
+  document.addEventListener('touchmove', blockTouchMove, { passive: false });
+  document.addEventListener('gesturestart', blockGesture);
+  document.addEventListener('gesturechange', blockGesture);
+  document.addEventListener('gestureend', blockGesture);
 }
 
 function isSkillSlot(slot: number): slot is SkillSlot {
@@ -232,14 +300,16 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
     cancel.hidden = !show;
     if (!show) {
       cancel.classList.remove('isHot');
+      cancel.textContent = '取消';
     }
   };
 
   const clearDragVisuals = (): void => {
-    wheel.classList.remove('isOn', 'isCancelHot');
+    wheel.classList.remove('isOn', 'isCancelHot', 'isMagnetLock');
     wheelKnob.style.transform = 'translate(0px, 0px)';
     wheelArrow.style.removeProperty('--wheel-angle');
     cancel.classList.remove('isHot');
+    cancel.textContent = '取消';
   };
 
   const canDragAimSlot = (slot: SkillSlot, btn: HTMLButtonElement): boolean => {
@@ -301,6 +371,9 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
       }
       activeDrag.dragged = true;
       hideTip();
+      if (ev.pointerType === 'touch' && ev.isTrusted) {
+        pulseTouchHaptic(8);
+      }
       const wrap = activeDrag.wrap;
       wheel.style.left = `${wrap.offsetLeft}px`;
       wheel.style.top = `${wrap.offsetTop}px`;
@@ -308,10 +381,18 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
       syncCancelVisibility();
     }
 
+    const prevInCancel = activeDrag.inCancel;
     const inCancel = isInsideCancelDrop(ev.clientX, ev.clientY);
     activeDrag.inCancel = inCancel;
+    if (inCancel && !prevInCancel && ev.pointerType === 'touch' && ev.isTrusted) {
+      pulseTouchHaptic(14);
+    }
     cancel.classList.toggle('isHot', inCancel);
+    cancel.textContent = inCancel ? '松手取消' : '取消';
     wheel.classList.toggle('isCancelHot', inCancel);
+    if (inCancel) {
+      wheel.classList.remove('isMagnetLock');
+    }
 
     const clamp = dist > SKILL_DRAG_WHEEL_RADIUS_PX && dist > 1e-6 ? SKILL_DRAG_WHEEL_RADIUS_PX / dist : 1;
     wheelKnob.style.transform = `translate(${(dx * clamp).toFixed(1)}px, ${(dy * clamp).toFixed(1)}px)`;
@@ -666,12 +747,14 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
   root.append(skills);
   host.appendChild(root);
   preventPageGestures();
+  let wasMagnetLocked = false;
 
   return {
     showTodo,
     releaseStick: () => {
       stick.release();
       abortSkillDrag();
+      wasMagnetLocked = false;
     },
     sync: (status: TouchPadStatus) => {
       hero = status.hero ?? 'hook';
@@ -680,6 +763,12 @@ export function createTouchPad(host: HTMLElement, bus: ActionBus, opts: TouchPad
       root.classList.toggle('isFineTune', status.fineTuneOn);
       stick.setEnabled(status.stickEnabled !== false);
       syncCancelVisibility();
+      const lockedNow = Boolean(status.magnetLocked && activeDrag && activeDrag.dragged && !activeDrag.inCancel);
+      wheel.classList.toggle('isMagnetLock', lockedNow);
+      if (lockedNow && !wasMagnetLocked) {
+        pulseTouchHaptic(6);
+      }
+      wasMagnetLocked = lockedNow;
       const shorts = skillShorts(hero);
       const names = skillNames(hero);
       const profile = heroKitProfileOf(hero);

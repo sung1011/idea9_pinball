@@ -25,7 +25,12 @@ import { MIRROR_REFRACT } from '../heroes/mirrorKit';
 import { NAIL_ARMOR, NAIL_PIN } from '../heroes/nailKit';
 import { RING_WAVE } from '../heroes/ringKit';
 import type { HealPulse } from './combatFloat';
-import { applyCollisionCombat, applySpearReachCombat, type CollisionHit } from './collisionDamage';
+import {
+  applyCollisionCombat,
+  applyPrismBasicDart,
+  applySpearReachCombat,
+  type CollisionHit,
+} from './collisionDamage';
 import { tickGaleFields } from './galeFields';
 import { finishHookBrakeConvoy, prepareHookBrakeConvoy, tryHookBrakeConvoyAttach } from './hookBrakeConvoy';
 import { tickHookBleeds } from './hookBleed';
@@ -353,6 +358,15 @@ export function stepPhysics(
       const reachHits = applySpearReachCombat(live[a], live[b], live);
       if (reachHits.length > 0) {
         hits.push(...reachHits);
+      }
+    }
+  }
+  // 折星异化普攻【折射星镖】：近身枪尖未消耗 CD 时自动执行中距直飞/一次折壁星镖
+  for (const ball of live) {
+    if (ball.hero === 'prism' && ball.archetypeApplied && ball.spearCdRemain <= 0) {
+      const dartHits = applyPrismBasicDart(ball, live);
+      if (dartHits.length > 0) {
+        hits.push(...dartHits);
       }
     }
   }

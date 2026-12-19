@@ -10,11 +10,23 @@ body,
   background-color: #1D130C;
   background-image: radial-gradient(circle at 50% 50%, #2A1C12 0%, #160E08 100%);
   position: relative;
-  touch-action: none;
+  touch-action: manipulation;
   overscroll-behavior: none;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+}
+
+#app > canvas {
+  touch-action: none;
+}
+
+select,
+input[type='range'],
+textarea {
+  touch-action: auto;
+  -webkit-user-select: auto;
+  user-select: auto;
 }
 
 html.isStandalone,
@@ -1293,7 +1305,7 @@ canvas {
   color: var(--ink);
   box-shadow: inset 0 1px 0 var(--parchment-highlight), var(--hud-shadow);
   pointer-events: auto;
-  touch-action: none;
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   font: 13px/1.45 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
 }
@@ -2737,3 +2749,240 @@ canvas {
   min-height: 22px;
   font-size: 12px;
 }
+
+/* 触屏技能滑拖进入目标软磁吸锁定时的碧金反馈环 */
+.touchSkillWheel.isMagnetLock .touchSkillWheelRing {
+  border-color: rgba(110, 231, 183, 0.96);
+  background: radial-gradient(circle, rgba(52, 211, 153, 0.14) 0%, rgba(250, 204, 21, 0.22) 100%);
+  box-shadow: 0 0 16px rgba(52, 211, 153, 0.58);
+}
+
+.touchSkillWheel.isMagnetLock .touchSkillWheelKnob {
+  border-color: #ecfdf5;
+  background: radial-gradient(circle at 38% 34%, #d1fae5 0%, #10b981 100%);
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.9);
+}
+
+/* 10 英雄必杀极轻斜切名牌条（固定于顶栏下左右边缘窄带，绝不挡中央视野） */
+.ultCutinLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 14;
+}
+
+.ultCutinCard {
+  position: absolute;
+  top: calc(var(--hud-safe-top, 0px) + 52px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 214px;
+  max-width: min(290px, 44vw);
+  height: 52px;
+  padding: 5px 16px 5px 10px;
+  border-radius: 6px;
+  color: #fffaf0;
+  background:
+    linear-gradient(
+      112deg,
+      var(--cutin-deep, #2b1510) 0%,
+      color-mix(in srgb, var(--cutin-primary, #d9383a) 84%, #140c0a) 58%,
+      rgba(18, 12, 10, 0.82) 100%
+    );
+  border: 1.5px solid color-mix(in srgb, var(--cutin-accent, #f7d560) 78%, transparent);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 0 18px color-mix(in srgb, var(--cutin-primary, #d9383a) 45%, transparent);
+  opacity: 0;
+  overflow: hidden;
+  will-change: transform, opacity;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+}
+
+.ultCutinCard[hidden] {
+  display: none;
+}
+
+.ultCutinCard.isLeft {
+  left: calc(var(--hud-safe-left, 0px) + 12px);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  transform: translate3d(-44px, 0, 0) skewX(-6deg);
+}
+
+.ultCutinCard.isRight {
+  right: calc(var(--hud-safe-right, 0px) + 12px);
+  flex-direction: row-reverse;
+  text-align: right;
+  padding: 5px 10px 5px 16px;
+  clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%);
+  transform: translate3d(44px, 0, 0) skewX(6deg);
+}
+
+.ultCutinCard.isLeft.isOn {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) skewX(-6deg);
+}
+
+.ultCutinCard.isRight.isOn {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) skewX(6deg);
+}
+
+.ultCutinCard.isLeft.isLeaving {
+  opacity: 0;
+  transform: translate3d(-32px, -4px, 0) skewX(-6deg);
+}
+
+.ultCutinCard.isRight.isLeaving {
+  opacity: 0;
+  transform: translate3d(32px, -4px, 0) skewX(6deg);
+}
+
+.ultCutinPortrait {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid var(--cutin-accent, #f7d560);
+  background: rgba(16, 12, 10, 0.8);
+  overflow: hidden;
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.45);
+}
+
+.ultCutinCard.isLeft .ultCutinPortrait {
+  transform: skewX(6deg);
+}
+
+.ultCutinCard.isRight .ultCutinPortrait {
+  transform: skewX(-6deg);
+}
+
+.ultCutinImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ultCutinText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ultCutinCard.isLeft .ultCutinText {
+  transform: skewX(6deg);
+}
+
+.ultCutinCard.isRight .ultCutinText {
+  transform: skewX(-6deg);
+}
+
+.ultCutinMetaRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 700 10px/1.1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.ultCutinCard.isRight .ultCutinMetaRow {
+  flex-direction: row-reverse;
+}
+
+.ultCutinMeta {
+  color: rgba(255, 246, 224, 0.85);
+}
+
+.ultCutinCry {
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.34);
+  color: var(--cutin-accent, #f7d560);
+  font-weight: 800;
+}
+
+.ultCutinTitle {
+  font: 900 17px/1.15 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  color: #fffef5;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.72);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ultCutinSheen {
+  position: absolute;
+  inset: -12px auto -12px -40%;
+  width: 36%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.36), transparent);
+  transform: skewX(-20deg);
+  pointer-events: none;
+}
+
+.ultCutinCard.isOn .ultCutinSheen {
+  animation: ultCutinSweep 0.52s ease-out forwards;
+}
+
+@keyframes ultCutinSweep {
+  0% {
+    left: -40%;
+    opacity: 0.9;
+  }
+  100% {
+    left: 120%;
+    opacity: 0;
+  }
+}
+
+#app.isShortHud .ultCutinCard,
+.isShortHud .ultCutinCard {
+  top: calc(var(--hud-safe-top, 0px) + 40px);
+  height: 44px;
+  min-width: 184px;
+  padding: 4px 12px 4px 8px;
+}
+
+#app.isShortHud .ultCutinPortrait,
+.isShortHud .ultCutinPortrait {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+}
+
+#app.isShortHud .ultCutinTitle,
+.isShortHud .ultCutinTitle {
+  font-size: 14px;
+}
+
+/* 移动端所有可滚动弹窗/抽屉/列表统一启用惯性滑屏与边界锁滚（防带动整页下拉刷新） */
+.helpCard,
+.resultPanel,
+.settingsPanel,
+.techPanel,
+.updatePromptList,
+.lobbyModeDrawer,
+.campaignChapterList,
+.campaignDetailCol,
+.armorySkillsScroller,
+.forgeInvGrid,
+.forgeSubsBox,
+.mmPanel.isVersus {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.resultStatsTableWrap {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+}
+
+

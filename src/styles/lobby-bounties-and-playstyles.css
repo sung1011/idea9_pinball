@@ -1026,6 +1026,9 @@
   gap: 3px;
   justify-content: flex-start;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   padding-right: 2px;
   padding-bottom: 2px;
 }
@@ -1047,6 +1050,9 @@
   font-size: 10.2px;
   line-height: 1.24;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 
 .armoryRoadActionRow {

@@ -3,12 +3,29 @@ import type { RingTiltSoundEvent } from '../core/ringTiltShared';
 import type { PinballSoundEvent } from '../core/royalPinballShared';
 import type { BallBody } from '../core/ballBody';
 import { resolveHitAttackKind, type CollisionHit } from '../core/collisionDamage';
+import type { MatchModeId } from '../core/matchMode';
 import type { KnockoutNotice, MatchPhase, MatchWinner } from '../core/matchSession';
 import type { HeroId } from '../heroes/heroIds';
 import type { SkillSlot } from '../input/actionTypes';
 import { loadAudioPrefs, normalizeAudioPrefs, saveAudioPrefs, type AudioPrefs } from './audioPrefs';
-import { createBattleBgm, type BgmIntensity } from './battleBgm';
+import { createBattleBgm, type BgmIntensity, type BgmTheme } from './battleBgm';
 import { getSoundSamples, type SoundSampleBank } from './soundSamples';
+
+export type { BgmIntensity, BgmTheme };
+
+/** 将玩法模式映射为对应的自适应动态配乐主题 */
+export function resolveBgmTheme(mode?: MatchModeId): BgmTheme {
+  if (mode === 'ironRally') {
+    return 'rally';
+  }
+  if (mode === 'royalPinball' || mode === 'bombTag' || mode === 'ringTilt' || mode === 'royalPolo') {
+    return 'arcade';
+  }
+  if (mode === 'ironRoyale' || mode === 'bounty8' || mode === 'fourTeams') {
+    return 'royale';
+  }
+  return 'arena';
+}
 
 export type SpatialMix = {
   audible: boolean;
@@ -31,6 +48,12 @@ export type BattleAudioState = {
   winner?: MatchWinner;
   playerWon?: boolean;
   matchId?: string;
+  /** 当前玩法模式：驱动 5 套差异化动态配乐主题 */
+  mode?: MatchModeId;
+  /** 是否在大厅启用轻柔庭院鲁特竖琴配乐（缺省为 false 兼容旧单测） */
+  lobbyMusic?: boolean;
+  /** 赛点 / 末圈 / 狂热 / 终局决圈等玩法级高潮触发信号 */
+  climaxEvent?: boolean;
 };
 
 export type WarhorseFoleyInput = {
@@ -59,6 +82,7 @@ export type CombatAudio = {
   getPrefs: () => AudioPrefs;
   setPrefs: (patch: Partial<AudioPrefs>) => AudioPrefs;
   getBgmIntensity: () => BgmIntensity;
+  getBgmTheme: () => BgmTheme;
   syncBattleState: (state: BattleAudioState) => void;
   tickWarhorseFoley: (input: WarhorseFoleyInput) => void;
   playHits: (hits: readonly CollisionHit[], balls: readonly BallBody[], playerId?: number) => void;
@@ -541,47 +565,108 @@ export function createCombatAudio(initialPrefs?: Partial<AudioPrefs>): CombatAud
     heavy: boolean,
     joustWin: boolean,
     crit: boolean,
+    attackerHero?: HeroId,
+    spearReach?: boolean,
   ): void => {
     if (throttled(joustWin ? 'joust' : 'basic', joustWin ? 55 : 42)) {
       return;
     }
     const v = mix.gainMul;
     if (joustWin) {
-      // 拼枪破势：标志性双钢交鸣“铛——！” + 低频冲撞拳体
-      playSample(g, g.samples.steelClash, {
+      // 拼枪破势：标志性双钢交鸣“铛——！” + 次低频重击底拳 + 圣钟高音尾韵
+      playSample(g, g.samples.impactSub, {
         vol: 0.34 * v,
+        rate: 1.0,
+        pan: mix.pan,
+        priority: true,
+      });
+      playSample(g, g.samples.steelClash, {
+        vol: 0.35 * v,
         rate: jitter(0.05) * 1.06,
         pan: mix.pan,
         lowpassHz: mix.lowpassHz,
-        wet: 0.45,
+        wet: 0.48,
         priority: true,
       });
       playSample(g, g.samples.warDrumLow, {
-        vol: 0.24 * v,
+        vol: 0.22 * v,
         rate: 1.25,
         pan: mix.pan,
         priority: true,
         maxDur: 0.18,
       });
+      playSample(g, g.samples.bellChime, {
+        vol: 0.085 * v,
+        rate: semi(7) * jitter(0.03),
+        pan: mix.pan,
+        wet: 0.4,
+        maxDur: 0.24,
+      });
       return;
     }
     const scale = crit ? 1.22 : heavy ? 1.0 : 0.72;
-    playSample(g, g.samples.steelClash, {
-      vol: 0.22 * scale * v,
-      rate: (heavy ? 0.92 : 1.12) * jitter(0.08),
-      pan: mix.pan,
-      lowpassHz: mix.lowpassHz,
-      wet: 0.28,
-      maxDur: heavy ? 0.24 : 0.14,
-    });
-    playTone(g, {
-      type: 'sine',
-      f0: (heavy ? 185 : 148) * jitter(0.06),
-      f1: 52,
-      dur: heavy ? 0.12 : 0.08,
-      vol: 0.18 * scale * v,
-      pan: mix.pan,
-    });
+    if (attackerHero === 'prism' && spearReach) {
+      // 星棱【折射星镖】：清脆星晶反弹鸣响，与冷铁骑枪拉开材质区隔
+      playSample(g, g.samples.bellChime, {
+        vol: 0.16 * scale * v,
+        rate: semi(heavy ? 12 : 7) * jitter(0.06),
+        pan: mix.pan,
+        lowpassHz: mix.lowpassHz,
+        wet: 0.42,
+        maxDur: 0.22,
+      });
+      playSample(g, g.samples.crystalShatter, {
+        vol: 0.16 * scale * v,
+        rate: 1.38 * jitter(0.07),
+        pan: mix.pan,
+        lowpassHz: mix.lowpassHz,
+        maxDur: 0.14,
+      });
+    } else {
+      playSample(g, g.samples.steelClash, {
+        vol: 0.22 * scale * v,
+        rate: (heavy ? 0.92 : 1.12) * jitter(0.08),
+        pan: mix.pan,
+        lowpassHz: mix.lowpassHz,
+        wet: 0.28,
+        maxDur: heavy ? 0.24 : 0.14,
+      });
+      if (attackerHero === 'gale') {
+        // 风镰【侧舷镰扫】：叠一层高速破空镰风
+        playSample(g, g.samples.windBlade, {
+          vol: 0.16 * v,
+          rate: 1.34 * jitter(0.06),
+          pan: mix.pan,
+          maxDur: 0.14,
+        });
+      } else if (attackerHero === 'mirror' && (spearReach || heavy)) {
+        // 镜卫【高账圣光刃】：清越圣光晶铃尾韵
+        playSample(g, g.samples.bellChime, {
+          vol: 0.12 * v,
+          rate: semi(5) * jitter(0.04),
+          pan: mix.pan,
+          wet: 0.45,
+          maxDur: 0.24,
+        });
+      }
+    }
+    if (crit || heavy) {
+      playSample(g, g.samples.impactSub, {
+        vol: (crit ? 0.28 : 0.2) * v,
+        rate: crit ? 1.12 : 1.0,
+        pan: mix.pan,
+        maxDur: 0.2,
+      });
+    } else {
+      playTone(g, {
+        type: 'sine',
+        f0: 148 * jitter(0.06),
+        f1: 52,
+        dur: 0.08,
+        vol: 0.18 * scale * v,
+        pan: mix.pan,
+      });
+    }
     if (crit) {
       playSample(g, g.samples.windBlade, {
         vol: 0.16 * v,
@@ -604,6 +689,15 @@ export function createCombatAudio(initialPrefs?: Partial<AudioPrefs>): CombatAud
       priority: true,
       maxDur: 0.22,
     });
+    if (heavy) {
+      playSample(g, g.samples.impactSub, {
+        vol: 0.26,
+        rate: 0.84,
+        lowpassHz: 260,
+        priority: true,
+        maxDur: 0.2,
+      });
+    }
     playNoise(g, {
       freq: heavy ? 780 : 620,
       q: 1.3,
@@ -617,12 +711,40 @@ export function createCombatAudio(initialPrefs?: Partial<AudioPrefs>): CombatAud
     }
   };
 
-  const playSkillImpact = (g: AudioGraph, mix: SpatialMix, heavy: boolean): void => {
+  const playSkillImpact = (g: AudioGraph, mix: SpatialMix, heavy: boolean, attackerHero?: HeroId): void => {
     if (throttled('skillHit', heavy ? 55 : 90)) {
       return;
     }
     const v = mix.gainMul;
     const baseVol = (heavy ? 0.14 : 0.085) * v;
+    if (attackerHero === 'nail') {
+      // 铁钉反刺/铁砧反震：沉厚锻铁回鸣
+      playSample(g, g.samples.steelClash, {
+        vol: (heavy ? 0.22 : 0.15) * v,
+        rate: 0.8 * jitter(0.06),
+        pan: mix.pan,
+        lowpassHz: mix.lowpassHz,
+        wet: 0.3,
+        maxDur: 0.18,
+      });
+    } else if (attackerHero === 'prism' || attackerHero === 'mirror') {
+      playSample(g, g.samples.bellChime, {
+        vol: (heavy ? 0.13 : 0.085) * v,
+        rate: semi(attackerHero === 'prism' ? 10 : 5) * jitter(0.05),
+        pan: mix.pan,
+        lowpassHz: mix.lowpassHz,
+        wet: 0.35,
+        maxDur: 0.2,
+      });
+    }
+    if (heavy) {
+      playSample(g, g.samples.impactSub, {
+        vol: 0.2 * v,
+        rate: 1.05,
+        pan: mix.pan,
+        maxDur: 0.16,
+      });
+    }
     playTone(g, {
       type: 'triangle',
       f0: (heavy ? 540 : 440) * jitter(0.07),
@@ -730,6 +852,7 @@ export function createCombatAudio(initialPrefs?: Partial<AudioPrefs>): CombatAud
         }
       }
       syncBusGains();
+      bgm.resume();
     },
 
     setMuted(muted) {
@@ -757,15 +880,25 @@ export function createCombatAudio(initialPrefs?: Partial<AudioPrefs>): CombatAud
 
     getBgmIntensity: () => bgm.getIntensity(),
 
+    getBgmTheme: () => bgm.getTheme(),
+
     syncBattleState(state) {
-      if (!state.inBattle || state.paused || !prefs.sfxEnabled) {
-        bgm.setIntensity('stopped');
-        if (!state.inBattle) {
-          prevPhase = null;
-          prevCountdownSec = -1;
+      if (!state.inBattle) {
+        prevPhase = null;
+        prevCountdownSec = -1;
+        if (state.lobbyMusic && !state.paused && prefs.sfxEnabled && prefs.ambienceEnabled) {
+          bgm.setTheme('lobby');
+          bgm.setIntensity('lobby');
+        } else {
+          bgm.setIntensity('stopped');
         }
         return;
       }
+      if (state.paused || !prefs.sfxEnabled) {
+        bgm.setIntensity('stopped');
+        return;
+      }
+      bgm.setTheme(resolveBgmTheme(state.mode));
       if (state.phase === 'countdown') {
         bgm.setIntensity('stopped');
         const sec = Math.ceil(Math.max(0, state.timeLeft));
@@ -798,7 +931,11 @@ export function createCombatAudio(initialPrefs?: Partial<AudioPrefs>): CombatAud
           }
         }
         prevCountdownSec = -1;
-        const intense = state.phase === 'overtime' || state.suddenDeath || (state.timeLeft > 0 && state.timeLeft <= 20);
+        const intense =
+          state.phase === 'overtime' ||
+          state.suddenDeath ||
+          Boolean(state.climaxEvent) ||
+          (state.timeLeft > 0 && state.timeLeft <= 20);
         if (prefs.ambienceEnabled) {
           ensureGraph();
           bgm.setIntensity(intense ? 'climax' : 'normal');
@@ -961,15 +1098,25 @@ export function createCombatAudio(initialPrefs?: Partial<AudioPrefs>): CombatAud
 
       if (bestBasic && !skipBasicForPureHurt) {
         const victim = byId.get(bestBasic.victimId);
+        const source = byId.get(bestBasic.sourceId);
         const mix = spatialOf(victim ? { x: victim.x, y: victim.y } : undefined, bestBasicIsPlayer || playerId === undefined);
         if (mix.audible) {
-          playBasicImpact(g, mix, bestBasic.damage >= 20 || !!bestBasic.activeRamCrit, joustWin, !!bestBasic.activeRamCrit);
+          playBasicImpact(
+            g,
+            mix,
+            bestBasic.damage >= 20 || !!bestBasic.activeRamCrit,
+            joustWin,
+            !!bestBasic.activeRamCrit,
+            source?.hero,
+            !!bestBasic.spearReach,
+          );
         }
       } else if (bestSkill && !(playerId !== undefined && bestSkill.victimId === playerId && bestSkill.sourceId !== playerId)) {
         const victim = byId.get(bestSkill.victimId);
+        const source = byId.get(bestSkill.sourceId);
         const mix = spatialOf(victim ? { x: victim.x, y: victim.y } : undefined, bestSkillIsPlayer || playerId === undefined);
         if (mix.audible) {
-          playSkillImpact(g, mix, bestSkill.damage >= 18);
+          playSkillImpact(g, mix, bestSkill.damage >= 18, source?.hero);
         }
       }
     },
@@ -995,7 +1142,8 @@ export function createCombatAudio(initialPrefs?: Partial<AudioPrefs>): CombatAud
       duck(0.52, 0.36);
 
       if (playerDied && !playerKilled) {
-        // 玩家自身阵亡：沉重低号角 + 破甲沉响
+        // 玩家自身阵亡：沉重次低频 + 低号角 + 破甲沉响
+        playSample(g, g.samples.impactSub, { vol: 0.36, rate: 0.78, bus: g.fanfareBus, priority: true });
         playSample(g, g.samples.warDrumLow, { vol: 0.34, rate: 0.72, bus: g.fanfareBus, priority: true });
         playSample(g, g.samples.brassHornNote, {
           vol: 0.24,
@@ -1022,7 +1170,8 @@ export function createCombatAudio(initialPrefs?: Partial<AudioPrefs>): CombatAud
         // 烈焰熔坑「破擂绝杀」：熔岩轰鸣吞噬 + 铁甲沉坠
         playSample(g, g.samples.lavaRoar, { vol: 0.38, rate: jitter(0.05), bus: g.fanfareBus, wet: 0.4, priority: true });
       }
-      // 破甲爆裂 + 连杀递进号角（1/2/3/4+ 杀逐级升调！）
+      // 破甲爆裂 + 次低频重击底拳 + 连杀递进号角（1/2/3/4+ 杀逐级升调！）
+      playSample(g, g.samples.impactSub, { vol: playerKilled ? 0.4 : 0.26, rate: 0.92, bus: g.fanfareBus, priority: true });
       playSample(g, g.samples.warDrumLow, { vol: 0.34, rate: 0.85, bus: g.fanfareBus, priority: true });
       playSample(g, g.samples.steelClash, {
         vol: 0.24,
@@ -1054,17 +1203,15 @@ export function createCombatAudio(initialPrefs?: Partial<AudioPrefs>): CombatAud
       });
 
       if (anyBounty) {
-        // 赏金终结：高频金币连珠叮当
+        // 赏金终结：圣钟鎏金三连鸣响
         for (let i = 0; i < 3; i += 1) {
-          playTone(g, {
-            type: 'sine',
-            f0: 1320 + i * 260,
-            f1: 1580 + i * 280,
-            dur: 0.15,
-            vol: 0.1,
-            delay: 0.18 + i * 0.065,
+          playSample(g, g.samples.bellChime, {
+            vol: 0.14,
+            rate: semi(4 + i * 3),
+            delay: 0.16 + i * 0.065,
+            maxDur: 0.24,
             bus: g.fanfareBus,
-            wet: 0.35,
+            wet: 0.45,
             priority: true,
           });
         }
@@ -1112,7 +1259,8 @@ export function createCombatAudio(initialPrefs?: Partial<AudioPrefs>): CombatAud
         duck(0.55, 0.38);
       }
       const v = mix.gainMul;
-      // 英雄必杀启动号角 + 专属材质层
+      // 英雄必杀启动：次低频气浪冲击 + 战鼓 + 皇家号角 + 专属材质层
+      playSample(g, g.samples.impactSub, { vol: 0.34 * v, rate: 0.9, pan: mix.pan, bus: g.fanfareBus, priority: isPlayer });
       playSample(g, g.samples.warDrumLow, { vol: 0.3 * v, rate: 0.84, pan: mix.pan, bus: g.fanfareBus, priority: isPlayer });
       playSample(g, g.samples.brassHornNote, {
         vol: 0.25 * v,
@@ -1140,9 +1288,11 @@ export function createCombatAudio(initialPrefs?: Partial<AudioPrefs>): CombatAud
         playSample(g, g.samples.windBlade, { vol: 0.28 * v, rate: 0.9, pan: mix.pan, priority: isPlayer });
       } else if (hero === 'mirror') {
         playSample(g, g.samples.crystalShatter, { vol: 0.26 * v, rate: 1.05, pan: mix.pan, priority: isPlayer });
+        playSample(g, g.samples.bellChime, { vol: 0.16 * v, rate: semi(5), delay: 0.04, pan: mix.pan, wet: 0.5, priority: isPlayer });
       } else if (hero === 'prism') {
         playSample(g, g.samples.crystalShatter, { vol: 0.24 * v, rate: 1.32, pan: mix.pan, priority: isPlayer });
-        playTone(g, { type: 'sine', f0: 987.77, f1: 1567.98, dur: 0.34, vol: 0.13 * v, pan: mix.pan, wet: 0.5, priority: isPlayer });
+        playSample(g, g.samples.bellChime, { vol: 0.18 * v, rate: semi(7), delay: 0.03, pan: mix.pan, wet: 0.52, priority: isPlayer });
+        playSample(g, g.samples.bellChime, { vol: 0.16 * v, rate: semi(14), delay: 0.11, pan: mix.pan, wet: 0.55, priority: isPlayer });
       } else if (hero === 'arc' || hero === 'ring') {
         playSample(g, g.samples.arcZap, { vol: 0.26 * v, rate: 1.0, pan: mix.pan, priority: isPlayer });
       } else {
@@ -1158,24 +1308,20 @@ export function createCombatAudio(initialPrefs?: Partial<AudioPrefs>): CombatAud
       if (!g) {
         return;
       }
-      // 玩家专属：必杀 100% 满能清脆鎏金钟鸣双音，激战中不低头也能听见大招好了
-      playTone(g, {
-        type: 'sine',
-        f0: 880,
-        f1: 880,
-        dur: 0.24,
-        vol: 0.12,
+      // 玩家专属：必杀 100% 满能清脆鎏金圣钟双鸣，激战中不低头也能听见大招好了
+      playSample(g, g.samples.bellChime, {
+        vol: 0.18,
+        rate: semi(0),
+        maxDur: 0.34,
         bus: g.fanfareBus,
         wet: 0.5,
         priority: true,
       });
-      playTone(g, {
-        type: 'triangle',
-        f0: 1318.5,
-        f1: 1324,
-        dur: 0.36,
-        vol: 0.13,
+      playSample(g, g.samples.bellChime, {
+        vol: 0.22,
+        rate: semi(7),
         delay: 0.085,
+        maxDur: 0.48,
         bus: g.fanfareBus,
         wet: 0.6,
         priority: true,
@@ -1370,17 +1516,20 @@ export function createCombatAudio(initialPrefs?: Partial<AudioPrefs>): CombatAud
           if (slot === 1) {
             // 折角飞梭：清脆星棱弹射鸣响
             playSample(g, g.samples.crystalShatter, { vol: 0.2 * v, rate: 1.38 * jitter(0.06), pan, lowpassHz: lp, wet: 0.38, maxDur: 0.18 });
-            playTone(g, { type: 'sine', f0: 1046.5, f1: 1568, dur: 0.14, vol: 0.1 * v, pan, wet: 0.35 });
+            playSample(g, g.samples.bellChime, { vol: 0.14 * v, rate: semi(12) * jitter(0.05), pan, wet: 0.4, maxDur: 0.22 });
           } else if (slot === 2) {
             // 锁舵镖：锐利定舵星鸣
             playSample(g, g.samples.windBlade, { vol: 0.18 * v, rate: 1.56, pan, maxDur: 0.14 });
-            playTone(g, { type: 'triangle', f0: 880, f1: 587.3, dur: 0.16, vol: 0.11 * v, pan, wet: 0.3 });
+            playSample(g, g.samples.bellChime, { vol: 0.14 * v, rate: semi(7) * jitter(0.04), pan, wet: 0.36, maxDur: 0.2 });
           } else if (slot === 3) {
             // 弹力斜板：晶板立起共振
             playSample(g, g.samples.crystalShatter, { vol: 0.24 * v, rate: 0.96, pan, wet: 0.42, maxDur: 0.22 });
-            playTone(g, { type: 'triangle', f0: 523.25, f1: 783.99, dur: 0.2, vol: 0.11 * v, pan, wet: 0.4 });
+            playSample(g, g.samples.bellChime, { vol: 0.15 * v, rate: semi(0), pan, wet: 0.44, maxDur: 0.28 });
           } else {
-            playTone(g, { type: 'sine', f0: 784, f1: 1174.7, dur: 0.18, vol: 0.09 * v, pan, wet: 0.35 });
+            // 折光瞬移 / 棱光护阵：星晶升调和弦
+            playSample(g, g.samples.crystalShatter, { vol: 0.18 * v, rate: 1.22, pan, wet: 0.4, maxDur: 0.18 });
+            playSample(g, g.samples.bellChime, { vol: 0.13 * v, rate: semi(5), pan, wet: 0.42, maxDur: 0.24 });
+            playSample(g, g.samples.bellChime, { vol: 0.13 * v, rate: semi(12), delay: 0.05, pan, wet: 0.45, maxDur: 0.28 });
           }
         }
       }

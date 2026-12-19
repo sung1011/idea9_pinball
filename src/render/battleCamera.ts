@@ -28,6 +28,8 @@ export type BattleCamera = {
     dt: number;
     shakeX?: number;
     shakeY?: number;
+    /** 瞬时打击镜头微推进（0 ~ 0.06，常规帧恒为 0，保持 1:1 视野锁死） */
+    zoomPunch?: number;
   }) => BattleCameraSnapshot;
 };
 
@@ -37,9 +39,10 @@ function clamp(v: number, lo: number, hi: number): number {
 
 /**
  * 大地图 1:1 原比例跟随镜头：
- * - 玩家视角绝不缩放（transform.scale 与经典模式完全一致），无法一眼看全图；
+ * - 玩家视角绝不缩放（常规态 transform.scale 与经典模式完全一致），无法一眼看全图；
  * - 随战马冲锋方向施加平滑前瞻偏移（Look-Ahead 最远 +4.4 格），给车头留足迎敌预警视野；
- * - 玩家阵亡等待复活期间平滑切向存活队友或即将降落的复活法阵。
+ * - 玩家阵亡等待复活期间平滑切向存活队友或即将降落的复活法阵；
+ * - 命中/必杀/击破瞬间支持极短瞬时中心微推（zoomPunch <= 4.4%，约 180ms 内弹性回正）。
  */
 export function createBattleCamera(): BattleCamera {
   let camX = MAP_WIDTH * 0.5;
@@ -73,16 +76,20 @@ export function createBattleCamera(): BattleCamera {
         initialized = false;
       }
     },
-    step({ mode, player, balls, baseTransform, dt, shakeX = 0, shakeY = 0 }) {
+    step({ mode, player, balls, baseTransform, dt, shakeX = 0, shakeY = 0, zoomPunch = 0 }) {
       const sx = Number.isFinite(shakeX) ? shakeX : 0;
       const sy = Number.isFinite(shakeY) ? shakeY : 0;
+      const zp = Number.isFinite(zoomPunch) ? clamp(zoomPunch, 0, 0.08) : 0;
+      const halfW = MAP_WIDTH * 0.5;
+      const halfH = MAP_HEIGHT * 0.5;
 
       if (!isLargeMapMode(mode)) {
-        camX = MAP_WIDTH * 0.5;
-        camY = MAP_HEIGHT * 0.5;
+        camX = halfW;
+        camY = halfH;
         lookX = 0;
         lookY = 0;
         initialized = false;
+        const scale = zp > 1e-5 ? baseTransform.scale * (1 + zp) : baseTransform.scale;
         return {
           camX,
           camY,
@@ -91,9 +98,15 @@ export function createBattleCamera(): BattleCamera {
           viewMinY: 0,
           viewMaxY: MAP_HEIGHT,
           worldTransform: {
-            scale: baseTransform.scale,
-            offsetX: baseTransform.offsetX + sx * baseTransform.scale,
-            offsetY: baseTransform.offsetY + sy * baseTransform.scale,
+            scale,
+            offsetX:
+              baseTransform.offsetX +
+              sx * baseTransform.scale -
+              (zp > 1e-5 ? halfW * baseTransform.scale * zp : 0),
+            offsetY:
+              baseTransform.offsetY +
+              sy * baseTransform.scale -
+              (zp > 1e-5 ? halfH * baseTransform.scale * zp : 0),
           },
         };
       }
@@ -136,8 +149,7 @@ export function createBattleCamera(): BattleCamera {
         camY += (desired.y - camY) * followK;
       }
 
-      const halfW = MAP_WIDTH * 0.5;
-      const halfH = MAP_HEIGHT * 0.5;
+      const scale = zp > 1e-5 ? baseTransform.scale * (1 + zp) : baseTransform.scale;
       return {
         camX,
         camY,
@@ -146,9 +158,15 @@ export function createBattleCamera(): BattleCamera {
         viewMinY: camY - halfH,
         viewMaxY: camY + halfH,
         worldTransform: {
-          scale: baseTransform.scale,
-          offsetX: baseTransform.offsetX + (halfW - camX + sx) * baseTransform.scale,
-          offsetY: baseTransform.offsetY + (halfH - camY + sy) * baseTransform.scale,
+          scale,
+          offsetX:
+            baseTransform.offsetX +
+            (halfW - camX + sx) * baseTransform.scale -
+            (zp > 1e-5 ? camX * baseTransform.scale * zp : 0),
+          offsetY:
+            baseTransform.offsetY +
+            (halfH - camY + sy) * baseTransform.scale -
+            (zp > 1e-5 ? camY * baseTransform.scale * zp : 0),
         },
       };
     },

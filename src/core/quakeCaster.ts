@@ -119,8 +119,16 @@ export function createQuakeCaster(
     const speedScale = swingBranch === 'a' ? QUAKE_SWING.speedScale * 1.65 : QUAKE_SWING.speedScale;
     const momentumBonus = Math.min(maxMom, curSpeed * speedScale);
     const crushOn = ball.quakeCrushRemain > 0;
+    const kineticMul = ball.archetypeApplied
+      ? ball.gallopCharge >= 0.72
+        ? 1.12
+        : ball.gallopCharge < 0.28
+          ? 0.9
+          : 1
+      : 1;
     const totalDamage =
-      QUAKE_SWING.baseDamage + momentumBonus + (crushOn ? QUAKE_ROAR.crushBonusDamage : 0);
+      (QUAKE_SWING.baseDamage + momentumBonus) * kineticMul +
+      (crushOn ? QUAKE_ROAR.crushBonusDamage : 0);
     const pen = crushOn ? (ball.quakeCrushPenRatio || QUAKE_ROAR.crushPenetrateRatio) : 0;
 
     tryWavePoloBall(ball, dir.x, dir.y, halfRad, QUAKE_SWING.range);
@@ -350,7 +358,10 @@ export function createQuakeCaster(
       openActiveRam(ball);
     }
     const radius = QUAKE_LEAP.landRadius + (leapBranch === 'a' ? QUAKE_LEAP_TECH.extraLandRadius : 0);
-    const dmgVal = QUAKE_LEAP.landDamage + (leapBranch === 'a' ? QUAKE_LEAP_TECH.bonusLandDamage : 0);
+    const kineticLeapMul = ball.archetypeApplied && ball.gallopCharge >= 0.72 ? 1.12 : 1;
+    const dmgVal =
+      (QUAKE_LEAP.landDamage + (leapBranch === 'a' ? QUAKE_LEAP_TECH.bonusLandDamage : 0)) *
+      kineticLeapMul;
     const stunSec = leapBranch === 'b' ? QUAKE_LEAP_TECH.bLandStun : QUAKE_LEAP.landStun;
     const crossedNow =
       leap.crossedObstacle || segmentCrossesAnyObstacle(leap.startX, leap.startY, ball.x, ball.y);

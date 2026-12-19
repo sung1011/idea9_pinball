@@ -1,8 +1,7 @@
-import { openActiveRam, type BallBody, type TeamId } from './ballBody';
+import { applyPin, type BallBody, type TeamId } from './ballBody';
 import type { CollisionHit } from './collisionDamage';
 import { WELL_STAKE } from '../heroes/wellKit';
 import { applySkillDamage } from './skillHits';
-import { unitVec } from './skillQuery';
 import type { TechBranch } from './techIds';
 import { bounceAlongInwardNormal, ironRallyTrackEnabled } from './wallBounce';
 import { spawnStakeBounce } from './wellSkillFx';
@@ -65,6 +64,26 @@ export function tickStake(
         const dmg = applySkillDamage(ball, owner, 8 * step, { allowOfflineSource: true });
         if (dmg) {
           hits.push(dmg);
+        }
+      }
+    }
+  } else if (stake.branch === 'b' && roster && step > 0) {
+    // 3B【绞盘缠马桩】：3.0 格内敌骑受绞盘绳索持续拖曳降速与向桩拉扯，削弱冲势
+    const damp = Math.exp(-2.2 * step);
+    for (const ball of roster) {
+      if (!ball.inPlay || ball.invincibleRemain > 0 || ball.airborneRemain > 0 || isStakeAlly(ball, stake)) {
+        continue;
+      }
+      const dx = stake.x - ball.x;
+      const dy = stake.y - ball.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 3.0 + ball.radius) {
+        ball.vx *= damp;
+        ball.vy *= damp;
+        ball.gallopCharge = Math.max(0, ball.gallopCharge - 0.85 * step);
+        if (dist > EPS) {
+          ball.vx += (dx / dist) * 3.0 * step;
+          ball.vy += (dy / dist) * 3.0 * step;
         }
       }
     }
@@ -131,7 +150,7 @@ function isStakeAlly(ball: Pick<BallBody, 'id' | 'team'>, stake: RopeStake): boo
   return !!stake.ownerTeam && !!ball.team && stake.ownerTeam === ball.team;
 }
 
-/** 撞桩按壁反弹；己方（含自己）撞桩开 0.25s 主动撞窗；敌骑撞桩额外受反震木刺伤。 */
+/** 撞桩按壁反弹；敌骑撞桩受反震木刺伤（3B【绞盘缠马桩】额外加伤定身并返还【回索】3 秒冷却）。 */
 export function resolveStakeHit(
   ball: BallBody,
   stake: RopeStake,
@@ -164,34 +183,27 @@ export function resolveStakeHit(
   ball.y = stake.y + ny * minDist;
   bounceAlongInwardNormal(ball, nx, ny);
   const ally = isStakeAlly(ball, stake);
-  if (ally) {
-    if (stake.branch === 'b') {
-      openActiveRam(ball);
-      const dir = unitVec(ball.vx, ball.vy) ?? { x: nx, y: ny };
-      const spd = Math.max(Math.hypot(ball.vx, ball.vy), 9.4);
-      ball.vx = dir.x * spd;
-      ball.vy = dir.y * spd;
-      ball.allowOverCap = true;
-      if ((stake.allyRefundIcd ?? 0) <= 0) {
-        stake.allyRefundIcd = 0.4;
-        const refOwner =
-          ball.id === stake.ownerId ? ball : riders.find((r) => r.id === stake.ownerId);
-        if (refOwner) {
-          const q = refOwner.pendingSlotCdRefunds ?? [0, 0, 0, 0];
-          q[3] += 3.0;
-          refOwner.pendingSlotCdRefunds = q;
-        }
-      }
-    }
-  } else if (riders.length > 0 && riders.some((r) => r.id === ball.id)) {
+  if (!ally && riders.length > 0 && riders.some((r) => r.id === ball.id)) {
     const icd = stake.enemyHitIcds.get(ball.id) ?? 0;
     if (icd <= 0) {
       stake.enemyHitIcds.set(ball.id, WELL_STAKE.enemyBounceIcd);
       const owner = riders.find((r) => r.id === stake.ownerId);
       if (owner) {
-        const dmg = applySkillDamage(ball, owner, WELL_STAKE.enemyBounceDamage, { allowOfflineSource: true });
+        const hitDmg = stake.branch === 'b' ? WELL_STAKE.enemyBounceDamage + 8 : WELL_STAKE.enemyBounceDamage;
+        const dmg = applySkillDamage(ball, owner, hitDmg, { allowOfflineSource: true });
         if (dmg && outHits) {
           outHits.push(dmg);
+        }
+        if (stake.branch === 'b' && ball.invincibleRemain <= 0) {
+          ball.vx *= 0.2;
+          ball.vy *= 0.2;
+          applyPin(ball, 0.45, stake.ownerTeam);
+          if ((stake.allyRefundIcd ?? 0) <= 0) {
+            stake.allyRefundIcd = 0.5;
+            const q = owner.pendingSlotCdRefunds ?? [0, 0, 0, 0];
+            q[3] += 3.0;
+            owner.pendingSlotCdRefunds = q;
+          }
         }
       }
     }

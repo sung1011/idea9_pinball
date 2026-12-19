@@ -6,7 +6,7 @@ import {
   LARGE_MAP_POSTS,
 } from './arenaBounds';
 import {
-  grantBonusShield,
+  applyPin,
   openActiveRam,
   type BallBody,
   type TeamId,
@@ -19,6 +19,7 @@ import {
   RIGHT_PILLAR,
 } from './constants';
 import { triggerGearOnSkillMiss } from './gearCombat';
+import { interceptProjectileByMirrorWall } from './mirrorWalls';
 import { applySkillDamage } from './skillHits';
 import { distToSegment, unitVec } from './skillQuery';
 import type { TechBranch } from './techIds';
@@ -82,7 +83,19 @@ export type PrismBurst =
   | { kind: 'ricochet'; x: number; y: number; nx: number; ny: number; remain: number; life: number }
   | { kind: 'lockDart'; x0: number; y0: number; x1: number; y1: number; hit: boolean; remain: number; life: number }
   | { kind: 'boardBounce'; x: number; y: number; isAlly: boolean; remain: number; life: number }
-  | { kind: 'ultFlash'; x: number; y: number; radius: number; remain: number; life: number };
+  | { kind: 'ultFlash'; x: number; y: number; radius: number; remain: number; life: number }
+  | {
+      kind: 'starDart';
+      x0: number;
+      y0: number;
+      bx?: number;
+      by?: number;
+      x1: number;
+      y1: number;
+      banked: boolean;
+      remain: number;
+      life: number;
+    };
 
 let nextShuttleId = 1;
 const shuttles: PrismShuttle[] = [];
@@ -365,7 +378,6 @@ export function resolveAllPrismBoards(
           ball.vx = refDir.x * spd;
           ball.vy = refDir.y * spd;
           openActiveRam(ball);
-          grantBonusShield(ball, PRISM_BOARD.branchBAllyShield, PRISM_BOARD.branchBAllyShieldSec);
         } else if (ball.invincibleRemain <= 0) {
           const owner = riders.find((r) => r.id === board.ownerId);
           if (owner) {
@@ -378,6 +390,8 @@ export function resolveAllPrismBoards(
           }
           ball.vx *= PRISM_BOARD.branchBEnemySlowMul;
           ball.vy *= PRISM_BOARD.branchBEnemySlowMul;
+          ball.gallopCharge *= 0.5;
+          ball.steerLockRemain = Math.max(ball.steerLockRemain ?? 0, PRISM_BOARD.branchBEnemySteerLockSec);
         }
       }
       spawnPrismBurst({ kind: 'boardBounce', x: cx, y: cy, isAlly, remain: 0.34, life: 0.34 });
@@ -603,6 +617,13 @@ export function tickPrismFields(balls: readonly BallBody[], dt: number): Collisi
         break;
       }
 
+      // 敌方镜卫 4B【圣光吸弹壁】吸收摧毁飞梭并反击
+      if (interceptProjectileByMirrorWall(prevX, prevY, s.x, s.y, s.ownerId, s.ownerTeam, balls, hits)) {
+        s.totalHits += 1;
+        alive = false;
+        break;
+      }
+
       // 优先检测己方弹力斜板折射（3A 触发三散射！）
       if (!s.recalling && s.boardIcd <= EPS) {
         const ownBoard = boards.get(s.ownerId);
@@ -708,6 +729,12 @@ export function tickPrismFields(balls: readonly BallBody[], dt: number): Collisi
             if (h) {
               hits.push(h);
             }
+          }
+          if (s.recalling && target.invincibleRemain <= 0) {
+            target.vx *= 0.55;
+            target.vy *= 0.55;
+            target.gallopCharge = 0;
+            applyPin(target, PRISM_SHUTTLE.branchBRecallPinSec, s.ownerTeam);
           }
           spawnPrismBurst({
             kind: 'ricochet',
