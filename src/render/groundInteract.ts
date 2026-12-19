@@ -117,6 +117,7 @@ const GRASS_BLADE_COLORS: Record<MatchModeId, readonly [number, number, number]>
   pveCh7: [0x1b3a44, 0x2e6472, 0x5cc0ce] as const,
   pveCh8: [0x3b2818, 0x634424, 0xa3743a] as const,
   pveCh9: [0x194834, 0x2e7a58, 0x5ec690] as const,
+  pveCh10: [0x231942, 0x3a2a6b, 0x7b5cc9] as const,
   pveTutorial: [0x274d1b, 0x43782a, 0x74ae45] as const,
 } as const;
 
@@ -148,6 +149,16 @@ export function surfaceKindAt(mode: MatchModeId, x: number, y: number): GroundSu
 
   if (mode === 'pveTutorial') {
     if (Math.abs(y - cy) <= 3.6 && x >= 3.2 && x <= dims.w - 2.6) {
+      return 'sand';
+    }
+    return 'grass';
+  }
+
+  if (mode === 'pveCh10') {
+    if (Math.hypot(x - 50.0, y - cy) <= 8.4) {
+      return 'stone';
+    }
+    if (Math.abs(y - cy) <= 3.8 && x >= 8.0 && x <= 78.0) {
       return 'sand';
     }
     return 'grass';
@@ -529,7 +540,9 @@ function buildTuftsForMode(mode: MatchModeId): GrassTuft[] {
                               ? 241
                               : mode === 'pveCh9'
                                 ? 257
-                                : 53;
+                                : mode === 'pveCh10'
+                                  ? 271
+                                  : 53;
   const stepX = isLarge ? 2.75 : mode === 'royalPolo' ? 1.56 : mode === 'controlPoint' ? 1.5 : 1.24;
   const stepY = isLarge ? 2.45 : mode === 'royalPolo' ? 1.38 : mode === 'controlPoint' ? 1.32 : 1.12;
 
@@ -684,6 +697,7 @@ export function createGroundInteractView(initialMode: MatchModeId = 'eightKill')
     pveCh7: buildTuftsForMode('pveCh7'),
     pveCh8: buildTuftsForMode('pveCh8'),
     pveCh9: buildTuftsForMode('pveCh9'),
+    pveCh10: buildTuftsForMode('pveCh10'),
     pveTutorial: buildTuftsForMode('pveTutorial'),
   };
 

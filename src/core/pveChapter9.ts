@@ -737,10 +737,10 @@ export function createPveChapter9Controller(): PveChapter1Controller {
         } else if (role === 'boss') {
           cleared = true;
           out.finished = 'win';
-          out.finishReason = '苍岚飓风领主已被暴风骑阵斩落，九骑列传终章圆满告捷！';
+          out.finishReason = '苍岚飓风领主已被暴风骑阵斩落，第九章苍岚风峡圆满告捷！';
           out.events.push({
             kind: 'score',
-            text: '★ 终章大捷！疾岚平定苍岚风峡，九大骑士全部集结！',
+            text: '★ 破关大捷！疾岚平定苍岚风峡，已开启第十章「星穹折镜」！',
             team: 'red',
           });
           return out;

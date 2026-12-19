@@ -131,15 +131,25 @@ export function createBattleRadarHud(host: HTMLElement): BattleRadarHud {
                     ? '#2f1d14'
                     : snap.mode === 'pveCh9'
                       ? '#15382a'
-                      : isPveMode(snap.mode)
-                        ? '#2d3f1d'
-                        : isBounty8Mode(snap.mode)
-                          ? '#3b491e'
-                          : '#28451e';
+                      : snap.mode === 'pveCh10'
+                        ? '#1c1536'
+                        : isPveMode(snap.mode)
+                          ? '#2d3f1d'
+                          : isBounty8Mode(snap.mode)
+                            ? '#3b491e'
+                            : '#28451e';
     ctx.fillRect(0, 0, MINIMAP_W, MINIMAP_H);
 
     if (isPveMode(snap.mode)) {
-      if (snap.mode === 'pveCh7') {
+      if (snap.mode === 'pveCh10') {
+        ctx.fillStyle = 'rgba(192, 132, 252, 0.22)';
+        ctx.fillRect(8 * sx, cy - 3.6 * sy, 70 * sx, 7.2 * sy);
+        ctx.beginPath();
+        ctx.arc(50 * sx, cy, 8.2 * sx, 0, Math.PI * 2);
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      } else if (snap.mode === 'pveCh7') {
         ctx.fillStyle = 'rgba(130, 232, 255, 0.22)';
         ctx.fillRect(10 * sx, cy - 2.6 * sy, 66 * sx, 5.2 * sy);
         ctx.beginPath();

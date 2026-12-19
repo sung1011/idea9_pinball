@@ -133,6 +133,8 @@ export function ensureModeModuleLoaded(mode: MatchModeId): Promise<void> {
       return loadOnce(mode, () => import('./pveChapter8'));
     case 'pveCh9':
       return loadOnce(mode, () => import('./pveChapter9'));
+    case 'pveCh10':
+      return loadOnce(mode, () => import('./pveChapter10'));
     case 'pveTutorial':
       return loadOnce(mode, () => import('./pveTutorial'));
     case 'ironRoyale':

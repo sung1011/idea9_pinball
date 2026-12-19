@@ -1079,16 +1079,17 @@ export function verifyMetaRank(): void {
     host.querySelector<HTMLButtonElement>('[data-lobby-action="start-match"]')?.click();
     assert(startedChoice !== '', '解锁首个英雄后点击开始匹配应触发 onStartMatch');
 
-    // 英雄战役：9 章逐章解锁对应骑士，不可跳章；前两章通关后第三章已开启可出征，第四至六章与未开放的第七章保持锁定
+    // 英雄战役：10 章逐章解锁对应骑士，不可跳章；前两章通关后第三章已开启可出征，第四至十章保持锁定
     host.querySelector<HTMLButtonElement>('[data-lobby-nav="campaign"]')?.click();
     assert(lobby.getTab() === 'campaign', '点击底栏英雄战役页签应切入英雄战役页');
-    assert(host.querySelectorAll('.campaignChapterItem').length === 9, '英雄战役应展示全部 9 章对应 9 位骑士列传');
+    assert(host.querySelectorAll('.campaignChapterItem').length === 10, '英雄战役应展示全部 10 章对应 10 位骑士列传');
     const ch2RowAfter = host.querySelector<HTMLButtonElement>('[data-campaign-chapter="ch2_ring"]');
     const ch3RowAfter = host.querySelector<HTMLButtonElement>('[data-campaign-chapter="ch3_nail"]');
     const ch4RowAfter = host.querySelector<HTMLButtonElement>('[data-campaign-chapter="ch4_chain"]');
     const ch5RowAfter = host.querySelector<HTMLButtonElement>('[data-campaign-chapter="ch5_arc"]');
     const ch6RowAfter = host.querySelector<HTMLButtonElement>('[data-campaign-chapter="ch6_well"]');
     const ch7RowAfter = host.querySelector<HTMLButtonElement>('[data-campaign-chapter="ch7_mirror"]');
+    const ch10RowAfter = host.querySelector<HTMLButtonElement>('[data-campaign-chapter="ch10_prism"]');
     assert(
       ch2RowAfter?.dataset.campaignUnlocked === '1' &&
         !ch2RowAfter.classList.contains('isLocked') &&
@@ -1105,7 +1106,9 @@ export function verifyMetaRank(): void {
         ch6RowAfter?.dataset.campaignUnlocked === '0' &&
         ch6RowAfter.classList.contains('isLocked') &&
         ch7RowAfter?.dataset.campaignUnlocked === '0' &&
-        ch7RowAfter.classList.contains('isLocked'),
+        ch7RowAfter.classList.contains('isLocked') &&
+        ch10RowAfter?.dataset.campaignUnlocked === '0' &&
+        ch10RowAfter.classList.contains('isLocked'),
       '完成第一、二章后，新开启的第三章应解锁并显示红色大写 N 标记，已通关与未解锁章节不显示 N 标记',
     );
     ch3RowAfter?.click();

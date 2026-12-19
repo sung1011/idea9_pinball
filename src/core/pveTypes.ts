@@ -10,6 +10,7 @@ export const CAMPAIGN_CHAPTER_IDS = [
   'ch7_mirror',
   'ch8_quake',
   'ch9_gale',
+  'ch10_prism',
 ] as const;
 export type CampaignChapterId = (typeof CAMPAIGN_CHAPTER_IDS)[number];
 
@@ -77,6 +78,9 @@ export type PveActId =
   | 'act1_slipstream_hunt'
   | 'act2_cyclone_towers'
   | 'act3_stormlord'
+  | 'act1_ricochet_targets'
+  | 'act2_steer_lock'
+  | 'act3_astral_king'
   | 'tut_move'
   | 'tut_skill1'
   | 'tut_skill2'
@@ -403,6 +407,39 @@ export const CAMPAIGN_CHAPTERS: readonly CampaignChapterMeta[] = [
         goal: '击败【苍岚飓风领主】',
         goalTone: 'boss',
         desc: '开【飓风眼】贴身绞杀，【燕返】躲突刺。',
+      },
+    ],
+  },
+  {
+    id: 'ch10_prism',
+    chapterIndex: 10,
+    chapterNum: '第十章',
+    title: '星穹折镜',
+    subtitle: '折梭 · 锁舵 · 星轨斩王',
+    hero: 'prism',
+    available: true,
+    traitNote: '满强化折星出战 · 通关解锁折星',
+    acts: [
+      {
+        badge: '第一幕',
+        title: '折梭破盾',
+        goal: '折角击碎 3 座星棱光塔',
+        goalTone: 'flag',
+        desc: '【飞梭】借墙/【斜板】折返破盾，【弹壁】蓄锋。',
+      },
+      {
+        badge: '第二幕',
+        title: '锁舵撞壁',
+        goal: '锁舵撞毁 3 骑星轨铁骑',
+        goalTone: 'siege',
+        desc: '【锁舵】迫敌直撞边墙/【斜板】破甲，追猎流光鹿。',
+      },
+      {
+        badge: '第三幕',
+        title: '星轨斩王',
+        goal: '击败【星穹裁决者】',
+        goalTone: 'boss',
+        desc: '【斜板/锁舵】断星冲破防，开【星轨狂飙】连弹。',
       },
     ],
   },

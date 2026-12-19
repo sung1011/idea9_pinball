@@ -131,11 +131,13 @@ export function renderKnightsTabView(params: RenderKnightsTabParams): void {
           : unlocked
             ? id === 'hook'
               ? '初始骑士'
-              : armoryRecruit
-                ? '星穹招募'
-                : `${ch.chapterNum}解锁`
+              : meta.isChapterCleared(ch.id)
+                ? `${ch.chapterNum}解锁`
+                : armoryRecruit
+                  ? '星穹招募'
+                  : `${ch.chapterNum}解锁`
             : armoryRecruit
-              ? `${ARMORY_HERO_GOLD_COST}金招募`
+              ? `${ch.chapterNum} / ${ARMORY_HERO_GOLD_COST}金`
               : ch.available
                 ? `战役${ch.chapterNum}解锁`
                 : `${ch.chapterNum}筹备中`,
@@ -223,11 +225,13 @@ export function renderKnightsTabView(params: RenderKnightsTabParams): void {
       heroUnlocked
         ? inspectHero === 'hook'
           ? '已解锁（初始出战骑士）'
-          : inspectArmoryRecruit
-            ? '已解锁（星穹招募骑士）'
-            : `已解锁（英雄战役 · ${heroCh.chapterNum}通关）`
+          : meta.isChapterCleared(heroCh.id)
+            ? `已解锁（英雄战役 · ${heroCh.chapterNum}通关）`
+            : inspectArmoryRecruit
+              ? '已解锁（星穹招募骑士）'
+              : `已解锁（英雄战役 · ${heroCh.chapterNum}通关）`
         : inspectArmoryRecruit
-          ? `未解锁 · 骑士名册消耗 ${ARMORY_HERO_GOLD_COST} 金招募`
+          ? `未解锁 · 通关${heroCh.chapterNum}「${heroCh.title}」或 ${ARMORY_HERO_GOLD_COST} 金招募`
           : heroCh.available
             ? `未解锁 · 通关英雄战役${heroCh.chapterNum}「${heroCh.title}」解锁`
             : `未解锁 · 英雄战役${heroCh.chapterNum}筹备中`,
@@ -281,12 +285,13 @@ export function renderKnightsTabView(params: RenderKnightsTabParams): void {
       'button',
       canAfford ? 'armoryBtn isGold' : 'armoryBtn isDisabled',
       canAfford
-        ? `消耗 ${ARMORY_HERO_GOLD_COST} 金招募${heroZh(inspectHero)}`
-        : `金币不足 (${curGold}/${ARMORY_HERO_GOLD_COST})`,
+        ? `${ARMORY_HERO_GOLD_COST}金招募`
+        : `${curGold}/${ARMORY_HERO_GOLD_COST}金`,
     );
     recruitBtn.type = 'button';
     recruitBtn.dataset.unlockArmoryHero = inspectHero;
     recruitBtn.disabled = !canAfford;
+    recruitBtn.title = `消耗 ${ARMORY_HERO_GOLD_COST} 金币提前招募【${heroZh(inspectHero)}】`;
     recruitBtn.addEventListener('click', (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
@@ -297,7 +302,20 @@ export function renderKnightsTabView(params: RenderKnightsTabParams): void {
         render();
       }
     });
-    actBox.appendChild(recruitBtn);
+    const gotoPveBtn = el(
+      'button',
+      'armoryBtn isGold',
+      `前往${heroCh.chapterNum} →`,
+    );
+    gotoPveBtn.type = 'button';
+    gotoPveBtn.dataset.gotoCampaignChapter = heroCh.id;
+    gotoPveBtn.title = `前往英雄战役${heroCh.chapterNum}「${heroCh.title}」免费通关解锁`;
+    gotoPveBtn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      onJumpToCampaignChapter(heroCh.id);
+    });
+    actBox.append(gotoPveBtn, recruitBtn);
   } else {
     const gotoPveBtn = el(
       'button',

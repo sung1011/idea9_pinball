@@ -75,6 +75,8 @@ export const HELP_PVE_CH8_LINE =
   '战役·第八章（裂岳破城）：指定满强化撼地出战，第一幕以【裂波】震碎重盾步兵方阵，第二幕施放【踏岳】跃过黑曜拒马壕沟粉碎攻城弩并截杀重甲冲车，第三幕【横扫】将【黑曜熔岩督军】轰撞石壁眩晕接【天崩地裂】斩首！';
 export const HELP_PVE_CH9_LINE =
   '战役·第九章（苍岚风峡）：指定满强化疾岚出战，第一幕铺设【顺风带】极速冲阵穿袭风峡轻骑，第二幕掷出【回旋风刃】接【燕返】瞬闪穿障斩落高台风语者并追猎金羽灵鹿，第三幕开启【飓风眼】聚拢击败【苍岚飓风领主】！';
+export const HELP_PVE_CH10_LINE =
+  '战役·第十章（星穹折镜）：指定满强化折星出战，第一幕借边墙、石柱与【3·弹力斜板】折射【1·折角飞梭】击碎 3 座星棱光塔，第二幕用【2·锁舵镖】锁死 3 骑星轨铁骑撞壁/撞板破甲并追猎星穹流光鹿，第三幕以斜板与锁舵反震破防、开【4·星轨狂飙】台球式连弹斩落【星穹裁决者】！';
 export const HELP_PVE_TUTORIAL_LINE =
   '新手引导（钩刺 3 主动 + 1 被动 + 必杀特训）：鼠标指引战马冲锋；按数字键 1–3 施放主动技、4 / Space 释放必杀，被动【蓄势弹射】无需按键自动触发，点击鼠标左键（或再按同键）释放，右键取消。';
 
@@ -119,9 +121,11 @@ export function helpLines(mode: MatchModeId): readonly [string, string, string, 
                               ? HELP_PVE_CH8_LINE
                               : mode === 'pveCh9'
                                 ? HELP_PVE_CH9_LINE
-                                : isPveMode(mode)
-                                  ? HELP_PVE_CH1_LINE
-                                  : HELP_CONTROL_POINT_LINE;
+                                : mode === 'pveCh10'
+                                  ? HELP_PVE_CH10_LINE
+                                  : isPveMode(mode)
+                                    ? HELP_PVE_CH1_LINE
+                                    : HELP_CONTROL_POINT_LINE;
   return [
     HELP_SHARED_LINES[0],
     HELP_SHARED_LINES[1],

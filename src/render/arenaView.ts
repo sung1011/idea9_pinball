@@ -1860,6 +1860,64 @@ function drawPveCh9Terrain(): Container {
   return g;
 }
 
+/** 第十章·星穹折镜（84×46 大地图紫晶星穹观象台：深靛夜穹草坪 + 紫金星象驰道 + 星轨折镜祭坛） */
+function drawPveCh10Terrain(): Container {
+  const g = new Graphics();
+  const w = LARGE_MAP_WIDTH;
+  const h = LARGE_MAP_HEIGHT;
+  const cy = h * 0.5;
+
+  g.rect(0, 0, w, h);
+  g.fill({ color: 0x1b1533 });
+  const stripeW = 5.6;
+  for (let x = 0, idx = 0; x < w; x += stripeW, idx += 1) {
+    if (idx % 2 === 1) {
+      g.rect(x, 0, Math.min(stripeW, w - x), h);
+      g.fill({ color: 0x241d45, alpha: 0.56 });
+    }
+  }
+
+  // 四角星棱折射几何连线（连接四座星穹石柱，提示折角飞梭与弹力斜板角度）
+  g.moveTo(26, 15);
+  g.lineTo(58, 15);
+  g.lineTo(58, 31);
+  g.lineTo(26, 31);
+  g.closePath();
+  g.stroke({ color: 0xc084fc, width: 0.1, alpha: 0.28 });
+  g.moveTo(26, 15);
+  g.lineTo(58, 31);
+  g.moveTo(58, 15);
+  g.lineTo(26, 31);
+  g.stroke({ color: 0xffd43b, width: 0.07, alpha: 0.22 });
+
+  // 中央紫金星象驰道
+  g.roundRect(8.0, cy - 3.8, 70.0, 7.6, 2.0);
+  g.fill({ color: 0x43356b, alpha: 0.82 });
+  g.stroke({ color: 0xd0a2ff, width: 0.12, alpha: 0.78 });
+
+  // 东侧星穹星盘决战石庭
+  const ax = 50.0;
+  g.circle(ax, cy, 8.4);
+  g.fill({ color: 0x2c224f, alpha: 0.94 });
+  g.stroke({ color: 0xc084fc, width: 0.16, alpha: 0.9 });
+  g.circle(ax, cy, 5.2);
+  g.stroke({ color: 0xffd43b, width: 0.11, alpha: 0.78 });
+  for (let k = 0; k < 8; k += 1) {
+    const ang = (k * Math.PI) / 4;
+    g.moveTo(ax + Math.cos(ang) * 2.2, cy + Math.sin(ang) * 2.2);
+    g.lineTo(ax + Math.cos(ang) * 8.1, cy + Math.sin(ang) * 8.1);
+  }
+  g.stroke({ color: 0xe599f7, width: 0.06, alpha: 0.42 });
+
+  paintStaticGrassGrain(g, 'pveCh10', 0x151029, 0x674ea7, 2.2);
+
+  g.roundRect(0.16, 0.16, w - 0.32, h - 0.32, Math.max(0.45, ARENA_CORNER_RADIUS - 0.14));
+  g.stroke({ color: 0x120c24, width: 0.26, alpha: 0.96 });
+  g.roundRect(0.24, 0.24, w - 0.48, h - 0.48, Math.max(0.4, ARENA_CORNER_RADIUS - 0.2));
+  g.stroke({ color: 0xc084fc, width: 0.072, alpha: 0.88 });
+  return g;
+}
+
 /** 新骑校场（24×20 单屏皇家授枪训练坪：翠绿草场 + 中轴金砂试枪道 + 白垩授枪准星圈） */
 function drawPveTutorialTerrain(): Container {
   const g = new Graphics();
@@ -1920,59 +1978,66 @@ function drawPerimeterWall(mode: MatchModeId): Graphics {
     mode === 'pveCh6' ||
     mode === 'pveCh7' ||
     mode === 'pveCh8' ||
-    mode === 'pveCh9'
+    mode === 'pveCh9' ||
+    mode === 'pveCh10'
   ) {
     wall.roundRect(-0.72, -0.72, w + 1.44, h + 1.44, ARENA_CORNER_RADIUS + 0.62);
     wall.fill({
       color:
-        mode === 'pveCh2' || mode === 'pveCh7'
-          ? 0x141e2b
-          : mode === 'pveCh3' || mode === 'pveCh8'
-            ? 0x1b1719
-            : mode === 'pveCh4' || mode === 'pveCh9'
-              ? 0x162720
-              : mode === 'pveCh5'
-                ? 0x0e1624
-                : mode === 'pveCh6'
-                  ? 0x24180b
-                  : 0x2c2a25,
+        mode === 'pveCh10'
+          ? 0x150f29
+          : mode === 'pveCh2' || mode === 'pveCh7'
+            ? 0x141e2b
+            : mode === 'pveCh3' || mode === 'pveCh8'
+              ? 0x1b1719
+              : mode === 'pveCh4' || mode === 'pveCh9'
+                ? 0x162720
+                : mode === 'pveCh5'
+                  ? 0x0e1624
+                  : mode === 'pveCh6'
+                    ? 0x24180b
+                    : 0x2c2a25,
     });
     wall.roundRect(-0.52, -0.52, w + 1.04, h + 1.04, ARENA_CORNER_RADIUS + 0.44);
     wall.fill({
       color:
-        mode === 'pveCh2' || mode === 'pveCh7'
-          ? 0x26384d
-          : mode === 'pveCh3' || mode === 'pveCh8'
-            ? 0x362d2a
-            : mode === 'pveCh4' || mode === 'pveCh9'
-              ? 0x2d453b
-              : mode === 'pveCh5'
-                ? 0x202e45
-                : mode === 'pveCh6'
-                  ? 0x4d351b
-                  : mode === 'pveCh1'
-                    ? 0x4b443c
-                    : 0x625e55,
+        mode === 'pveCh10'
+          ? 0x2c2052
+          : mode === 'pveCh2' || mode === 'pveCh7'
+            ? 0x26384d
+            : mode === 'pveCh3' || mode === 'pveCh8'
+              ? 0x362d2a
+              : mode === 'pveCh4' || mode === 'pveCh9'
+                ? 0x2d453b
+                : mode === 'pveCh5'
+                  ? 0x202e45
+                  : mode === 'pveCh6'
+                    ? 0x4d351b
+                    : mode === 'pveCh1'
+                      ? 0x4b443c
+                      : 0x625e55,
     });
     wall.stroke({ color: 0x36332e, width: 0.08 });
     wall.roundRect(-0.24, -0.24, w + 0.48, h + 0.48, ARENA_CORNER_RADIUS + 0.2);
     wall.stroke({
       color:
-        mode === 'pveCh2' || mode === 'pveCh9'
-          ? 0x38d9a9
-          : mode === 'pveCh7'
-            ? 0x74e8ff
-            : mode === 'pveCh3' || mode === 'pveCh8'
-              ? 0xff922b
-              : mode === 'pveCh4'
-                ? 0x69db7c
-                : mode === 'pveCh5'
-                  ? 0x66d9e8
-                  : mode === 'pveCh6'
-                    ? 0xf59f00
-                    : mode === 'fourTeams' || mode === 'pveCh1'
-                      ? ROYAL_GOLD
-                      : 0x9d978b,
+        mode === 'pveCh10'
+          ? 0xc084fc
+          : mode === 'pveCh2' || mode === 'pveCh9'
+            ? 0x38d9a9
+            : mode === 'pveCh7'
+              ? 0x74e8ff
+              : mode === 'pveCh3' || mode === 'pveCh8'
+                ? 0xff922b
+                : mode === 'pveCh4'
+                  ? 0x69db7c
+                  : mode === 'pveCh5'
+                    ? 0x66d9e8
+                    : mode === 'pveCh6'
+                      ? 0xf59f00
+                      : mode === 'fourTeams' || mode === 'pveCh1'
+                        ? ROYAL_GOLD
+                        : 0x9d978b,
       width: 0.1,
       alpha: 0.85,
     });
@@ -2217,6 +2282,7 @@ function drawRingTiltTerrain(): Container {
     pveCh7: drawPerimeterWall('pveCh7'),
     pveCh8: drawPerimeterWall('pveCh8'),
     pveCh9: drawPerimeterWall('pveCh9'),
+    pveCh10: drawPerimeterWall('pveCh10'),
     pveTutorial: drawPerimeterWall('pveTutorial'),
   };
   root.addChild(
@@ -2241,6 +2307,7 @@ function drawRingTiltTerrain(): Container {
     outerWalls.pveCh7,
     outerWalls.pveCh8,
     outerWalls.pveCh9,
+    outerWalls.pveCh10,
     outerWalls.pveTutorial,
   );
 
@@ -2270,6 +2337,7 @@ function drawRingTiltTerrain(): Container {
     pveCh7: drawPveCh7Terrain(),
     pveCh8: drawPveCh8Terrain(),
     pveCh9: drawPveCh9Terrain(),
+    pveCh10: drawPveCh10Terrain(),
     pveTutorial: drawPveTutorialTerrain(),
   };
 
@@ -2312,6 +2380,7 @@ function drawRingTiltTerrain(): Container {
     terrains.pveCh7,
     terrains.pveCh8,
     terrains.pveCh9,
+    terrains.pveCh10,
     terrains.pveTutorial,
   );
   inner.addChild(groundInteract.root);
@@ -2366,6 +2435,7 @@ function drawRingTiltTerrain(): Container {
     const ch7On = mode === 'pveCh7';
     const ch8On = mode === 'pveCh8';
     const ch9On = mode === 'pveCh9';
+    const ch10On = mode === 'pveCh10';
     const tutOn = mode === 'pveTutorial';
     const large = isLargeMapMode(mode);
 
@@ -2403,6 +2473,7 @@ function drawRingTiltTerrain(): Container {
     outerWalls.pveCh7.visible = ch7On;
     outerWalls.pveCh8.visible = ch8On;
     outerWalls.pveCh9.visible = ch9On;
+    outerWalls.pveCh10.visible = ch10On;
     outerWalls.pveTutorial.visible = tutOn;
 
     terrains.arenaBrawl.visible = brawlOn;
@@ -2426,6 +2497,7 @@ function drawRingTiltTerrain(): Container {
     terrains.pveCh7.visible = ch7On;
     terrains.pveCh8.visible = ch8On;
     terrains.pveCh9.visible = ch9On;
+    terrains.pveCh10.visible = ch10On;
     terrains.pveTutorial.visible = tutOn;
 
     leftPillar.visible = controlOn || bombTagOn;

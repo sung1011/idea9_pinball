@@ -1,4 +1,10 @@
-import { arenaHeight, arenaWidth } from './arenaBounds';
+import {
+  arenaHeight,
+  arenaWidth,
+  isLargeArenaEnabled,
+  LARGE_MAP_POST_RADIUS,
+  LARGE_MAP_POSTS,
+} from './arenaBounds';
 import {
   grantBonusShield,
   openActiveRam,
@@ -433,6 +439,29 @@ function reflectPointWallsAndPillars(
           return {
             x: clampedX + ux * pRad,
             y: pillar.y + uy * pRad,
+            vx: vx - 2 * dot * ux,
+            vy: vy - 2 * dot * uy,
+            nx: ux,
+            ny: uy,
+          };
+        }
+      }
+    }
+  }
+  if (isLargeArenaEnabled()) {
+    const pRad = LARGE_MAP_POST_RADIUS + rad;
+    for (const post of LARGE_MAP_POSTS) {
+      const dx = px - post.x;
+      const dy = py - post.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < pRad) {
+        const ux = dist > EPS ? dx / dist : 1;
+        const uy = dist > EPS ? dy / dist : 0;
+        const dot = vx * ux + vy * uy;
+        if (dot < 0) {
+          return {
+            x: post.x + ux * pRad,
+            y: post.y + uy * pRad,
             vx: vx - 2 * dot * ux,
             vy: vy - 2 * dot * uy,
             nx: ux,

@@ -153,7 +153,14 @@ export function createPveStageView(): PveStageView {
       const isCh4 = pve.chapterId === 'ch4_chain';
       const isCh5 = pve.chapterId === 'ch5_arc';
       const isCh6 = pve.chapterId === 'ch6_well';
+      const isCh10 = pve.chapterId === 'ch10_prism';
       let labelIdx = 0;
+
+      if (isCh10) {
+        // 第十章：紫金折镜边墙回弹光轨（提示全壁与四星柱皆可折射飞梭与弹壁蓄锋）
+        underGfx.roundRect(0.6, 0.6, LARGE_MAP_WIDTH - 1.2, LARGE_MAP_HEIGHT - 1.2, 1.4);
+        underGfx.stroke({ color: 0xc084fc, width: 0.16, alpha: 0.22 + pulse * 0.22 });
+      }
 
       // ================= 1. 地面机关、第一章营门、第二章虚空磁渊/护航星轨、导引箭头与 Boss 预警圈 =================
       if (pve.gateIntact) {
@@ -858,6 +865,41 @@ export function createPveStageView(): PveStageView {
             pve.tutorial ? '★按[1]+左键越盾钩我!' : '★钩矛斩旗',
             0xffe066,
             pve.tutorial ? 0.007 : 0.0064,
+          );
+        } else if (role === 'resonator' && isCh10) {
+          // 第十章第一幕：星棱光塔（紫晶八角棱塔 + 折角护盾光弧；被折角飞梭或弹壁破盾后星核裸露）
+          const shielded = Boolean(b.pveShieldIntact);
+          if (shielded) {
+            underGfx.circle(x, y, r + 1.5 + pulse * 0.22);
+            underGfx.stroke({ color: 0xc084fc, width: 0.11, alpha: 0.45 + pulse * 0.25 });
+          }
+          unitGfx.circle(x, y, r + 0.3 + pulse * 0.12);
+          unitGfx.stroke({ color: shielded ? 0xe599f7 : 0xffe066, width: 0.11, alpha: 0.88 });
+
+          // 六芒紫晶塔座
+          const sides = 6;
+          for (let s = 0; s < sides; s += 1) {
+            const ang = clock * 0.9 + (s * Math.PI * 2) / sides;
+            const px = x + Math.cos(ang) * r * 0.95;
+            const py = y + Math.sin(ang) * r * 0.95;
+            if (s === 0) unitGfx.moveTo(px, py);
+            else unitGfx.lineTo(px, py);
+          }
+          unitGfx.closePath();
+          unitGfx.fill({ color: shielded ? 0x3b1f6e : 0x672985 });
+          unitGfx.stroke({ color: shielded ? 0xd0a2ff : 0xffd43b, width: 0.12 });
+
+          unitGfx.circle(x, y, r * 0.42);
+          unitGfx.fill({ color: shielded ? 0xc084fc : 0xffe066 });
+
+          drawHpStrip(unitGfx, x, y - r - 0.36, 1.55, 0.2, b.hp / b.maxHp, shielded ? 0xc084fc : 0xffe066);
+          labelIdx = placeLabel(
+            labelIdx,
+            x,
+            y - r - 0.74,
+            shielded ? '✦ 折梭/斜板破盾' : '✦ 星核暴露 ×2.25',
+            shielded ? 0xe599f7 : 0xffe066,
+            0.0068,
           );
         } else if (role === 'resonator') {
           // 第二章：星磁谐振师（星蓝法袍 + 旋转星盘环 + 破阵提示）
@@ -1835,6 +1877,48 @@ export function createPveStageView(): PveStageView {
             broken ? 0xffe066 : 0x99e9f2,
             0.008,
           );
+        } else if (role === 'outlawRider' && isCh10) {
+          // 第十章第二幕：星轨铁骑（紫金重甲骑手；被【2·锁舵镖】锁舵后浮现直线撞壁轨迹射线！）
+          const shielded = Boolean(b.pveShieldIntact);
+          const locked = (b.steerLockRemain ?? 0) > 0;
+          if (locked) {
+            const vSpd = Math.hypot(b.vx, b.vy);
+            const lx = vSpd > 0.2 ? b.vx / vSpd : ca;
+            const ly = vSpd > 0.2 ? b.vy / vSpd : sa;
+            underGfx.moveTo(x, y);
+            underGfx.lineTo(x + lx * 8.5, y + ly * 8.5);
+            underGfx.stroke({ color: 0xffe066, width: 0.18, alpha: 0.55 + pulse * 0.35 });
+          }
+          unitGfx.circle(x, y, r + 0.26 + pulse * 0.1);
+          unitGfx.stroke({
+            color: locked ? 0xffe066 : shielded ? 0xc084fc : 0xff6b6b,
+            width: 0.11,
+            alpha: 0.88,
+          });
+          unitGfx.circle(x, y, r);
+          unitGfx.fill({ color: shielded ? 0x35225c : 0x5f285e });
+          unitGfx.stroke({ color: locked ? 0xffe066 : 0xd0a2ff, width: 0.13 });
+          unitGfx.moveTo(x + ca * r * 0.2, y + sa * r * 0.2);
+          unitGfx.lineTo(x + ca * (r + 0.7), y + sa * (r + 0.7));
+          unitGfx.stroke({ color: 0xf3e8ff, width: 0.13, cap: 'round' });
+
+          drawHpStrip(
+            unitGfx,
+            x,
+            y - r - 0.34,
+            1.6,
+            0.2,
+            b.hp / b.maxHp,
+            locked ? 0xffe066 : shielded ? 0xc084fc : 0xff8787,
+          );
+          labelIdx = placeLabel(
+            labelIdx,
+            x,
+            y - r - 0.7,
+            locked ? '🔒 锁舵直冲·撞壁碎甲!' : shielded ? '🛡 星轨铁骑·锁舵破甲' : '💥 碎甲 ×2.35',
+            locked || !shielded ? 0xffe066 : 0xe599f7,
+            0.0068,
+          );
         } else if (role === 'outlawRider') {
           // 第六章第一幕：荒原突围掠夺骑（狂奔狼皮冲锋甲 + 劫掠金囊；被【回索】绊倒后破甲定身）
           const galloping = Boolean(b.pveShieldIntact);
@@ -1896,6 +1980,24 @@ export function createPveStageView(): PveStageView {
             armored ? 0xffd43b : 0xffe066,
             0.007,
           );
+        } else if (role === 'goldenStag' && isCh10) {
+          // 第十章紧急军令：星穹流光鹿（紫金流光星躯 + 璀璨星芒双角）
+          unitGfx.circle(x, y, r + 0.28 + pulse * 0.14);
+          unitGfx.stroke({ color: 0xe599f7, width: 0.11, alpha: 0.88 });
+          unitGfx.circle(x, y, r * 0.9);
+          unitGfx.fill({ color: 0x7048e8 });
+          unitGfx.stroke({ color: 0xffe066, width: 0.12 });
+          for (const side of [-1, 1] as const) {
+            const hx0 = x + ca * r * 0.4 - sa * side * r * 0.35;
+            const hy0 = y + sa * r * 0.4 + ca * side * r * 0.35;
+            const hx1 = x + ca * (r + 0.72) - sa * side * r * 0.78;
+            const hy1 = y + sa * (r + 0.72) + ca * side * r * 0.78;
+            unitGfx.moveTo(hx0, hy0);
+            unitGfx.lineTo(hx1, hy1);
+            unitGfx.stroke({ color: 0xffe066, width: 0.12, cap: 'round' });
+          }
+          drawHpStrip(unitGfx, x, y - r - 0.32, 1.4, 0.18, b.hp / b.maxHp, 0xe599f7);
+          labelIdx = placeLabel(labelIdx, x, y - r - 0.68, '⚡ 星穹流光鹿', 0xffe066, 0.007);
         } else if (role === 'goldenStag') {
           // 第六章第二幕紧急军令：荒原金角灵兽（璀璨金鹿躯干 + 双叉黄金巨角）
           unitGfx.circle(x, y, r + 0.24 + pulse * 0.14);
@@ -1976,6 +2078,50 @@ export function createPveStageView(): PveStageView {
             broken ? '★ 破防 ×2.35' : '★ 兽王·饕鬃',
             broken ? 0xffe066 : 0xffb84d,
             0.008,
+          );
+        } else if (role === 'boss' && isCh10) {
+          // 第十章终章主帅：星穹裁决者 · 阿斯特拉（紫金折镜星核构装体 + 六晶环绕棱镜 + 白色架势环）
+          const broken = Boolean(b.pveBossBroken);
+          const postureRatio = pve.boss ? pve.boss.posture / Math.max(1, pve.boss.maxPosture) : 1;
+
+          if (broken) {
+            unitGfx.circle(x, y, r + 0.48 + pulse * 0.18);
+            unitGfx.stroke({ color: 0xffe066, width: 0.16, alpha: 0.94 });
+          } else if (postureRatio > 0.01) {
+            const pr = r + 0.38;
+            unitGfx.circle(x, y, pr);
+            unitGfx.stroke({ color: 0x1b1233, width: 0.24, alpha: 0.72 });
+            const sweep = Math.PI * 2 * postureRatio;
+            const p0 = -Math.PI / 2;
+            unitGfx.moveTo(x + Math.cos(p0) * pr, y + Math.sin(p0) * pr);
+            unitGfx.arc(x, y, pr, p0, p0 + sweep);
+            unitGfx.stroke({ color: 0xe599f7, width: 0.15, cap: 'round', alpha: 0.96 });
+          }
+
+          // 6 枚公转折光星棱
+          for (let k = 0; k < 6; k += 1) {
+            const ang = clock * (broken ? 1.1 : 2.8) + (k * Math.PI * 2) / 6;
+            const cx2 = x + Math.cos(ang) * (r + 0.18);
+            const cy2 = y + Math.sin(ang) * (r + 0.18);
+            unitGfx.circle(cx2, cy2, 0.22);
+            unitGfx.fill({ color: broken ? 0xffe066 : k % 2 === 0 ? 0xd0a2ff : 0x74c0fc });
+          }
+
+          unitGfx.circle(x, y, r);
+          unitGfx.fill({ color: broken ? 0x5c2d6e : 0x2c1b4d });
+          unitGfx.stroke({ color: broken ? 0xffe066 : 0xc084fc, width: 0.16 });
+
+          unitGfx.circle(x, y, r * 0.54);
+          unitGfx.fill({ color: broken ? 0xffd43b : 0x9c36b5 });
+          unitGfx.stroke({ color: 0xfff3bf, width: 0.09 });
+
+          labelIdx = placeLabel(
+            labelIdx,
+            x,
+            y - r - 0.64,
+            broken ? '✦ 星甲破防 ×2.25' : '✦ 星穹裁决者 · 阿斯特拉',
+            broken ? 0xffe066 : 0xe599f7,
+            0.0082,
           );
         } else if (role === 'boss') {
           // 第一章主帅 Boss / 新手引导结业靶：重锤督军 · 铁屠

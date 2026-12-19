@@ -1214,23 +1214,25 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       return;
     }
     const targetMode: MatchModeId =
-      chapter.id === 'ch9_gale'
-        ? 'pveCh9'
-        : chapter.id === 'ch8_quake'
-          ? 'pveCh8'
-          : chapter.id === 'ch7_mirror'
-            ? 'pveCh7'
-            : chapter.id === 'ch6_well'
-              ? 'pveCh6'
-              : chapter.id === 'ch5_arc'
-                ? 'pveCh5'
-                : chapter.id === 'ch4_chain'
-                  ? 'pveCh4'
-                  : chapter.id === 'ch3_nail'
-                    ? 'pveCh3'
-                    : chapter.id === 'ch2_ring'
-                      ? 'pveCh2'
-                      : 'pveCh1';
+      chapter.id === 'ch10_prism'
+        ? 'pveCh10'
+        : chapter.id === 'ch9_gale'
+          ? 'pveCh9'
+          : chapter.id === 'ch8_quake'
+            ? 'pveCh8'
+            : chapter.id === 'ch7_mirror'
+              ? 'pveCh7'
+              : chapter.id === 'ch6_well'
+                ? 'pveCh6'
+                : chapter.id === 'ch5_arc'
+                  ? 'pveCh5'
+                  : chapter.id === 'ch4_chain'
+                    ? 'pveCh4'
+                    : chapter.id === 'ch3_nail'
+                      ? 'pveCh3'
+                      : chapter.id === 'ch2_ring'
+                        ? 'pveCh2'
+                        : 'pveCh1';
     void loadHeroRiderPack(chapter.hero);
     const seq = ++battleEnterSeq;
     void ensureModeBundleReady(targetMode).then(() => {

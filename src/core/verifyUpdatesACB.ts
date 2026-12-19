@@ -29,17 +29,19 @@ export function verifyUpdatesACB(): void {
     // A1: 英雄战役第 7~9 章全 9 骑解锁闭环自检（棱镜圣堂 / 裂岳破城 / 苍岚风峡）
     // =========================================================================
     assert(
-      CAMPAIGN_CHAPTERS.length === 9 && CAMPAIGN_CHAPTERS.every((c) => c.available === true),
-      '英雄战役第 1~9 章应全部实装开放（available=true）',
+      CAMPAIGN_CHAPTERS.length === 10 && CAMPAIGN_CHAPTERS.every((c) => c.available === true),
+      '英雄战役第 1~10 章应全部实装开放（available=true）',
     );
     assert(
       isPveMode('pveCh7') &&
         isPveMode('pveCh8') &&
         isPveMode('pveCh9') &&
+        isPveMode('pveCh10') &&
         isLargeMapMode('pveCh7') &&
         isLargeMapMode('pveCh8') &&
-        isLargeMapMode('pveCh9'),
-      'pveCh7/pveCh8/pveCh9 均应识别为 84×46 大地图战役模式',
+        isLargeMapMode('pveCh9') &&
+        isLargeMapMode('pveCh10'),
+      'pveCh7/pveCh8/pveCh9/pveCh10 均应识别为 84×46 大地图战役模式',
     );
 
     const pveMeta = createMetaStore(memoryMetaStorage());
@@ -279,8 +281,10 @@ export function verifyUpdatesACB(): void {
       assert(
         rec9.newlyUnlockedHero === 'gale' &&
           pveMeta.isHeroUnlocked('gale') &&
-          pveMeta.unlockedHeroes().length === 9,
-        '通关第九章应永久解锁【疾岚】，至此 9 位骑士英雄全部可通过英雄战役闭环解锁',
+          pveMeta.unlockedHeroes().length === 9 &&
+          pveMeta.isChapterUnlocked('ch10_prism') &&
+          !pveMeta.isHeroUnlocked('prism'),
+        '通关第九章应永久解锁【疾岚】并开启终章第十章【星穹折镜】（折星需通关第十章解锁或名册招募）',
       );
     }
 

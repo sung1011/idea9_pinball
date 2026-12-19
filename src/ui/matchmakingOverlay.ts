@@ -131,6 +131,7 @@ const MODE_GOAL_TAG: Record<MatchModeId, string> = {
   pveCh7: '英雄战役 · 第七章：棱镜圣堂',
   pveCh8: '英雄战役 · 第八章：裂岳破城',
   pveCh9: '英雄战役 · 第九章：苍岚风峡',
+  pveCh10: '英雄战役 · 第十章：星穹折镜',
   pveTutorial: '新骑校场 · 钩刺五技与键鼠实战引导',
 };
 

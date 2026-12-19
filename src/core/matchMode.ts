@@ -24,6 +24,7 @@ export type PveMatchModeId =
   | 'pveCh7'
   | 'pveCh8'
   | 'pveCh9'
+  | 'pveCh10'
   | 'pveTutorial';
 export type MatchModeId = PvpMatchModeId | PveMatchModeId;
 
@@ -51,6 +52,7 @@ export const MATCH_MODE_LABEL: Record<MatchModeId, string> = {
   pveCh7: '战役·第七章',
   pveCh8: '战役·第八章',
   pveCh9: '战役·第九章',
+  pveCh10: '战役·第十章',
   pveTutorial: '新手引导',
 };
 
@@ -144,6 +146,7 @@ export function isPveMode(mode: MatchModeId): boolean {
     mode === 'pveCh7' ||
     mode === 'pveCh8' ||
     mode === 'pveCh9' ||
+    mode === 'pveCh10' ||
     mode === 'pveTutorial'
   );
 }
@@ -163,7 +166,8 @@ export function isLargeMapMode(mode: MatchModeId): boolean {
     mode === 'pveCh6' ||
     mode === 'pveCh7' ||
     mode === 'pveCh8' ||
-    mode === 'pveCh9'
+    mode === 'pveCh9' ||
+    mode === 'pveCh10'
   );
 }
 

@@ -23,12 +23,13 @@ export function verifyPveChapter1(): void {
   );
   assert(isPveMode('pveCh1') && isLargeMapMode('pveCh1'), 'pveCh1 应识别为大地图 PvE 模式');
   assert(
-    CAMPAIGN_CHAPTERS.length === 9 &&
-      CAMPAIGN_CHAPTERS.map((c) => c.hero).join('/') === 'hook/ring/nail/chain/arc/well/mirror/quake/gale' &&
+    CAMPAIGN_CHAPTERS.length === 10 &&
+      CAMPAIGN_CHAPTERS.map((c) => c.hero).join('/') ===
+        'hook/ring/nail/chain/arc/well/mirror/quake/gale/prism' &&
       CAMPAIGN_CHAPTERS[0]?.available === true &&
       CAMPAIGN_CHAPTERS[0]?.acts.map((a) => `${a.goalTone}:${a.goal}`).join('|') ===
         'flag:拔除 3 座敌营帅旗|siege:推火油车轰碎玄铁营门|boss:击败主帅【铁屠】',
-    '战役九章应对应九位骑士，且第一章三幕主目标与分色标签简洁醒目',
+    '战役十章应对应十位骑士，且第一章三幕主目标与分色标签简洁醒目',
   );
   assert(
     CAMPAIGN_CHAPTERS.every(
@@ -36,7 +37,7 @@ export function verifyPveChapter1(): void {
         c.subtitle.length <= 20 &&
         c.acts.every((a) => a.goal.length <= 18 && a.desc.length <= 32),
     ),
-    '英雄战役全 9 章文案应保持精炼（副标题 <= 20 字、目标 <= 18 字、要点 <= 32 字）',
+    '英雄战役全 10 章文案应保持精炼（副标题 <= 20 字、目标 <= 18 字、要点 <= 32 字）',
   );
 
   // 新档初始仅解锁钩刺与破阵擂台（及默认开放的铁骑吃鸡、铁蹄狂飙）、锁定 PvE

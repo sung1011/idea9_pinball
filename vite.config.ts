@@ -16,7 +16,7 @@ function gitShortSha(): string {
 }
 
 const LAZY_DYNAMIC_CHUNK_RE =
-  /\/src\/(core\/(pveChapter[1-9]|pveTutorial|ironRoyale|ironRally|royalPinball|ringTilt|skillDemoScripts|runBootVerifies|verify[^/]+)|render\/(pveStageView|royaleLootView|rallyTrackView|pinballTableView|ringTiltView|skillDemoSandbox)|ui\/royaleDraftHud)\.ts$/;
+  /\/src\/(core\/(pveChapter\d+|pveTutorial|ironRoyale|ironRally|royalPinball|ringTilt|skillDemoScripts|runBootVerifies|verify[^/]+)|render\/(pveStageView|royaleLootView|rallyTrackView|pinballTableView|ringTiltView|skillDemoSandbox)|ui\/royaleDraftHud)\.ts$/;
 
 export default defineConfig({
   base: '/idea9_pinball/',
