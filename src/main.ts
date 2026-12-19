@@ -104,6 +104,7 @@ import { createBallView, type BallView } from './render/ballView';
 import { createBattleCamera } from './render/battleCamera';
 import { createBattleScarsView } from './render/battleScars';
 import { createBombTagView } from './render/bombTagView';
+import { createDepth25dView } from './render/depth25dView';
 import { createPoloView } from './render/poloView';
 import type { PveStageView } from './render/pveStageView';
 import type { RoyaleLootView } from './render/royaleLootView';
@@ -490,6 +491,8 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   const mirrorSkillFx = createMirrorSkillFxView();
   const newHeroesFx = createNewHeroesFxView();
   const knockoutSpectacle = createKnockoutSpectacleView();
+  const depth25d = createDepth25dView();
+  const visualZMap = new Map<number, number>();
   world.addChild(hookSkillFx.under);
   world.addChild(ringSkillFx.under);
   world.addChild(chainSkillFx.under);
@@ -500,6 +503,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   world.addChild(newHeroesFx.under);
   world.addChild(royaleLootUnderSlot);
   world.addChild(knockoutSpectacle.under);
+  world.addChild(depth25d.under);
   world.addChild(poloView.over);
   world.addChild(pveStageOverSlot);
   const ballsLayer = new Container();
@@ -533,6 +537,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   const combatHitFx = createCombatHitFxView();
   world.addChild(combatHitFx.root);
   world.addChild(knockoutSpectacle.over);
+  world.addChild(depth25d.over);
   const combatFloats = createCombatFloatView();
   world.addChild(combatFloats.root);
   const combatFeel = createCombatFeel();
@@ -1029,6 +1034,8 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     mountFxView.clear();
     combatHitFx.clear();
     knockoutSpectacle.clear();
+    depth25d.clear();
+    visualZMap.clear();
     combatFloats.clear();
     combatFeel.clear();
     hoofDust.clear();
@@ -1615,6 +1622,8 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       royaleDraftHud?.sync(null, false);
       knockoutSpectacle.under.visible = false;
       knockoutSpectacle.over.visible = false;
+      depth25d.under.visible = false;
+      depth25d.over.visible = false;
       for (let i = 0; i < viewHandles.length; i += 1) {
         viewHandles[i].view.root.visible = false;
       }
@@ -1663,6 +1672,8 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     }
     knockoutSpectacle.under.visible = true;
     knockoutSpectacle.over.visible = true;
+    depth25d.under.visible = true;
+    depth25d.over.visible = true;
     for (let i = 0; i < viewHandles.length; i += 1) {
       viewHandles[i].view.root.visible = true;
     }
@@ -2360,14 +2371,26 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     mirrorSkillFx.sync(balls, dt);
     newHeroesFx.sync(balls, dt);
     aimPreview.sync(player, aimingSlot, sample, windup, aimHint);
+    depth25d.sync({
+      mode: next.mode,
+      balls,
+      camSnap,
+      dt: rawDt,
+      hurtFlashOf: (id) => combatFeel.hurtFlashOf(id),
+      zOut: visualZMap,
+    });
+    ballsLayer.sortableChildren = true;
     for (let i = 0; i < viewHandles.length; i += 1) {
       const item = viewHandles[i];
+      const visualZ = visualZMap.get(item.ball.id) ?? 0;
+      item.view.root.zIndex = item.ball.y + visualZ * 2.5;
       item.view.sync(item.ball, {
         charging: next.openingChargeRemain > 0,
         selfMark: item.ball.id === player.id,
         runDt: dt,
         hurtFlash: combatFeel.hurtFlashOf(item.ball.id),
         spearReady: combatFeel.spearReadyOf(item.ball.id),
+        visualZ,
       });
     }
   });

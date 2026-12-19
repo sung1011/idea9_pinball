@@ -87,75 +87,110 @@ function hash01(seed: number): number {
   return s - Math.floor(s);
 }
 
-/** 俯视立体包铁木桩：严格贴合 2×1 物理椭圆，增加斜投影、铁箍底座、木纹端面与中心铁铆钉。 */
+/** 2.5D 俯视立体包铁木桩：底盘严格贴合 2×1 物理椭圆，增加统一右下长斜影、圆柱立面厚度、顶部微抬受光端面与铁铆钉。 */
 function drawPillar(cx: number, cy: number): Graphics {
   const pillar = new Graphics();
   const rx = PILLAR_WIDTH / 2;
   const ry = PILLAR_HEIGHT / 2;
+  const capY = cy - 0.17;
 
-  pillar.ellipse(cx + 0.12, cy + 0.13, rx * 1.05, ry * 1.12);
-  pillar.fill({ color: 0x26241d, alpha: 0.42 });
+  // 统一左上方光照投射的双层右下斜投影
+  pillar.ellipse(cx + 0.34, cy + 0.42, rx * 1.18, ry * 1.24);
+  pillar.fill({ color: 0x16140f, alpha: 0.22 });
+  pillar.ellipse(cx + 0.18, cy + 0.22, rx * 1.04, ry * 1.1);
+  pillar.fill({ color: 0x1f1c16, alpha: 0.44 });
 
+  // 2.5D 柱身底盘与暗面立面厚度（精准锚定物理碰撞椭圆）
   pillar.ellipse(cx, cy, rx, ry);
-  pillar.fill({ color: 0x4e4842 });
-  pillar.stroke({ color: 0x26201a, width: 0.055 });
+  pillar.fill({ color: 0x2a241f });
+  pillar.stroke({ color: 0x181410, width: 0.05 });
+  pillar.rect(cx - rx, capY, rx * 2, cy - capY);
+  pillar.fill({ color: 0x3b352f });
+  // 柱身立面暗铁箍装饰线
+  pillar.moveTo(cx - rx * 0.96, cy - 0.06);
+  pillar.lineTo(cx + rx * 0.96, cy - 0.06);
+  pillar.stroke({ color: 0x221d18, width: 0.04, alpha: 0.72 });
 
-  pillar.ellipse(cx - 0.02, cy - 0.02, rx * 0.92, ry * 0.9);
-  pillar.stroke({ color: 0x8a837a, width: 0.03, alpha: 0.65 });
+  // 抬升顶面受光端盖
+  pillar.ellipse(cx, capY, rx, ry);
+  pillar.fill({ color: 0x544e47 });
+  pillar.stroke({ color: 0x241e18, width: 0.055 });
 
-  pillar.ellipse(cx, cy - 0.03, rx * 0.84, ry * 0.82);
+  pillar.ellipse(cx - 0.03, capY - 0.03, rx * 0.92, ry * 0.9);
+  pillar.stroke({ color: 0x9b948a, width: 0.032, alpha: 0.72 });
+
+  pillar.ellipse(cx, capY - 0.02, rx * 0.84, ry * 0.82);
   pillar.fill({ color: WOOD_MID });
   pillar.stroke({ color: WOOD_DARK, width: 0.045 });
 
-  pillar.ellipse(cx - 0.03, cy - 0.05, rx * 0.66, ry * 0.64);
-  pillar.fill({ color: 0xb27e49 });
-  pillar.ellipse(cx - 0.03, cy - 0.05, rx * 0.46, ry * 0.44);
+  pillar.ellipse(cx - 0.03, capY - 0.04, rx * 0.66, ry * 0.64);
+  pillar.fill({ color: 0xb7844e });
+  pillar.ellipse(cx - 0.03, capY - 0.04, rx * 0.46, ry * 0.44);
   pillar.stroke({ color: 0x8d5d2e, width: 0.028, alpha: 0.55 });
 
-  pillar.ellipse(cx - 0.03, cy - 0.05, rx * 0.21, ry * 0.24);
-  pillar.fill({ color: 0x75706a });
+  pillar.ellipse(cx - 0.03, capY - 0.04, rx * 0.21, ry * 0.24);
+  pillar.fill({ color: 0x7b7670 });
   pillar.stroke({ color: 0x302b26, width: 0.035 });
-  pillar.ellipse(cx - 0.08, cy - 0.09, rx * 0.07, ry * 0.08);
-  pillar.fill({ color: 0xdad5cc, alpha: 0.85 });
+  pillar.ellipse(cx - 0.08, capY - 0.08, rx * 0.075, ry * 0.085);
+  pillar.fill({ color: 0xebe6dd, alpha: 0.9 });
 
   return pillar;
 }
 
-/** 八杀马术折返包铁圆桩：严格贴合 0.75 格圆形碰撞半径，暖褐沙影 + 锻铁防撞护圈 + 橡木年轮与鎏金中栓。 */
+/** 2.5D 立体马术折返包铁圆桩 / 大地图战术石墩：底盘严格贴合碰撞圆半径 r，增加圆柱立体高度、双层右下斜投影、垂直铁箍与受光金顶。 */
 function drawRoundJoustPost(cx: number, cy: number, r = EIGHT_KILL_POST_RADIUS): Graphics {
   const post = new Graphics();
+  const capY = cy - r * 0.24;
 
-  // 暖褐沙地软投影 + 绕桩踏深沙圈
-  post.circle(cx, cy, r * 1.48);
-  post.fill({ color: SAND_RUT, alpha: 0.26 });
-  post.ellipse(cx + 0.11, cy + 0.13, r * 1.08, r * 1.05);
-  post.fill({ color: 0x4a3418, alpha: 0.42 });
+  // 绕桩踏深地面暗圈 + 统一左上方光照双层右下斜投影
+  post.circle(cx, cy, r * 1.44);
+  post.fill({ color: 0x261a0e, alpha: 0.16 });
+  post.ellipse(cx + r * 0.42, cy + r * 0.52, r * 1.24, r * 1.06);
+  post.fill({ color: 0x160f08, alpha: 0.22 });
+  post.ellipse(cx + r * 0.22, cy + r * 0.28, r * 1.06, r * 0.98);
+  post.fill({ color: 0x20150a, alpha: 0.44 });
 
+  // 2.5D 柱身底盘与暗面圆柱立面（精准锚定物理圆心 cx, cy 与半径 r）
   post.circle(cx, cy, r);
-  post.fill({ color: 0x4b4640 });
+  post.fill({ color: 0x28231e });
+  post.stroke({ color: 0x17130f, width: 0.055 });
+  post.rect(cx - r, capY, r * 2, cy - capY);
+  post.fill({ color: 0x3a342e });
+  // 柱身南侧受光微渐变与垂向铁筋
+  post.rect(cx - r * 0.88, capY, r * 0.46, cy - capY);
+  post.fill({ color: 0x524b44, alpha: 0.48 });
+  for (const fx of [-0.52, 0, 0.52]) {
+    post.moveTo(cx + fx * r, capY + r * 0.18);
+    post.lineTo(cx + fx * r, cy + r * 0.15);
+    post.stroke({ color: 0x1d1814, width: 0.036, alpha: 0.55 });
+  }
+
+  // 抬升顶面锻铁防撞护圈与钢铆钉
+  post.circle(cx, capY, r);
+  post.fill({ color: 0x524c45 });
   post.stroke({ color: 0x221c17, width: 0.06 });
 
   for (let i = 0; i < 6; i += 1) {
     const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
-    post.circle(cx + Math.cos(a) * (r * 0.89), cy + Math.sin(a) * (r * 0.89), 0.048);
-    post.fill({ color: 0xb9b2a8 });
+    post.circle(cx + Math.cos(a) * (r * 0.89), capY + Math.sin(a) * (r * 0.89), 0.048);
+    post.fill({ color: 0xc2bbb0 });
     post.stroke({ color: 0x241e18, width: 0.02 });
   }
 
-  post.circle(cx - 0.015, cy - 0.02, r * 0.78);
+  post.circle(cx - 0.015, capY - 0.02, r * 0.78);
   post.fill({ color: WOOD_MID });
   post.stroke({ color: WOOD_DARK, width: 0.048 });
 
-  post.circle(cx - 0.025, cy - 0.03, r * 0.58);
-  post.fill({ color: 0xb7824c });
-  post.circle(cx - 0.025, cy - 0.03, r * 0.4);
+  post.circle(cx - 0.025, capY - 0.03, r * 0.58);
+  post.fill({ color: 0xbc8852 });
+  post.circle(cx - 0.025, capY - 0.03, r * 0.4);
   post.stroke({ color: 0x8b5a2b, width: 0.028, alpha: 0.6 });
 
-  post.circle(cx - 0.025, cy - 0.03, r * 0.22);
-  post.fill({ color: 0xd4a017 });
+  post.circle(cx - 0.025, capY - 0.03, r * 0.22);
+  post.fill({ color: 0xdeb024 });
   post.stroke({ color: 0x3a2410, width: 0.036 });
-  post.circle(cx - 0.06, cy - 0.065, r * 0.075);
-  post.fill({ color: 0xfff3c4, alpha: 0.9 });
+  post.circle(cx - 0.06, capY - 0.065, r * 0.08);
+  post.fill({ color: 0xfff8d6, alpha: 0.94 });
 
   return post;
 }
@@ -903,15 +938,34 @@ function drawArenaBrawlTerrain(): Container {
       g.fill({ color: 0xd4a056, alpha: 0.9 });
     }
 
-    // 深渊熔岩核心层
+    // 2.5D 深陷玄武岩井壁（俯视可见北侧下凹峭壁 + 底部岩浆向上漫射反光，一眼呈现深坑立体纵深）
     g.circle(pit.x, pit.y, pit.radius - 0.06);
-    g.fill({ color: 0x240904 });
-    g.circle(pit.x, pit.y, pit.radius * 0.82);
-    g.fill({ color: 0xc92a2a, alpha: 0.92 });
-    g.circle(pit.x, pit.y, pit.radius * 0.56);
-    g.fill({ color: 0xf76707, alpha: 0.94 });
-    g.circle(pit.x, pit.y, pit.radius * 0.28);
-    g.fill({ color: 0xffe066, alpha: 0.95 });
+    g.fill({ color: 0x1b0703 });
+    // 北侧可见内峭壁玄武岩断层
+    g.ellipse(pit.x, pit.y - pit.radius * 0.16, pit.radius * 0.88, pit.radius * 0.72);
+    g.fill({ color: 0x35170e, alpha: 0.92 });
+    // 下沉熔岩火海（圆心略微南移产生真实深井透视落差）
+    const lavaY = pit.y + pit.radius * 0.18;
+    g.ellipse(pit.x, lavaY, pit.radius * 0.84, pit.radius * 0.72);
+    g.fill({ color: 0x9b1c1c, alpha: 0.96 });
+    g.ellipse(pit.x, lavaY + pit.radius * 0.05, pit.radius * 0.72, pit.radius * 0.58);
+    g.fill({ color: 0xd9381e, alpha: 0.95 });
+    g.ellipse(pit.x, lavaY + pit.radius * 0.07, pit.radius * 0.5, pit.radius * 0.39);
+    g.fill({ color: 0xf76707, alpha: 0.96 });
+    g.ellipse(pit.x, lavaY + pit.radius * 0.08, pit.radius * 0.25, pit.radius * 0.19);
+    g.fill({ color: 0xffe066, alpha: 0.96 });
+    // 南沿炉口被岩浆映亮的内壁暖橙反光弧（显式 moveTo 避免 Pixi v8 路径从原点连线）
+    const southArcR = pit.radius - 0.08;
+    const southA0 = Math.PI * 0.16;
+    g.moveTo(pit.x + Math.cos(southA0) * southArcR, pit.y + Math.sin(southA0) * southArcR);
+    g.arc(pit.x, pit.y, southArcR, southA0, Math.PI * 0.84);
+    g.stroke({ color: 0xffa94d, width: 0.09, cap: 'round', alpha: 0.62 });
+    // 北沿悬崖厚重顶缘阴影压暗
+    const northArcR = pit.radius - 0.07;
+    const northA0 = Math.PI * 1.12;
+    g.moveTo(pit.x + Math.cos(northA0) * northArcR, pit.y + Math.sin(northA0) * northArcR);
+    g.arc(pit.x, pit.y, northArcR, northA0, Math.PI * 1.88);
+    g.stroke({ color: 0x120502, width: 0.16, cap: 'round', alpha: 0.85 });
 
     // 朝向场内的推击引导箭头纹（直观提示“把敌骑推入熔坑”）
     const inDir = pit.side === 'north' ? -1 : 1;
@@ -2076,6 +2130,109 @@ function drawPerimeterWall(mode: MatchModeId): Graphics {
   return wall;
 }
 
+/**
+ * 全玩法通用轻 2.5D 内壁立体厚度与斜向投射阴影（严格裁切于 0..w, 0..h 之内，不改任何碰撞边界）：
+ * - 北墙内侧呈现 0.34 格立体石/木立面厚度与立缝纹理；
+ * - 北墙与西墙受左上阳光照射向场内投射柔和双层斜影；
+ * - 南墙与东墙带微暖受光内倒角高光，瞬间营造下沉式皇家比武沙盘纵深感。
+ */
+function paintArenaInnerWallDepth(g: Graphics, mode: MatchModeId): void {
+  g.clear();
+  const large = isLargeMapMode(mode);
+  const w = large ? LARGE_MAP_WIDTH : MAP_WIDTH;
+  const h = large ? LARGE_MAP_HEIGHT : MAP_HEIGHT;
+  const polo = isRoyalPoloMode(mode);
+
+  const isCelestial = mode === 'pveCh2' || mode === 'pveCh5' || mode === 'pveCh7' || mode === 'pveCh10';
+  const isForge = mode === 'bombTag' || mode === 'pveCh3' || mode === 'pveCh8';
+  const isStone =
+    mode === 'controlPoint' ||
+    mode === 'fourTeams' ||
+    mode === 'royalPinball' ||
+    mode === 'pveCh1' ||
+    mode === 'pveCh4' ||
+    mode === 'pveCh9';
+
+  const faceCol = isCelestial
+    ? 0x1d1638
+    : isForge
+      ? 0x2c1913
+      : polo
+        ? 0x7b6d52
+        : isStone
+          ? 0x3b3832
+          : 0x4b2f17;
+  const seamCol = isCelestial ? 0x0e0a20 : isForge ? 0x160a07 : 0x1f140b;
+  const rimHiCol = isCelestial
+    ? 0xd0a2ff
+    : isForge
+      ? 0xffa94d
+      : polo
+        ? 0xfff4d4
+        : 0xf0d69c;
+  const shadowCol = isCelestial ? 0x080416 : isForge ? 0x140805 : 0x10190c;
+
+  // 1) 北侧 2.5D 内壁立体立面（y = 0 .. 0.32）+ 砖缝/木柱竖纹
+  const lipH = 0.32;
+  g.rect(0, 0, w, lipH);
+  g.fill({ color: faceCol, alpha: 0.72 });
+  const jointStep = large ? 3.2 : 2.2;
+  for (let x = jointStep; x < w - 0.6; x += jointStep) {
+    g.moveTo(x, 0.04);
+    g.lineTo(x, lipH);
+  }
+  g.stroke({ color: seamCol, width: 0.045, alpha: 0.55 });
+  // 北壁底沿深色接触阴影线
+  g.moveTo(0, lipH);
+  g.lineTo(w, lipH);
+  g.stroke({ color: shadowCol, width: 0.075, alpha: 0.58 });
+
+  // 2) 北墙向场内投射的双层柔和斜影（由上往下自然过渡，绝不遮挡边墙碰撞读数）
+  g.rect(0, lipH, w, 0.34);
+  g.fill({ color: shadowCol, alpha: 0.22 });
+  g.rect(0, lipH + 0.34, w, 0.42);
+  g.fill({ color: shadowCol, alpha: 0.1 });
+
+  // 3) 西墙向场内投射的双层柔和斜影（马球模式自动避让左球门开口）
+  if (polo) {
+    const topH = Math.max(0, POLO_GOAL_Y_MIN - lipH);
+    const botY = POLO_GOAL_Y_MAX;
+    const botH = Math.max(0, h - botY);
+    if (topH > 0) {
+      g.rect(0, lipH, 0.32, topH);
+      g.fill({ color: shadowCol, alpha: 0.22 });
+      g.rect(0.32, lipH, 0.36, topH);
+      g.fill({ color: shadowCol, alpha: 0.09 });
+    }
+    if (botH > 0) {
+      g.rect(0, botY, 0.32, botH);
+      g.fill({ color: shadowCol, alpha: 0.22 });
+      g.rect(0.32, botY, 0.36, botH);
+      g.fill({ color: shadowCol, alpha: 0.09 });
+    }
+  } else {
+    g.rect(0, lipH, 0.32, h - lipH);
+    g.fill({ color: shadowCol, alpha: 0.22 });
+    g.rect(0.32, lipH, 0.36, h - lipH);
+    g.fill({ color: shadowCol, alpha: 0.09 });
+  }
+
+  // 4) 南墙与东墙受左上阳光照射的微暖内倒角高光（马球模式自动避让右球门开口）
+  g.moveTo(0.6, h - 0.12);
+  g.lineTo(w - 0.6, h - 0.12);
+  g.stroke({ color: rimHiCol, width: 0.11, alpha: 0.28 });
+  if (polo) {
+    g.moveTo(w - 0.12, 0.6);
+    g.lineTo(w - 0.12, POLO_GOAL_Y_MIN);
+    g.moveTo(w - 0.12, POLO_GOAL_Y_MAX);
+    g.lineTo(w - 0.12, h - 0.6);
+  } else {
+    g.moveTo(w - 0.12, 0.6);
+    g.lineTo(w - 0.12, h - 0.6);
+  }
+  g.stroke({ color: rimHiCol, width: 0.11, alpha: 0.24 });
+}
+
 function woodPost(g: Graphics, x: number, y: number, hw: number, hh: number): void {
   g.roundRect(x - hw, y - hh, hw * 2, hh * 2, 0.05);
   g.fill({ color: WOOD });
@@ -2383,7 +2540,9 @@ function drawRingTiltTerrain(): Container {
     terrains.pveCh10,
     terrains.pveTutorial,
   );
+  const innerWallDepthGfx = new Graphics();
   inner.addChild(groundInteract.root);
+  inner.addChild(innerWallDepthGfx);
   inner.addChild(focalPads, largeFocalPads);
   inner.addChild(control);
   inner.addChild(leftPillar, rightPillar, leftJoustPost, rightJoustPost, largePosts);
@@ -2508,6 +2667,7 @@ function drawRingTiltTerrain(): Container {
     rightJoustPost.visible = eightOn || kofOn || ringTiltOn;
     largePosts.visible = large && !rallyOn;
 
+    paintArenaInnerWallDepth(innerWallDepthGfx, mode);
     groundInteract.syncMode(mode);
     paintHold(lastHold, lastAfterglow, lastAltar);
   };

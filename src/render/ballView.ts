@@ -22,6 +22,7 @@ import {
   type HookRiderRunArt,
 } from './hookRiderRunArt';
 import { drawHeroLanceShaft, drawHeroRiderGear, drawHeroWeaponHead } from './heroGear';
+import { LIGHT_25D } from './depth25dView';
 import { createSpeedFxState, resetSpeedFxState, syncBallSpeedFx } from './speedFx';
 
 export type BallViewSyncOpts = {
@@ -38,6 +39,8 @@ export type BallViewSyncOpts = {
   hurtFlash?: number;
   /** 枪尖 1.5s CD 刚转好时的矛尖寒光十字强度 0..1 */
   spearReady?: number;
+  /** 轻 2.5D 伪 Z 轴浮升高度（逻辑格，默认 0；>0 时平滑上移并轻微透视放大，不改逻辑碰撞） */
+  visualZ?: number;
 };
 
 export type BallView = {
@@ -993,7 +996,11 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
       hideChrome = opts.hideChrome;
     }
     root.visible = next.inPlay;
-    root.position.set(next.x, next.y);
+    const z = Math.max(0, opts.visualZ ?? 0);
+    const zLift = z > 0.004 ? z * LIGHT_25D.liftY : 0;
+    const zScale = z > 0.004 ? 1 + z * LIGHT_25D.scalePerZ : 1;
+    root.position.set(next.x, next.y - zLift);
+    root.scale.set(zScale);
     if (!next.inPlay) {
       resetSpeedFxState(speedState);
       fx.clear();
@@ -1197,7 +1204,7 @@ export function createBallView(ball: BallBody, init: BallViewSyncOpts = {}): Bal
     const hurt = Math.max(0, Math.min(1, opts.hurtFlash ?? 0));
     if (hurt > 0.01) {
       const jitter = Math.sin(hurt * Math.PI * 5) * 0.09 * hurt;
-      root.position.set(next.x + jitter, next.y - Math.abs(jitter) * 0.45);
+      root.position.set(next.x + jitter, next.y - zLift - Math.abs(jitter) * 0.45);
       body.circle(0, 0, BALL_RADIUS * (0.95 + 0.16 * (1 - hurt)));
       body.fill({ color: 0xfff8e6, alpha: 0.42 * hurt });
       body.stroke({ color: 0xffd166, width: 0.09 * hurt + 0.02, alpha: 0.88 * hurt });

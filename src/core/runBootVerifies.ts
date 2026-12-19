@@ -95,6 +95,7 @@ import { verifyMountStable } from './verifyMountStable';
 import { verifyHeroIdentity } from './verifyHeroIdentity';
 import { verifyCombatFeel } from './verifyCombatFeel';
 import { verifySpectacleAndTouch } from './verifySpectacleAndTouch';
+import { verifyDepth25d } from './verifyDepth25d';
 import { verifyBootLoader } from '../ui/bootLoader';
 
 /**
@@ -183,6 +184,7 @@ export function runCoreBootVerifies(): void {
   verifyRingTilt();
   verifyMountStable();
   verifyHeroIdentity();
+  verifyDepth25d();
 }
 
 export function runHookRiderRunVerify(): void {
