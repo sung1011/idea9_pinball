@@ -13,7 +13,7 @@ export function applyHardCc(target: BallBody, duration: number, now: number): nu
   if (target.nonCombatNoDamage || royaleIsCcImmune(target)) {
     return 0;
   }
-  const ccResist = target.gearMods?.ccResistPct ?? 0;
+  const ccResist = Math.min(0.42, (target.gearMods?.ccResistPct ?? 0) + (target.mountMods?.ccResistPct ?? 0));
   let scaled = scaleHardCc(duration * (1 - ccResist), target.lastHardCcAt, now);
   // 挑金环与弹珠台保留轻硬控打断手感，但上限钳制 0.55s 防长罚站
   if (target.pinballBuff || target.ringTiltBuff) {

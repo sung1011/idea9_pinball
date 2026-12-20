@@ -1100,7 +1100,10 @@ async function boot(bootLoader: BootLoader): Promise<void> {
         idx < activeBotMountList.length
           ? activeBotMountList[idx]
           : generateBotMountForArena(arenaIndex, mState.trophies + idx * 97 + ball.hero.charCodeAt(0) * 31);
-      const bMountMods = compileMountModifiers(plannedMount, arenaIndex);
+      const bMountMods = compileMountModifiers(plannedMount, arenaIndex, {
+        hero: ball.hero,
+        preserveNativeBeast: true,
+      });
       attachMountModsToBall(ball, bMountMods);
       if (bMountMods) {
         mountSpritesToLoad.add(bMountMods.spriteHeroId);
@@ -1543,9 +1546,11 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     }
     const kofLineup = metaStore.getKofLineup(player.hero);
     const preloadHeroes: HeroId[] = [player.hero, ...kofLineup];
-    const pMountMod = metaStore.getHeroMountMods(player.hero);
-    if (pMountMod) {
-      preloadHeroes.push(pMountMod.spriteHeroId);
+    for (const h of [player.hero, ...kofLineup]) {
+      const mMod = metaStore.getHeroMountMods(h);
+      if (mMod) {
+        preloadHeroes.push(mMod.spriteHeroId);
+      }
     }
     void ensureHeroRiderPacks(preloadHeroes);
     activeCampaignId = null;
@@ -1560,7 +1565,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       playerTrophies: mState.trophies,
       playerTitle: mState.equippedTitle,
       playerGear: metaStore.getHeroGearList(player.hero),
-      playerMount: metaStore.getHeroMount(player.hero),
+      playerMount: metaStore.getHeroEffectiveMount(player.hero).mount,
       kofRedLineup: kofLineup,
       onReady: (plan) => enterBattleWithPlan(plan),
       onCancel: () => returnToLobby(),

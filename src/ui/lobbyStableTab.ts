@@ -2,10 +2,12 @@ import { heroAvatarUrl } from '../heroes/heroAvatars';
 import { heroZh, type HeroId } from '../heroes/heroIds';
 import {
   MOUNT_BASE_LINEAGES,
+  MOUNT_DAILY_FREE_SUMMON_LIMIT,
   MOUNT_EMBLEM_CATALYST_COST,
   MOUNT_EMBLEM_T2_COST,
   MOUNT_GENE_DEFS,
   MOUNT_HYBRID_SPECIES,
+  MOUNT_LINEAGE_HANDLING_LABEL,
   MOUNT_PITY_MAX,
   MOUNT_SPECIES,
   MOUNT_SUMMON_GOLD_COST,
@@ -13,10 +15,12 @@ import {
   MOUNT_TIER_META,
   STABLE_GRID_SIZE,
   compileMountModifiers,
+  describeMountHandling,
   mountDisplayTitle,
   mountGrazingGoldPerHour,
   previewMountMerge,
   type MountSpeciesId,
+  type MountTier,
   type OwnedMount,
 } from '../core/mountStable';
 import type { MetaStore } from '../core/metaSave';
@@ -40,6 +44,7 @@ export type StableTabState = {
   pendingHybrid: {
     sourceUid: string;
     targetUid: string;
+    targetHero?: HeroId;
     useCatalyst: boolean;
   } | null;
 };
@@ -58,8 +63,8 @@ function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 /**
- * 主大厅中央战马左侧对称挂牌（与右侧「战具 3/3」左右平衡，不挤占左下 4 键军需坞）。
- * 实时预览当前骑士的真实换乘坐骑与阶位特效，点击直达皇家马厩合成工作台。
+ * 主大厅中央战马左侧对称挂牌（与右侧「战备 3 柱」左右呼应，不挤占左下 4 键军需坞）。
+ * 实时展示当前骑士的专属契约坐骑或御厩共鸣保底状态，点击直达皇家马厩合成工作台。
  */
 export function renderPlayMountCard(opts: {
   meta: MetaStore;
@@ -68,60 +73,83 @@ export function renderPlayMountCard(opts: {
 }): HTMLElement {
   const { meta, hero, onOpenStable } = opts;
   const state = meta.getState();
-  const equipped = meta.getHeroMount(hero);
+  const eff = meta.getHeroEffectiveMount(hero);
   const grazing = meta.getStableGrazingPending();
   const mergePairs = meta.mergeableMountPairCount();
   const codexClaimable = meta.claimableMountCodexCount();
-  const freeReady = meta.hasDailyFreeMountSummon();
-  const hasAlert = grazing.gold >= 16 || mergePairs > 0 || codexClaimable > 0 || freeReady;
+  const freeLeft = meta.remainingDailyFreeMountSummons();
+  const hasAlert = grazing.gold >= 16 || mergePairs > 0 || codexClaimable > 0 || freeLeft > 0;
 
   const rack = el('aside', 'lobbyMountCardA');
-  rack.setAttribute('aria-label', `${heroZh(hero)}伴骑坐骑与皇家马厩入口`);
+  rack.setAttribute('aria-label', `${heroZh(hero)}专属坐骑契约与皇家马厩入口`);
 
   const cap = el('div', 'lobbyMountCapA', '皇家马厩');
   rack.appendChild(cap);
 
   const btn = el(
     'button',
-    equipped
-      ? `lobbyMountBtnA isFilled isTier-${equipped.tier}${MOUNT_SPECIES[equipped.speciesId].isHybrid ? ' isHybrid' : ''}`
+    eff.mount && eff.effectiveTier > 0
+      ? `lobbyMountBtnA isFilled isTier-${eff.effectiveTier}${MOUNT_SPECIES[eff.mount.speciesId].isHybrid ? ' isHybrid' : ''}${!eff.isBound && eff.isResonant ? ' isResonant' : ''}`
       : 'lobbyMountBtnA isDefault',
   );
   btn.type = 'button';
   btn.dataset.lobbyMountEntry = '1';
-  btn.dataset.equippedMount = equipped ? `${equipped.speciesId}:T${equipped.tier}` : 'default';
+  btn.dataset.equippedMount =
+    eff.mount && eff.effectiveTier > 0
+      ? `${eff.mount.speciesId}:T${eff.effectiveTier}${eff.isBound ? '' : ':res'}`
+      : 'default';
 
-  if (equipped) {
-    const spec = MOUNT_SPECIES[equipped.speciesId];
-    const tMeta = MOUNT_TIER_META[equipped.tier];
+  if (eff.mount && eff.effectiveTier > 0) {
+    const m = eff.mount;
+    const effTier = eff.effectiveTier as MountTier;
+    const spec = MOUNT_SPECIES[m.speciesId];
+    const tMeta = MOUNT_TIER_META[effTier];
+    const mods = compileMountModifiers(m, meta.currentArena().index, {
+      hero,
+      effectiveTier: effTier,
+      isResonant: eff.isResonant,
+    })!;
     const visual = createMountVisualBadge({
-      speciesId: equipped.speciesId,
-      tier: equipped.tier,
+      speciesId: m.speciesId,
+      tier: effTier,
       size: 'md',
+      heroOverride: m.useSpeciesSprite ? undefined : hero,
     });
-    const tierPip = el('span', `lobbyMountTierPip isTier-${equipped.tier}`, spec.isHybrid ? `${tMeta.short}异` : tMeta.short);
-    const nameEl = el('span', 'lobbyMountNameA', mountDisplayTitle(equipped).slice(0, 5));
+    const tierLabel = eff.isBound
+      ? spec.isHybrid
+        ? `${tMeta.short}异`
+        : tMeta.short
+      : `共${tMeta.short}`;
+    const tierPip = el(
+      'span',
+      `lobbyMountTierPip isTier-${effTier}${!eff.isBound ? ' isResonant' : ''}`,
+      tierLabel,
+    );
+    const titleStr = eff.isBound
+      ? mountDisplayTitle({ speciesId: m.speciesId, tier: effTier }).slice(0, 5)
+      : '御厩共鸣';
+    const nameEl = el('span', 'lobbyMountNameA', titleStr);
     const traitEl = el('span', 'lobbyMountTraitA', spec.traitName);
     btn.append(visual, tierPip, nameEl, traitEl);
-    btn.title = `当前伴骑：[${tMeta.short}] ${mountDisplayTitle(equipped)}\n血脉特技：${spec.traitName} — ${spec.traitSummary}\n局内真·换乘出战 · 点击进入皇家马厩`;
+    const handlingLine = describeMountHandling(mods).join('；');
+    btn.title = `${eff.isBound ? '专属契约坐骑' : '御厩共鸣保底'}：[${tMeta.short}] ${mountDisplayTitle({ speciesId: m.speciesId, tier: effTier })}\n血脉特技：${spec.traitName} — ${spec.traitSummary}\n马具物理手感：${handlingLine}\n点击进入皇家马厩合成培养`;
   } else {
     const icon = el('span', 'lobbyMountDefaultIconA');
     icon.innerHTML = stableHorseshoeSvg(28);
     const nameEl = el('span', 'lobbyMountNameA', '本命战兽');
-    const hintEl = el('span', 'lobbyMountTraitA', '合马换乘');
+    const hintEl = el('span', 'lobbyMountTraitA', '合马结契');
     btn.append(icon, nameEl, hintEl);
-    btn.title = '当前使用骑士本命战兽 · 点击进入皇家马厩合成神驹并换乘出战！';
+    btn.title = '当前使用骑士本命战兽 · 点击进入皇家马厩合成神驹并缔结专属契约（含完整马具物理手感）！';
   }
 
-  // 底部简洁行动状态提示
   const statusText =
     grazing.gold >= 16
       ? `收 +${grazing.gold}金`
       : mergePairs > 0
         ? `可合 ×${mergePairs}`
-        : freeReady
-          ? '免费召驹'
-          : `牧场 ${state.stableMounts.length}/${STABLE_GRID_SIZE}`;
+        : freeLeft > 0
+          ? `免费 ×${freeLeft}`
+          : `繁育 ${state.stableMounts.length}/${STABLE_GRID_SIZE}`;
   const statusChip = el('span', hasAlert ? 'lobbyMountStatusChip isHot' : 'lobbyMountStatusChip', statusText);
   btn.appendChild(statusChip);
 
@@ -139,7 +167,7 @@ export function renderPlayMountCard(opts: {
   return rack;
 }
 
-/** 皇家马厩全屏羊皮纸双栏工作台：左 4×4 阳光草场拖拽/点选合成棋盘，右 详情/杂交仪式/百骏图鉴/马驿兑换。 */
+/** 皇家马厩全屏羊皮纸双栏工作台：左 4×4 繁育牧场合成棋盘（离格契约不占格子），右 每英雄专属契约/共鸣保底/马具物理手感/图鉴/马驿。 */
 export function renderStableTab(opts: {
   body: HTMLElement;
   meta: MetaStore;
@@ -156,37 +184,41 @@ export function renderStableTab(opts: {
     stableState.hero = unlockedHeroes[0] ?? 'hook';
   }
   const activeHero = stableState.hero;
-  const equippedMount = meta.getHeroMount(activeHero);
+  const boundHeroMount = meta.getHeroMount(activeHero);
+  const effHeroMount = meta.getHeroEffectiveMount(activeHero);
+  const resonanceTier = meta.getStableResonanceTier();
   const mounts = state.stableMounts;
   const mountBySlot = new Map<number, OwnedMount>(mounts.map((m) => [m.slotIndex, m]));
   const mountByUid = new Map<string, OwnedMount>(mounts.map((m) => [m.uid, m]));
 
   if (!stableState.selectedUid || !mountByUid.has(stableState.selectedUid)) {
-    stableState.selectedUid = equippedMount?.uid ?? mounts[0]?.uid ?? null;
+    stableState.selectedUid = mounts[0]?.uid ?? null;
   }
-  if (
-    stableState.pendingHybrid &&
-    (!mountByUid.has(stableState.pendingHybrid.sourceUid) ||
-      !mountByUid.has(stableState.pendingHybrid.targetUid))
-  ) {
-    stableState.pendingHybrid = null;
+  if (stableState.pendingHybrid) {
+    const ph = stableState.pendingHybrid;
+    const srcOk = mountByUid.has(ph.sourceUid);
+    const dstOk = ph.targetHero
+      ? state.heroMounts[ph.targetHero]?.uid === ph.targetUid
+      : mountByUid.has(ph.targetUid);
+    if (!srcOk || !dstOk) {
+      stableState.pendingHybrid = null;
+    }
   }
 
   const selectedMount = stableState.selectedUid ? (mountByUid.get(stableState.selectedUid) ?? null) : null;
   const grazing = meta.getStableGrazingPending();
-  const freeReady = meta.hasDailyFreeMountSummon();
+  const freeLeft = meta.remainingDailyFreeMountSummons();
   const codexClaimable = meta.claimableMountCodexCount();
 
   const workspace = el('div', 'stableWorkspace');
   workspace.dataset.stableTab = '1';
 
-  // ==================== 左栏：4×4 阳光牧场棋盘 ====================
+  // ==================== 左栏：4×4 繁育牧场棋盘 ====================
   const leftCol = el('section', 'stableBoardCol');
 
-  // 顶部牧场资源与放牧收获条
   const topStrip = el('div', 'stableTopStrip');
   const resGroup = el('div', 'stableResGroup');
-  const capPill = el('span', 'stableResPill', `牧场 ${mounts.length}/${STABLE_GRID_SIZE}`);
+  const capPill = el('span', 'stableResPill', `繁育格 ${mounts.length}/${STABLE_GRID_SIZE}`);
   const oatPill = el('span', 'stableResPill isOat');
   oatPill.innerHTML = `${oatBundleSvg(15)}<span>燕麦 ${state.mountOats}</span>`;
   const catPill = el('span', 'stableResPill isCat');
@@ -223,7 +255,7 @@ export function renderStableTab(opts: {
   topStrip.append(resGroup, harvestBtn);
   leftCol.appendChild(topStrip);
 
-  // 处理两匹马尝试合成（同系直接合，T3+ 跨系弹出秘典杂交仪式确认）
+  // 牧场内二合一 / 跨系杂交
   const attemptMerge = (sourceUid: string, targetUid: string): void => {
     const src = mountByUid.get(sourceUid);
     const dst = mountByUid.get(targetUid);
@@ -261,10 +293,47 @@ export function renderStableTab(opts: {
     }
   };
 
-  // 4×4 草场围栏棋盘
+  // 牧场坐骑直接原地融合进当前骑士的专属契约坐骑
+  const attemptMergeIntoHero = (hero: HeroId, sourceUid: string): void => {
+    const src = mountByUid.get(sourceUid);
+    const dst = meta.getHeroMount(hero);
+    if (!src || !dst) return;
+    const preview = previewMountMerge({
+      source: src,
+      target: dst,
+      pityCount: state.mountPityCount,
+      useCatalyst: false,
+    });
+    if (!preview.canMerge) {
+      showToast(preview.reason ?? '当前坐骑无法与专属契约坐骑融合');
+      return;
+    }
+    if (preview.mode === 'hybrid') {
+      stableState.pendingHybrid = {
+        sourceUid,
+        targetUid: dst.uid,
+        targetHero: hero,
+        useCatalyst: state.mountCatalysts > 0 && !preview.pityGuaranteed,
+      };
+      stableState.subTab = 'detail';
+      onRerender();
+      return;
+    }
+    const res = meta.mergePaddockIntoHeroMount(hero, sourceUid, false);
+    showToast(res.message);
+    if (res.ok && res.resultMount) {
+      stableState.flashUid = res.resultMount.uid;
+      stableState.flashMutated = Boolean(res.mutated);
+      stableState.pendingHybrid = null;
+      onChanged();
+      onRerender();
+    }
+  };
+
+  // 4×4 草场围栏棋盘（已结契坐骑已离格，全部 16 格专供繁育合成）
   const grid = el('div', 'stablePaddockGrid');
   grid.setAttribute('role', 'grid');
-  grid.setAttribute('aria-label', '皇家马厩 4×4 合成棋盘');
+  grid.setAttribute('aria-label', '皇家马厩 4×4 繁育合成棋盘');
   let dragUid: string | null = null;
 
   for (let slotIdx = 0; slotIdx < STABLE_GRID_SIZE; slotIdx += 1) {
@@ -272,7 +341,6 @@ export function renderStableTab(opts: {
     const cell = el('div', mount ? 'stableCell isOccupied' : 'stableCell isEmpty');
     cell.dataset.stableSlot = String(slotIdx);
 
-    // 选中某匹马时，实时高亮所有可同系升阶（金）或可跨系杂交（紫）的伙伴格
     let mergeRelation: 'none' | 'same' | 'hybrid' = 'none';
     if (selectedMount && mount && mount.uid !== selectedMount.uid) {
       const pv = previewMountMerge({
@@ -286,12 +354,21 @@ export function renderStableTab(opts: {
       }
     }
 
+    let canFeedActiveHero = false;
+    if (boundHeroMount && mount && !mount.locked) {
+      const pvHero = previewMountMerge({
+        source: mount,
+        target: boundHeroMount,
+        pityCount: state.mountPityCount,
+        useCatalyst: false,
+      });
+      canFeedActiveHero = pvHero.canMerge;
+    }
+
     if (mount) {
       const spec = MOUNT_SPECIES[mount.speciesId];
       const tMeta = MOUNT_TIER_META[mount.tier];
       const isSelected = stableState.selectedUid === mount.uid;
-      const isEquippedHero = equippedMount?.uid === mount.uid;
-      const equippedOwners = meta.isMountEquippedByAny(mount.uid);
       const isFlash = stableState.flashUid === mount.uid;
 
       cell.dataset.mountUid = mount.uid;
@@ -306,19 +383,15 @@ export function renderStableTab(opts: {
       cell.style.setProperty('--cell-accent', spec.accentCss);
       cell.style.setProperty('--cell-tier', tMeta.accent);
 
-      // 左上角标（上锁 / 当前英雄骑乘中 / 其余英雄共用）
       const topLeft = el('div', 'stableCellTopLeft');
-      if (isEquippedHero) {
-        topLeft.appendChild(el('span', 'stableCellTag isRiding', '出战'));
-      } else if (equippedOwners.length > 0) {
-        topLeft.appendChild(el('span', 'stableCellTag isShared', '伴'));
+      if (canFeedActiveHero) {
+        topLeft.appendChild(el('span', 'stableCellTag isFeedHero', '可升主骑'));
       }
       if (mount.locked) {
         topLeft.appendChild(el('span', 'stableCellTag isLocked', '锁'));
       }
       cell.appendChild(topLeft);
 
-      // 右上角阶位徽章
       const tierBadge = el(
         'span',
         `stableCellTier isTier-${mount.tier}${spec.isHybrid ? ' isHybrid' : ''}`,
@@ -326,14 +399,12 @@ export function renderStableTab(opts: {
       );
       cell.appendChild(tierBadge);
 
-      // 可合成行动浮标（选中伙伴后直观提示点击即可合成）
       if (mergeRelation === 'same') {
         cell.appendChild(el('span', 'stableCellMergeHint isSame', '点此合↑'));
       } else if (mergeRelation === 'hybrid') {
         cell.appendChild(el('span', 'stableCellMergeHint isHybrid', '杂交✦'));
       }
 
-      // 中央真实战场坐骑预览体
       const visual = createMountVisualBadge({
         speciesId: mount.speciesId,
         tier: mount.tier,
@@ -341,7 +412,6 @@ export function renderStableTab(opts: {
       });
       cell.appendChild(visual);
 
-      // 底部物种名 + 基因微标
       const foot = el('div', 'stableCellFoot');
       const nameSpan = el('span', 'stableCellName', spec.shortName);
       const geneDef = MOUNT_GENE_DEFS[mount.primaryGene];
@@ -356,7 +426,6 @@ export function renderStableTab(opts: {
       }
       cell.appendChild(foot);
 
-      // 点击交互：若正选中了可合成伙伴，则点此格立刻触发二合一/跨系杂交；否则切换选中
       cell.addEventListener('click', () => {
         if (selectedMount && selectedMount.uid !== mount.uid && mergeRelation !== 'none') {
           attemptMerge(selectedMount.uid, mount.uid);
@@ -368,7 +437,6 @@ export function renderStableTab(opts: {
         onRerender();
       });
 
-      // 桌面拖拽交互
       cell.addEventListener('dragstart', (ev) => {
         dragUid = mount.uid;
         cell.classList.add('isDragging');
@@ -382,7 +450,7 @@ export function renderStableTab(opts: {
         cell.classList.remove('isDragging');
       });
     } else {
-      const grassHint = el('span', 'stableEmptyGrass', '草栏');
+      const grassHint = el('span', 'stableEmptyGrass', '繁育栏');
       cell.appendChild(grassHint);
       cell.addEventListener('click', () => {
         if (selectedMount && !stableState.pendingHybrid) {
@@ -436,7 +504,7 @@ export function renderStableTab(opts: {
   const actionBar = el('div', 'stableActionBar');
   const summonPrimaryBtn = el(
     'button',
-    freeReady
+    freeLeft > 0
       ? 'stableSummonBtn isFree'
       : state.mountOats >= MOUNT_SUMMON_OATS_COST
         ? 'stableSummonBtn isOat'
@@ -444,8 +512,9 @@ export function renderStableTab(opts: {
   );
   summonPrimaryBtn.type = 'button';
   summonPrimaryBtn.dataset.stableSummonPrimary = '1';
-  if (freeReady) {
-    summonPrimaryBtn.innerHTML = `${oatBundleSvg(16)}<span>今日免费召驹</span>`;
+  if (freeLeft > 0) {
+    summonPrimaryBtn.innerHTML = `${oatBundleSvg(16)}<span>免费召驹 (${freeLeft}/${MOUNT_DAILY_FREE_SUMMON_LIMIT})</span>`;
+    summonPrimaryBtn.disabled = mounts.length >= STABLE_GRID_SIZE;
     summonPrimaryBtn.addEventListener('click', () => {
       const res = meta.summonStableMount('free');
       showToast(res.message);
@@ -506,15 +575,14 @@ export function renderStableTab(opts: {
   const boardTip = el(
     'span',
     'stableBoardTip',
-    '拖拽或依次点选两匹同阶坐骑即可合成；T3+ 异血统可触发秘典杂交异变！',
+    '已结契坐骑离格出栏不占 4×4 空间；拖拽或点选合成后，可在右侧直接融进骑士专属坐骑！',
   );
   actionBar.append(summonPrimaryBtn, summonGoldBtn, quickMergeBtn, boardTip);
   leftCol.appendChild(actionBar);
 
-  // ==================== 右栏：详情 / 杂交仪式 / 图鉴 / 马驿 ====================
+  // ==================== 右栏：专属契约与牧场详情 / 杂交仪式 / 百骏图鉴 / 马驿兑换 ====================
   const rightCol = el('aside', 'stableSideCol');
 
-  // 子页签切栏
   const subTabs = el('div', 'stableSubTabs');
   const makeSubTab = (id: StableSubTab, label: string, badge?: number): HTMLButtonElement => {
     const b = el('button', stableState.subTab === id ? 'stableSubTabBtn isActive' : 'stableSubTabBtn', label);
@@ -531,7 +599,7 @@ export function renderStableTab(opts: {
     return b;
   };
   subTabs.append(
-    makeSubTab('detail', '伴骑详情'),
+    makeSubTab('detail', '专属契约'),
     makeSubTab('codex', `百骏图鉴 ${state.mountCodex.length}/10`, codexClaimable),
     makeSubTab('shop', '马驿兑换'),
   );
@@ -540,10 +608,10 @@ export function renderStableTab(opts: {
   const sideBody = el('div', 'stableSideBody');
 
   if (stableState.pendingHybrid) {
-    // ---- 秘典杂交仪式确认面板 ----
+    // ---- 秘典杂交仪式确认面板（支持牧场合成 & 原地融合进骑士契约坐骑） ----
     const ph = stableState.pendingHybrid;
     const src = mountByUid.get(ph.sourceUid)!;
-    const dst = mountByUid.get(ph.targetUid)!;
+    const dst = ph.targetHero ? state.heroMounts[ph.targetHero]! : mountByUid.get(ph.targetUid)!;
     const pv = previewMountMerge({
       source: src,
       target: dst,
@@ -554,7 +622,15 @@ export function renderStableTab(opts: {
 
     const ritual = el('div', 'stableRitualCard');
     ritual.dataset.hybridRitual = '1';
-    ritual.appendChild(el('h3', 'stableRitualTitle', '秘典杂交 · 跨血统异变仪式'));
+    ritual.appendChild(
+      el(
+        'h3',
+        'stableRitualTitle',
+        ph.targetHero
+          ? `秘典杂交 · ${heroZh(ph.targetHero)} 专属坐骑异变仪式`
+          : '秘典杂交 · 跨血统异变仪式',
+      ),
+    );
 
     const pairRow = el('div', 'stableRitualPair');
     const makeMini = (m: OwnedMount, role: string): HTMLElement => {
@@ -569,7 +645,7 @@ export function renderStableTab(opts: {
     pairRow.append(
       makeMini(src, '融育副驹'),
       el('span', 'stableRitualPlus', '+'),
-      makeMini(dst, '留脉主驹'),
+      makeMini(dst, ph.targetHero ? `${heroZh(ph.targetHero)}主骑` : '留脉主驹'),
     );
     ritual.appendChild(pairRow);
 
@@ -584,16 +660,28 @@ export function renderStableTab(opts: {
       });
       const tInfo = el('div', 'stableRitualTargetInfo');
       const pct = Math.round(pv.finalMutationRate * 100);
+      const previewMods = compileMountModifiers(
+        {
+          uid: 'preview',
+          speciesId: hybridSpec.id,
+          tier: pv.nextTier,
+          primaryGene: pv.keptPrimaryGene,
+          secondaryGene: pv.inheritedSecondaryGene,
+          slotIndex: -1,
+          obtainedAt: 0,
+        },
+        meta.currentArena().index,
+      )!;
       tInfo.append(
         el('div', 'stableRitualTargetName', `异变目标：[T${pv.nextTier}] ${hybridSpec.tierTitles[pv.nextTier - 1]}`),
         el('div', 'stableRitualRate', pv.pityGuaranteed ? '灵犀保底已满：100% 必出异变神兽！' : `本次异变成功率：${pct}%`),
         el('div', 'stableRitualTrait', `融合特技【${hybridSpec.traitName}】：${hybridSpec.traitSummary}`),
+        el('div', 'stableRitualHandling', `双亲马具手感（60%×2）：${describeMountHandling(previewMods).join('；')}`),
       );
       targetBox.append(tBadge, tInfo);
       ritual.appendChild(targetBox);
     }
 
-    // 灵犀草催化勾选
     const catRow = el('label', 'stableRitualCatRow');
     const chk = document.createElement('input');
     chk.type = 'checkbox';
@@ -610,7 +698,6 @@ export function renderStableTab(opts: {
     catRow.append(chk, catTxt);
     ritual.appendChild(catRow);
 
-    // 基因遗传预览
     const geneHint = el(
       'div',
       'stableRitualGeneHint',
@@ -625,15 +712,16 @@ export function renderStableTab(opts: {
     confirmBtn.type = 'button';
     confirmBtn.dataset.confirmHybrid = '1';
     confirmBtn.addEventListener('click', () => {
-      const res = meta.mergeStableMounts(
-        ph.sourceUid,
-        ph.targetUid,
-        ph.useCatalyst && state.mountCatalysts > 0,
-      );
+      const useCat = ph.useCatalyst && state.mountCatalysts > 0;
+      const res = ph.targetHero
+        ? meta.mergePaddockIntoHeroMount(ph.targetHero, ph.sourceUid, useCat)
+        : meta.mergeStableMounts(ph.sourceUid, ph.targetUid, useCat);
       showToast(res.message);
       stableState.pendingHybrid = null;
       if (res.ok && res.resultMount) {
-        stableState.selectedUid = res.resultMount.uid;
+        if (!ph.targetHero) {
+          stableState.selectedUid = res.resultMount.uid;
+        }
         stableState.flashUid = res.resultMount.uid;
         stableState.flashMutated = Boolean(res.mutated);
         onChanged();
@@ -650,21 +738,24 @@ export function renderStableTab(opts: {
     ritual.appendChild(ritualBtns);
     sideBody.appendChild(ritual);
   } else if (stableState.subTab === 'detail') {
-    // ---- 坐骑详情与跨英雄装配面板 ----
+    // ---- 1) 骑士选择条（每位骑士独立专属契约 / 共鸣标） ----
     const heroStrip = el('div', 'stableHeroStrip');
-    heroStrip.appendChild(el('span', 'stableHeroStripCap', '为骑士换乘：'));
+    heroStrip.appendChild(el('span', 'stableHeroStripCap', '骑士专属坐骑：'));
     const heroBtns = el('div', 'stableHeroList');
     for (const h of unlockedHeroes) {
-      const hMount = meta.getHeroMount(h);
+      const hEff = meta.getHeroEffectiveMount(h);
       const hb = el('button', h === activeHero ? 'stableHeroChip isActive' : 'stableHeroChip');
       hb.type = 'button';
+      hb.dataset.stableHeroChip = h;
       const av = document.createElement('img');
       av.src = heroAvatarUrl(h);
       av.alt = heroZh(h);
       av.className = 'stableHeroChipAv';
       hb.append(av, el('span', 'stableHeroChipName', heroZh(h)));
-      if (hMount) {
-        hb.appendChild(el('span', `stableHeroChipTier isTier-${hMount.tier}`, `T${hMount.tier}`));
+      if (hEff.isBound && hEff.mount) {
+        hb.appendChild(el('span', `stableHeroChipTier isTier-${hEff.mount.tier}`, `T${hEff.mount.tier}`));
+      } else if (hEff.isResonant && hEff.effectiveTier > 0) {
+        hb.appendChild(el('span', 'stableHeroChipTier isResonant', `共T${hEff.effectiveTier}`));
       }
       hb.addEventListener('click', () => {
         stableState.hero = h;
@@ -676,12 +767,163 @@ export function renderStableTab(opts: {
     heroStrip.appendChild(heroBtns);
     sideBody.appendChild(heroStrip);
 
+    // ---- 2) 御厩共鸣保底横幅 ----
+    const resBar = el(
+      'div',
+      resonanceTier > 0 ? 'stableResonanceBar isActive' : 'stableResonanceBar',
+    );
+    resBar.dataset.resonanceTier = String(resonanceTier);
+    resBar.append(
+      el('span', 'stableResonanceBadge', resonanceTier > 0 ? `✦ 御厩共鸣 T${resonanceTier}` : '✦ 御厩共鸣未激活'),
+      el(
+        'span',
+        'stableResonanceDesc',
+        resonanceTier > 0
+          ? `未结契骑士自动保底 T${resonanceTier} 本命血脉与马具手感（双主 T5 达 T4 封顶）`
+          : '任意骑士契约坐骑升至 T2/T3/T5 即开启全营地 T1/T2/T3 共鸣保底',
+      ),
+    );
+    sideBody.appendChild(resBar);
+
+    // ---- 3) 当前骑士专属契约栏（离格存储，支持原地融合/形态切换/解契回栏） ----
+    const pactBox = el(
+      'div',
+      boundHeroMount
+        ? `stableHeroPactBox isBound isTier-${boundHeroMount.tier}${stableState.flashUid === boundHeroMount.uid ? ' isFlashMerge' : ''}`
+        : effHeroMount.isResonant
+          ? 'stableHeroPactBox isResonant'
+          : 'stableHeroPactBox isEmpty',
+    );
+    pactBox.dataset.heroPactBox = activeHero;
+
+    if (boundHeroMount) {
+      const bSpec = MOUNT_SPECIES[boundHeroMount.speciesId];
+      const bMods = meta.getHeroMountMods(activeHero)!;
+      const effTier = effHeroMount.effectiveTier as MountTier;
+      const bTierMeta = MOUNT_TIER_META[boundHeroMount.tier];
+
+      const pactHead = el('div', 'stablePactHead');
+      const pactVisual = createMountVisualBadge({
+        speciesId: boundHeroMount.speciesId,
+        tier: effTier,
+        size: 'sm',
+        heroOverride: boundHeroMount.useSpeciesSprite ? undefined : activeHero,
+      });
+      const pactInfo = el('div', 'stablePactInfo');
+      const pactTitleRow = el('div', 'stablePactTitleRow');
+      pactTitleRow.append(
+        el('span', `stableTierChip isMini isTier-${boundHeroMount.tier}`, `${bTierMeta.short} 契约`),
+        el('strong', 'stablePactName', `${heroZh(activeHero)} · ${mountDisplayTitle(boundHeroMount)}`),
+      );
+      if (effHeroMount.isResonant && effTier > boundHeroMount.tier) {
+        pactTitleRow.appendChild(el('span', 'stablePactResBoost', `共鸣→T${effTier}`));
+      }
+      const pactSub = el(
+        'div',
+        'stablePactSub',
+        `【${bSpec.traitName}】· ${describeMountHandling(bMods).join('；')}`,
+      );
+      const pactGeneRow = el('div', 'stablePactGeneRow');
+      const pg1 = MOUNT_GENE_DEFS[boundHeroMount.primaryGene];
+      const pg1Tag = el('span', 'stableCellGene', `${pg1.name}`);
+      pg1Tag.style.backgroundColor = pg1.accent;
+      pactGeneRow.append(
+        pg1Tag,
+        el('span', 'stablePactGrazeTag', `离格放牧 +${mountGrazingGoldPerHour(boundHeroMount)}金/时`),
+      );
+      if (boundHeroMount.secondaryGene) {
+        const pg2 = MOUNT_GENE_DEFS[boundHeroMount.secondaryGene];
+        const pg2Tag = el('span', 'stableCellGene', pg2.name);
+        pg2Tag.style.backgroundColor = pg2.accent;
+        pactGeneRow.insertBefore(pg2Tag, pactGeneRow.lastChild);
+      }
+      pactInfo.append(pactTitleRow, pactSub, pactGeneRow);
+      pactHead.append(pactVisual, pactInfo);
+      pactBox.appendChild(pactHead);
+
+      const pactBtns = el('div', 'stablePactActions');
+      const canMorph = bMods.speciesSpriteHeroId !== activeHero;
+      if (canMorph) {
+        const morphBtn = el(
+          'button',
+          boundHeroMount.useSpeciesSprite ? 'stablePactMiniBtn isMorphOn' : 'stablePactMiniBtn',
+          boundHeroMount.useSpeciesSprite ? '形态：幻化异兽 ⇄' : '形态：本命战兽 ⇄',
+        );
+        morphBtn.type = 'button';
+        morphBtn.dataset.toggleMountMorph = '1';
+        morphBtn.title = '切换局内坐骑外观：保留骑士本命战兽剪影（默认），或幻化为血统/异变物种外形';
+        morphBtn.addEventListener('click', () => {
+          const res = meta.toggleHeroMountAppearance(activeHero);
+          showToast(res.message);
+          if (res.ok) {
+            onChanged();
+            onRerender();
+          }
+        });
+        pactBtns.appendChild(morphBtn);
+      } else {
+        pactBtns.appendChild(el('span', 'stablePactNativeNote', '本命血脉同形'));
+      }
+
+      const unbindBtn = el('button', 'stablePactMiniBtn isUnbind', '解契回栏');
+      unbindBtn.type = 'button';
+      unbindBtn.dataset.unbindHeroMount = '1';
+      unbindBtn.title = '将专属坐骑送回 4×4 繁育牧场空位（可用于退役或自由调整）';
+      unbindBtn.addEventListener('click', () => {
+        const res = meta.equipHeroMount(activeHero, null);
+        showToast(res.message);
+        if (res.ok) {
+          onChanged();
+          onRerender();
+        }
+      });
+      pactBtns.appendChild(unbindBtn);
+      pactBox.appendChild(pactBtns);
+    } else if (effHeroMount.isResonant && effHeroMount.mount && effHeroMount.effectiveTier > 0) {
+      const rMount = effHeroMount.mount;
+      const rTier = effHeroMount.effectiveTier as MountTier;
+      const rSpec = MOUNT_SPECIES[rMount.speciesId];
+      const rMods = meta.getHeroMountMods(activeHero)!;
+      const pactHead = el('div', 'stablePactHead');
+      pactHead.append(
+        createMountVisualBadge({
+          speciesId: rMount.speciesId,
+          tier: rTier,
+          size: 'sm',
+          heroOverride: activeHero,
+        }),
+        (() => {
+          const info = el('div', 'stablePactInfo');
+          info.append(
+            el('strong', 'stablePactName', `${heroZh(activeHero)} · 御厩共鸣 [T${rTier}] ${rSpec.name}`),
+            el('div', 'stablePactSub', `【${rSpec.traitName}】· ${describeMountHandling(rMods).join('；')}`),
+            el('div', 'stablePactHint', '下方选中牧场坐骑点「缔结契约」，即可自选血统/双基因/异变神兽'),
+          );
+          return info;
+        })(),
+      );
+      pactBox.appendChild(pactHead);
+    } else {
+      pactBox.append(
+        el('strong', 'stablePactName', `${heroZh(activeHero)} · 尚未缔结专属坐骑契约`),
+        el('div', 'stablePactHint', '在左侧 4×4 牧场点选坐骑并点击下方「缔结契约」，移出棋盘腾格且立享马具手感与血脉特技！'),
+      );
+    }
+    sideBody.appendChild(pactBox);
+
+    // ---- 4) 当前选中的 4×4 牧场坐骑详情与操作卡 ----
     if (selectedMount) {
       const spec = MOUNT_SPECIES[selectedMount.speciesId];
       const tMeta = MOUNT_TIER_META[selectedMount.tier];
       const mods = compileMountModifiers(selectedMount, meta.currentArena().index)!;
-      const isEquippedHere = equippedMount?.uid === selectedMount.uid;
-      const owners = meta.isMountEquippedByAny(selectedMount.uid);
+      const heroMergePv = boundHeroMount
+        ? previewMountMerge({
+            source: selectedMount,
+            target: boundHeroMount,
+            pityCount: state.mountPityCount,
+            useCatalyst: false,
+          })
+        : null;
 
       const card = el('div', `stableDetailCard isTier-${selectedMount.tier}${spec.isHybrid ? ' isHybrid' : ''}`);
       card.style.setProperty('--m-primary', spec.accentCss);
@@ -703,7 +945,7 @@ export function renderStableTab(opts: {
       titleCol.append(
         badgeRow,
         el('h3', 'stableDetailName', mountDisplayTitle(selectedMount)),
-        el('div', 'stableDetailArmor', `战场形态：${tMeta.armorDesc}（真实换乘）`),
+        el('div', 'stableDetailArmor', `进化外形：${tMeta.armorDesc}`),
         el('div', 'stableDetailGraze', `牧场放牧：+${mountGrazingGoldPerHour(selectedMount)} 金币/时`),
       );
       head.append(preview, titleCol);
@@ -718,6 +960,17 @@ export function renderStableTab(opts: {
       );
       traitBox.append(traitHead, el('p', 'stableTraitDesc', spec.traitSummary));
       card.appendChild(traitBox);
+
+      // 融合马具物理手感卡
+      const handlingBox = el('div', 'stableHandlingBox');
+      const handlingTitle = spec.isHybrid && spec.parents
+        ? `马具物理手感 · 双亲融合（${MOUNT_SPECIES[spec.parents[0]].shortName}+${MOUNT_SPECIES[spec.parents[1]].shortName}）`
+        : `马具物理手感 · ${MOUNT_LINEAGE_HANDLING_LABEL[spec.lineage].title}`;
+      handlingBox.appendChild(el('div', 'stableHandlingTitle', handlingTitle));
+      for (const line of describeMountHandling(mods)) {
+        handlingBox.appendChild(el('div', 'stableHandlingLine', `• ${line}`));
+      }
+      card.appendChild(handlingBox);
 
       // 基因词条列表
       const genesBox = el('div', 'stableGenesBox');
@@ -739,29 +992,46 @@ export function renderStableTab(opts: {
       }
       card.appendChild(genesBox);
 
-      if (owners.length > 0) {
-        card.appendChild(
-          el('div', 'stableOwnersLine', `当前出战骑手：${owners.map((h) => heroZh(h)).join('、')}`),
+      // 结契 / 原地融合升阶 / 锁马 / 退役按钮区
+      const btnRow = el('div', 'stableDetailActions');
+
+      if (heroMergePv?.canMerge && boundHeroMount) {
+        const feedBtn = el(
+          'button',
+          heroMergePv.mode === 'hybrid'
+            ? 'stablePrimaryBtn isHybridConfirm'
+            : 'stablePrimaryBtn isFeedMerge',
+          heroMergePv.mode === 'hybrid'
+            ? `✦ 与 ${heroZh(activeHero)} 主骑秘典杂交 (→T${heroMergePv.nextTier})`
+            : `⬆ 融合进 ${heroZh(activeHero)} 专属坐骑 (→T${heroMergePv.nextTier})`,
         );
+        feedBtn.type = 'button';
+        feedBtn.dataset.stableFeedHeroBtn = '1';
+        feedBtn.addEventListener('click', () => {
+          attemptMergeIntoHero(activeHero, selectedMount.uid);
+        });
+        btnRow.appendChild(feedBtn);
       }
 
-      // 装配 / 锁马 / 退役按钮区
-      const btnRow = el('div', 'stableDetailActions');
       const equipBtn = el(
         'button',
-        isEquippedHere ? 'stableGhostBtn isUnequip' : 'stablePrimaryBtn',
-        isEquippedHere ? `卸下（恢复${heroZh(activeHero)}本命坐骑）` : `换乘出战（${heroZh(activeHero)}）`,
+        heroMergePv?.canMerge ? 'stableGhostBtn' : 'stablePrimaryBtn',
+        boundHeroMount
+          ? `换契给 ${heroZh(activeHero)}（旧骑回栏）`
+          : `与 ${heroZh(activeHero)} 缔结契约（移出棋盘）`,
       );
       equipBtn.type = 'button';
       equipBtn.dataset.stableEquipBtn = '1';
       equipBtn.addEventListener('click', () => {
-        const res = meta.equipHeroMount(activeHero, isEquippedHere ? null : selectedMount.uid);
+        const res = meta.equipHeroMount(activeHero, selectedMount.uid);
         showToast(res.message);
         if (res.ok) {
+          stableState.selectedUid = null;
           onChanged();
           onRerender();
         }
       });
+      btnRow.appendChild(equipBtn);
 
       const subRow = el('div', 'stableDetailSubActions');
       const lockBtn = el('button', selectedMount.locked ? 'stableUtilBtn isLocked' : 'stableUtilBtn', selectedMount.locked ? '已上锁 · 点击解锁' : '上锁防误合');
@@ -789,15 +1059,22 @@ export function renderStableTab(opts: {
       });
 
       subRow.append(lockBtn, retireBtn);
-      btnRow.append(equipBtn, subRow);
+      btnRow.appendChild(subRow);
       card.appendChild(btnRow);
       sideBody.appendChild(card);
     } else {
-      sideBody.appendChild(el('div', 'stableEmptySide', '牧场暂时空空如也，点击左下「召驹」迎来你的第一匹小战驹吧！'));
+      sideBody.appendChild(
+        el(
+          'div',
+          'stableEmptySide',
+          '4×4 繁育牧场当前空着（已结契坐骑均在骑士专属槽中），点击左下「召驹」继续繁育升阶吧！',
+        ),
+      );
     }
   } else if (stableState.subTab === 'codex') {
-    // ---- 百骏图鉴 & 跨系杂交秘典配方 ----
+    // ---- 百骏图鉴 & 跨系杂交秘典配方（含马具物理手感对照） ----
     const codexWrap = el('div', 'stableCodexWrap');
+
     const renderSpeciesCard = (sid: MountSpeciesId): HTMLElement => {
       const spec = MOUNT_SPECIES[sid];
       const unlocked = state.mountCodex.includes(sid);
@@ -817,9 +1094,18 @@ export function renderStableTab(opts: {
           ),
         );
       } else {
-        titleLine.appendChild(el('span', 'stableCodexFormula isBase', '基础血统'));
+        titleLine.appendChild(
+          el('span', 'stableCodexFormula isBase', MOUNT_LINEAGE_HANDLING_LABEL[spec.lineage].title),
+        );
       }
-      info.append(titleLine, el('div', 'stableCodexTrait', `【${spec.traitName}】${spec.traitSummary}`));
+      const handlingSummary = spec.parents
+        ? `手感双修：${MOUNT_LINEAGE_HANDLING_LABEL[spec.parents[0]].focus} + ${MOUNT_LINEAGE_HANDLING_LABEL[spec.parents[1]].focus}`
+        : `手感专精：${MOUNT_LINEAGE_HANDLING_LABEL[spec.lineage].focus}`;
+      info.append(
+        titleLine,
+        el('div', 'stableCodexTrait', `【${spec.traitName}】${spec.traitSummary}`),
+        el('div', 'stableCodexHandling', handlingSummary),
+      );
 
       const right = el('div', 'stableCodexAction');
       if (unlocked && !claimed) {
@@ -848,11 +1134,11 @@ export function renderStableTab(opts: {
       return row;
     };
 
-    codexWrap.appendChild(el('div', 'stableCodexSecTitle', '四大基础血统（T1 → T6 稳步进化）'));
+    codexWrap.appendChild(el('div', 'stableCodexSecTitle', '四大基础血统（各自承袭一款经典马具物理手感 · T1 → T6）'));
     for (const id of MOUNT_BASE_LINEAGES) {
       codexWrap.appendChild(renderSpeciesCard(id));
     }
-    codexWrap.appendChild(el('div', 'stableCodexSecTitle', '六大跨系杂交异变神兽（T3+ 异系融育）'));
+    codexWrap.appendChild(el('div', 'stableCodexSecTitle', '六大跨系杂交异变神兽（双亲手感 60%×2 融合 · T3+ 异系融育）'));
     for (const id of MOUNT_HYBRID_SPECIES) {
       codexWrap.appendChild(renderSpeciesCard(id));
     }
@@ -870,8 +1156,8 @@ export function renderStableTab(opts: {
       const v = createMountVisualBadge({ speciesId: lin, tier: 2, size: 'sm' });
       const info = el('div', 'stableShopInfo');
       info.append(
-        el('div', 'stableShopName', `[T2] ${spec.tierTitles[1]}（定向种驹）`),
-        el('div', 'stableShopDesc', `稳定补齐 ${spec.name} 血统，更快凑出 T3 跨系杂交`),
+        el('div', 'stableShopName', `[T2] ${spec.tierTitles[1]}（${MOUNT_LINEAGE_HANDLING_LABEL[lin].title}）`),
+        el('div', 'stableShopDesc', `${MOUNT_LINEAGE_HANDLING_LABEL[lin].focus} · 稳定补齐 ${spec.name} 血统`),
       );
       const buyBtn = el('button', 'stablePrimaryBtn isCompact', `${MOUNT_EMBLEM_T2_COST} 徽印`);
       buyBtn.type = 'button';

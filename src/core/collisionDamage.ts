@@ -482,7 +482,7 @@ function hitVictim(
       }
     }
   }
-  const kbResist = vicGear?.kbResistPct ?? 0;
+  const kbResist = Math.min(0.55, (vicGear?.kbResistPct ?? 0) + (victim.mountMods?.kbResistPct ?? 0));
   const vicKbMul = vicArch ? vicArch.knockbackTakenMul : 1;
   const kb = Math.min(
     KNOCKBACK_FEEL_CAP + (extraRingPush > 0 ? 1.15 : 0),
@@ -1037,7 +1037,7 @@ export function applyPrismBasicDart(
   }
   const royaleCdFactor = royaleSpearCdOf(source) / SPEAR_TIP_CD;
   source.spearCdRemain = Math.max(0.7, srcArch.spearCd * royaleCdFactor + (srcGear?.spearCdDelta ?? 0));
-  const kbResist = vicGear?.kbResistPct ?? 0;
+  const kbResist = Math.min(0.55, (vicGear?.kbResistPct ?? 0) + (target.mountMods?.kbResistPct ?? 0));
   const vicKbMul = vicArch ? vicArch.knockbackTakenMul : 1;
   const kb = 1.15 * (1 - kbResist) * vicKbMul * royaleKnockbackMul(source);
   target.vx += impactDx * kb;

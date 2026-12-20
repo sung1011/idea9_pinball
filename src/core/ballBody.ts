@@ -551,7 +551,8 @@ export function floorSpeedOf(ball: BallBody): number {
   const cap = speedCapOf(ball);
   const baseFloor =
     (ball.potionSpeedRemain <= 0 ? FLOOR_SPEED : FLOOR_SPEED * (POTION_SPEED_CAP / SPEED_CAP)) +
-    (ball.gearMods?.floorSpeedBonus ?? 0);
+    (ball.gearMods?.floorSpeedBonus ?? 0) +
+    (ball.mountMods?.floorSpeedBonus ?? 0);
   return Math.min(baseFloor, cap * 0.65);
 }
 
@@ -600,7 +601,10 @@ export function tickSpearCd(ball: BallBody, dt: number): void {
 }
 
 export function openFineTune(ball: BallBody): void {
-  ball.fineTuneRemain = Math.max(ball.fineTuneRemain, FINE_TUNE_WINDOW + (ball.gearMods?.fineTuneBonus ?? 0));
+  ball.fineTuneRemain = Math.max(
+    ball.fineTuneRemain,
+    FINE_TUNE_WINDOW + (ball.gearMods?.fineTuneBonus ?? 0) + (ball.mountMods?.fineTuneBonus ?? 0),
+  );
 }
 
 export function tickFineTune(ball: BallBody, dt: number): void {
@@ -733,7 +737,7 @@ export function consumeAimBreak(ball: BallBody): boolean {
 }
 
 export function applySilence(ball: BallBody, duration: number): void {
-  const ccResist = ball.gearMods?.ccResistPct ?? 0;
+  const ccResist = Math.min(0.42, (ball.gearMods?.ccResistPct ?? 0) + (ball.mountMods?.ccResistPct ?? 0));
   ball.silenceRemain = Math.max(ball.silenceRemain, duration * (1 - ccResist));
   ball.aimBreak = true;
 }

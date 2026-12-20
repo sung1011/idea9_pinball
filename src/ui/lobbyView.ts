@@ -1857,16 +1857,17 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     }
 
     bottomRightCol.append(modeSelectorWrap, startFrame);
+    const openStableForHero = (targetHero: HeroId): void => {
+      stableState.hero = targetHero;
+      stableState.selectedUid = null;
+      stableState.subTab = 'detail';
+      stableState.pendingHybrid = null;
+      switchNavTab('stable');
+    };
     const mountCard = renderPlayMountCard({
       meta: opts.meta,
       hero: showHero,
-      onOpenStable: () => {
-        stableState.hero = showHero;
-        stableState.selectedUid = opts.meta.getHeroMount(showHero)?.uid ?? null;
-        stableState.subTab = 'detail';
-        stableState.pendingHybrid = null;
-        switchNavTab('stable');
-      },
+      onOpenStable: () => openStableForHero(showHero),
     });
     const gearRack = renderPlayGearRack({
       meta: opts.meta,
@@ -1877,6 +1878,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         forgeState.selectedUid = opts.meta.getHeroGear(showHero)[slot]?.uid ?? null;
         switchNavTab('forge');
       },
+      onOpenStable: () => openStableForHero(showHero),
     });
     grid.append(centerCol, mountCard, gearRack, bottomLeftDock, bottomRightCol, bountyModalOverlay);
     stageBody.appendChild(grid);
@@ -1973,6 +1975,13 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         if (opts.meta.isHeroUnlocked(nextHero)) {
           opts.onPickHero(nextHero);
         }
+      },
+      onOpenStable: () => {
+        stableState.hero = forgeState.hero;
+        stableState.selectedUid = null;
+        stableState.subTab = 'detail';
+        stableState.pendingHybrid = null;
+        switchNavTab('stable');
       },
     });
     board.appendChild(sheet);
@@ -2155,6 +2164,10 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       root.classList.add('isOn');
       if (!drainAndAnimateAutoCrownChest()) {
         render();
+      }
+      const migrationNotice = opts.meta.consumeSaddleMigrationNotice();
+      if (migrationNotice) {
+        showToast(migrationNotice);
       }
     },
     hide() {

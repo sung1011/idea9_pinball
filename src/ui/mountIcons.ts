@@ -1,3 +1,4 @@
+import type { HeroId } from '../heroes/heroIds';
 import {
   MOUNT_SPECIES,
   MOUNT_TIER_META,
@@ -9,9 +10,13 @@ import {
 import { HERO_RIDER_SPECS } from '../render/heroRiderArt';
 import { hookRiderArtUrl } from '../render/hookRiderArt';
 
-/** 返回坐骑在局内对应的真实六层精灵本体（空鞍）URL，实现马厩 / 大厅 / 战斗 1:1 所见即所得。 */
-export function mountSpriteBodyUrl(speciesId: MountSpeciesId, tier: MountTier): string {
-  const heroId = mountSpriteHeroFor(speciesId, tier);
+/** 返回坐骑在局内对应的真实六层精灵本体（空鞍）URL，支持传 heroOverride 预览骑士本命战兽形态。 */
+export function mountSpriteBodyUrl(
+  speciesId: MountSpeciesId,
+  tier: MountTier,
+  heroOverride?: HeroId,
+): string {
+  const heroId = heroOverride ?? mountSpriteHeroFor(speciesId, tier);
   const spec = HERO_RIDER_SPECS[heroId];
   return hookRiderArtUrl(`${spec.filePrefix}RunBody.webp`);
 }
@@ -92,9 +97,10 @@ export function lineageCrestSvg(lineage: MountBaseLineage, size = 16): string {
 export function createMountVisualBadge(opts: {
   speciesId: MountSpeciesId;
   tier: MountTier;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'lg';
+  heroOverride?: HeroId;
 }): HTMLElement {
-  const { speciesId, tier, size = 'md' } = opts;
+  const { speciesId, tier, size = 'md', heroOverride } = opts;
   const spec = MOUNT_SPECIES[speciesId];
   const tierMeta = MOUNT_TIER_META[tier];
 
@@ -120,7 +126,7 @@ export function createMountVisualBadge(opts: {
 
   const img = document.createElement('img');
   img.className = 'mountVisualSprite';
-  img.src = mountSpriteBodyUrl(speciesId, tier);
+  img.src = mountSpriteBodyUrl(speciesId, tier, heroOverride);
   img.alt = spec.name;
   img.draggable = false;
   img.decoding = 'async';

@@ -261,7 +261,9 @@ export function processMountCombatFrame(
         if (dist <= shockR + other.radius) {
           const nx = dist > 1e-6 ? dx / dist : 1;
           const ny = dist > 1e-6 ? dy / dist : 0;
-          const kbResist = (other.gearMods?.kbResistPct ?? 0) + ((other.mountPoiseRemain ?? 0) > 0 ? 0.45 : 0);
+          const kbResist =
+            Math.min(0.55, (other.gearMods?.kbResistPct ?? 0) + (other.mountMods?.kbResistPct ?? 0)) +
+            ((other.mountPoiseRemain ?? 0) > 0 ? 0.45 : 0);
           const push = (2.6 + 0.9 * p) * pushMul * Math.max(0.25, 1 - kbResist);
           if (swirl) {
             // 旋风甩偏：切向为主 + 轻微外推

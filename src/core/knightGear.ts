@@ -1,20 +1,29 @@
 import type { HeroId } from '../heroes/heroIds';
 
-export const GEAR_SLOTS = ['lance', 'saddle', 'crest'] as const;
+export const GEAR_SLOTS = ['lance', 'crest'] as const;
 export type GearSlot = (typeof GEAR_SLOTS)[number];
 
 export const GEAR_RARITIES = ['iron', 'steel', 'gilded', 'royal'] as const;
 export type GearRarity = (typeof GEAR_RARITIES)[number];
+
+/** 已并入「皇家马厩坐骑合成系统」的旧版马具模板与四大血统无损映射表（供老存档迁移补偿用） */
+export const LEGACY_SADDLE_LINEAGE = {
+  saddle_spur: 'ember',
+  saddle_bastion: 'iron',
+  saddle_nomad: 'gale',
+  saddle_ricochet: 'frost',
+} as const;
+export type LegacySaddleTemplateId = keyof typeof LEGACY_SADDLE_LINEAGE;
+
+export function isLegacySaddleTemplateId(v: unknown): v is LegacySaddleTemplateId {
+  return typeof v === 'string' && v in LEGACY_SADDLE_LINEAGE;
+}
 
 export const GEAR_TEMPLATE_IDS = [
   'lance_siege',
   'lance_rapier',
   'lance_rebound',
   'lance_breaker',
-  'saddle_ricochet',
-  'saddle_nomad',
-  'saddle_bastion',
-  'saddle_spur',
   'crest_warlord',
   'crest_chalice',
   'crest_aegis',
@@ -97,7 +106,6 @@ export type GearRarityMeta = {
 
 export const GEAR_SLOT_META: Readonly<Record<GearSlot, { label: string; short: string; focus: string }>> = {
   lance: { label: '枪锋', short: '枪', focus: '拼枪压制 · 破盾收割 · 枪尖节奏' },
-  saddle: { label: '马具', short: '鞍', focus: '弹墙折返 · 压弯抓地 · 急刹蹬地' },
   crest: { label: '圣徽', short: '徽', focus: '必杀充能 · 击破续航 · 绝境反打' },
 };
 
@@ -253,63 +261,6 @@ export const GEAR_TEMPLATES: Readonly<Record<GearTemplateId, GearTemplateDef>> =
       const dmg = Math.round(tierAt([0.16, 0.21, 0.26, 0.32], r) * 100);
       const pen = Math.round(tierAt([0.22, 0.28, 0.34, 0.42], r) * 100);
       return `对护盾/叠甲/折光或血量低于 45% 的敌骑枪尖增伤 +${dmg}%，并穿透 ${pen}% 护体与折光减伤`;
-    },
-  },
-  saddle_ricochet: {
-    id: 'saddle_ricochet',
-    slot: 'saddle',
-    name: '弹射金蹄铁',
-    tag: '弹珠弹射',
-    flavor: '刻有回弹符文的鎏金蹄铁，擦墙借力宛如离弦之箭。',
-    tierValues: [1.3, 1.65, 2.0, 2.45],
-    auxValues: [0.14, 0.19, 0.24, 0.3],
-    describe: (r) => {
-      const spd = tierAt([1.3, 1.65, 2.0, 2.45], r).toFixed(2);
-      const ft = tierAt([0.14, 0.19, 0.24, 0.3], r).toFixed(2);
-      return `撞墙或撞桩折返时瞬时爆发 +${spd} 格/秒超速弹射，且碰撞强拧窗口延长 +${ft}s`;
-    },
-  },
-  saddle_nomad: {
-    id: 'saddle_nomad',
-    slot: 'saddle',
-    name: '游牧轻骑鞍',
-    tag: '灵动压弯',
-    flavor: '轻皮革窄鞍，让战马在中圈绕桩与压弯时灵动如风。',
-    tierValues: [0.14, 0.19, 0.24, 0.3],
-    auxValues: [0.25, 0.35, 0.45, 0.6],
-    describe: (r) => {
-      const turn = Math.round(tierAt([0.14, 0.19, 0.24, 0.3], r) * 100);
-      const flr = tierAt([0.25, 0.35, 0.45, 0.6], r).toFixed(2);
-      return `战马压弯与修线转向角速度 +${turn}%，保底巡航速度提升 +${flr} 格/秒`;
-    },
-  },
-  saddle_bastion: {
-    id: 'saddle_bastion',
-    slot: 'saddle',
-    name: '重甲镇岳鞍',
-    tag: '稳盘抗控',
-    flavor: '玄铁铆接高背鞍，任敌骑狂冲猛推亦稳如泰山。',
-    tierValues: [0.22, 0.28, 0.34, 0.4],
-    auxValues: [0.16, 0.21, 0.26, 0.32],
-    tradeoff: '直道助跑加速 -8%',
-    describe: (r) => {
-      const kb = Math.round(tierAt([0.22, 0.28, 0.34, 0.4], r) * 100);
-      const cc = Math.round(tierAt([0.16, 0.21, 0.26, 0.32], r) * 100);
-      return `所受击退冲量 -${kb}%，眩晕与沉默硬控时长 -${cc}%（代价：直道助跑加速度 -8%）`;
-    },
-  },
-  saddle_spur: {
-    id: 'saddle_spur',
-    slot: 'saddle',
-    name: '急刹响马刺',
-    tag: '极速回马',
-    flavor: '黄铜齿轮响马刺，急停拉缰回旋瞬间爆发惊人后蹄弹力。',
-    tierValues: [0.35, 0.45, 0.58, 0.72],
-    auxValues: [0.9, 1.2, 1.5, 1.85],
-    describe: (r) => {
-      const rate = Math.round(tierAt([0.35, 0.45, 0.58, 0.72], r) * 100);
-      const burst = tierAt([0.9, 1.2, 1.5, 1.85], r).toFixed(2);
-      return `大角度勒马掉头蓄弹速度 +${rate}%，回正蹬地起步额外迸发 +${burst} 格/秒瞬时冲势`;
     },
   },
   crest_warlord: {
@@ -910,23 +861,6 @@ export function compileGearModifiers(
         mods.breakerDmgPct += v1;
         mods.breakerPenRatio = Math.max(mods.breakerPenRatio, v2);
         break;
-      case 'saddle_ricochet':
-        mods.wallBounceSpeed += v1;
-        mods.fineTuneBonus += v2;
-        break;
-      case 'saddle_nomad':
-        mods.turnRatePct += v1;
-        mods.floorSpeedBonus += v2;
-        break;
-      case 'saddle_bastion':
-        mods.kbResistPct += v1;
-        mods.ccResistPct += v2;
-        mods.accelScale *= 0.92;
-        break;
-      case 'saddle_spur':
-        mods.haunchRateBonus += v1;
-        mods.haunchLaunchBurst += v2;
-        break;
       case 'crest_warlord':
         mods.startUlt += v1;
         mods.wrathUltOnHit += v2;
@@ -987,20 +921,20 @@ export function compileGearModifiers(
   return mods;
 }
 
-const HERO_BOT_GEAR_PREFS: Readonly<Record<HeroId, readonly [GearTemplateId, GearTemplateId, GearTemplateId]>> = {
-  hook: ['lance_siege', 'saddle_spur', 'crest_warlord'],
-  ring: ['lance_rebound', 'saddle_ricochet', 'crest_resonance'],
-  nail: ['lance_breaker', 'saddle_bastion', 'crest_aegis'],
-  chain: ['lance_rapier', 'saddle_nomad', 'crest_chalice'],
-  arc: ['lance_rapier', 'saddle_ricochet', 'crest_chalice'],
-  well: ['lance_rebound', 'saddle_nomad', 'crest_resonance'],
-  mirror: ['lance_breaker', 'saddle_bastion', 'crest_aegis'],
-  quake: ['lance_siege', 'saddle_bastion', 'crest_warlord'],
-  gale: ['lance_rebound', 'saddle_spur', 'crest_chalice'],
-  prism: ['lance_rebound', 'saddle_ricochet', 'crest_echo'],
+const HERO_BOT_GEAR_PREFS: Readonly<Record<HeroId, readonly [GearTemplateId, GearTemplateId]>> = {
+  hook: ['lance_siege', 'crest_warlord'],
+  ring: ['lance_rebound', 'crest_resonance'],
+  nail: ['lance_breaker', 'crest_aegis'],
+  chain: ['lance_rapier', 'crest_chalice'],
+  arc: ['lance_rapier', 'crest_chalice'],
+  well: ['lance_rebound', 'crest_resonance'],
+  mirror: ['lance_breaker', 'crest_aegis'],
+  quake: ['lance_siege', 'crest_warlord'],
+  gale: ['lance_rebound', 'crest_chalice'],
+  prism: ['lance_rebound', 'crest_echo'],
 };
 
-/** 白银及以上段位为 AI 骑士装配与段位相称的战具，对阵卡透明可见。 */
+/** 白银及以上段位为 AI 骑士装配与段位相称的枪锋与圣徽（马具已并入坐骑，避免 AI 双重叠加）。 */
 export function generateBotGearLoadout(
   hero: HeroId,
   arenaIndex: number,
@@ -1011,7 +945,7 @@ export function generateBotGearLoadout(
   }
   const prefs = HERO_BOT_GEAR_PREFS[hero] ?? HERO_BOT_GEAR_PREFS.hook;
   const rarity: GearRarity = arenaIndex >= 5 ? 'royal' : arenaIndex >= 4 ? 'gilded' : arenaIndex >= 3 ? 'steel' : 'iron';
-  const count = arenaIndex >= 3 ? 3 : 2;
+  const count = arenaIndex >= 3 ? 2 : 1;
   const out: OwnedGearItem[] = [];
   for (let i = 0; i < count; i += 1) {
     out.push(

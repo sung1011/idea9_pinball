@@ -164,6 +164,7 @@ export function stepWarhorseGait(ball: BallBody, input: WarhorseGaitInput): void
   const completingPivot = validAim && ball.haunchSpring > 0.26 && absDelta > WARHORSE_GAIT.chargeConeRad;
 
   const gm = ball.gearMods;
+  const mm = ball.mountMods;
   const arch = ball.archetypeApplied ? heroArchetypeOf(ball.hero) : null;
   const archTurnMul = arch
     ? arch.lowSpeedTurnScale + (arch.turnScale - arch.lowSpeedTurnScale) * u
@@ -175,11 +176,14 @@ export function stepWarhorseGait(ball: BallBody, input: WarhorseGaitInput): void
       : 1;
   const wellNearTurnMul = ball.wellStakeNear ? 1.18 : 1;
   const bombCarrierTurnMul = ball.bombTag?.holdingBomb ? BOMB_TAG_CARRIER_TURN_MUL : 1;
+  const turnRatePct = (gm?.turnRatePct ?? 0) + (mm?.turnRatePct ?? 0);
   const turnGearMul =
-    (1 + (gm?.turnRatePct ?? 0)) * archTurnMul * galeWindTurnMul * wellNearTurnMul * bombCarrierTurnMul;
+    (1 + turnRatePct) * archTurnMul * galeWindTurnMul * wellNearTurnMul * bombCarrierTurnMul;
   const mountAccelMul = (ball.mountAccelBurstRemain ?? 0) > 0 ? 1.48 : 1;
-  const accelGearScale = (gm?.accelScale ?? 1) * mountAccelMul;
-  const haunchRateMul = (1 + (gm?.haunchRateBonus ?? 0)) * archBrakeScale;
+  const accelGearScale = (gm?.accelScale ?? 1) * (mm?.accelScale ?? 1) * mountAccelMul;
+  const haunchRateBonus = (gm?.haunchRateBonus ?? 0) + (mm?.haunchRateBonus ?? 0);
+  const haunchRateMul = (1 + haunchRateBonus) * archBrakeScale;
+  const haunchLaunchBurst = (gm?.haunchLaunchBurst ?? 0) + (mm?.haunchLaunchBurst ?? 0);
 
   if ((ball.steerLockRemain ?? 0) > 0) {
     // 锁舵状态：转向角速度归零，只能按当前惯性直冲（但保持直道推进，易撞墙）
@@ -211,12 +215,12 @@ export function stepWarhorseGait(ball: BallBody, input: WarhorseGaitInput): void
     const turnRate = fineTuneOn ? Math.max(baseTurnRad, STRONG_STEER_RAD_PER_SEC) : baseTurnRad;
     maxTurnStep = Math.min(absDelta, turnRate * dt);
 
-    if (gm && ball.haunchSpring >= 0.42) {
-      if (gm.reboundCritSec > 0) {
+    if (ball.haunchSpring >= 0.42) {
+      if (gm && gm.reboundCritSec > 0) {
         ball.gearReboundCritRemain = Math.max(ball.gearReboundCritRemain ?? 0, gm.reboundCritSec);
       }
-      if (gm.haunchLaunchBurst > 0 && speed < cap + gm.haunchLaunchBurst) {
-        nextSpeed = Math.min(cap + gm.haunchLaunchBurst, speed + gm.haunchLaunchBurst);
+      if (haunchLaunchBurst > 0 && speed < cap + haunchLaunchBurst) {
+        nextSpeed = Math.min(cap + haunchLaunchBurst, speed + haunchLaunchBurst);
         if (nextSpeed > cap) {
           ball.allowOverCap = true;
         }

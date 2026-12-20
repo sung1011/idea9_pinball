@@ -5,8 +5,9 @@ export const STABLE_GRID_COLS = 4;
 export const STABLE_GRID_ROWS = 4;
 export const STABLE_GRID_SIZE = STABLE_GRID_COLS * STABLE_GRID_ROWS;
 
-export const MOUNT_SUMMON_OATS_COST = 3;
-export const MOUNT_SUMMON_GOLD_COST = 120;
+export const MOUNT_SUMMON_OATS_COST = 2;
+export const MOUNT_SUMMON_GOLD_COST = 90;
+export const MOUNT_DAILY_FREE_SUMMON_LIMIT = 2;
 export const MOUNT_PITY_MAX = 3;
 export const MOUNT_GRAZING_CAP_HOURS = 12;
 export const MOUNT_EMBLEM_T2_COST = 12;
@@ -496,19 +497,80 @@ export const MOUNT_SPECIES: Readonly<Record<MountSpeciesId, MountSpeciesSpec>> =
   },
 };
 
+export const HERO_DEFAULT_MOUNT_LINEAGE: Readonly<Record<HeroId, MountBaseLineage>> = {
+  hook: 'ember',
+  ring: 'frost',
+  nail: 'iron',
+  chain: 'gale',
+  arc: 'gale',
+  well: 'iron',
+  mirror: 'frost',
+  quake: 'iron',
+  gale: 'gale',
+  prism: 'frost',
+};
+
+export const HERO_DEFAULT_MOUNT_GENE: Readonly<Record<HeroId, MountGeneId>> = {
+  hook: 'fiery',
+  ring: 'keen',
+  nail: 'steady',
+  chain: 'valiant',
+  arc: 'fiery',
+  well: 'steady',
+  mirror: 'keen',
+  quake: 'valiant',
+  gale: 'fiery',
+  prism: 'keen',
+};
+
+export type MountHandlingMods = {
+  /** 赤焰血统（急刹响马刺）：大角度勒马掉头蓄弹速度增幅 */
+  haunchRateBonus: number;
+  /** 赤焰血统（急刹响马刺）：回正蹬地起步爆发速度（格/秒） */
+  haunchLaunchBurst: number;
+  /** 玄铁血统（重甲镇岳鞍）：所受击退冲量减免比例 */
+  kbResistPct: number;
+  /** 玄铁血统（重甲镇岳鞍）：所受硬控/沉默时长减免比例 */
+  ccResistPct: number;
+  /** 玄铁血统（重甲镇岳鞍）：直道加速度倍率（纯玄铁 0.95 / 异变含玄铁 0.97 / 其余 1） */
+  accelScale: number;
+  /** 苍岚血统（游牧轻骑鞍）：战马压弯/修线转向角速度增益比例 */
+  turnRatePct: number;
+  /** 苍岚血统（游牧轻骑鞍）：保底巡航速度增量（格/秒） */
+  floorSpeedBonus: number;
+  /** 星霜血统（弹射金蹄铁）：撞墙/撞桩瞬时超速弹射增量（格/秒） */
+  wallBounceSpeed: number;
+  /** 星霜血统（弹射金蹄铁）：碰撞强拧窗口延长（秒） */
+  fineTuneBonus: number;
+};
+
+export const MOUNT_LINEAGE_HANDLING_LABEL: Readonly<
+  Record<MountBaseLineage, { title: string; focus: string }>
+> = {
+  ember: { title: '急刹响马刺手感', focus: '急刹快速蓄弹 · 回正起步爆发冲势' },
+  iron: { title: '重甲镇岳鞍手感', focus: '高额抗击退稳盘 · 缩减硬控与沉默' },
+  gale: { title: '游牧轻骑鞍手感', focus: '灵动压弯转向 · 提升保底巡航速度' },
+  frost: { title: '弹射金蹄铁手感', focus: '弹墙超速折返 · 延长撞后强拧窗' },
+};
+
 export type OwnedMount = {
   uid: string;
   speciesId: MountSpeciesId;
   tier: MountTier;
   primaryGene: MountGeneId;
   secondaryGene?: MountGeneId;
+  /** 0..15 表示位于 4×4 繁育牧场格位；-1 表示已与某位骑士结契出栏（不占 4×4 繁育格） */
   slotIndex: number;
   locked?: boolean;
   obtainedAt: number;
   isNew?: boolean;
+  /** 结契坐骑局内是否幻化为该血统/异变物种精灵；默认 false 保留骑士本命战兽剪影 */
+  useSpeciesSprite?: boolean;
+  /** 仅运行时标记：该坐骑由「御厩共鸣」保底生成，不写入持久存档 */
+  isResonant?: boolean;
 };
 
-export type MountCombatModifiers = {
+export type MountCombatModifiers = MountHandlingMods & {
   uid: string;
   speciesId: MountSpeciesId;
   speciesName: string;
@@ -516,7 +578,10 @@ export type MountCombatModifiers = {
   lineage: MountBaseLineage;
   isHybrid: boolean;
   tier: MountTier;
+  /** 实际局内六层坐骑精灵归属（默认保留英雄本命战兽，开启幻化异兽后切换至物种精灵） */
   spriteHeroId: HeroId;
+  /** 该物种自身的六层精灵归属（用于图鉴/马厩展示或开启幻化时） */
+  speciesSpriteHeroId: HeroId;
   coatTint: number;
   primaryColor: number;
   secondaryColor: number;
@@ -524,8 +589,10 @@ export type MountCombatModifiers = {
   traitId: MountTraitId;
   traitName: string;
   traitCdSec: number;
-  /** 经竞技场公平折算后的有效战力系数 (0.55..1.00) */
+  /** 经竞技场公平折算后的有效战力系数 (0.49..1.00) */
   powerScale: number;
+  /** 是否为「御厩共鸣」保底加持状态 */
+  isResonant: boolean;
   primaryGene: MountGeneId;
   secondaryGene?: MountGeneId;
   /** 战斗基因聚合标记 */
@@ -651,6 +718,7 @@ export function createOwnedMount(opts: {
   now?: number;
   rng?: () => number;
   isNew?: boolean;
+  useSpeciesSprite?: boolean;
 }): OwnedMount {
   const now = opts.now ?? Date.now();
   const rng = opts.rng ?? Math.random;
@@ -660,15 +728,18 @@ export function createOwnedMount(opts: {
     opts.tier >= 4 && opts.secondaryGene && opts.secondaryGene !== primaryGene
       ? opts.secondaryGene
       : undefined;
+  const slotIndex =
+    opts.slotIndex < 0 ? -1 : Math.max(0, Math.min(STABLE_GRID_SIZE - 1, Math.floor(opts.slotIndex)));
   return {
     uid,
     speciesId: opts.speciesId,
     tier: clampMountTier(opts.tier),
     primaryGene,
     ...(secondaryGene ? { secondaryGene } : {}),
-    slotIndex: Math.max(0, Math.min(STABLE_GRID_SIZE - 1, Math.floor(opts.slotIndex))),
+    slotIndex,
     obtainedAt: now,
     isNew: opts.isNew ?? true,
+    ...(opts.useSpeciesSprite ? { useSpeciesSprite: true } : {}),
   };
 }
 
@@ -701,6 +772,33 @@ export function sanitizeOwnedMount(raw: unknown, usedSlots: Set<number>): OwnedM
     locked: rec.locked === true,
     obtainedAt: typeof rec.obtainedAt === 'number' && Number.isFinite(rec.obtainedAt) ? rec.obtainedAt : 0,
     isNew: rec.isNew === true,
+    ...(rec.useSpeciesSprite === true ? { useSpeciesSprite: true } : {}),
+  };
+}
+
+/** 校验已与特定骑士结契出栏的专属坐骑（不占用 4×4 繁育格，slotIndex 恒为 -1） */
+export function sanitizeBoundHeroMount(raw: unknown): OwnedMount | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const rec = raw as Record<string, unknown>;
+  if (typeof rec.uid !== 'string' || !rec.uid.trim()) return null;
+  if (!isMountSpeciesId(rec.speciesId)) return null;
+  const tier = clampMountTier(rec.tier);
+  const primaryGene = isMountGeneId(rec.primaryGene) ? rec.primaryGene : 'fiery';
+  const secondaryGene =
+    tier >= 4 && isMountGeneId(rec.secondaryGene) && rec.secondaryGene !== primaryGene
+      ? rec.secondaryGene
+      : undefined;
+  return {
+    uid: rec.uid.trim(),
+    speciesId: rec.speciesId,
+    tier,
+    primaryGene,
+    ...(secondaryGene ? { secondaryGene } : {}),
+    slotIndex: -1,
+    locked: rec.locked === true,
+    obtainedAt: typeof rec.obtainedAt === 'number' && Number.isFinite(rec.obtainedAt) ? rec.obtainedAt : 0,
+    isNew: rec.isNew === true,
+    ...(rec.useSpeciesSprite === true ? { useSpeciesSprite: true } : {}),
   };
 }
 
@@ -714,7 +812,9 @@ export function findFirstFreeSlot(usedSlots: ReadonlySet<number>): number {
 export function mountUsedSlotSet(mounts: readonly OwnedMount[]): Set<number> {
   const s = new Set<number>();
   for (const m of mounts) {
-    s.add(m.slotIndex);
+    if (m.slotIndex >= 0 && m.slotIndex < STABLE_GRID_SIZE) {
+      s.add(m.slotIndex);
+    }
   }
   return s;
 }
@@ -762,14 +862,23 @@ export function mountGrazingGoldPerHour(mount: OwnedMount): number {
   return mountHasGene(mount, 'lucky') ? Math.round(base * 1.4) : base;
 }
 
-/** 计算整个马厩每小时总放牧金币产出与丰草基因数量 */
-export function stableGrazingRates(mounts: readonly OwnedMount[]): {
+/** 计算整个马厩（含 4×4 牧场 + 骑士专属契约坐骑）每小时总放牧金币产出与丰草基因数量 */
+export function stableGrazingRates(
+  mounts: readonly OwnedMount[],
+  extraBoundMounts: readonly OwnedMount[] = [],
+): {
   goldPerHour: number;
   bountifulCount: number;
 } {
   let goldPerHour = 0;
   let bountifulCount = 0;
   for (const m of mounts) {
+    goldPerHour += mountGrazingGoldPerHour(m);
+    if (mountHasGene(m, 'bountiful')) {
+      bountifulCount += 1;
+    }
+  }
+  for (const m of extraBoundMounts) {
     goldPerHour += mountGrazingGoldPerHour(m);
     if (mountHasGene(m, 'bountiful')) {
       bountifulCount += 1;
@@ -782,12 +891,13 @@ export function stableGrazingRates(mounts: readonly OwnedMount[]): {
 export function computeGrazingAccrual(
   mounts: readonly OwnedMount[],
   elapsedMs: number,
+  extraBoundMounts: readonly OwnedMount[] = [],
 ): { gold: number; oats: number } {
-  if (mounts.length === 0 || elapsedMs <= 0) {
+  if (mounts.length + extraBoundMounts.length === 0 || elapsedMs <= 0) {
     return { gold: 0, oats: 0 };
   }
   const cappedHours = Math.min(MOUNT_GRAZING_CAP_HOURS, elapsedMs / 3_600_000);
-  const { goldPerHour, bountifulCount } = stableGrazingRates(mounts);
+  const { goldPerHour, bountifulCount } = stableGrazingRates(mounts, extraBoundMounts);
   const gold = Math.floor(goldPerHour * cappedHours);
   const oats = bountifulCount > 0 ? Math.floor(bountifulCount * cappedHours * 0.45) : 0;
   return { gold, oats };
@@ -963,6 +1073,7 @@ export function resolveMountMerge(opts: {
     now,
     rng,
     isNew: true,
+    useSpeciesSprite: opts.target.useSpeciesSprite,
   });
   if (opts.target.locked) {
     resultMount.locked = true;
@@ -1000,26 +1111,161 @@ export function arenaMountFairnessScale(arenaIndex: number): number {
   return 1.0;
 }
 
-/** 将坐骑实体编译为局内战斗与真实换乘渲染参数（T5 即达战力上限，T6 零数值溢价） */
+/**
+ * 将四大马具物理手感完整融入四大坐骑基础血统（T5/T6 平齐封顶），
+ * 六大跨系异变神兽双亲各继承 60% 物理手感，形成「纯血专精 vs 异变双修」策略深度。
+ */
+export function compileMountHandling(
+  speciesId: MountSpeciesId,
+  powerScale: number,
+): MountHandlingMods {
+  const spec = MOUNT_SPECIES[speciesId];
+  const mods: MountHandlingMods = {
+    haunchRateBonus: 0,
+    haunchLaunchBurst: 0,
+    kbResistPct: 0,
+    ccResistPct: 0,
+    accelScale: 1,
+    turnRatePct: 0,
+    floorSpeedBonus: 0,
+    wallBounceSpeed: 0,
+    fineTuneBonus: 0,
+  };
+
+  const applyLineage = (lineage: MountBaseLineage, weight: number): void => {
+    const k = powerScale * weight;
+    switch (lineage) {
+      case 'ember':
+        mods.haunchRateBonus += Number((0.48 * k).toFixed(3));
+        mods.haunchLaunchBurst += Number((1.25 * k).toFixed(2));
+        break;
+      case 'iron':
+        mods.kbResistPct += Number((0.26 * k).toFixed(3));
+        mods.ccResistPct += Number((0.22 * k).toFixed(3));
+        mods.accelScale = weight >= 0.99 ? 0.95 : 0.97;
+        break;
+      case 'gale':
+        mods.turnRatePct += Number((0.2 * k).toFixed(3));
+        mods.floorSpeedBonus += Number((0.42 * k).toFixed(2));
+        break;
+      case 'frost':
+        mods.wallBounceSpeed += Number((1.65 * k).toFixed(2));
+        mods.fineTuneBonus += Number((0.2 * k).toFixed(2));
+        break;
+    }
+  };
+
+  if (spec.isHybrid && spec.parents) {
+    applyLineage(spec.parents[0], 0.6);
+    applyLineage(spec.parents[1], 0.6);
+  } else {
+    applyLineage(spec.lineage, 1.0);
+  }
+  return mods;
+}
+
+/** 面向大厅与马厩 UI 的坐骑马具物理手感摘要条目 */
+export function describeMountHandling(mods: MountHandlingMods): string[] {
+  const lines: string[] = [];
+  if (mods.haunchRateBonus > 0 || mods.haunchLaunchBurst > 0) {
+    lines.push(
+      `急刹蓄弹 +${Math.round(mods.haunchRateBonus * 100)}% · 回正爆发 +${mods.haunchLaunchBurst.toFixed(2)} 格/秒`,
+    );
+  }
+  if (mods.kbResistPct > 0 || mods.ccResistPct > 0) {
+    const penalty = mods.accelScale < 0.999 ? `（直道加速 -${Math.round((1 - mods.accelScale) * 100)}%）` : '';
+    lines.push(
+      `抗击退 +${Math.round(mods.kbResistPct * 100)}% · 硬控/沉默减免 ${Math.round(mods.ccResistPct * 100)}%${penalty}`,
+    );
+  }
+  if (mods.turnRatePct > 0 || mods.floorSpeedBonus > 0) {
+    lines.push(
+      `压弯转向 +${Math.round(mods.turnRatePct * 100)}% · 巡航保底 +${mods.floorSpeedBonus.toFixed(2)} 格/秒`,
+    );
+  }
+  if (mods.wallBounceSpeed > 0 || mods.fineTuneBonus > 0) {
+    lines.push(
+      `弹墙提速 +${mods.wallBounceSpeed.toFixed(2)} 格/秒 · 撞后强拧 +${mods.fineTuneBonus.toFixed(2)}s`,
+    );
+  }
+  return lines;
+}
+
+/**
+ * 计算「御厩共鸣」全营地保底阶位（0..4）：
+ * - 单主养至 T2/T3-T4/T5+ 分别给全营地提供 T1/T2/T3 保底；
+ * - 任两位骑士主养至 T4+/T5+ 分别抬升至 T3/T4（94% 竞技封顶战力），彻底消除换英雄惩罚。
+ */
+export function computeStableResonanceTier(
+  heroMounts: Readonly<Partial<Record<HeroId, OwnedMount>>>,
+): 0 | 1 | 2 | 3 | 4 {
+  const tiers = Object.values(heroMounts)
+    .filter((m): m is OwnedMount => Boolean(m))
+    .map((m) => m.tier)
+    .sort((a, b) => b - a);
+  const top1 = tiers[0] ?? 0;
+  const top2 = tiers[1] ?? 0;
+  const fromTop1 = top1 >= 5 ? 3 : top1 >= 3 ? 2 : top1 >= 2 ? 1 : 0;
+  const fromTop2 = top2 >= 5 ? 4 : top2 >= 4 ? 3 : top2 >= 3 ? 2 : top2 >= 2 ? 1 : 0;
+  return Math.max(fromTop1, fromTop2) as 0 | 1 | 2 | 3 | 4;
+}
+
+/** 为尚未单独结契的骑士生成对应本命血统的「御厩共鸣」保底伴骑（运行时对象，不写入存档） */
+export function createResonantMountForHero(hero: HeroId, tier: MountTier): OwnedMount {
+  const speciesId = HERO_DEFAULT_MOUNT_LINEAGE[hero] ?? 'ember';
+  const primaryGene = HERO_DEFAULT_MOUNT_GENE[hero] ?? 'fiery';
+  return {
+    uid: `res_${hero}_t${tier}`,
+    speciesId,
+    tier: clampMountTier(tier),
+    primaryGene,
+    slotIndex: -1,
+    obtainedAt: 0,
+    isResonant: true,
+  };
+}
+
+export type CompileMountOpts = {
+  /** 出战骑士 ID；传入后默认保留骑士本命战兽剪影，除非坐骑显式开启 useSpeciesSprite */
+  hero?: HeroId;
+  /** 是否保留骑士本命战兽剪影（默认在提供 hero 时为 true） */
+  preserveNativeBeast?: boolean;
+  /** 可选覆盖有效战斗阶位（例如低阶结契坐骑受到御厩共鸣增幅） */
+  effectiveTier?: MountTier;
+  /** 是否处于御厩共鸣增幅/保底状态 */
+  isResonant?: boolean;
+};
+
+/** 将坐骑实体编译为局内战斗、马具物理手感与视觉进化渲染参数（T5 即达战力上限，T6 零数值溢价） */
 export function compileMountModifiers(
   mount: OwnedMount | null | undefined,
   arenaIndex = 2,
+  opts: CompileMountOpts = {},
 ): MountCombatModifiers | undefined {
   if (!mount) return undefined;
+  const effectiveTier = opts.effectiveTier ? clampMountTier(Math.max(mount.tier, opts.effectiveTier)) : mount.tier;
   const spec = MOUNT_SPECIES[mount.speciesId];
-  const tierMeta = MOUNT_TIER_META[mount.tier];
+  const tierMeta = MOUNT_TIER_META[effectiveTier];
   const fair = arenaMountFairnessScale(arenaIndex);
   const powerScale = Number((tierMeta.combatPower * fair).toFixed(3));
   const traitCdSec = Number((spec.baseCdSec * tierMeta.cdMul).toFixed(2));
+  const handling = compileMountHandling(mount.speciesId, powerScale);
+  const speciesSpriteHeroId = mountSpriteHeroFor(mount.speciesId, effectiveTier);
+  const keepNative =
+    Boolean(opts.hero) &&
+    opts.preserveNativeBeast !== false &&
+    mount.useSpeciesSprite !== true;
+  const spriteHeroId = keepNative && opts.hero ? opts.hero : speciesSpriteHeroId;
   return {
     uid: mount.uid,
     speciesId: mount.speciesId,
     speciesName: spec.name,
-    displayTitle: mountDisplayTitle(mount),
+    displayTitle: mountDisplayTitle({ speciesId: mount.speciesId, tier: effectiveTier }),
     lineage: spec.lineage,
     isHybrid: spec.isHybrid,
-    tier: mount.tier,
-    spriteHeroId: mountSpriteHeroFor(mount.speciesId, mount.tier),
+    tier: effectiveTier,
+    spriteHeroId,
+    speciesSpriteHeroId,
     coatTint: spec.coatTint,
     primaryColor: spec.primaryColor,
     secondaryColor: spec.secondaryColor,
@@ -1028,12 +1274,14 @@ export function compileMountModifiers(
     traitName: spec.traitName,
     traitCdSec,
     powerScale,
+    isResonant: Boolean(opts.isResonant || mount.isResonant),
     primaryGene: mount.primaryGene,
     secondaryGene: mount.secondaryGene,
     hasFiery: mountHasGene(mount, 'fiery'),
     hasSteady: mountHasGene(mount, 'steady'),
     hasKeen: mountHasGene(mount, 'keen'),
     hasValiant: mountHasGene(mount, 'valiant'),
+    ...handling,
   };
 }
 
@@ -1060,13 +1308,16 @@ export function generateBotMountForArena(
     tier,
     primaryGene,
     ...(secondaryGene && secondaryGene !== primaryGene ? { secondaryGene } : {}),
-    slotIndex: 0,
+    slotIndex: -1,
     obtainedAt: 0,
   };
 }
 
-/** 快捷判断棋盘上是否存在至少一对可合成的坐骑（给大厅红点/提示用） */
-export function countMergeablePairs(mounts: readonly OwnedMount[]): number {
+/** 快捷判断牧场内（及与指定骑士专属坐骑之间）是否存在可合成对（给大厅红点/提示用） */
+export function countMergeablePairs(
+  mounts: readonly OwnedMount[],
+  boundMounts: readonly OwnedMount[] = [],
+): number {
   let pairs = 0;
   for (let i = 0; i < mounts.length; i += 1) {
     for (let j = i + 1; j < mounts.length; j += 1) {
@@ -1075,6 +1326,15 @@ export function countMergeablePairs(mounts: readonly OwnedMount[]): number {
       if (a.tier !== b.tier || a.tier >= 6) continue;
       if (a.locked && b.locked) continue;
       if (a.speciesId === b.speciesId || a.tier >= 3) {
+        pairs += 1;
+      }
+    }
+  }
+  for (const bound of boundMounts) {
+    if (bound.tier >= 6) continue;
+    for (const m of mounts) {
+      if (m.locked || m.tier !== bound.tier) continue;
+      if (m.speciesId === bound.speciesId || m.tier >= 3) {
         pairs += 1;
       }
     }

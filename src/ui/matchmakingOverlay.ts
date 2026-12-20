@@ -273,10 +273,12 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
         const tMeta = MOUNT_TIER_META[mount.tier];
         const mPip = el(
           'span',
-          `mmMountPip isTier-${mount.tier}${mSpec.isHybrid ? ' isHybrid' : ''}`,
-          `驹·${tMeta.short}${mSpec.shortName.slice(0, 2)}`,
+          `mmMountPip isTier-${mount.tier}${mSpec.isHybrid ? ' isHybrid' : ''}${mount.isResonant ? ' isResonant' : ''}`,
+          mount.isResonant
+            ? `驹·共${tMeta.short}${mSpec.shortName.slice(0, 2)}`
+            : `驹·${tMeta.short}${mSpec.shortName.slice(0, 2)}`,
         );
-        mPip.title = `伴骑 [${tMeta.short}] ${mountDisplayTitle(mount)} · ${mSpec.traitName}`;
+        mPip.title = `${mount.isResonant ? '御厩共鸣保底' : '专属契约坐骑'} [${tMeta.short}] ${mountDisplayTitle(mount)} · ${mSpec.traitName}`;
         pips.appendChild(mPip);
       }
       info.appendChild(pips);

@@ -55,8 +55,9 @@ function makeMemoryStorage(): Storage {
 }
 
 export function verifyKnightGear(): void {
-  // 1) 13 款骑士战具图鉴完整性与 4 品质编译校验（含余韵返冷章）
-  assert(GEAR_TEMPLATE_IDS.length === 13, `应有 13 款骑士战具，实际 ${GEAR_TEMPLATE_IDS.length}`);
+  // 1) 9 款铁匠铺战具图鉴完整性与 4 品质编译校验（4 枪锋 + 5 圣徽；马具已完整进化并入皇家马厩）
+  assert(GEAR_TEMPLATE_IDS.length === 9, `应有 9 款铁匠铺战具，实际 ${GEAR_TEMPLATE_IDS.length}`);
+  assert(GEAR_SLOTS.length === 2, `铁匠铺应有 2 个槽位（枪锋/圣徽），实际 ${GEAR_SLOTS.length}`);
   for (const slot of GEAR_SLOTS) {
     const count = GEAR_TEMPLATE_IDS.filter((id) => GEAR_TEMPLATES[id].slot === slot).length;
     const expected = slot === 'crest' ? 5 : 4;
@@ -65,7 +66,6 @@ export function verifyKnightGear(): void {
   const fixedRng = () => 0.72;
   const fullRoyalSet: OwnedGearItem[] = [
     rollGearItem({ templateId: 'lance_rebound', rarity: 'royal', rng: fixedRng, nowMs: 1 }),
-    rollGearItem({ templateId: 'saddle_ricochet', rarity: 'royal', rng: fixedRng, nowMs: 2 }),
     rollGearItem({ templateId: 'crest_warlord', rarity: 'royal', rng: fixedRng, nowMs: 3 }),
   ];
   assert(
@@ -74,19 +74,18 @@ export function verifyKnightGear(): void {
   );
   const modsMeadow = compileGearModifiers(fullRoyalSet, 0);
   const modsHigh = compileGearModifiers(fullRoyalSet, 4);
-  assert(modsMeadow.wallBounceSpeed > 0 && modsHigh.wallBounceSpeed > 0, '弹射金蹄铁应提供撞墙提速');
   assert(
     modsHigh.maxHpFlat >= modsMeadow.maxHpFlat &&
       modsHigh.spearDmgPct >= modsMeadow.spearDmgPct,
     '青草校场 0.75× 副词条保护后高段位副词条加成应 >= 青草校场',
   );
   assert(
-    generateBotGearLoadout('hook', 0).length === 0 && generateBotGearLoadout('hook', 3).length === 3,
-    'AI 战具仅在白银及以上段位启用',
+    generateBotGearLoadout('hook', 0).length === 0 && generateBotGearLoadout('hook', 3).length === 2,
+    'AI 铁匠铺战具仅在白银及以上段位启用（枪锋+圣徽双槽，避免与坐骑双叠加）',
   );
 
   // 2) 物理与战斗引擎真实生效校验
-  // 2a) 撞墙加速 + 回马银枪弹射暴击窗
+  // 2a) 回马银枪撞墙触发弹射暴击窗 + 副词条弹墙提速
   const wallX = arenaWidth() - 0.1;
   const plainRunner = createBallBody({
     x: wallX,
@@ -100,6 +99,13 @@ export function verifyKnightGear(): void {
   resolveArenaWall(plainRunner);
   const plainSpeed = Math.hypot(plainRunner.vx, plainRunner.vy);
 
+  const reboundWithWallSub: OwnedGearItem = {
+    ...fullRoyalSet[0]!,
+    subStats: [
+      { kind: 'wallBounceSpeed', value: 1.0, rollQuality: 0.9 },
+      { kind: 'spearDmgPct', value: 0.08, rollQuality: 0.9 },
+    ],
+  };
   const gearedRunner = createBallBody({
     x: wallX,
     y: 12,
@@ -109,29 +115,22 @@ export function verifyKnightGear(): void {
     team: 'red',
     hero: 'hook',
   });
-  attachGearModsToBall(gearedRunner, modsHigh, { resetHp: true, applyStartUlt: true });
+  attachGearModsToBall(gearedRunner, compileGearModifiers([reboundWithWallSub], 4), {
+    resetHp: true,
+    applyStartUlt: true,
+  });
   resolveArenaWall(gearedRunner);
   const gearedSpeed = Math.hypot(gearedRunner.vx, gearedRunner.vy);
   assert(
     gearedSpeed > plainSpeed + 0.4,
-    `弹射金蹄铁应显著提升撞墙反弹速度 (${gearedSpeed.toFixed(2)} vs ${plainSpeed.toFixed(2)})`,
+    `弹墙提速词条应提升撞墙反弹速度 (${gearedSpeed.toFixed(2)} vs ${plainSpeed.toFixed(2)})`,
   );
   assert((gearedRunner.gearReboundCritRemain ?? 0) > 1.0, '回马银枪撞墙后应进入弹射暴击窗口');
 
-  // 2b) 重甲镇岳鞍：强控时长缩减
+  // 2b) 硬控基础结算保活校验（原镇岳鞍抗控已移入玄铁坐骑，在 verifyMountStable 验证）
   const ccPlain = createBallBody({ x: 10, y: 10, color: 0xe04f3e, team: 'red', hero: 'nail' });
-  const ccBastion = createBallBody({ x: 10, y: 10, color: 0xe04f3e, team: 'red', hero: 'nail' });
-  const bastionMods = compileGearModifiers(
-    [rollGearItem({ templateId: 'saddle_bastion', rarity: 'royal', rng: fixedRng, nowMs: 4 })],
-    4,
-  );
-  attachGearModsToBall(ccBastion, bastionMods, { resetHp: true });
   const plainCc = applyHardCc(ccPlain, 1.2, 10);
-  const bastionCc = applyHardCc(ccBastion, 1.2, 10);
-  assert(
-    bastionCc < plainCc - 0.15,
-    `重甲镇岳鞍应缩减硬控时长 (${bastionCc.toFixed(2)} vs ${plainCc.toFixed(2)})`,
-  );
+  assert(plainCc >= 1.15, `无抗控时硬控应完整结算 (${plainCc.toFixed(2)})`);
 
   // 2c) 迅捷刺剑：刺枪冷却缩短
   const rapierA = createBallBody({

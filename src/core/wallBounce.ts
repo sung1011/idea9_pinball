@@ -89,34 +89,12 @@ export function bounceAlongInwardNormal(ball: BallBody, nx: number, ny: number):
       }
     }
     const gm = ball.gearMods;
-    if (gm) {
-      if (gm.wallBounceSpeed > 0) {
-        const postSpd = hypot2(ball.vx, ball.vy);
-        if (postSpd > EPS) {
-          const boosted = Math.min(13.2, postSpd + gm.wallBounceSpeed);
-          const mul = boosted / postSpd;
-          ball.vx *= mul;
-          ball.vy *= mul;
-          if (boosted > speedCapOf(ball)) {
-            ball.allowOverCap = true;
-          }
-        }
-      }
-      if (gm.reboundCritSec > 0) {
-        ball.gearReboundCritRemain = Math.max(ball.gearReboundCritRemain ?? 0, gm.reboundCritSec);
-      }
-    }
-    return true;
-  }
-  const scale = 1 + WALL_RESTITUTION;
-  ball.vx -= scale * vn * nx;
-  ball.vy -= scale * vn * ny;
-  const gm = ball.gearMods;
-  if (gm) {
-    if (gm.wallBounceSpeed > 0) {
+    const mm = ball.mountMods;
+    const wallBounceSpeed = (gm?.wallBounceSpeed ?? 0) + (mm?.wallBounceSpeed ?? 0);
+    if (wallBounceSpeed > 0) {
       const postSpd = hypot2(ball.vx, ball.vy);
       if (postSpd > EPS) {
-        const boosted = Math.min(13.2, postSpd + gm.wallBounceSpeed);
+        const boosted = Math.min(13.2, postSpd + wallBounceSpeed);
         const mul = boosted / postSpd;
         ball.vx *= mul;
         ball.vy *= mul;
@@ -125,9 +103,31 @@ export function bounceAlongInwardNormal(ball: BallBody, nx: number, ny: number):
         }
       }
     }
-    if (gm.reboundCritSec > 0) {
+    if (gm && gm.reboundCritSec > 0) {
       ball.gearReboundCritRemain = Math.max(ball.gearReboundCritRemain ?? 0, gm.reboundCritSec);
     }
+    return true;
+  }
+  const scale = 1 + WALL_RESTITUTION;
+  ball.vx -= scale * vn * nx;
+  ball.vy -= scale * vn * ny;
+  const gm = ball.gearMods;
+  const mm = ball.mountMods;
+  const wallBounceSpeed = (gm?.wallBounceSpeed ?? 0) + (mm?.wallBounceSpeed ?? 0);
+  if (wallBounceSpeed > 0) {
+    const postSpd = hypot2(ball.vx, ball.vy);
+    if (postSpd > EPS) {
+      const boosted = Math.min(13.2, postSpd + wallBounceSpeed);
+      const mul = boosted / postSpd;
+      ball.vx *= mul;
+      ball.vy *= mul;
+      if (boosted > speedCapOf(ball)) {
+        ball.allowOverCap = true;
+      }
+    }
+  }
+  if (gm && gm.reboundCritSec > 0) {
+    ball.gearReboundCritRemain = Math.max(ball.gearReboundCritRemain ?? 0, gm.reboundCritSec);
   }
   return true;
 }

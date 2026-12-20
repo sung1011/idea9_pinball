@@ -98,10 +98,13 @@ import {
   GEAR_RARITY_META,
   GEAR_SLOTS,
   GEAR_TEMPLATES,
+  LEGACY_SADDLE_LINEAGE,
   compileGearModifiers,
   createPostBattleLootDraft,
   gearScoreOf,
+  isGearRarity,
   isGearSlot,
+  isLegacySaddleTemplateId,
   reforgeGearItem,
   rollBattleChestGear,
   rollCrownChestGear,
@@ -109,6 +112,7 @@ import {
   sanitizeOwnedGearItem,
   temperGearItem,
   type GearCombatModifiers,
+  type GearRarity,
   type GearSlot,
   type HeroGearLoadout,
   type LootDraftSource,
@@ -116,6 +120,8 @@ import {
   type PendingLootDraft,
 } from './knightGear';
 import {
+  HERO_DEFAULT_MOUNT_GENE,
+  MOUNT_DAILY_FREE_SUMMON_LIMIT,
   MOUNT_EMBLEM_CATALYST_COST,
   MOUNT_EMBLEM_T2_COST,
   MOUNT_GENE_DEFS,
@@ -128,8 +134,10 @@ import {
   STABLE_GRID_SIZE,
   compileMountModifiers,
   computeGrazingAccrual,
+  computeStableResonanceTier,
   countMergeablePairs,
   createOwnedMount,
+  createResonantMountForHero,
   createStarterStableMounts,
   findFirstFreeSlot,
   isMountSpeciesId,
@@ -138,6 +146,7 @@ import {
   mountUsedSlotSet,
   resolveMountMerge,
   rollRandomBaseLineage,
+  sanitizeBoundHeroMount,
   sanitizeOwnedMount,
   stableGrazingRates,
   type MergeMountsOutcome,
@@ -259,9 +268,9 @@ export type MetaState = {
   kofLineup: readonly [HeroId, HeroId, HeroId];
   tutorialCompleted: boolean;
   tutorialSeen: boolean;
-  /** 骑士战具军械库 */
+  /** 骑士战具军械库（枪锋 / 圣徽；马具已整体进化并入皇家马厩） */
   gearInventory: readonly OwnedGearItem[];
-  /** 按英雄独立记忆的 3 槽战具穿戴（枪锋 / 马具 / 圣徽） */
+  /** 按英雄独立记忆的 2 槽铁匠铺战具穿戴（枪锋 / 圣徽） */
   equippedGear: Readonly<Partial<Record<HeroId, HeroGearLoadout>>>;
   /** 重铸火漆：用于铁匠铺副词条重铸、锁条洗练与淬火升品 */
   reforgeWax: number;
@@ -272,11 +281,13 @@ export type MetaState = {
   rallyRecord: RallyPersonalRecord;
   pinballRecord: PinballPersonalRecord;
   ringTiltRecord: RingTiltPersonalRecord;
-  /** 皇家马厩 4×4 牧场棋盘中的坐骑实体 */
+  /** 皇家马厩 4×4 繁育牧场棋盘中的坐骑实体 */
   stableMounts: readonly OwnedMount[];
-  /** 按英雄独立记忆的当前伴骑 UID（支持跨英雄灵活共用） */
+  /** 每位骑士专属结契出栏的独立战马（存储在 4×4 牧场棋盘之外，不挤占 16 格合成空间） */
+  heroMounts: Readonly<Partial<Record<HeroId, OwnedMount>>>;
+  /** 兼容快照：与 heroMounts 同步映射 hero -> boundMount.uid */
   equippedMounts: Readonly<Partial<Record<HeroId, string>>>;
-  /** 金穗燕麦：每 3 份可在食槽免费呼唤 1 匹幼驹 */
+  /** 金穗燕麦：每 2 份可在食槽呼唤 1 匹幼驹 */
   mountOats: number;
   /** 星霜灵犀草：T3+ 跨系杂交催化剂，大幅提升隐藏异变概率 */
   mountCatalysts: number;
@@ -296,6 +307,22 @@ export type MetaState = {
   mountGrazingBankOats: number;
   /** 上次领取每日免费食槽呼唤的日期键 */
   mountDailyFreeSummonDate: string;
+  /** 今日已使用的免费食槽呼唤次数（上限 MOUNT_DAILY_FREE_SUMMON_LIMIT = 2） */
+  mountDailyFreeSummonCount: number;
+  /** 旧版马具并入皇家马厩后的一次性无损补偿提示 */
+  saddleMigrationNotice?: string;
+};
+
+export type HeroEffectiveMount = {
+  mount: OwnedMount | null;
+  /** 是否拥有该骑士自己独立结契的专属坐骑 */
+  isBound: boolean;
+  /** 是否正享受「御厩共鸣」保底或阶位增幅 */
+  isResonant: boolean;
+  /** 局内实际生效阶位（若专属坐骑低于共鸣底线，则按共鸣底线增幅） */
+  effectiveTier: MountTier | 0;
+  /** 当前全营地御厩共鸣保底阶位 (0..4) */
+  resonanceTier: 0 | 1 | 2 | 3 | 4;
 };
 
 export type MetaActionResult = {
@@ -516,16 +543,20 @@ export type MetaStore = {
   revealPendingLoot: () => PendingLootDraft | null;
   claimPendingLoot: (uid: string, equipToHero?: HeroId) => ClaimLootDraftResult;
   autoClaimPendingLoot: () => ClaimLootDraftResult;
-  /** 皇家马厩 · 坐骑合成培养系统 */
+  /** 皇家马厩 · 坐骑合成培养系统（马具全面升级为专属契约伴骑） */
   getHeroMount: (hero: HeroId) => OwnedMount | null;
+  getHeroEffectiveMount: (hero: HeroId) => HeroEffectiveMount;
+  getStableResonanceTier: () => 0 | 1 | 2 | 3 | 4;
   getHeroMountMods: (hero: HeroId) => MountCombatModifiers | undefined;
   isMountEquippedByAny: (uid: string) => HeroId[];
   getStableGrazingPending: (nowMs?: number) => { gold: number; oats: number; goldPerHour: number };
+  remainingDailyFreeMountSummons: (nowMs?: number) => number;
   hasDailyFreeMountSummon: (nowMs?: number) => boolean;
   claimableMountCodexCount: () => number;
   mergeableMountPairCount: () => number;
   unseenMountCount: () => number;
   markAllMountsSeen: () => void;
+  consumeSaddleMigrationNotice: () => string | null;
   harvestStableGrazing: (nowMs?: number) => {
     ok: boolean;
     message: string;
@@ -544,6 +575,14 @@ export type MetaStore = {
     nowMs?: number,
     rng?: () => number,
   ) => MergeMountsOutcome;
+  /** 将 4×4 繁育牧场中的坐骑直接融合进指定骑士的专属契约坐骑，原地升阶/异变 */
+  mergePaddockIntoHeroMount: (
+    hero: HeroId,
+    sourceUid: string,
+    useCatalyst?: boolean,
+    nowMs?: number,
+    rng?: () => number,
+  ) => MergeMountsOutcome;
   moveStableMount: (uid: string, toSlot: number) => MetaActionResult;
   quickMergeStableT1: (
     nowMs?: number,
@@ -551,6 +590,7 @@ export type MetaStore = {
   ) => { ok: boolean; message: string; mergedCount: number };
   toggleMountLock: (uid: string) => MetaActionResult;
   equipHeroMount: (hero: HeroId, uid: string | null) => MetaActionResult;
+  toggleHeroMountAppearance: (hero: HeroId) => MetaActionResult;
   retireStableMount: (uid: string) => {
     ok: boolean;
     message: string;
@@ -625,6 +665,7 @@ type RawMetaSave = {
   pinballRecord?: unknown;
   ringTiltRecord?: unknown;
   stableMounts?: unknown;
+  heroMounts?: unknown;
   equippedMounts?: unknown;
   mountOats?: unknown;
   mountCatalysts?: unknown;
@@ -636,6 +677,8 @@ type RawMetaSave = {
   mountGrazingBankGold?: unknown;
   mountGrazingBankOats?: unknown;
   mountDailyFreeSummonDate?: unknown;
+  mountDailyFreeSummonCount?: unknown;
+  saddleMigrationNotice?: unknown;
 };
 
 function emptyChestSlots(): (BattleChest | null)[] {
@@ -721,8 +764,9 @@ function defaultMetaState(): MetaState {
     pinballRecord: defaultPinballRecord(),
     ringTiltRecord: defaultRingTiltRecord(),
     stableMounts: createStarterStableMounts(now),
+    heroMounts: {},
     equippedMounts: {},
-    mountOats: 6,
+    mountOats: 8,
     mountCatalysts: 1,
     mountEmblems: 0,
     mountPityCount: 0,
@@ -732,6 +776,7 @@ function defaultMetaState(): MetaState {
     mountGrazingBankGold: 24,
     mountGrazingBankOats: 0,
     mountDailyFreeSummonDate: '',
+    mountDailyFreeSummonCount: 0,
   };
 }
 
@@ -1269,10 +1314,53 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
     }
   }
 
+  type LegacySaddleInfo = {
+    uid: string;
+    lineage: MountBaseLineage;
+    rarity: GearRarity;
+  };
+  const legacySaddlesByUid = new Map<string, LegacySaddleInfo>();
+  let legacyCompGold = 0;
+  let legacyCompOats = 0;
+  let legacyCompEmblems = 0;
+  let legacyCompCatalysts = 0;
+
   const gearInventory: OwnedGearItem[] = [];
   const seenGearUid = new Set<string>();
   if (Array.isArray(raw.gearInventory)) {
     for (const entry of raw.gearInventory) {
+      if (entry && typeof entry === 'object') {
+        const rec = entry as Record<string, unknown>;
+        if (
+          typeof rec.uid === 'string' &&
+          rec.uid &&
+          isLegacySaddleTemplateId(rec.templateId) &&
+          !legacySaddlesByUid.has(rec.uid)
+        ) {
+          const rarity: GearRarity = isGearRarity(rec.rarity) ? rec.rarity : 'iron';
+          const lineage = LEGACY_SADDLE_LINEAGE[rec.templateId];
+          legacySaddlesByUid.set(rec.uid, { uid: rec.uid, lineage, rarity });
+          if (rarity === 'royal') {
+            legacyCompGold += 260;
+            legacyCompOats += 14;
+            legacyCompEmblems += 18;
+            legacyCompCatalysts += 1;
+          } else if (rarity === 'gilded') {
+            legacyCompGold += 140;
+            legacyCompOats += 9;
+            legacyCompEmblems += 10;
+          } else if (rarity === 'steel') {
+            legacyCompGold += 70;
+            legacyCompOats += 5;
+            legacyCompEmblems += 5;
+          } else {
+            legacyCompGold += 35;
+            legacyCompOats += 3;
+            legacyCompEmblems += 2;
+          }
+          continue;
+        }
+      }
       const clean = sanitizeOwnedGearItem(entry);
       if (clean && !seenGearUid.has(clean.uid)) {
         seenGearUid.add(clean.uid);
@@ -1282,6 +1370,7 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
   }
   const gearByUid = new Map<string, OwnedGearItem>(gearInventory.map((g) => [g.uid, g]));
   const equippedGear: Partial<Record<HeroId, HeroGearLoadout>> = {};
+  const legacyEquippedSaddleByHero: Partial<Record<HeroId, LegacySaddleInfo>> = {};
   if (raw.equippedGear && typeof raw.equippedGear === 'object') {
     for (const [heroKey, rawLoadout] of Object.entries(raw.equippedGear as Record<string, unknown>)) {
       if (!isHeroId(heroKey) || !rawLoadout || typeof rawLoadout !== 'object') {
@@ -1289,6 +1378,13 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
       }
       const loadout: HeroGearLoadout = {};
       for (const [slotKey, uidVal] of Object.entries(rawLoadout as Record<string, unknown>)) {
+        if (slotKey === 'saddle' && typeof uidVal === 'string') {
+          const legacyInfo = legacySaddlesByUid.get(uidVal);
+          if (legacyInfo) {
+            legacyEquippedSaddleByHero[heroKey] = legacyInfo;
+          }
+          continue;
+        }
         if (!isGearSlot(slotKey) || typeof uidVal !== 'string') {
           continue;
         }
@@ -1335,6 +1431,7 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
   }
 
   const hasStableField = raw.stableMounts !== undefined;
+  const hasHeroMountsField = raw.heroMounts !== undefined;
   const nowSanitize = Date.now();
   const stableMounts: OwnedMount[] = [];
   const usedMountSlots = new Set<number>();
@@ -1354,15 +1451,83 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
       seenMountUid.add(starter.uid);
     }
   }
-  const mountByUid = new Map<string, OwnedMount>(stableMounts.map((m) => [m.uid, m]));
-  const equippedMounts: Partial<Record<HeroId, string>> = {};
-  if (raw.equippedMounts && typeof raw.equippedMounts === 'object') {
-    for (const [heroKey, uidVal] of Object.entries(raw.equippedMounts as Record<string, unknown>)) {
-      if (isHeroId(heroKey) && typeof uidVal === 'string' && mountByUid.has(uidVal)) {
-        equippedMounts[heroKey] = uidVal;
+
+  // 读取新版每骑士专属离格坐骑 heroMounts；若为旧版共用存档，则将首名骑手坐骑迁出棋盘至专属槽
+  const heroMounts: Partial<Record<HeroId, OwnedMount>> = {};
+  const boundUidSet = new Set<string>();
+  if (raw.heroMounts && typeof raw.heroMounts === 'object') {
+    for (const [heroKey, rawBound] of Object.entries(raw.heroMounts as Record<string, unknown>)) {
+      if (!isHeroId(heroKey)) continue;
+      const cleanBound = sanitizeBoundHeroMount(rawBound);
+      if (cleanBound && !boundUidSet.has(cleanBound.uid)) {
+        boundUidSet.add(cleanBound.uid);
+        heroMounts[heroKey] = cleanBound;
       }
     }
+    // 防御性清理：若某 uid 同时存在于 heroMounts 与 stableMounts，保留专属契约版并从棋盘移除
+    if (boundUidSet.size > 0) {
+      for (let i = stableMounts.length - 1; i >= 0; i -= 1) {
+        if (boundUidSet.has(stableMounts[i]!.uid)) {
+          stableMounts.splice(i, 1);
+        }
+      }
+    }
+  } else if (raw.equippedMounts && typeof raw.equippedMounts === 'object') {
+    let sharedGraceOats = 0;
+    const claimedLegacyUids = new Set<string>();
+    for (const [heroKey, uidVal] of Object.entries(raw.equippedMounts as Record<string, unknown>)) {
+      if (!isHeroId(heroKey) || typeof uidVal !== 'string') continue;
+      const idx = stableMounts.findIndex((m) => m.uid === uidVal);
+      if (idx >= 0 && !claimedLegacyUids.has(uidVal)) {
+        const [moved] = stableMounts.splice(idx, 1);
+        claimedLegacyUids.add(uidVal);
+        boundUidSet.add(moved.uid);
+        heroMounts[heroKey] = { ...moved, slotIndex: -1 };
+      } else if (claimedLegacyUids.has(uidVal)) {
+        // 旧档多英雄共用同一匹马：其余英雄享御厩共鸣保底，并额外补发燕麦助其养成专属坐骑
+        sharedGraceOats = Math.min(16, sharedGraceOats + 4);
+      }
+    }
+    legacyCompOats += sharedGraceOats;
   }
+
+  // 旧版已穿戴的精钢/鎏金/皇家传奇马具：为该英雄直接赠予对应血统 T2/T3/T4 专属契约坐骑
+  let giftedHeroMountCount = 0;
+  for (const h of HERO_IDS) {
+    const leg = legacyEquippedSaddleByHero[h];
+    if (!leg || leg.rarity === 'iron') continue;
+    const giftTier: MountTier = leg.rarity === 'royal' ? 4 : leg.rarity === 'gilded' ? 3 : 2;
+    const existing = heroMounts[h];
+    if (!existing || existing.tier < giftTier) {
+      const gifted = createOwnedMount({
+        speciesId: leg.lineage,
+        tier: giftTier,
+        slotIndex: -1,
+        primaryGene: HERO_DEFAULT_MOUNT_GENE[h],
+        secondaryGene: giftTier >= 4 ? 'valiant' : undefined,
+        now: nowSanitize + giftedHeroMountCount,
+        isNew: true,
+      });
+      // 若该骑士原有更低阶坐骑且棋盘有空位，送回牧场不丢马
+      if (existing) {
+        const freeSlot = findFirstFreeSlot(mountUsedSlotSet(stableMounts));
+        if (freeSlot >= 0) {
+          stableMounts.push({ ...existing, slotIndex: freeSlot });
+        }
+      }
+      heroMounts[h] = gifted;
+      giftedHeroMountCount += 1;
+    }
+  }
+
+  const equippedMounts: Partial<Record<HeroId, string>> = {};
+  for (const h of HERO_IDS) {
+    const bm = heroMounts[h];
+    if (bm) {
+      equippedMounts[h] = bm.uid;
+    }
+  }
+
   const mountCodexSet = new Set<MountSpeciesId>();
   if (Array.isArray(raw.mountCodex)) {
     for (const s of raw.mountCodex) {
@@ -1373,6 +1538,11 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
   }
   for (const m of stableMounts) {
     mountCodexSet.add(m.speciesId);
+  }
+  for (const bm of Object.values(heroMounts)) {
+    if (bm) {
+      mountCodexSet.add(bm.speciesId);
+    }
   }
   const mountCodexClaimedSet = new Set<MountSpeciesId>();
   if (Array.isArray(raw.mountCodexClaimed)) {
@@ -1389,11 +1559,32 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
       ? Math.floor(raw.mountLastHarvestAt)
       : nowSanitize;
 
+  const rawFreeDate =
+    typeof raw.mountDailyFreeSummonDate === 'string' ? raw.mountDailyFreeSummonDate : '';
+  const mountDailyFreeSummonCount =
+    typeof raw.mountDailyFreeSummonCount === 'number' && Number.isFinite(raw.mountDailyFreeSummonCount)
+      ? Math.min(MOUNT_DAILY_FREE_SUMMON_LIMIT, Math.max(0, Math.floor(raw.mountDailyFreeSummonCount)))
+      : rawFreeDate
+        ? 1
+        : 0;
+
+  let saddleMigrationNotice =
+    typeof raw.saddleMigrationNotice === 'string' && raw.saddleMigrationNotice.trim()
+      ? raw.saddleMigrationNotice.trim()
+      : undefined;
+  if (legacySaddlesByUid.size > 0) {
+    const giftTxt = giftedHeroMountCount > 0 ? ` · 直赠 ${giftedHeroMountCount} 匹专属契约战驹` : '';
+    const catTxt = legacyCompCatalysts > 0 ? ` · 灵犀草 +${legacyCompCatalysts}` : '';
+    saddleMigrationNotice = `马具已全面进化并入皇家马厩！旧版 ${legacySaddlesByUid.size} 件马具已无损转化：+${legacyCompGold} 金币 · +${legacyCompOats} 燕麦 · +${legacyCompEmblems} 徽印${catTxt}${giftTxt}`;
+  } else if (!hasHeroMountsField && Object.keys(heroMounts).length > 0 && legacyCompOats > 0) {
+    saddleMigrationNotice = `皇家马厩升级为「每位骑士专属坐骑契约 + 御厩共鸣保底」！已释放 4×4 繁育格并额外补发 +${legacyCompOats} 燕麦`;
+  }
+
   return {
     version: META_SAVE_VERSION,
     trophies,
     bestTrophies,
-    gold: nonNegInt(raw.gold, 0),
+    gold: nonNegInt(raw.gold, 0) + legacyCompGold,
     chestSlots,
     winStreak: nonNegInt(raw.winStreak, 0),
     bestStreak: Math.max(nonNegInt(raw.winStreak, 0), nonNegInt(raw.bestStreak, 0)),
@@ -1440,18 +1631,20 @@ function sanitizeMetaState(raw: RawMetaSave): MetaState {
     pinballRecord: parsePinballRecord(raw.pinballRecord),
     ringTiltRecord: parseRingTiltRecord(raw.ringTiltRecord),
     stableMounts,
+    heroMounts,
     equippedMounts,
-    mountOats: nonNegInt(raw.mountOats, hasStableField ? 0 : 6),
-    mountCatalysts: nonNegInt(raw.mountCatalysts, hasStableField ? 0 : 1),
-    mountEmblems: nonNegInt(raw.mountEmblems, 0),
+    mountOats: nonNegInt(raw.mountOats, hasStableField ? 0 : 8) + legacyCompOats,
+    mountCatalysts: nonNegInt(raw.mountCatalysts, hasStableField ? 0 : 1) + legacyCompCatalysts,
+    mountEmblems: nonNegInt(raw.mountEmblems, 0) + legacyCompEmblems,
     mountPityCount: Math.min(MOUNT_PITY_MAX, nonNegInt(raw.mountPityCount, 0)),
     mountCodex: MOUNT_SPECIES_IDS.filter((s) => mountCodexSet.has(s)),
     mountCodexClaimed: MOUNT_SPECIES_IDS.filter((s) => mountCodexClaimedSet.has(s)),
     mountLastHarvestAt,
     mountGrazingBankGold: nonNegInt(raw.mountGrazingBankGold, hasStableField ? 0 : 24),
     mountGrazingBankOats: nonNegInt(raw.mountGrazingBankOats, 0),
-    mountDailyFreeSummonDate:
-      typeof raw.mountDailyFreeSummonDate === 'string' ? raw.mountDailyFreeSummonDate : '',
+    mountDailyFreeSummonDate: rawFreeDate,
+    mountDailyFreeSummonCount,
+    ...(saddleMigrationNotice ? { saddleMigrationNotice } : {}),
   };
 }
 
@@ -1518,6 +1711,13 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         const parsed = JSON.parse(raw) as RawMetaSave;
         if (parsed && typeof parsed === 'object' && parsed.version === META_SAVE_VERSION) {
           state = sanitizeMetaState(parsed);
+          if (state.saddleMigrationNotice || parsed.heroMounts === undefined) {
+            try {
+              storage.setItem(META_SAVE_KEY, JSON.stringify(state));
+            } catch {
+              // ignore readonly storage
+            }
+          }
         } else {
           // 低于当前全服初始化纪元（version < 9）的历史存档一律清空当前进度并初始化为新号
           state = defaultMetaState();
@@ -1669,6 +1869,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     if (tab === 'stable') {
       return (
         state.stableMounts.some((m) => Boolean(m.isNew)) ||
+        Object.values(state.heroMounts).some((m) => Boolean(m?.isNew)) ||
         state.mountCodex.some((s) => !state.mountCodexClaimed.includes(s))
       );
     }
@@ -1686,7 +1887,6 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     const loadout = state.equippedGear[hero];
     return {
       lance: gearByUid(loadout?.lance),
-      saddle: gearByUid(loadout?.saddle),
       crest: gearByUid(loadout?.crest),
     };
   };
@@ -1709,11 +1909,29 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     const owners: HeroId[] = [];
     for (const h of HERO_IDS) {
       const loadout = state.equippedGear[h];
-      if (loadout && (loadout.lance === uid || loadout.saddle === uid || loadout.crest === uid)) {
+      if (loadout && (loadout.lance === uid || loadout.crest === uid)) {
         owners.push(h);
       }
     }
     return owners;
+  };
+
+  const boundHeroMountList = (
+    map: Readonly<Partial<Record<HeroId, OwnedMount>>> = state.heroMounts,
+  ): OwnedMount[] =>
+    HERO_IDS.map((h) => map[h]).filter((m): m is OwnedMount => Boolean(m));
+
+  const syncEquippedMountsMap = (
+    map: Readonly<Partial<Record<HeroId, OwnedMount>>>,
+  ): Partial<Record<HeroId, string>> => {
+    const out: Partial<Record<HeroId, string>> = {};
+    for (const h of HERO_IDS) {
+      const bm = map[h];
+      if (bm) {
+        out[h] = bm.uid;
+      }
+    }
+    return out;
   };
 
   const mountByUid = (uid: string | undefined): OwnedMount | null => {
@@ -1721,15 +1939,61 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     return state.stableMounts.find((m) => m.uid === uid) ?? null;
   };
 
-  const getHeroMount = (hero: HeroId): OwnedMount | null => mountByUid(state.equippedMounts[hero]);
+  const getStableResonanceTier = (): 0 | 1 | 2 | 3 | 4 =>
+    computeStableResonanceTier(state.heroMounts);
 
-  const getHeroMountMods = (hero: HeroId): MountCombatModifiers | undefined =>
-    compileMountModifiers(getHeroMount(hero), arenaForTrophies(state.trophies).index);
+  const getHeroMount = (hero: HeroId): OwnedMount | null => state.heroMounts[hero] ?? null;
+
+  const getHeroEffectiveMount = (hero: HeroId): HeroEffectiveMount => {
+    const bound = state.heroMounts[hero] ?? null;
+    const resonanceTier = getStableResonanceTier();
+    if (bound) {
+      const boosted = resonanceTier > bound.tier;
+      const effectiveTier = (boosted ? resonanceTier : bound.tier) as MountTier;
+      return {
+        mount: bound,
+        isBound: true,
+        isResonant: boosted,
+        effectiveTier,
+        resonanceTier,
+      };
+    }
+    if (resonanceTier >= 1) {
+      const resonant = createResonantMountForHero(hero, resonanceTier as MountTier);
+      return {
+        mount: resonant,
+        isBound: false,
+        isResonant: true,
+        effectiveTier: resonanceTier as MountTier,
+        resonanceTier,
+      };
+    }
+    return {
+      mount: null,
+      isBound: false,
+      isResonant: false,
+      effectiveTier: 0,
+      resonanceTier,
+    };
+  };
+
+  const getHeroMountMods = (hero: HeroId): MountCombatModifiers | undefined => {
+    const eff = getHeroEffectiveMount(hero);
+    if (!eff.mount || eff.effectiveTier <= 0) {
+      return undefined;
+    }
+    return compileMountModifiers(eff.mount, arenaForTrophies(state.trophies).index, {
+      hero,
+      preserveNativeBeast: true,
+      effectiveTier: eff.effectiveTier as MountTier,
+      isResonant: eff.isResonant,
+    });
+  };
 
   const isMountEquippedByAny = (uid: string): HeroId[] => {
     const owners: HeroId[] = [];
     for (const h of HERO_IDS) {
-      if (state.equippedMounts[h] === uid) {
+      if (state.heroMounts[h]?.uid === uid) {
         owners.push(h);
       }
     }
@@ -1791,8 +2055,9 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     goldPerHour: number;
   } => {
     const elapsed = Math.max(0, nowMs - state.mountLastHarvestAt);
-    const accrued = computeGrazingAccrual(state.stableMounts, elapsed);
-    const { goldPerHour } = stableGrazingRates(state.stableMounts);
+    const bound = boundHeroMountList();
+    const accrued = computeGrazingAccrual(state.stableMounts, elapsed, bound);
+    const { goldPerHour } = stableGrazingRates(state.stableMounts, bound);
     return {
       gold: state.mountGrazingBankGold + accrued.gold,
       oats: state.mountGrazingBankOats + accrued.oats,
@@ -3000,9 +3265,9 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         featReason: input.featReason,
         nowMs,
       });
-      const baseOats = draftSource === 'pvp_feat' ? 4 : draftSource === 'pvp_win' ? 3 : 2;
+      const baseOats = draftSource === 'pvp_feat' ? 5 : draftSource === 'pvp_win' ? 4 : 3;
       const shouldDropFoal =
-        draftSource === 'pvp_feat' || (draftSource === 'pvp_win' && Math.random() < 0.55);
+        draftSource === 'pvp_feat' || (draftSource === 'pvp_win' && Math.random() < 0.65);
       const foalTier: MountTier = draftSource === 'pvp_feat' && Math.random() < 0.35 ? 2 : 1;
       const mountDrop = shouldDropFoal
         ? grantMountOrOats(state.stableMounts, state.mountCodex, {
@@ -3017,9 +3282,12 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
             overflowOats: 0,
           };
       const matchOats = baseOats + mountDrop.overflowOats;
-      const { goldPerHour, bountifulCount } = stableGrazingRates(mountDrop.nextMounts);
+      const boundForGraze = boundHeroMountList();
+      const { goldPerHour, bountifulCount } = stableGrazingRates(mountDrop.nextMounts, boundForGraze);
       const pastureTickGold =
-        mountDrop.nextMounts.length > 0 ? Math.max(4, Math.round(goldPerHour * 0.12)) : 0;
+        mountDrop.nextMounts.length + boundForGraze.length > 0
+          ? Math.max(4, Math.round(goldPerHour * 0.12))
+          : 0;
       const pastureTickOats = bountifulCount > 0 && outcome === 'win' ? 1 : 0;
       const mountBonus: MountDropBonus = {
         oats: matchOats,
@@ -3339,7 +3607,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       const nextEquipped = { ...state.equippedGear, [hero]: nextLoadout };
       const ok = persist({ ...state, equippedGear: nextEquipped });
       return ok
-        ? { ok: true, message: `已卸下${heroZh(hero)}的${slot === 'lance' ? '枪锋' : slot === 'saddle' ? '马具' : '圣徽'}` }
+        ? { ok: true, message: `已卸下${heroZh(hero)}的${slot === 'lance' ? '枪锋' : '圣徽'}` }
         : { ok: false, message: statusMessage || '保存失败' };
     },
     toggleGearSubLock(uid, subIndex) {
@@ -3506,7 +3774,6 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       for (const h of HERO_IDS) {
         const l = state.equippedGear[h];
         if (l?.lance) keepUids.add(l.lance);
-        if (l?.saddle) keepUids.add(l.saddle);
         if (l?.crest) keepUids.add(l.crest);
       }
       const bestByTemplate = new Map<string, OwnedGearItem>();
@@ -3636,32 +3903,62 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         : { ok: false, message: '保存失败', goldGranted: 0, waxGranted: 0 };
     },
     getHeroMount,
+    getHeroEffectiveMount,
+    getStableResonanceTier,
     getHeroMountMods,
     isMountEquippedByAny,
     getStableGrazingPending,
+    remainingDailyFreeMountSummons(nowMs = Date.now()) {
+      const today = formatDailyDateKey(nowMs);
+      const used = state.mountDailyFreeSummonDate === today ? state.mountDailyFreeSummonCount : 0;
+      return Math.max(0, MOUNT_DAILY_FREE_SUMMON_LIMIT - used);
+    },
     hasDailyFreeMountSummon(nowMs = Date.now()) {
-      return state.mountDailyFreeSummonDate !== formatDailyDateKey(nowMs);
+      const today = formatDailyDateKey(nowMs);
+      const used = state.mountDailyFreeSummonDate === today ? state.mountDailyFreeSummonCount : 0;
+      return used < MOUNT_DAILY_FREE_SUMMON_LIMIT;
     },
     claimableMountCodexCount() {
       return state.mountCodex.filter((s) => !state.mountCodexClaimed.includes(s)).length;
     },
     mergeableMountPairCount() {
-      return countMergeablePairs(state.stableMounts);
+      return countMergeablePairs(state.stableMounts, boundHeroMountList());
     },
     unseenMountCount() {
-      return state.stableMounts.filter((m) => Boolean(m.isNew)).length;
+      return (
+        state.stableMounts.filter((m) => Boolean(m.isNew)).length +
+        boundHeroMountList().filter((m) => Boolean(m.isNew)).length
+      );
     },
     markAllMountsSeen() {
-      if (!state.stableMounts.some((m) => m.isNew) && state.seenLobbyTabs.includes('stable')) {
+      const hasNewPaddock = state.stableMounts.some((m) => m.isNew);
+      const hasNewBound = boundHeroMountList().some((m) => m.isNew);
+      if (!hasNewPaddock && !hasNewBound && state.seenLobbyTabs.includes('stable')) {
         return;
+      }
+      const nextHeroMounts: Partial<Record<HeroId, OwnedMount>> = {};
+      for (const h of HERO_IDS) {
+        const bm = state.heroMounts[h];
+        if (bm) {
+          nextHeroMounts[h] = bm.isNew ? { ...bm, isNew: false } : bm;
+        }
       }
       persist({
         ...state,
         stableMounts: state.stableMounts.map((m) => (m.isNew ? { ...m, isNew: false } : m)),
+        heroMounts: nextHeroMounts,
         seenLobbyTabs: state.seenLobbyTabs.includes('stable')
           ? state.seenLobbyTabs
           : [...state.seenLobbyTabs, 'stable'],
       });
+    },
+    consumeSaddleMigrationNotice() {
+      const msg = state.saddleMigrationNotice ?? null;
+      if (!msg) return null;
+      const next = { ...state };
+      delete next.saddleMigrationNotice;
+      persist(next);
+      return msg;
     },
     harvestStableGrazing(nowMs = Date.now()) {
       const pending = getStableGrazingPending(nowMs);
@@ -3693,15 +3990,18 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         return { ok: false, message: `牧场已满 (${STABLE_GRID_SIZE}/${STABLE_GRID_SIZE})，请先合成或退役多余坐骑` };
       }
       const today = formatDailyDateKey(nowMs);
+      const usedToday = state.mountDailyFreeSummonDate === today ? state.mountDailyFreeSummonCount : 0;
       let nextGold = state.gold;
       let nextOats = state.mountOats;
       let nextFreeDate = state.mountDailyFreeSummonDate;
+      let nextFreeCount = state.mountDailyFreeSummonCount;
 
       if (payMode === 'free') {
-        if (state.mountDailyFreeSummonDate === today) {
-          return { ok: false, message: '今日免费幼驹呼唤已领取，可用燕麦或金币继续呼唤' };
+        if (usedToday >= MOUNT_DAILY_FREE_SUMMON_LIMIT) {
+          return { ok: false, message: `今日 ${MOUNT_DAILY_FREE_SUMMON_LIMIT} 次免费召驹已领完，可用燕麦或金币继续呼唤` };
         }
         nextFreeDate = today;
+        nextFreeCount = usedToday + 1;
       } else if (payMode === 'oats') {
         if (state.mountOats < MOUNT_SUMMON_OATS_COST) {
           return { ok: false, message: `金穗燕麦不足（需 ${MOUNT_SUMMON_OATS_COST} 份，当前 ${state.mountOats}）` };
@@ -3715,7 +4015,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       }
 
       const species = rollRandomBaseLineage(rng);
-      const tier: MountTier = rng() < 0.14 ? 2 : 1;
+      const tier: MountTier = rng() < 0.18 ? 2 : 1;
       const summoned = createOwnedMount({
         speciesId: species,
         tier,
@@ -3729,6 +4029,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         gold: nextGold,
         mountOats: nextOats,
         mountDailyFreeSummonDate: nextFreeDate,
+        mountDailyFreeSummonCount: nextFreeCount,
         stableMounts: [...state.stableMounts, summoned],
         mountCodex: withCodexSpecies(state.mountCodex, summoned.speciesId),
       });
@@ -3742,7 +4043,143 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         mount: summoned,
       };
     },
+    mergePaddockIntoHeroMount(hero, sourceUid, useCatalyst = false, nowMs = Date.now(), rng = Math.random) {
+      if (!isHeroId(hero)) {
+        return { ok: false, message: '未知骑士' };
+      }
+      const source = mountByUid(sourceUid);
+      const target = state.heroMounts[hero];
+      if (!source || !target) {
+        return { ok: false, message: '未找到可融合的牧场坐骑或骑士专属坐骑' };
+      }
+      const wantCatalyst = useCatalyst && state.mountCatalysts > 0;
+      const remaining = state.stableMounts.filter((m) => m.uid !== source.uid);
+      const freeSlotForBonus = findFirstFreeSlot(mountUsedSlotSet(remaining));
+      const resolved = resolveMountMerge({
+        source,
+        target,
+        pityCount: state.mountPityCount,
+        useCatalyst: wantCatalyst,
+        freeSlotForBonus,
+        now: nowMs,
+        rng,
+      });
+      if (!resolved.preview.canMerge || !resolved.resultMount) {
+        return { ok: false, message: resolved.preview.reason ?? '当前两匹坐骑无法融合升阶' };
+      }
+      const actuallyUsedCatalyst = resolved.preview.mode === 'hybrid' && wantCatalyst;
+      const upgradedBound: OwnedMount = {
+        ...resolved.resultMount,
+        slotIndex: -1,
+        isNew: false,
+      };
+      const nextMounts: OwnedMount[] = [...remaining];
+      if (resolved.bonusMount) {
+        nextMounts.push(resolved.bonusMount);
+      }
+      const nextHeroMounts: Partial<Record<HeroId, OwnedMount>> = {
+        ...state.heroMounts,
+        [hero]: upgradedBound,
+      };
+      const hadCodexBefore = state.mountCodex.includes(upgradedBound.speciesId);
+      let nextCodex = withCodexSpecies(state.mountCodex, upgradedBound.speciesId);
+      if (resolved.bonusMount) {
+        nextCodex = withCodexSpecies(nextCodex, resolved.bonusMount.speciesId);
+      }
+      const ok = persist({
+        ...state,
+        stableMounts: nextMounts,
+        heroMounts: nextHeroMounts,
+        equippedMounts: syncEquippedMountsMap(nextHeroMounts),
+        mountPityCount: resolved.nextPityCount,
+        mountCatalysts: Math.max(0, state.mountCatalysts - (actuallyUsedCatalyst ? 1 : 0)),
+        mountCodex: nextCodex,
+      });
+      if (!ok) {
+        return { ok: false, message: statusMessage || '保存失败' };
+      }
+      const title = mountDisplayTitle(upgradedBound);
+      const tShort = MOUNT_TIER_META[upgradedBound.tier].short;
+      const bonusTxt = resolved.bonusMount ? ' · 触发【早熟】额外返还 1 匹幼驹！' : '';
+      const msg = resolved.mutated
+        ? `${heroZh(hero)} 契约神兽血脉异变！晋升 [${tShort}]${title}！${bonusTxt}`
+        : resolved.preview.mode === 'hybrid'
+          ? `${heroZh(hero)} 契约坐骑秘典融育升阶为 [${tShort}]${title}（灵犀保底 ${resolved.nextPityCount}/${MOUNT_PITY_MAX}）${bonusTxt}`
+          : `${heroZh(hero)} 专属坐骑融合升阶为 [${tShort}]${title}！${bonusTxt}`;
+      return {
+        ok: true,
+        message: msg,
+        resultMount: upgradedBound,
+        mutated: resolved.mutated,
+        precociousBonusMount: resolved.bonusMount,
+        usedCatalyst: actuallyUsedCatalyst,
+        codexUnlocked: !hadCodexBefore,
+      };
+    },
     mergeStableMounts(sourceUid, targetUid, useCatalyst = false, nowMs = Date.now(), rng = Math.random) {
+      // 若 targetUid 指向某位骑士的离格专属契约坐骑，自动路由至原地融合升阶
+      const boundTargetHero = HERO_IDS.find((h) => state.heroMounts[h]?.uid === targetUid);
+      if (boundTargetHero) {
+        const source = mountByUid(sourceUid);
+        const target = state.heroMounts[boundTargetHero]!;
+        if (!source) {
+          return { ok: false, message: '未找到待融合的牧场坐骑' };
+        }
+        const wantCatalyst = useCatalyst && state.mountCatalysts > 0;
+        const remaining = state.stableMounts.filter((m) => m.uid !== source.uid);
+        const freeSlotForBonus = findFirstFreeSlot(mountUsedSlotSet(remaining));
+        const resolved = resolveMountMerge({
+          source,
+          target,
+          pityCount: state.mountPityCount,
+          useCatalyst: wantCatalyst,
+          freeSlotForBonus,
+          now: nowMs,
+          rng,
+        });
+        if (!resolved.preview.canMerge || !resolved.resultMount) {
+          return { ok: false, message: resolved.preview.reason ?? '当前两匹坐骑无法合成' };
+        }
+        const actuallyUsedCatalyst = resolved.preview.mode === 'hybrid' && wantCatalyst;
+        const upgradedBound: OwnedMount = { ...resolved.resultMount, slotIndex: -1, isNew: false };
+        const nextMounts = resolved.bonusMount ? [...remaining, resolved.bonusMount] : remaining;
+        const nextHeroMounts: Partial<Record<HeroId, OwnedMount>> = {
+          ...state.heroMounts,
+          [boundTargetHero]: upgradedBound,
+        };
+        const hadCodexBefore = state.mountCodex.includes(upgradedBound.speciesId);
+        let nextCodex = withCodexSpecies(state.mountCodex, upgradedBound.speciesId);
+        if (resolved.bonusMount) {
+          nextCodex = withCodexSpecies(nextCodex, resolved.bonusMount.speciesId);
+        }
+        const ok = persist({
+          ...state,
+          stableMounts: nextMounts,
+          heroMounts: nextHeroMounts,
+          equippedMounts: syncEquippedMountsMap(nextHeroMounts),
+          mountPityCount: resolved.nextPityCount,
+          mountCatalysts: Math.max(0, state.mountCatalysts - (actuallyUsedCatalyst ? 1 : 0)),
+          mountCodex: nextCodex,
+        });
+        if (!ok) {
+          return { ok: false, message: statusMessage || '保存失败' };
+        }
+        const title = mountDisplayTitle(upgradedBound);
+        const tShort = MOUNT_TIER_META[upgradedBound.tier].short;
+        const bonusTxt = resolved.bonusMount ? ' · 触发【早熟】额外返还 1 匹幼驹！' : '';
+        return {
+          ok: true,
+          message: resolved.mutated
+            ? `${heroZh(boundTargetHero)} 契约神兽异变！诞下 [${tShort}]${title}！${bonusTxt}`
+            : `${heroZh(boundTargetHero)} 专属坐骑融合升阶为 [${tShort}]${title}！${bonusTxt}`,
+          resultMount: upgradedBound,
+          mutated: resolved.mutated,
+          precociousBonusMount: resolved.bonusMount,
+          usedCatalyst: actuallyUsedCatalyst,
+          codexUnlocked: !hadCodexBefore,
+        };
+      }
+
       const source = mountByUid(sourceUid);
       const target = mountByUid(targetUid);
       if (!source || !target) {
@@ -3769,13 +4206,6 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       if (resolved.bonusMount) {
         nextMounts.push(resolved.bonusMount);
       }
-      // 自动把原装备在 source 或 target 上的骑士伴骑无缝转移到进化后的新坐骑
-      const nextEquipped: Partial<Record<HeroId, string>> = { ...state.equippedMounts };
-      for (const h of HERO_IDS) {
-        if (nextEquipped[h] === source.uid || nextEquipped[h] === target.uid) {
-          nextEquipped[h] = resolved.resultMount.uid;
-        }
-      }
       const hadCodexBefore = state.mountCodex.includes(resolved.resultMount.speciesId);
       let nextCodex = withCodexSpecies(state.mountCodex, resolved.resultMount.speciesId);
       if (resolved.bonusMount) {
@@ -3784,7 +4214,6 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       const ok = persist({
         ...state,
         stableMounts: nextMounts,
-        equippedMounts: nextEquipped,
         mountPityCount: resolved.nextPityCount,
         mountCatalysts: Math.max(0, state.mountCatalysts - (actuallyUsedCatalyst ? 1 : 0)),
         mountCodex: nextCodex,
@@ -3837,11 +4266,10 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     },
     quickMergeStableT1(nowMs = Date.now(), rng = Math.random) {
       const working = [...state.stableMounts];
-      const nextEquipped: Partial<Record<HeroId, string>> = { ...state.equippedMounts };
       let nextCodex = state.mountCodex;
       let mergedCount = 0;
 
-      // 仅自动合并未锁定的同系 T1 幼驹，保留 T2+ 与策略决策权
+      // 仅自动合并牧场内未锁定的同系 T1 幼驹，保留 T2+ 与策略决策权
       let progressed = true;
       while (progressed) {
         progressed = false;
@@ -3869,11 +4297,6 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
           if (resolved.bonusMount) {
             working.push(resolved.bonusMount);
           }
-          for (const h of HERO_IDS) {
-            if (nextEquipped[h] === a.uid || nextEquipped[h] === b.uid) {
-              nextEquipped[h] = resolved.resultMount.uid;
-            }
-          }
           nextCodex = withCodexSpecies(nextCodex, resolved.resultMount.speciesId);
           mergedCount += 1;
           progressed = true;
@@ -3886,7 +4309,6 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       const ok = persist({
         ...state,
         stableMounts: working,
-        equippedMounts: nextEquipped,
         mountCodex: nextCodex,
       });
       return ok
@@ -3895,52 +4317,140 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     },
     toggleMountLock(uid) {
       const m = mountByUid(uid);
-      if (!m) return { ok: false, message: '未找到坐骑' };
-      const nextLocked = !m.locked;
-      const ok = persist({
-        ...state,
-        stableMounts: state.stableMounts.map((item) =>
-          item.uid === uid ? { ...item, locked: nextLocked, isNew: false } : item,
-        ),
-      });
-      return ok
-        ? { ok: true, message: nextLocked ? `已上锁「${mountDisplayTitle(m)}」，防止误合与误退役` : `已解锁「${mountDisplayTitle(m)}」` }
-        : { ok: false, message: '保存失败' };
+      if (m) {
+        const nextLocked = !m.locked;
+        const ok = persist({
+          ...state,
+          stableMounts: state.stableMounts.map((item) =>
+            item.uid === uid ? { ...item, locked: nextLocked, isNew: false } : item,
+          ),
+        });
+        return ok
+          ? { ok: true, message: nextLocked ? `已上锁「${mountDisplayTitle(m)}」，防止误合与误退役` : `已解锁「${mountDisplayTitle(m)}」` }
+          : { ok: false, message: '保存失败' };
+      }
+      const ownerHero = HERO_IDS.find((h) => state.heroMounts[h]?.uid === uid);
+      if (ownerHero) {
+        const bm = state.heroMounts[ownerHero]!;
+        const nextLocked = !bm.locked;
+        const nextHeroMounts: Partial<Record<HeroId, OwnedMount>> = {
+          ...state.heroMounts,
+          [ownerHero]: { ...bm, locked: nextLocked, isNew: false },
+        };
+        const ok = persist({ ...state, heroMounts: nextHeroMounts });
+        return ok
+          ? { ok: true, message: nextLocked ? `已上锁「${mountDisplayTitle(bm)}」` : `已解锁「${mountDisplayTitle(bm)}」` }
+          : { ok: false, message: '保存失败' };
+      }
+      return { ok: false, message: '未找到坐骑' };
     },
     equipHeroMount(hero, uid) {
       if (!isHeroId(hero)) return { ok: false, message: '未知骑士' };
-      const nextEquipped: Partial<Record<HeroId, string>> = { ...state.equippedMounts };
+      const prevBound = state.heroMounts[hero] ?? null;
+
+      // 解契回栏：移回 4×4 繁育牧场空位
       if (!uid) {
-        delete nextEquipped[hero];
-        const ok = persist({ ...state, equippedMounts: nextEquipped });
+        if (!prevBound) {
+          return { ok: true, message: `${heroZh(hero)} 当前已使用本命默认战兽` };
+        }
+        const freeSlot = findFirstFreeSlot(mountUsedSlotSet(state.stableMounts));
+        if (freeSlot < 0) {
+          return {
+            ok: false,
+            message: `4×4 繁育牧场已满 (${STABLE_GRID_SIZE}/${STABLE_GRID_SIZE})，请先合成或退役 1 匹牧场坐骑再解契回栏`,
+          };
+        }
+        const nextHeroMounts: Partial<Record<HeroId, OwnedMount>> = { ...state.heroMounts };
+        delete nextHeroMounts[hero];
+        const returned: OwnedMount = { ...prevBound, slotIndex: freeSlot, isNew: false };
+        const ok = persist({
+          ...state,
+          stableMounts: [...state.stableMounts, returned],
+          heroMounts: nextHeroMounts,
+          equippedMounts: syncEquippedMountsMap(nextHeroMounts),
+        });
         return ok
-          ? { ok: true, message: `${heroZh(hero)} 已切回本命默认坐骑` }
+          ? { ok: true, message: `${heroZh(hero)} 已解契，「${mountDisplayTitle(prevBound)}」已回到 4×4 牧场` }
           : { ok: false, message: '保存失败' };
       }
+
+      if (prevBound && prevBound.uid === uid) {
+        return { ok: true, message: `${heroZh(hero)} 已与该坐骑缔结专属契约` };
+      }
+      const otherOwner = HERO_IDS.find((h) => h !== hero && state.heroMounts[h]?.uid === uid);
+      if (otherOwner) {
+        return {
+          ok: false,
+          message: `该坐骑已与「${heroZh(otherOwner)}」缔结专属契约，请先解契回栏后再结契`,
+        };
+      }
       const m = mountByUid(uid);
-      if (!m) return { ok: false, message: '坐骑不存在' };
-      nextEquipped[hero] = m.uid;
+      if (!m) return { ok: false, message: '牧场中未找到该坐骑' };
+
+      // 结契出栏（若该英雄已有旧契约马，则与新马原子互换站位，哪怕 16/16 满栏也能秒换！）
+      const nextMounts = state.stableMounts.filter((item) => item.uid !== m.uid);
+      if (prevBound) {
+        nextMounts.push({ ...prevBound, slotIndex: m.slotIndex, isNew: false });
+      }
+      const nextBound: OwnedMount = { ...m, slotIndex: -1, isNew: false };
+      const nextHeroMounts: Partial<Record<HeroId, OwnedMount>> = {
+        ...state.heroMounts,
+        [hero]: nextBound,
+      };
+      const prevRes = computeStableResonanceTier(state.heroMounts);
+      const nextRes = computeStableResonanceTier(nextHeroMounts);
       const ok = persist({
         ...state,
-        equippedMounts: nextEquipped,
-        stableMounts: state.stableMounts.map((item) =>
-          item.uid === m.uid ? { ...item, isNew: false } : item,
-        ),
+        stableMounts: nextMounts,
+        heroMounts: nextHeroMounts,
+        equippedMounts: syncEquippedMountsMap(nextHeroMounts),
       });
+      if (!ok) return { ok: false, message: '保存失败' };
+      const resTip = nextRes > prevRes ? ` · 御厩共鸣升至 T${nextRes}！` : '';
+      return {
+        ok: true,
+        message: prevBound
+          ? `${heroZh(hero)} 已换契 [${MOUNT_TIER_META[m.tier].short}]${mountDisplayTitle(m)}（旧骑已回栏）${resTip}`
+          : `${heroZh(hero)} 已与 [${MOUNT_TIER_META[m.tier].short}]${mountDisplayTitle(m)} 缔结专属契约（已腾出牧场格）！${resTip}`,
+      };
+    },
+    toggleHeroMountAppearance(hero) {
+      if (!isHeroId(hero)) return { ok: false, message: '未知骑士' };
+      const bm = state.heroMounts[hero];
+      if (!bm) {
+        return { ok: false, message: `${heroZh(hero)} 尚未缔结专属坐骑契约` };
+      }
+      const nextUseSpecies = !bm.useSpeciesSprite;
+      const nextHeroMounts: Partial<Record<HeroId, OwnedMount>> = {
+        ...state.heroMounts,
+        [hero]: { ...bm, useSpeciesSprite: nextUseSpecies },
+      };
+      const ok = persist({ ...state, heroMounts: nextHeroMounts });
       return ok
-        ? { ok: true, message: `${heroZh(hero)} 已换乘 [${MOUNT_TIER_META[m.tier].short}]${mountDisplayTitle(m)} 出战！` }
+        ? {
+            ok: true,
+            message: nextUseSpecies
+              ? `${heroZh(hero)} 局内已切换为「幻化异兽形态」（${MOUNT_SPECIES[bm.speciesId].name}）`
+              : `${heroZh(hero)} 局内已恢复「本命战兽形态」（保留血脉甲饰与光翼）`,
+          }
         : { ok: false, message: '保存失败' };
     },
     retireStableMount(uid) {
       const m = mountByUid(uid);
-      if (!m) return { ok: false, message: '未找到坐骑', goldGained: 0, emblemsGained: 0 };
+      if (!m) {
+        const ownerHero = HERO_IDS.find((h) => state.heroMounts[h]?.uid === uid);
+        if (ownerHero) {
+          return {
+            ok: false,
+            message: `该坐骑正与「${heroZh(ownerHero)}」缔结契约，请先点击「解契回栏」后再退役`,
+            goldGained: 0,
+            emblemsGained: 0,
+          };
+        }
+        return { ok: false, message: '未找到坐骑', goldGained: 0, emblemsGained: 0 };
+      }
       if (m.locked) {
         return { ok: false, message: '该坐骑已上锁，请先解锁后再送往马驿退役', goldGained: 0, emblemsGained: 0 };
-      }
-      const owners = isMountEquippedByAny(uid);
-      const nextEquipped: Partial<Record<HeroId, string>> = { ...state.equippedMounts };
-      for (const h of owners) {
-        delete nextEquipped[h];
       }
       const meta = MOUNT_TIER_META[m.tier];
       const hybridMul = MOUNT_SPECIES[m.speciesId].isHybrid ? 1.5 : 1;
@@ -3951,7 +4461,6 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         gold: state.gold + goldGained,
         mountEmblems: state.mountEmblems + emblemsGained,
         stableMounts: state.stableMounts.filter((item) => item.uid !== uid),
-        equippedMounts: nextEquipped,
       });
       return ok
         ? {
@@ -4086,12 +4595,12 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         rollGearItem({ templateId: 'lance_rebound', rarity: 'royal', nowMs: now + 1, isNew: true }),
         rollGearItem({ templateId: 'lance_siege', rarity: 'gilded', nowMs: now + 2, isNew: true }),
         rollGearItem({ templateId: 'lance_rapier', rarity: 'steel', nowMs: now + 3, isNew: true }),
-        rollGearItem({ templateId: 'saddle_ricochet', rarity: 'royal', nowMs: now + 4, isNew: true }),
-        rollGearItem({ templateId: 'saddle_spur', rarity: 'gilded', nowMs: now + 5, isNew: true }),
-        rollGearItem({ templateId: 'saddle_bastion', rarity: 'iron', nowMs: now + 6, isNew: true }),
-        rollGearItem({ templateId: 'crest_warlord', rarity: 'royal', nowMs: now + 7, isNew: true }),
-        rollGearItem({ templateId: 'crest_aegis', rarity: 'gilded', nowMs: now + 8, isNew: true }),
-        rollGearItem({ templateId: 'crest_chalice', rarity: 'steel', nowMs: now + 9, isNew: true }),
+        rollGearItem({ templateId: 'lance_breaker', rarity: 'iron', nowMs: now + 4, isNew: true }),
+        rollGearItem({ templateId: 'crest_warlord', rarity: 'royal', nowMs: now + 5, isNew: true }),
+        rollGearItem({ templateId: 'crest_aegis', rarity: 'gilded', nowMs: now + 6, isNew: true }),
+        rollGearItem({ templateId: 'crest_chalice', rarity: 'steel', nowMs: now + 7, isNew: true }),
+        rollGearItem({ templateId: 'crest_resonance', rarity: 'gilded', nowMs: now + 8, isNew: true }),
+        rollGearItem({ templateId: 'crest_echo', rarity: 'iron', nowMs: now + 9, isNew: true }),
       ];
       const ok = persist({
         ...state,
@@ -4101,7 +4610,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         seenLobbyTabs: state.seenLobbyTabs.filter((t) => t !== 'forge'),
       });
       return ok
-        ? { ok: true, message: `已赐予 9 件多品质战具（含 3 件皇家传奇）、+800 金币与 +30 重铸火漆！` }
+        ? { ok: true, message: `已赐予 9 件多品质枪锋与圣徽（含 2 件皇家传奇）、+800 金币与 +30 重铸火漆！` }
         : { ok: false, message: statusMessage || '保存失败' };
     },
     gmAdjustTrophies(delta) {
@@ -4227,27 +4736,51 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
           ? state.gearInventory
           : [
               rollGearItem({ templateId: 'lance_rebound', rarity: 'royal', nowMs: now + 1, isNew: true }),
-              rollGearItem({ templateId: 'saddle_ricochet', rarity: 'royal', nowMs: now + 2, isNew: true }),
-              rollGearItem({ templateId: 'crest_warlord', rarity: 'royal', nowMs: now + 3, isNew: true }),
-              rollGearItem({ templateId: 'lance_siege', rarity: 'gilded', nowMs: now + 4, isNew: true }),
-              rollGearItem({ templateId: 'saddle_spur', rarity: 'gilded', nowMs: now + 5, isNew: true }),
-              rollGearItem({ templateId: 'crest_aegis', rarity: 'gilded', nowMs: now + 6, isNew: true }),
+              rollGearItem({ templateId: 'crest_warlord', rarity: 'royal', nowMs: now + 2, isNew: true }),
+              rollGearItem({ templateId: 'lance_siege', rarity: 'gilded', nowMs: now + 3, isNew: true }),
+              rollGearItem({ templateId: 'crest_aegis', rarity: 'gilded', nowMs: now + 4, isNew: true }),
+              rollGearItem({ templateId: 'lance_rapier', rarity: 'steel', nowMs: now + 5, isNew: true }),
+              rollGearItem({ templateId: 'crest_echo', rarity: 'gilded', nowMs: now + 6, isNew: true }),
             ];
+      const ensuredHeroMounts: Partial<Record<HeroId, OwnedMount>> = { ...state.heroMounts };
+      if (!ensuredHeroMounts.hook || ensuredHeroMounts.hook.tier < 5) {
+        ensuredHeroMounts.hook = createOwnedMount({
+          speciesId: 'phoenix_gryphon',
+          tier: 5,
+          slotIndex: -1,
+          primaryGene: 'fiery',
+          secondaryGene: 'keen',
+          now: now + 11,
+          isNew: false,
+        });
+      }
+      if (!ensuredHeroMounts.ring || ensuredHeroMounts.ring.tier < 4) {
+        ensuredHeroMounts.ring = createOwnedMount({
+          speciesId: 'twin_unicorn',
+          tier: 4,
+          slotIndex: -1,
+          primaryGene: 'valiant',
+          secondaryGene: 'steady',
+          now: now + 12,
+          isNew: false,
+        });
+      }
       const ensuredMounts: OwnedMount[] =
-        state.stableMounts.some((m) => m.tier >= 4)
+        state.stableMounts.some((m) => m.tier >= 3)
           ? [...state.stableMounts]
           : [
               ...state.stableMounts.slice(0, 6),
-              createOwnedMount({ speciesId: 'phoenix_gryphon', tier: 5, slotIndex: 6, primaryGene: 'fiery', secondaryGene: 'keen', now: now + 11, isNew: true }),
-              createOwnedMount({ speciesId: 'twin_unicorn', tier: 4, slotIndex: 7, primaryGene: 'valiant', secondaryGene: 'steady', now: now + 12, isNew: true }),
-              createOwnedMount({ speciesId: 'ember', tier: 3, slotIndex: 8, primaryGene: 'pureblood', now: now + 13, isNew: true }),
-              createOwnedMount({ speciesId: 'gale', tier: 3, slotIndex: 9, primaryGene: 'precocious', now: now + 14, isNew: true }),
-              createOwnedMount({ speciesId: 'iron', tier: 3, slotIndex: 10, primaryGene: 'lucky', now: now + 15, isNew: true }),
-              createOwnedMount({ speciesId: 'frost', tier: 3, slotIndex: 11, primaryGene: 'bountiful', now: now + 16, isNew: true }),
+              createOwnedMount({ speciesId: 'ember', tier: 3, slotIndex: 6, primaryGene: 'pureblood', now: now + 13, isNew: true }),
+              createOwnedMount({ speciesId: 'gale', tier: 3, slotIndex: 7, primaryGene: 'precocious', now: now + 14, isNew: true }),
+              createOwnedMount({ speciesId: 'iron', tier: 3, slotIndex: 8, primaryGene: 'lucky', now: now + 15, isNew: true }),
+              createOwnedMount({ speciesId: 'frost', tier: 3, slotIndex: 9, primaryGene: 'bountiful', now: now + 16, isNew: true }),
             ];
       const ensuredCodex = new Set<MountSpeciesId>(state.mountCodex);
       for (const m of ensuredMounts) {
         ensuredCodex.add(m.speciesId);
+      }
+      for (const bm of Object.values(ensuredHeroMounts)) {
+        if (bm) ensuredCodex.add(bm.speciesId);
       }
       const ok = persist({
         ...state,
@@ -4257,6 +4790,8 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         reforgeWax: Math.max(state.reforgeWax, 35),
         gearInventory: ensuredGear,
         stableMounts: ensuredMounts,
+        heroMounts: ensuredHeroMounts,
+        equippedMounts: syncEquippedMountsMap(ensuredHeroMounts),
         mountCodex: MOUNT_SPECIES_IDS.filter((s) => ensuredCodex.has(s)),
         mountOats: Math.max(state.mountOats, 18),
         mountCatalysts: Math.max(state.mountCatalysts, 4),

@@ -21,8 +21,8 @@ export function waxSealSvg(size = 18): string {
   </svg>`;
 }
 
-/** 部位空槽简徽：枪锋 / 马具 / 圣徽 */
-export function gearSlotSvg(slot: GearSlot, size = 22): string {
+/** 部位空槽简徽：枪锋 / 坐骑马具 / 圣徽 */
+export function gearSlotSvg(slot: GearSlot | 'saddle', size = 22): string {
   if (slot === 'lance') {
     return `<svg viewBox="0 0 28 28" width="${size}" height="${size}" aria-hidden="true">
       <path d="M23.5 4.5 L11.5 13 L15 16.5 Z" fill="#E5C158" stroke="#24150B" stroke-width="2" stroke-linejoin="round"/>
@@ -47,7 +47,7 @@ export function gearSlotSvg(slot: GearSlot, size = 22): string {
   </svg>`;
 }
 
-/** 12 款骑士战具专属手绘风 SVG 徽记（结合品质配色） */
+/** 9 款铁匠铺战具（4 枪锋 + 5 圣徽）专属手绘风 SVG 徽记（结合品质配色） */
 export function gearItemSvg(templateId: GearTemplateId, rarity: GearRarity, size = 32): string {
   const rm = GEAR_RARITY_META[rarity];
   const hi = rarity === 'royal' ? '#FFF2A6' : rarity === 'gilded' ? '#F0D4FF' : rarity === 'steel' ? '#CBE6FF' : '#E2E8EE';
@@ -84,28 +84,6 @@ export function gearItemSvg(templateId: GearTemplateId, rarity: GearRarity, size
         <path d="M13 18 L6 25" stroke="#24150B" stroke-width="4.4" stroke-linecap="round"/>
         <path d="M13 18 L6 25" stroke="#9C5B1A" stroke-width="2" stroke-linecap="round"/>
         <path d="M7 10 L11 11 L9 14" fill="none" stroke="#FFE066" stroke-width="2" stroke-linecap="round"/>`;
-      break;
-    case 'saddle_ricochet':
-      glyph = `<path d="M9.5 6.5 C5.8 10.5 5.8 18 9.8 22.2 C12 24.4 14 25 16 25 C18 25 20 24.4 22.2 22.2 C26.2 18 26.2 10.5 22.5 6.5 L19.2 9.4 C21.6 12 21.6 16.6 19.2 19.2 C18 20.6 17 21 16 21 C15 21 14 20.6 12.8 19.2 C10.4 16.6 10.4 12 12.8 9.4 Z" fill="${main}" stroke="#24150B" stroke-width="2.2" stroke-linejoin="round"/>
-        <path d="M16 5 L17.6 9.5 L22 10.2 L18.5 12.6 L19.4 16.5 L16 14.2 L12.6 16.5 L13.5 12.6 L10 10.2 L14.4 9.5 Z" fill="${hi}" stroke="#24150B" stroke-width="1.3" stroke-linejoin="round"/>`;
-      break;
-    case 'saddle_nomad':
-      glyph = `<path d="M6 19 C9 11 13 9 16 13 C19 9 23 11 26 19 C22 23 10 23 6 19 Z" fill="${main}" stroke="#24150B" stroke-width="2.2" stroke-linejoin="round"/>
-        <path d="M9 17 C12 14.5 20 14.5 23 17" fill="none" stroke="${hi}" stroke-width="2.2" stroke-linecap="round"/>
-        <path d="M8 9 C11 6.5 15 6 19 7.5" fill="none" stroke="${hi}" stroke-width="2" stroke-linecap="round"/>`;
-      break;
-    case 'saddle_bastion':
-      glyph = `<path d="M6 10 L11 7 H21 L26 10 V20 L20 25 H12 L6 20 Z" fill="${dark}" stroke="#24150B" stroke-width="2.2" stroke-linejoin="round"/>
-        <path d="M10 11 H22 V19 L16 22.5 L10 19 Z" fill="${main}" stroke="#24150B" stroke-width="1.8" stroke-linejoin="round"/>
-        <circle cx="12.5" cy="14" r="1.4" fill="${hi}"/>
-        <circle cx="19.5" cy="14" r="1.4" fill="${hi}"/>
-        <circle cx="16" cy="18.5" r="1.4" fill="${hi}"/>`;
-      break;
-    case 'saddle_spur':
-      glyph = `<path d="M7 11 C7 19 11 23 18 23 H23" fill="none" stroke="#24150B" stroke-width="5.2" stroke-linecap="round"/>
-        <path d="M7 11 C7 19 11 23 18 23 H23" fill="none" stroke="${main}" stroke-width="2.6" stroke-linecap="round"/>
-        <circle cx="23" cy="16" r="4.8" fill="${hi}" stroke="#24150B" stroke-width="2"/>
-        <path d="M23 9 V23 M16 16 H30 M18.5 11.5 L27.5 20.5 M27.5 11.5 L18.5 20.5" stroke="#24150B" stroke-width="1.4" stroke-linecap="round"/>`;
       break;
     case 'crest_warlord':
       glyph = `<path d="M16 4 L25 8.5 V16.5 C25 22.2 20.8 25.8 16 28 C11.2 25.8 7 22.2 7 16.5 V8.5 Z" fill="${dark}" stroke="#24150B" stroke-width="2.2" stroke-linejoin="round"/>

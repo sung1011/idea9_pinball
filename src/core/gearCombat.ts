@@ -94,7 +94,10 @@ export function processGearCombatFrame(
         if (dist <= radius + other.radius) {
           const nx = dist > 1e-6 ? dx / dist : 1;
           const ny = dist > 1e-6 ? dy / dist : 0;
-          const kbResist = other.gearMods?.kbResistPct ?? 0;
+          const kbResist = Math.min(
+            0.55,
+            (other.gearMods?.kbResistPct ?? 0) + (other.mountMods?.kbResistPct ?? 0),
+          );
           const push = 4.6 * (1 - kbResist);
           other.vx += nx * push;
           other.vy += ny * push;

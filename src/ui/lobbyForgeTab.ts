@@ -12,9 +12,16 @@ import {
   type OwnedGearItem,
 } from '../core/knightGear';
 import type { MetaStore, MountDropBonus } from '../core/metaSave';
-import { MOUNT_TIER_META, mountDisplayTitle } from '../core/mountStable';
+import {
+  MOUNT_SPECIES,
+  MOUNT_TIER_META,
+  compileMountModifiers,
+  describeMountHandling,
+  mountDisplayTitle,
+  type MountTier,
+} from '../core/mountStable';
 import { forgeAnvilSvg, gearItemSvg, gearSlotSvg, waxSealSvg } from './gearIcons';
-import { catalystHerbSvg, oatBundleSvg } from './mountIcons';
+import { catalystHerbSvg, createMountVisualBadge, oatBundleSvg } from './mountIcons';
 
 export type ForgeTabState = {
   filterSlot: GearSlot | 'all';
@@ -45,22 +52,26 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-/** 主界面出战骑士立绘旁：极简三槽骑士战具竖列（枪锋 / 马具 / 圣徽），点击直达铁匠铺对应部位。 */
+/** 主界面出战骑士立绘旁：三柱战备竖列（枪锋 · 铁匠铺 / 坐骑马具 · 皇家马厩 / 圣徽 · 铁匠铺）。 */
 export function renderPlayGearRack(opts: {
   meta: MetaStore;
   hero: HeroId;
   onOpenForge: (slot: GearSlot) => void;
+  onOpenStable: () => void;
 }): HTMLElement {
   const rack = el('aside', 'lobbyGearRackA');
-  rack.setAttribute('aria-label', `${heroZh(opts.hero)}战具三槽`);
+  rack.setAttribute('aria-label', `${heroZh(opts.hero)}战备三柱（枪锋 / 坐骑马具 / 圣徽）`);
+  const state = opts.meta.getState();
   const equipped = opts.meta.getHeroGear(opts.hero);
-  const ownedCount = opts.meta.getState().gearInventory.length;
-  const equippedCount = GEAR_SLOTS.filter((s) => Boolean(equipped[s])).length;
+  const effMount = opts.meta.getHeroEffectiveMount(opts.hero);
+  const ownedCount = state.gearInventory.length;
+  const equippedCount =
+    (equipped.lance ? 1 : 0) + (effMount.mount ? 1 : 0) + (equipped.crest ? 1 : 0);
 
-  const cap = el('div', 'lobbyGearRackCapA', `战具 ${equippedCount}/3`);
+  const cap = el('div', 'lobbyGearRackCapA', `战备 ${equippedCount}/3`);
   rack.appendChild(cap);
 
-  for (const slot of GEAR_SLOTS) {
+  const renderForgeSlotBtn = (slot: GearSlot): HTMLButtonElement => {
     const item = equipped[slot];
     const sm = GEAR_SLOT_META[slot];
     const btn = el(
@@ -87,7 +98,7 @@ export function renderPlayGearRack(opts: {
       const icon = el('span', 'lobbyGearSlotIconA isMuted');
       icon.innerHTML = gearSlotSvg(slot, 20);
       const label = el('span', 'lobbyGearSlotNameA isMuted', sm.label);
-      const hasForSlot = opts.meta.getState().gearInventory.some((g) => g.slot === slot);
+      const hasForSlot = state.gearInventory.some((g) => g.slot === slot);
       btn.append(icon, label);
       if (hasForSlot) {
         btn.appendChild(el('span', 'lobbyGearCanEquipDot', '+'));
@@ -104,12 +115,72 @@ export function renderPlayGearRack(opts: {
       ev.stopPropagation();
       opts.onOpenForge(slot);
     });
-    rack.appendChild(btn);
+    return btn;
+  };
+
+  // 中槽：坐骑·马具（与皇家马厩 Merge 培养系统统一入口）
+  const mountBtn = el(
+    'button',
+    effMount.mount
+      ? `lobbyGearSlotBtnA isFilled isMountSlot isTier-${effMount.effectiveTier}${effMount.isResonant && !effMount.isBound ? ' isResonant' : ''}`
+      : 'lobbyGearSlotBtnA isEmpty isMountSlot',
+  );
+  mountBtn.type = 'button';
+  mountBtn.dataset.lobbyGearSlot = 'mount';
+  mountBtn.dataset.filled = effMount.mount ? '1' : '0';
+  if (effMount.mount && effMount.effectiveTier > 0) {
+    const m = effMount.mount;
+    const spec = MOUNT_SPECIES[m.speciesId];
+    const tShort = MOUNT_TIER_META[effMount.effectiveTier as MountTier].short;
+    const mods = compileMountModifiers(m, opts.meta.currentArena().index, {
+      hero: opts.hero,
+      effectiveTier: effMount.effectiveTier as MountTier,
+      isResonant: effMount.isResonant,
+    })!;
+    const icon = el('span', 'lobbyGearSlotIconA isMountBadgeWrap');
+    icon.appendChild(
+      createMountVisualBadge({
+        speciesId: m.speciesId,
+        tier: effMount.effectiveTier as MountTier,
+        size: 'xs',
+        heroOverride: m.useSpeciesSprite ? undefined : opts.hero,
+      }),
+    );
+    const name = el(
+      'span',
+      'lobbyGearSlotNameA',
+      effMount.isBound ? spec.shortName.slice(0, 4) : '共鸣伴骑',
+    );
+    const pipText = effMount.isBound
+      ? spec.isHybrid
+        ? `${tShort}异`
+        : tShort
+      : `共${tShort}`;
+    const rDot = el('span', `lobbyMountTierPip isRackPip isTier-${effMount.effectiveTier}`, pipText);
+    mountBtn.append(icon, name, rDot);
+    const handlingText = describeMountHandling(mods).join('；');
+    mountBtn.title = `${effMount.isBound ? '专属契约坐骑' : '御厩共鸣保底'} [${tShort}] ${mountDisplayTitle({ speciesId: m.speciesId, tier: effMount.effectiveTier as MountTier })}\n血脉特技：${spec.traitName} — ${spec.traitSummary}\n马具手感：${handlingText}\n点击前往皇家马厩合成培养`;
+  } else {
+    const icon = el('span', 'lobbyGearSlotIconA isMuted');
+    icon.innerHTML = gearSlotSvg('saddle', 20);
+    const label = el('span', 'lobbyGearSlotNameA isMuted', '坐骑马具');
+    mountBtn.append(icon, label);
+    if (state.stableMounts.length > 0) {
+      mountBtn.appendChild(el('span', 'lobbyGearCanEquipDot', '+'));
+    }
+    mountBtn.title = '坐骑马具空位 · 马具已全面升级为「皇家马厩合成培养」，点击为当前骑士缔结专属坐骑！';
   }
+  mountBtn.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    opts.onOpenStable();
+  });
+
+  rack.append(renderForgeSlotBtn('lance'), mountBtn, renderForgeSlotBtn('crest'));
   return rack;
 }
 
-/** 皇家铁匠铺（二级页签）：战具三槽装配 + 背包筛选 + 副词条锁条重铸 + 淬火升品 + 熔炼。 */
+/** 皇家铁匠铺（二级页签）：枪锋/圣徽装配 + 坐骑马具联动直达马厩 + 副词条锁条重铸 + 淬火升品 + 熔炼。 */
 export function renderForgeTab(opts: {
   body: HTMLElement;
   meta: MetaStore;
@@ -118,6 +189,7 @@ export function renderForgeTab(opts: {
   onChanged: () => void;
   onRerender: () => void;
   onSwitchHero?: (hero: HeroId) => void;
+  onOpenStable?: () => void;
 }): void {
   const { body, meta, forgeState, showToast, onChanged, onRerender } = opts;
   const state = meta.getState();
@@ -127,6 +199,7 @@ export function renderForgeTab(opts: {
   }
   const activeHero = forgeState.hero;
   const equippedMap = meta.getHeroGear(activeHero);
+  const effMount = meta.getHeroEffectiveMount(activeHero);
 
   const inventory = [...state.gearInventory];
   const filtered =
@@ -161,7 +234,7 @@ export function renderForgeTab(opts: {
   const panel = el('div', 'forgeWorkspace');
   panel.dataset.forgeTab = '1';
 
-  // ========== 左列：当前骑士三槽装配 + 战具筛选 + 战具仓库 ==========
+  // ========== 左列：当前骑士三柱配装（枪锋 / 坐骑马具→马厩 / 圣徽） + 战具仓库 ==========
   const leftCol = el('section', 'forgeLeftCol');
 
   const loadoutCard = el('div', 'forgeLoadoutCard');
@@ -190,12 +263,13 @@ export function renderForgeTab(opts: {
   av.alt = heroZh(activeHero);
   av.draggable = false;
   const heroText = el('div', 'forgeHeroTitleCol');
+  const forgeFilled = GEAR_SLOTS.filter((s) => Boolean(equippedMap[s])).length;
   heroText.append(
-    el('strong', 'forgeHeroName', `${heroZh(activeHero)} · 战具配装`),
+    el('strong', 'forgeHeroName', `${heroZh(activeHero)} · 战备配装`),
     el(
       'span',
       'forgeHeroSub',
-      `已装备 ${GEAR_SLOTS.filter((s) => Boolean(equippedMap[s])).length}/3 槽（按骑士独立保存）`,
+      `枪锋/圣徽 ${forgeFilled}/2 · 坐骑马具在皇家马厩合成培养`,
     ),
   );
   heroMid.append(av, heroText);
@@ -216,8 +290,7 @@ export function renderForgeTab(opts: {
 
   heroHead.append(prevBtn, heroMid, nextBtn);
 
-  const slotsRow = el('div', 'forgeEquippedSlotsRow');
-  for (const slot of GEAR_SLOTS) {
+  const renderForgeSlotCard = (slot: GearSlot): HTMLElement => {
     const eq = equippedMap[slot];
     const sm = GEAR_SLOT_META[slot];
     const card = el(
@@ -284,8 +357,61 @@ export function renderForgeTab(opts: {
       });
       card.appendChild(slotBtn);
     }
-    slotsRow.appendChild(card);
+    return card;
+  };
+
+  // 中间联结槽：展示当前骑士专属坐骑/共鸣状态，点击一键跳转皇家马厩合成培养
+  const mountLinkCard = el(
+    'div',
+    effMount.mount ? 'forgeEquippedSlot isMountLink isFilled' : 'forgeEquippedSlot isMountLink isEmpty',
+  );
+  mountLinkCard.dataset.forgeSlotCard = 'mount';
+  const mountLinkBtn = el('button', 'forgeEquippedSlotBtn');
+  mountLinkBtn.type = 'button';
+  if (effMount.mount && effMount.effectiveTier > 0) {
+    const m = effMount.mount;
+    const tShort = MOUNT_TIER_META[effMount.effectiveTier as MountTier].short;
+    const iconWrap = el('span', 'forgeSlotIconWrap isMountVisual');
+    iconWrap.appendChild(
+      createMountVisualBadge({
+        speciesId: m.speciesId,
+        tier: effMount.effectiveTier as MountTier,
+        size: 'xs',
+        heroOverride: m.useSpeciesSprite ? undefined : activeHero,
+      }),
+    );
+    const textWrap = el('span', 'forgeSlotTextCol');
+    textWrap.append(
+      el(
+        'strong',
+        'forgeSlotItemName',
+        effMount.isBound ? mountDisplayTitle(m) : `共鸣·${MOUNT_SPECIES[m.speciesId].shortName}`,
+      ),
+      el(
+        'span',
+        'forgeSlotItemMeta isMountLinkMeta',
+        `${effMount.isBound ? `${tShort} 专属契约` : `${tShort} 御厩共鸣`} · 去马厩 ↗`,
+      ),
+    );
+    mountLinkBtn.append(iconWrap, textWrap);
+  } else {
+    const iconWrap = el('span', 'forgeSlotIconWrap isEmpty');
+    iconWrap.innerHTML = gearSlotSvg('saddle', 22);
+    const textWrap = el('span', 'forgeSlotTextCol');
+    textWrap.append(
+      el('strong', 'forgeSlotItemName isEmpty', '坐骑·马具'),
+      el('span', 'forgeSlotItemMeta isMountLinkMeta', '前往皇家马厩合成 ↗'),
+    );
+    mountLinkBtn.append(iconWrap, textWrap);
   }
+  mountLinkBtn.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    opts.onOpenStable?.();
+  });
+  mountLinkCard.appendChild(mountLinkBtn);
+
+  const slotsRow = el('div', 'forgeEquippedSlotsRow');
+  slotsRow.append(renderForgeSlotCard('lance'), mountLinkCard, renderForgeSlotCard('crest'));
   loadoutCard.append(heroHead, slotsRow);
 
   // 筛选 + 一键熔炼冗余
@@ -294,7 +420,6 @@ export function renderForgeTab(opts: {
   const filters: Array<{ id: GearSlot | 'all'; label: string }> = [
     { id: 'all', label: `全部 (${inventory.length})` },
     { id: 'lance', label: `枪锋 (${inventory.filter((g) => g.slot === 'lance').length})` },
-    { id: 'saddle', label: `马具 (${inventory.filter((g) => g.slot === 'saddle').length})` },
     { id: 'crest', label: `圣徽 (${inventory.filter((g) => g.slot === 'crest').length})` },
   ];
   for (const f of filters) {
@@ -426,7 +551,7 @@ export function renderForgeTab(opts: {
       el(
         'p',
         'forgeEmptyBenchDesc',
-        '• 战具分为「枪锋 / 马具 / 圣徽」三槽，全骑士通用并按英雄独立记忆出战配置。\n• 精钢以上可消耗金币与重铸火漆洗练副词条；鎏金与皇家传奇支持锁定 1 条极品副词条再重铸。\n• 生铁/精钢/鎏金均可淬火升品一路打造至皇家传奇！',
+        '• 骑士三柱战备：「枪锋 / 圣徽」在铁匠铺锻造重铸，「坐骑·马具」已在皇家马厩进化为每英雄专属合成培养。\n• 精钢以上可消耗金币与重铸火漆洗练副词条；鎏金与皇家传奇支持锁定 1 条极品副词条再重铸。\n• 生铁/精钢/鎏金均可淬火升品一路打造至皇家传奇！',
       ),
     );
     rightCol.appendChild(emptyBench);
