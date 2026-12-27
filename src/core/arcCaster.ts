@@ -1,4 +1,4 @@
-import { applyEchoMark, consumeAimBreak, skillsBlocked, type BallBody } from './ballBody';
+import { applyEchoMark, consumeAimBreak, grantBonusShield, skillsBlocked, type BallBody } from './ballBody';
 import type { CollisionHit } from './collisionDamage';
 import type { HeroId } from '../heroes/heroIds';
 import {
@@ -177,6 +177,9 @@ export function createArcCaster(
         ball.activeRamRemain,
         ARC_SIDESTEP.ramWindow + ARC_STEP_TECH.extraRamSec,
       );
+      if (ball.archetypeApplied) {
+        grantBonusShield(ball, 24, 1.5);
+      }
     }
     if (stepBranch === 'b') {
       freeEchoStepRemain = ARC_STEP_TECH.freeEchoWindowSec;

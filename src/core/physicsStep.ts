@@ -507,7 +507,7 @@ export function stepPhysics(
         return;
       }
       const before = item.hp;
-      const mendHeal = item.archetypeApplied ? 16 : NAIL_ARMOR.heal;
+      const mendHeal = item.archetypeApplied ? 10 : NAIL_ARMOR.heal;
       item.hp = Math.min(item.maxHp, item.hp + mendHeal);
       const gained = item.hp - before;
       spawnNailBurst({

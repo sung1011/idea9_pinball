@@ -506,21 +506,29 @@ function pickQuakeAction(
   cds: SkillCds,
   jx: number,
   jy: number,
+  leadX?: number,
+  leadY?: number,
 ): ActionSample | null {
+  const toLead =
+    enemy && leadX !== undefined && leadY !== undefined
+      ? normVec(leadX - bot.x, leadY - bot.y, jx, jy)
+      : { x: jx, y: jy };
+  const sx = toLead.x;
+  const sy = toLead.y;
   if (enemy && ultReady(bot) && enemyD <= QUAKE_ULT.maxDist + 0.5) {
-    return castSample(5, jx, jy);
+    return castSample(5, sx, sy, leadX, leadY);
   }
   if (enemy && cds[3] <= 0 && (enemyD <= 6.5 || bot.hp < bot.maxHp * 0.7)) {
-    return castSample(4, jx, jy);
+    return castSample(4, sx, sy);
   }
   if (enemy && enemyD <= QUAKE_SWING.range + 0.3 && cds[0] <= 0) {
-    return castSample(1, jx, jy);
+    return castSample(1, sx, sy);
   }
   if (enemy && enemyD >= 2.8 && enemyD <= QUAKE_LEAP.leapDist + 1.8 && cds[2] <= 0) {
-    return castSample(3, jx, jy);
+    return castSample(3, sx, sy, leadX, leadY);
   }
   if (enemy && enemyD <= QUAKE_FISSURE.length + 0.6 && cds[1] <= 0) {
-    return castSample(2, jx, jy);
+    return castSample(2, sx, sy);
   }
   return null;
 }
@@ -1689,7 +1697,7 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
                     : bot.hero === 'mirror'
                       ? pickMirrorAction(bot, enemy, approach.enemyD, cds, jx, jy)
                       : bot.hero === 'quake'
-                        ? pickQuakeAction(bot, enemy, approach.enemyD, cds, jx, jy)
+                        ? pickQuakeAction(bot, enemy, approach.enemyD, cds, jx, jy, leadPos.x, leadPos.y)
                         : bot.hero === 'gale'
                           ? pickGaleAction(bot, enemy, approach.enemyD, cds, jx, jy)
                           : bot.hero === 'prism'

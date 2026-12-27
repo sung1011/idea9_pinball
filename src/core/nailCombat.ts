@@ -96,7 +96,7 @@ export function applyNailAnvilSpikeReflect(
   if (Math.hypot(source.x - victim.x, source.y - victim.y) > 3.8) {
     return null;
   }
-  victim.nailAnvilReflectIcd = 0.65;
+  victim.nailAnvilReflectIcd = 1.15;
   const hit = applySkillDamage(source, victim, 12, { isReflect: true });
   spawnNailBurst({
     kind: 'thornCounter',

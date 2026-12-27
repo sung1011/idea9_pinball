@@ -201,7 +201,8 @@ export function createChainCaster(
         bound.y,
         CHAIN_SHIELD_TECH.detonateRadius,
       )) {
-        const hit = applySkillDamage(target, ball, CHAIN_SHIELD_TECH.detonateDamage);
+        const detDmg = ball.archetypeApplied ? 26 : CHAIN_SHIELD_TECH.detonateDamage;
+        const hit = applySkillDamage(target, ball, detDmg);
         if (hit) {
           hits.push(hit);
         }
@@ -296,7 +297,8 @@ export function createChainCaster(
       boostForward(ball, CHAIN_HEAL.allyBoostSpeed);
     } else {
       const passiveEnemyScale = ball.archetypeApplied ? 0.55 : 1;
-      const burnDps = (healBranch === 'b' ? 22 : CHAIN_HEAL.dps) * passiveEnemyScale;
+      const bBurn = ball.archetypeApplied ? 16 : 22;
+      const burnDps = (healBranch === 'b' ? bBurn : CHAIN_HEAL.dps) * passiveEnemyScale;
       applyBurn(picked.target, burnDps, CHAIN_HEAL.duration, ball.id);
       if (healBranch === 'b') {
         picked.target.vx *= 0.75;

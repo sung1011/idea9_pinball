@@ -195,7 +195,7 @@ export function launchGaleBoomerang(
       techBoost: false,
       branch: 'a',
       isTwin: true,
-      damageMul: GALE_BLADE_TECH.twinDamageMul,
+      damageMul: owner.archetypeApplied ? 0.42 : GALE_BLADE_TECH.twinDamageMul,
       outHitIds: new Set(),
       returnHitIds: new Set(),
     };

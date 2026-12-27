@@ -51,6 +51,7 @@ export const APP_VERSION = {
 };
 
 export const CHANGE_LOG: readonly ChangeLogItem[] = [
+  { title: '⚖️ 平衡性深度收口：修复震锤近身 AI 侧偏空技，1v1 极差骤降 29.2% 至 37.5%' },
   { title: '⚖️ 平衡性三轮收敛：修复井绳蛛网叠伤 Bug，强化磁环磁盾与钩刺破阵协同' },
   { title: '⚖️ 平衡性二轮收敛：修复磁环贴壁弹射与闪弧刺背/虚影破影斩 AI 缺陷' },
   { title: '⚖️ 平衡性首轮收敛：修复钩刺 AI 漏放连刺与折星 AI 瞄墙缺陷，胜率大幅回正' },

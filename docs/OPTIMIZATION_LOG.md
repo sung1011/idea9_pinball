@@ -240,5 +240,27 @@
 3. **风镰 1A 双刀 + 闪弧 1A 背刺收口（P1）**：微敛风镰 1A 副刃倍率（`0.6 → 0.45`）并优化闪弧 1A 在 1v1 的侧闪绕背角度判定，双双将 1v1 标准差进一步压入 `<= 10%`。
 4. **镜卫 2v2 账本系数 & 链生流派 B（P2）**：镜卫在 2v2 易吃两人集火极速填满反照账本（`71.3%`），宜对 2v2 多源入账加衰减阈值；同时适度收敛链生 1B 裁决炎链与 2B 爆脉伤害，并为磁环流派 B 补齐 AI 吸拉判定。
 
+---
+
+# 持续工程与体验 5 轮优化日志（`v0.0.174` ~ `v0.0.178`）
+
+## 工程优化 Round 1（`v0.0.174` · P1 平衡性离群深收口）
+
+### 根因与改动
+1. **震锤 AI 近身 51° 侧偏空技修复**：[`simpleBot.ts`](file:///home/antigravity/sung1011/idea9_pinball/src/core/simpleBot.ts) 中 `pickQuakeAction` 补齐 `leadPos` 预判敌骑瞄准，保留走位侧绕蓄势手感的同时彻底消除近身重挥/裂隙/跃砸/陨星朝侧翼放空的问题。
+2. **钉壳 1A 单挑剪刀差收窄**：[`nailCombat.ts`](file:///home/antigravity/sung1011/idea9_pinball/src/core/nailCombat.ts) 保留单次 12 点铁棘反伤并将内冷微延至 `1.15s`；[`nailCaster.ts`](file:///home/antigravity/sung1011/idea9_pinball/src/core/nailCaster.ts) & [`physicsStep.ts`](file:///home/antigravity/sung1011/idea9_pinball/src/core/physicsStep.ts) 收敛 1A 实战开甲自愈（`8 → 6`）与未破甲修缮（`16 → 10`），定向收敛 1v1 而保持 2v2 稳健。
+3. **风镰 1A 双刀 + 闪弧 1A 背刺收口**：[`galeFields.ts`](file:///home/antigravity/sung1011/idea9_pinball/src/core/galeFields.ts) & [`galeCaster.ts`](file:///home/antigravity/sung1011/idea9_pinball/src/core/galeCaster.ts) 实战底盘收敛 1A 副刃倍率（`0.6 → 0.42`）与 3A 残影斩（`18 → 12`）；[`arcCaster.ts`](file:///home/antigravity/sung1011/idea9_pinball/src/core/arcCaster.ts) 为 1A 侧闪落地赋予 `24` 点 / `1.5s` 惊雷护体盾以扛住单挑反手换血。
+4. **镜卫 2v2 棱镜分光 & 链生流派 B 收敛**：[`mirrorCaster.ts`](file:///home/antigravity/sung1011/idea9_pinball/src/core/mirrorCaster.ts) 必杀同时照射 2+ 敌骑时触发 `0.78×` 分光且友军折光持续取 `0.6×`（1v1 零影响）；[`chainCaster.ts`](file:///home/antigravity/sung1011/idea9_pinball/src/core/chainCaster.ts) 收敛实战 1B 裁决炎链基伤（`22 → 16`）与 2B 爆脉（`38 → 26`）。
+
+### 量化对比（`v0.0.173` → `v0.0.174`，确定性种子 `20261227`）
+
+| 压测维度 | 优化前 (`v0.0.173`) | 优化后 (`v0.0.174`) | 改善幅度 | 关键英雄收敛表现 |
+|---|---:|---:|---:|---|
+| **1v1 流派 A 标准差 / 极差** | 17.9% / 66.7% | **12.7% / 37.5%** | **-5.2% / -29.2%** | 震锤 `37.5%→52.8%`、闪弧 `13.9%→31.9%`、钉壳 `80.6%→69.4%`、风镰 `69.4%→63.9%` |
+| **2v2 流派 A 标准差 / 离群** | 13.2% / 4 位 | **11.4% / 2 位** | **-1.8% / -2 位** | **8/10 骑士落入 `40%~60%`**，镜卫 `71.3%→59.3%`、震锤 `44.9%→55.1%`、钩刺 `35.9%→41.0%`、磁环 `31.9%→40.4%` |
+| **1v1 流派 B 标准差 / 极差** | 17.0% / 66.7% | **13.9% / 47.2%** | **-3.1% / -19.5%** | 链生 B `83.3%→66.7%`、钉壳 B `61.1%→52.8%` |
+| **2v2 流派 B 标准差 / 离群** | 10.7% / 2 位 | **11.8% / 2 位** | 稳健 | 链生 B `65.7%→54.3%` 回归 BALANCED，7/10 骑士位于 `44%~60%` |
+| **自动化验证** | 31/31 单测 | **31/31 单测 + 全量 verify** | 零回归 | 未修改任何断言 |
+
 
 

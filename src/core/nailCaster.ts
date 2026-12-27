@@ -118,7 +118,7 @@ export function createNailCaster(
     const extraDur = armorBranch === 'a' ? (ball.archetypeApplied ? 0.6 : NAIL_ARMOR_TECH.extraDurationSec) : 0;
     applyArmor(ball, armorMul, baseDur + extraDur);
     if (armorBranch === 'a' && ball.inPlay) {
-      const openHeal = ball.archetypeApplied ? 8 : NAIL_ARMOR_TECH.openHeal;
+      const openHeal = ball.archetypeApplied ? 6 : NAIL_ARMOR_TECH.openHeal;
       ball.hp = Math.min(ball.maxHp, ball.hp + openHeal);
     }
     ball.nailArmorMendArmed = armorBranch === 'a';

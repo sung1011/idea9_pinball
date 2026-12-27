@@ -403,23 +403,29 @@ export function createMirrorCaster(
 
   const resolveUltPrism = (ball: BallBody, roster: readonly BallBody[]): CollisionHit[] => {
     applyRefract(ball, MIRROR_ULT.refractDuration);
+    const allyRefractDur = ball.archetypeApplied
+      ? MIRROR_ULT.refractDuration * 0.6
+      : MIRROR_ULT.refractDuration;
     for (const other of roster) {
       if (!other.inPlay || other.id === ball.id) {
         continue;
       }
       if (other.team && ball.team && other.team === ball.team) {
         if (Math.hypot(other.x - ball.x, other.y - ball.y) <= MIRROR_ULT.auraRadius + other.radius) {
-          applyRefract(other, MIRROR_ULT.refractDuration);
+          applyRefract(other, allyRefractDur);
         }
       }
     }
     const ledgerBoost =
       Math.min(MIRROR_REFLECT.cap, Math.max(0, ball.mirrorLedger)) + MIRROR_ULT.baseLedger;
-    const damage = Math.min(
+    const baseBeamDamage = Math.min(
       MIRROR_ULT.maxDamage,
       MIRROR_ULT.baseDamage + ledgerBoost * MIRROR_ULT.ledgerScale,
     );
     const enemies = pickEnemiesAround(ball, roster, ball.x, ball.y, MIRROR_ULT.beamRange);
+    // 2v2 棱镜分光：同时照射多名敌骑时每道光束按 0.78× 分光，保持 1v1 单体全额伤害不受影响
+    const damage =
+      ball.archetypeApplied && enemies.length >= 2 ? baseBeamDamage * 0.78 : baseBeamDamage;
     const hits: CollisionHit[] = [];
     const beams: Array<{ x: number; y: number }> = [];
     for (const { target } of enemies) {

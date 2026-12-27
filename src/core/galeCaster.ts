@@ -362,7 +362,7 @@ export function createGaleCaster(
           const echo = swallowEcho;
           swallowEcho = null;
           for (const { target } of pickEnemiesAround(ball, roster, echo.x, echo.y, GALE_SWALLOW.blinkSlashRadius)) {
-            const dmg = applySkillDamage(target, ball, 18);
+            const dmg = applySkillDamage(target, ball, ball.archetypeApplied ? 12 : 18);
             if (dmg) {
               out.push(dmg);
             }
