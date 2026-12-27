@@ -1,12 +1,25 @@
 import { heroAvatarUrl } from '../heroes/heroAvatars';
 import { heroZh, type HeroId } from '../heroes/heroIds';
 import {
+  CREST_ATTUNE_MAX_LEVEL,
+  CREST_ATTUNE_SCALE,
+  CREST_SCHOOLS,
   GEAR_RARITY_META,
-  GEAR_SLOTS,
   GEAR_SLOT_META,
   GEAR_SUB_STAT_DEFS,
   GEAR_TEMPLATES,
+  LANCE_ENGRAVE_GOLD_COST,
+  LANCE_ENGRAVE_WAX_COST,
+  LANCE_ENGRAVING_IDS,
+  LANCE_ENGRAVINGS,
+  LANCE_HONE_GOLD_COST,
+  LANCE_HONE_WAX_COST,
+  LANCE_HONE_XP_GAIN,
+  crestAttuneCostFor,
+  crestAttuneLevelOf,
+  crestSchoolOf,
   gearScoreOf,
+  lanceMasterySnapshotOf,
   type GearSlot,
 } from '../core/knightGear';
 import type { MetaStore } from '../core/metaSave';
@@ -44,7 +57,12 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-/** 皇家铁匠铺（二级页签）：枪锋/圣徽装配 + 坐骑马具联动直达马厩 + 副词条锁条重铸 + 淬火升品 + 熔炼。 */
+/**
+ * 皇家铁匠铺（二级页签 · 三柱分化养成）：
+ * - 枪锋 → 「百炼枪坊」：实战自动涨熟练度 + 磨砺淬锋 + Lv.2 解锁 4 选 1 战术铭刻（Lv.5 宗师 1.25× 共振）
+ * - 圣徽 → 「圣印祭坛」：主副双印套装共鸣 + 三柱坐骑血脉共振 + 圣印注灵（+1~+3）
+ * - 坐骑·马具 → 直达「皇家马厩」4×4 繁育合成
+ */
 export function renderForgeTab(opts: {
   body: HTMLElement;
   meta: MetaStore;
@@ -63,6 +81,8 @@ export function renderForgeTab(opts: {
   }
   const activeHero = forgeState.hero;
   const equippedMap = meta.getHeroGear(activeHero);
+  const crestSub = meta.getHeroCrestSub(activeHero);
+  const crestResonance = meta.getHeroCrestResonance(activeHero);
   const effMount = meta.getHeroEffectiveMount(activeHero);
 
   const inventory = [...state.gearInventory];
@@ -72,8 +92,8 @@ export function renderForgeTab(opts: {
       : inventory.filter((item) => item.slot === forgeState.filterSlot);
 
   filtered.sort((a, b) => {
-    const aEq = equippedMap[a.slot]?.uid === a.uid ? 1 : 0;
-    const bEq = equippedMap[b.slot]?.uid === b.uid ? 1 : 0;
+    const aEq = equippedMap[a.slot]?.uid === a.uid || crestSub?.uid === a.uid ? 1 : 0;
+    const bEq = equippedMap[b.slot]?.uid === b.uid || crestSub?.uid === b.uid ? 1 : 0;
     if (aEq !== bEq) return bEq - aEq;
     const rDiff = GEAR_RARITY_META[b.rarity].rank - GEAR_RARITY_META[a.rarity].rank;
     if (rDiff !== 0) return rDiff;
@@ -98,7 +118,7 @@ export function renderForgeTab(opts: {
   const panel = el('div', 'forgeWorkspace');
   panel.dataset.forgeTab = '1';
 
-  // ========== 左列：当前骑士三柱配装（枪锋 / 坐骑马具→马厩 / 圣徽） + 战具仓库 ==========
+  // ========== 左列：当前骑士三柱配装（枪锋 / 坐骑马具→马厩 / 圣徽双印） + 战具仓库 ==========
   const leftCol = el('section', 'forgeLeftCol');
 
   const loadoutCard = el('div', 'forgeLoadoutCard');
@@ -127,14 +147,19 @@ export function renderForgeTab(opts: {
   av.alt = heroZh(activeHero);
   av.draggable = false;
   const heroText = el('div', 'forgeHeroTitleCol');
-  const forgeFilled = GEAR_SLOTS.filter((s) => Boolean(equippedMap[s])).length;
+  const lanceSnapTop = equippedMap.lance ? lanceMasterySnapshotOf(equippedMap.lance) : null;
+  const subSummary = [
+    lanceSnapTop ? `枪锋Lv.${lanceSnapTop.level}` : '枪锋空',
+    effMount.mount ? '坐骑契约' : '坐骑未结契',
+    crestResonance.setId
+      ? `圣徽·${crestResonance.setName.split(' ')[0]}`
+      : equippedMap.crest
+        ? '圣徽单印'
+        : '圣徽空',
+  ].join(' · ');
   heroText.append(
-    el('strong', 'forgeHeroName', `${heroZh(activeHero)} · 战备配装`),
-    el(
-      'span',
-      'forgeHeroSub',
-      `枪锋/圣徽 ${forgeFilled}/2 · 坐骑马具在皇家马厩合成培养`,
-    ),
+    el('strong', 'forgeHeroName', `${heroZh(activeHero)} · 三柱战备`),
+    el('span', 'forgeHeroSub', subSummary),
   );
   heroMid.append(av, heroText);
 
@@ -157,12 +182,15 @@ export function renderForgeTab(opts: {
   const renderForgeSlotCard = (slot: GearSlot): HTMLElement => {
     const eq = equippedMap[slot];
     const sm = GEAR_SLOT_META[slot];
+    const isSelectedHere =
+      (eq && eq.uid === selectedItem?.uid) ||
+      (slot === 'crest' && Boolean(crestSub && crestSub.uid === selectedItem?.uid));
     const card = el(
       'div',
       [
         'forgeEquippedSlot',
         eq ? `isFilled isRarity-${eq.rarity}` : 'isEmpty',
-        eq && eq.uid === selectedItem?.uid ? 'isSelected' : '',
+        isSelectedHere ? 'isSelected' : '',
       ]
         .filter(Boolean)
         .join(' '),
@@ -173,13 +201,24 @@ export function renderForgeTab(opts: {
     slotBtn.type = 'button';
     if (eq) {
       const tpl = GEAR_TEMPLATES[eq.templateId];
-      const rm = GEAR_RARITY_META[eq.rarity];
       const iconWrap = el('span', 'forgeSlotIconWrap');
       iconWrap.innerHTML = gearItemSvg(eq.templateId, eq.rarity, 28);
       const textWrap = el('span', 'forgeSlotTextCol');
+      let metaLine = `${GEAR_RARITY_META[eq.rarity].label} · ${sm.label}`;
+      if (slot === 'lance') {
+        const snap = lanceMasterySnapshotOf(eq);
+        const eng = eq.engravingId ? `·${LANCE_ENGRAVINGS[eq.engravingId].short}` : '';
+        metaLine = `Lv.${snap.level}${eng}`;
+      } else if (slot === 'crest') {
+        const att = crestAttuneLevelOf(eq);
+        const attStr = att > 0 ? `+${att}` : '';
+        metaLine = crestSub
+          ? `双印共鸣${attStr}`
+          : `${CREST_SCHOOLS[crestSchoolOf(eq.templateId)!].short}${attStr} · 单印`;
+      }
       textWrap.append(
         el('strong', 'forgeSlotItemName', tpl.name),
-        el('span', `forgeSlotItemMeta isRarity-${eq.rarity}`, `${rm.label} · ${sm.label}`),
+        el('span', `forgeSlotItemMeta isRarity-${eq.rarity}`, metaLine),
       );
       slotBtn.append(iconWrap, textWrap);
       slotBtn.addEventListener('click', (ev) => {
@@ -306,7 +345,7 @@ export function renderForgeTab(opts: {
   const meltAllBtn = el('button', 'forgeMeltAllBtn', '⚒ 熔炼冗余');
   meltAllBtn.type = 'button';
   meltAllBtn.dataset.forgeAction = 'salvage-redundant';
-  meltAllBtn.title = '一键熔炼低品重复战具（自动保护已装备件、传奇件与各款最佳件）';
+  meltAllBtn.title = '一键熔炼低品重复战具（自动保护已装备件、辅共鸣圣徽、传奇件与各款最佳件）';
   meltAllBtn.addEventListener('click', (ev) => {
     ev.preventDefault();
     const res = meta.salvageRedundantGear();
@@ -337,7 +376,8 @@ export function renderForgeTab(opts: {
       const tpl = GEAR_TEMPLATES[item.templateId];
       const rm = GEAR_RARITY_META[item.rarity];
       const sm = GEAR_SLOT_META[item.slot];
-      const wornHere = equippedMap[item.slot]?.uid === item.uid;
+      const wornPrimary = equippedMap[item.slot]?.uid === item.uid;
+      const wornSub = item.slot === 'crest' && crestSub?.uid === item.uid;
       const owners = meta.isGearEquippedByAny(item.uid);
       const isSel = selectedItem?.uid === item.uid;
 
@@ -347,7 +387,7 @@ export function renderForgeTab(opts: {
           'forgeInvCard',
           `isRarity-${item.rarity}`,
           isSel ? 'isSelected' : '',
-          wornHere ? 'isWornHere' : '',
+          wornPrimary || wornSub ? 'isWornHere' : '',
         ]
           .filter(Boolean)
           .join(' '),
@@ -366,15 +406,26 @@ export function renderForgeTab(opts: {
       iconWrap.innerHTML = gearItemSvg(item.templateId, item.rarity, 32);
 
       const nameEl = el('strong', 'forgeInvCardName', tpl.name);
-      const subTag = el(
-        'span',
-        'forgeInvCardSub',
-        item.subStats.length > 0 ? `${item.subStats.length} 副词条` : tpl.tag,
-      );
+      let subLabel = tpl.tag;
+      if (item.slot === 'lance') {
+        const snap = lanceMasterySnapshotOf(item);
+        subLabel = item.engravingId
+          ? `Lv.${snap.level} ${LANCE_ENGRAVINGS[item.engravingId].short}`
+          : `熟练 Lv.${snap.level}`;
+      } else {
+        const sc = crestSchoolOf(item.templateId);
+        const att = crestAttuneLevelOf(item);
+        subLabel = sc
+          ? `${CREST_SCHOOLS[sc].icon}${CREST_SCHOOLS[sc].short}${att > 0 ? ` +${att}` : ''}`
+          : tpl.tag;
+      }
+      const subTag = el('span', 'forgeInvCardSub', subLabel);
 
       cardBtn.append(topBar, iconWrap, nameEl, subTag);
-      if (wornHere) {
-        cardBtn.appendChild(el('span', 'forgeInvBadge isHere', '出战'));
+      if (wornPrimary) {
+        cardBtn.appendChild(el('span', 'forgeInvBadge isHere', item.slot === 'crest' ? '主徽' : '出战'));
+      } else if (wornSub) {
+        cardBtn.appendChild(el('span', 'forgeInvBadge isSubCrest', '辅共鸣'));
       } else if (owners.length > 0) {
         cardBtn.appendChild(el('span', 'forgeInvBadge isOther', heroZh(owners[0]!)));
       }
@@ -394,12 +445,24 @@ export function renderForgeTab(opts: {
 
   leftCol.append(loadoutCard, filterBar, invGrid);
 
-  // ========== 右列：皇家锻造台（详情 / 锁条重铸 / 淬火升品 / 熔炼） ==========
-  const rightCol = el('section', 'forgeRightCol');
+  // ========== 右列：分柱工作台（枪锋 → 百炼枪坊 / 圣徽 → 圣印祭坛） ==========
+  const pillarClass = selectedItem
+    ? selectedItem.slot === 'lance'
+      ? 'forgeRightCol isPillar-lance'
+      : 'forgeRightCol isPillar-crest'
+    : 'forgeRightCol';
+  const rightCol = el('section', pillarClass);
+  rightCol.dataset.forgeWorkbench = selectedItem?.slot ?? 'empty';
 
   const benchResBar = el('div', 'forgeBenchResBar');
   const benchTitle = el('span', 'forgeBenchHeadTitle');
-  benchTitle.innerHTML = `${forgeAnvilSvg(18)}<span>皇家锻造台</span>`;
+  const benchHeading =
+    selectedItem?.slot === 'lance'
+      ? '百炼枪坊 · 熟练度与铭刻'
+      : selectedItem?.slot === 'crest'
+        ? '圣印祭坛 · 套装共鸣'
+        : '皇家锻造台 · 三柱分化';
+  benchTitle.innerHTML = `${forgeAnvilSvg(18)}<span>${benchHeading}</span>`;
   const resPills = el('div', 'forgeBenchResPills');
   const waxChip = el('span', 'forgeResChip isWax');
   waxChip.innerHTML = `${waxSealSvg(15)}<span>火漆 ${state.reforgeWax}</span>`;
@@ -411,11 +474,11 @@ export function renderForgeTab(opts: {
   if (!selectedItem) {
     const emptyBench = el('div', 'forgeEmptyBench');
     emptyBench.append(
-      el('strong', 'forgeEmptyBenchTitle', '选择一件战具开始锻造与装配'),
+      el('strong', 'forgeEmptyBenchTitle', '三柱战备 · 三种独立培养路径'),
       el(
         'p',
         'forgeEmptyBenchDesc',
-        '• 骑士三柱战备：「枪锋 / 圣徽」在铁匠铺锻造重铸，「坐骑·马具」已在皇家马厩进化为每英雄专属合成培养。\n• 精钢以上可消耗金币与重铸火漆洗练副词条；鎏金与皇家传奇支持锁定 1 条极品副词条再重铸。\n• 生铁/精钢/鎏金均可淬火升品一路打造至皇家传奇！',
+        '• ⚔️ 枪锋（百炼枪坊）：出战自动涨熟练度，亦可磨砺淬锋；Lv.2 解锁 4 选 1 战术铭刻，Lv.5 宗师激发 1.25× 共振。\n• ✨ 圣徽（圣印祭坛）：分炽战/铁壁/星穹三大学派，装配「主圣徽 + 辅共鸣」点亮双印套装，并与契合坐骑激活三柱共振。\n• 🐎 坐骑·马具（皇家马厩）：4×4 繁育棋盘二合一合成、跨血统杂交神兽与御厩共鸣保底。',
       ),
     );
     rightCol.appendChild(emptyBench);
@@ -423,10 +486,14 @@ export function renderForgeTab(opts: {
     const tpl = GEAR_TEMPLATES[selectedItem.templateId];
     const rm = GEAR_RARITY_META[selectedItem.rarity];
     const sm = GEAR_SLOT_META[selectedItem.slot];
-    const wornHere = equippedMap[selectedItem.slot]?.uid === selectedItem.uid;
+    const wornPrimary = equippedMap[selectedItem.slot]?.uid === selectedItem.uid;
+    const wornSub = selectedItem.slot === 'crest' && crestSub?.uid === selectedItem.uid;
     const owners = meta.isGearEquippedByAny(selectedItem.uid);
     const isCraftFlash = forgeState.flashCraftUid === selectedItem.uid;
 
+    const scrollArea = el('div', 'forgeDetailScroll');
+
+    // 1) 头部信息卡
     const detailHead = el(
       'div',
       isCraftFlash
@@ -441,41 +508,263 @@ export function renderForgeTab(opts: {
     titleRow.append(
       el('span', `gearRarityBadge isRarity-${selectedItem.rarity}`, rm.label),
       el('strong', 'forgeDetailName', tpl.name),
-      el('span', 'forgeDetailSlotChip', `${sm.label} · ${tpl.tag}`),
     );
-    headInfo.append(titleRow, el('p', 'forgeDetailFlavor', tpl.flavor));
+    if (selectedItem.slot === 'lance') {
+      const mSnap = lanceMasterySnapshotOf(selectedItem);
+      titleRow.appendChild(
+        el('span', 'forgePillarBadge isLance', `Lv.${mSnap.level} ${mSnap.title}`),
+      );
+    } else {
+      const scId = crestSchoolOf(selectedItem.templateId);
+      const att = crestAttuneLevelOf(selectedItem);
+      if (scId) {
+        const sc = CREST_SCHOOLS[scId];
+        titleRow.appendChild(
+          el('span', `forgePillarBadge isCrest isSchool-${scId}`, `${sc.icon}${sc.short}${att > 0 ? ` +${att}` : ''}`),
+        );
+      }
+    }
+    headInfo.append(titleRow, el('p', 'forgeDetailFlavor', `${sm.label}·${tpl.tag} — ${tpl.flavor}`));
     if (owners.length > 0) {
       headInfo.appendChild(
         el(
           'span',
           'forgeDetailOwners',
-          `当前佩戴：${owners.map((h) => heroZh(h)).join(' / ')}`,
+          `当前佩戴：${owners.map((h) => heroZh(h)).join(' / ')}${wornSub ? '（本骑士辅共鸣）' : ''}`,
         ),
       );
     }
     detailHead.append(bigIcon, headInfo);
+    scrollArea.appendChild(detailHead);
 
+    // 2) 核心机制卡
     const mainEffect = el('div', 'forgeMainEffectBox');
     mainEffect.append(
       el('span', 'forgeSectionLabel', '核心骑战机制'),
       el('p', 'forgeMainEffectText', tpl.describe(selectedItem.rarity)),
     );
+    scrollArea.appendChild(mainEffect);
 
+    // 3) 分柱专属培养模块（枪锋：百炼熟练度 + 4 选 1 铭刻；圣徽：双印祭坛共鸣 + 三柱血脉 + 注灵）
+    if (selectedItem.slot === 'lance') {
+      const mSnap = lanceMasterySnapshotOf(selectedItem);
+      const lanceBox = el('div', 'forgePillarBox isLance');
+      lanceBox.dataset.forgeLancePanel = '1';
+
+      const mHead = el('div', 'forgePillarHead');
+      const mTitleCol = el('div', 'forgePillarTitleCol');
+      mTitleCol.append(
+        el('span', 'forgeSectionLabel', `⚔️ 百炼熟练度 · Lv.${mSnap.level} ${mSnap.title}`),
+        el(
+          'span',
+          'forgePillarSubNote',
+          mSnap.level > 1
+            ? `枪尖伤 +${Math.round(mSnap.spearDmgBonusPct * 100)}% · 拼枪动量 +${mSnap.joustPowerBonus.toFixed(2)}${mSnap.masterworkBonus ? ' · 宗师铭刻×1.25' : ''}`
+            : '携带出战自动累积熟练度 · Lv.2 解锁 4 选 1 战术铭刻',
+        ),
+      );
+      const honeBtn = el(
+        'button',
+        mSnap.isMax ? 'forgePillarMiniBtn isMaxed' : 'forgePillarMiniBtn isHone',
+        mSnap.isMax
+          ? '★ 宗师满级'
+          : `磨砺 +${LANCE_HONE_XP_GAIN} (${LANCE_HONE_GOLD_COST}金·${LANCE_HONE_WAX_COST}漆)`,
+      );
+      honeBtn.type = 'button';
+      honeBtn.dataset.forgeAction = 'hone-lance';
+      honeBtn.disabled = mSnap.isMax;
+      honeBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        const res = meta.honeLanceMastery(selectedItem.uid);
+        showToast(res.message);
+        if (res.ok) {
+          forgeState.flashCraftUid = selectedItem.uid;
+          onChanged();
+          onRerender();
+        }
+      });
+      mHead.append(mTitleCol, honeBtn);
+
+      const xpBarWrap = el('div', 'forgeMasteryBarRow');
+      const xpTrack = el('div', 'forgeMasteryTrack');
+      const xpFill = el('div', mSnap.isMax ? 'forgeMasteryFill isMax' : 'forgeMasteryFill');
+      xpFill.style.width = `${Math.max(4, Math.round(mSnap.progress * 100))}%`;
+      xpTrack.appendChild(xpFill);
+      const xpLabel = el(
+        'span',
+        'forgeMasteryXpText',
+        mSnap.isMax ? `MAX (${mSnap.xp} XP)` : `${mSnap.xp}/${mSnap.nextXp} XP`,
+      );
+      xpBarWrap.append(xpTrack, xpLabel);
+
+      const engHead = el('div', 'forgeEngraveHead');
+      engHead.append(
+        el('span', 'forgeSectionLabel', '战术铭刻（4 选 1）'),
+        el(
+          'span',
+          'forgeSubsHint',
+          mSnap.engravingUnlocked
+            ? `点击篆刻/改铭（${LANCE_ENGRAVE_GOLD_COST}金·${LANCE_ENGRAVE_WAX_COST}漆）`
+            : '🔒 熟练度达 Lv.2「熟手」解锁',
+        ),
+      );
+
+      const engGrid = el('div', 'forgeEngraveGrid');
+      for (const engId of LANCE_ENGRAVING_IDS) {
+        const def = LANCE_ENGRAVINGS[engId];
+        const isOn = selectedItem.engravingId === engId;
+        const btn = el(
+          'button',
+          [
+            'forgeEngraveBtn',
+            isOn ? 'isActive' : '',
+            !mSnap.engravingUnlocked ? 'isLocked' : '',
+          ]
+            .filter(Boolean)
+            .join(' '),
+        );
+        btn.type = 'button';
+        btn.dataset.forgeEngrave = engId;
+        btn.append(
+          el('strong', 'forgeEngraveTitle', `${def.icon} ${def.name}${isOn ? ' ✓' : ''}`),
+          el('span', 'forgeEngraveDesc', def.desc),
+        );
+        btn.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          const res = meta.engraveLance(selectedItem.uid, engId);
+          showToast(res.message);
+          if (res.ok) {
+            forgeState.flashCraftUid = selectedItem.uid;
+            onChanged();
+            onRerender();
+          }
+        });
+        engGrid.appendChild(btn);
+      }
+
+      lanceBox.append(mHead, xpBarWrap, engHead, engGrid);
+      scrollArea.appendChild(lanceBox);
+    } else {
+      const attLv = crestAttuneLevelOf(selectedItem);
+      const attCost = crestAttuneCostFor(attLv);
+      const attMul = CREST_ATTUNE_SCALE[attLv] ?? 1;
+      const scId = crestSchoolOf(selectedItem.templateId);
+      const scDef = scId ? CREST_SCHOOLS[scId] : null;
+
+      const crestBox = el('div', 'forgePillarBox isCrest');
+      crestBox.dataset.forgeCrestPanel = '1';
+
+      const cHead = el('div', 'forgePillarHead');
+      const cTitleCol = el('div', 'forgePillarTitleCol');
+      cTitleCol.append(
+        el(
+          'span',
+          'forgeSectionLabel',
+          `✨ 圣印祭坛 · ${scDef ? `${scDef.icon}${scDef.name}` : '圣印'} · 注灵 +${attLv}/${CREST_ATTUNE_MAX_LEVEL}`,
+        ),
+        el(
+          'span',
+          'forgePillarSubNote',
+          attLv > 0
+            ? `本徽主机制 ×${attMul.toFixed(2)} · 套装共鸣增幅 ×${(1 + attLv * 0.1).toFixed(2)}`
+            : '注灵可同步放大本徽核心机制与双印套装共鸣效果',
+        ),
+      );
+      const attBtn = el(
+        'button',
+        attCost ? 'forgePillarMiniBtn isAttune' : 'forgePillarMiniBtn isMaxed',
+        attCost ? `圣印注灵 +1 (${attCost.gold}金·${attCost.wax}漆)` : '★ 满阶 +3',
+      );
+      attBtn.type = 'button';
+      attBtn.dataset.forgeAction = 'attune-crest';
+      attBtn.disabled = !attCost;
+      attBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        const res = meta.attuneCrest(selectedItem.uid);
+        showToast(res.message);
+        if (res.ok) {
+          forgeState.flashCraftUid = selectedItem.uid;
+          onChanged();
+          onRerender();
+        }
+      });
+      cHead.append(cTitleCol, attBtn);
+
+      // 当前骑士的双印配对槽概览
+      const pairBar = el('div', 'forgeCrestPairRow');
+      const priName = equippedMap.crest ? GEAR_TEMPLATES[equippedMap.crest.templateId].name : '未装主圣徽';
+      const subName = crestSub ? GEAR_TEMPLATES[crestSub.templateId].name : '空（可配不同圣徽）';
+      const priTag = el('span', equippedMap.crest ? 'forgeCrestPairChip isLit' : 'forgeCrestPairChip', `主：${priName}`);
+      const subTag = el('span', crestSub ? 'forgeCrestPairChip isSubLit' : 'forgeCrestPairChip', `辅：${subName}`);
+      pairBar.append(priTag, el('span', 'forgeCrestPairPlus', '+'), subTag);
+      if (crestSub) {
+        const clearSubBtn = el('button', 'forgeCrestSubClearBtn', '卸辅');
+        clearSubBtn.type = 'button';
+        clearSubBtn.dataset.forgeAction = 'clear-crest-sub';
+        clearSubBtn.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          const res = meta.unequipCrestSub(activeHero);
+          showToast(res.message);
+          if (res.ok) {
+            onChanged();
+            onRerender();
+          }
+        });
+        pairBar.appendChild(clearSubBtn);
+      }
+
+      // 套装共鸣卡片
+      const resCard = el(
+        'div',
+        crestResonance.setId ? 'forgeResonanceCard isActive' : 'forgeResonanceCard',
+      );
+      resCard.append(
+        el(
+          'strong',
+          'forgeResonanceTitle',
+          crestResonance.setId
+            ? `✦ ${crestResonance.setName}${crestResonance.attuneScale > 1 ? ` (注灵×${crestResonance.attuneScale.toFixed(1)})` : ''}`
+            : `○ ${crestResonance.setName}`,
+        ),
+        el('p', 'forgeResonanceDesc', crestResonance.setDesc),
+      );
+
+      // 三柱坐骑血脉共振条
+      const harmonyRow = el(
+        'div',
+        crestResonance.mountHarmonyActive ? 'forgeMountHarmonyRow isActive' : 'forgeMountHarmonyRow',
+      );
+      harmonyRow.append(
+        el(
+          'strong',
+          'forgeHarmonyLabel',
+          crestResonance.mountHarmonyActive
+            ? `✓ ${crestResonance.mountHarmonyName}`
+            : `○ ${crestResonance.mountHarmonyName}`,
+        ),
+        el('span', 'forgeHarmonyDesc', crestResonance.mountHarmonyDesc),
+      );
+
+      crestBox.append(cHead, pairBar, resCard, harmonyRow);
+      scrollArea.appendChild(crestBox);
+    }
+
+    // 4) 随机手感副词条区（保留锁条重铸兼容）
     const subsBox = el('div', 'forgeSubsBox');
     const subsHead = el('div', 'forgeSubsHead');
     subsHead.append(
-      el('span', 'forgeSectionLabel', `随机手感副词条 (${selectedItem.subStats.length}/${rm.subCount})`),
+      el('span', 'forgeSectionLabel', `随机副词条 (${selectedItem.subStats.length}/${rm.subCount})`),
       el(
         'span',
         'forgeSubsHint',
-        rm.subCount >= 2 ? '点右侧锁标可锁定 1 条极品词条' : rm.subCount === 1 ? '可消耗金币+火漆重铸' : '升品至精钢解锁副词条',
+        rm.subCount >= 2 ? '点右侧锁标可锁 1 条再重铸' : rm.subCount === 1 ? '可消耗金币+火漆洗练' : '升品至精钢解锁',
       ),
     );
     subsBox.appendChild(subsHead);
 
     if (selectedItem.subStats.length === 0) {
       subsBox.appendChild(
-        el('p', 'forgeNoSubHint', '生铁品质暂无副词条，点击下方「淬火升品」晋升精钢即可解锁首条副词条。'),
+        el('p', 'forgeNoSubHint', '生铁品质暂无副词条，升品至精钢即可解锁首条副词条。'),
       );
     } else {
       const subList = el('div', 'forgeSubList');
@@ -532,28 +821,81 @@ export function renderForgeTab(opts: {
       });
       subsBox.appendChild(subList);
     }
+    scrollArea.appendChild(subsBox);
 
-    // 底部锻造操作区
+    // 5) 底部锻造操作区（固定贴底，不随滚动移出视野）
     const actionDeck = el('div', 'forgeActionDeck');
 
-    const equipBtn = el(
-      'button',
-      wornHere ? 'forgePrimaryBtn isUnequip' : 'forgePrimaryBtn isEquip',
-      wornHere ? `卸下（${heroZh(activeHero)}）` : `⚔ 装备给 ${heroZh(activeHero)}`,
-    );
-    equipBtn.type = 'button';
-    equipBtn.dataset.forgeAction = wornHere ? 'unequip' : 'equip';
-    equipBtn.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      const res = wornHere
-        ? meta.unequipGear(activeHero, selectedItem.slot)
-        : meta.equipGear(activeHero, selectedItem.uid);
-      showToast(res.message);
-      if (res.ok) {
-        onChanged();
-        onRerender();
-      }
-    });
+    if (selectedItem.slot === 'crest') {
+      const equipRow = el('div', 'forgeEquipDualRow');
+      const mainBtn = el(
+        'button',
+        wornPrimary ? 'forgePrimaryBtn isUnequip' : 'forgePrimaryBtn isEquip',
+        wornPrimary ? `卸下主圣徽（${heroZh(activeHero)}）` : `🛡️ 装备为主圣徽`,
+      );
+      mainBtn.type = 'button';
+      mainBtn.dataset.forgeAction = wornPrimary ? 'unequip' : 'equip';
+      mainBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        const res = wornPrimary
+          ? meta.unequipGear(activeHero, 'crest')
+          : meta.equipGear(activeHero, selectedItem.uid);
+        showToast(res.message);
+        if (res.ok) {
+          onChanged();
+          onRerender();
+        }
+      });
+
+      const canSub =
+        !wornPrimary &&
+        Boolean(equippedMap.crest) &&
+        equippedMap.crest!.templateId !== selectedItem.templateId;
+      const subBtn = el(
+        'button',
+        wornSub
+          ? 'forgePrimaryBtn isUnequip'
+          : canSub
+            ? 'forgePrimaryBtn isSubCrestBtn'
+            : 'forgePrimaryBtn isSubCrestBtn isDisabled',
+        wornSub ? '卸下辅共鸣' : '✨ 设为辅共鸣',
+      );
+      subBtn.type = 'button';
+      subBtn.dataset.forgeAction = wornSub ? 'unequip-sub' : 'equip-sub';
+      subBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        const res = wornSub
+          ? meta.unequipCrestSub(activeHero)
+          : meta.equipCrestSub(activeHero, selectedItem.uid);
+        showToast(res.message);
+        if (res.ok) {
+          onChanged();
+          onRerender();
+        }
+      });
+      equipRow.append(mainBtn, subBtn);
+      actionDeck.appendChild(equipRow);
+    } else {
+      const equipBtn = el(
+        'button',
+        wornPrimary ? 'forgePrimaryBtn isUnequip' : 'forgePrimaryBtn isEquip',
+        wornPrimary ? `卸下（${heroZh(activeHero)}）` : `⚔ 装备给 ${heroZh(activeHero)}`,
+      );
+      equipBtn.type = 'button';
+      equipBtn.dataset.forgeAction = wornPrimary ? 'unequip' : 'equip';
+      equipBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        const res = wornPrimary
+          ? meta.unequipGear(activeHero, selectedItem.slot)
+          : meta.equipGear(activeHero, selectedItem.uid);
+        showToast(res.message);
+        if (res.ok) {
+          onChanged();
+          onRerender();
+        }
+      });
+      actionDeck.appendChild(equipBtn);
+    }
 
     const craftRow = el('div', 'forgeCraftRow');
 
@@ -640,9 +982,9 @@ export function renderForgeTab(opts: {
     });
 
     craftRow.append(reforgeBtn, temperBtn, salvageBtn);
-    actionDeck.append(equipBtn, craftRow);
+    actionDeck.appendChild(craftRow);
 
-    rightCol.append(detailHead, mainEffect, subsBox, actionDeck);
+    rightCol.append(scrollArea, actionDeck);
   }
 
   panel.append(leftCol, rightCol);

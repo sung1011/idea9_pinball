@@ -1,6 +1,8 @@
 import {
   POLL_MS,
+  groupVersions,
   parseLatestVersion,
+  summarizeForPlayer,
   type AppVersions,
   type VersionGroup,
   type VersionState,
@@ -63,12 +65,47 @@ function fullyInside(inner: DOMRect, outer: DOMRect, pad = 0.5): boolean {
   );
 }
 
-/** 有新版本弹框：更新钮在标题下、列表前；无更新不出现；点更新仍走 applyUpdate；且后台轮询符合 60s + latest.json 规范。 */
+/** 有新版本弹框：更新钮在标题下、列表前；无更新不出现；点更新仍走 applyUpdate；且后台轮询符合 60s + latest.json 规范 + 玩家向图标精简更新日志。 */
 export function verifyUpdatePrompt(): void {
   assert(POLL_MS >= 60_000, `版本轮询：POLL_MS 应 >= 60000ms（实际 ${POLL_MS}）`);
   const ptr = parseLatestVersion({ id: 'v0.0.168-test', version: '0.0.168', date: '2026-12-26' });
   assert(ptr !== null && ptr.id === 'v0.0.168-test', '版本指针：应正确解析有效 latest.json');
   assert(parseLatestVersion({ id: '', version: '0.0.1' }) === null, '版本指针：缺失字段应返回 null');
+
+  // 玩家向更新日志精简：优先使用 highlights 图标要点；无 highlights 的长工程日志自动提炼为单行并把原文收入 details
+  const groupedSample = groupVersions([
+    {
+      id: 'v0.0.169-test',
+      version: '0.0.169',
+      date: '2026-12-27',
+      highlights: ['⚔️ 枪锋百炼熟练度与铭刻上线', '✨ 圣徽双印套装共鸣与注灵上线'],
+      summary: '完整工程详述：枪锋熟练度、圣徽双印套装共鸣、三柱共振与更新日志精简。',
+    },
+    {
+      id: 'v0.0.160-legacy',
+      version: '0.0.160',
+      date: '2026-12-18',
+      summary:
+        '「皇家马厩合成培养升级」：1) 很长的历史工程描述文本，包含大量数字、路径、测试门禁与实现细节，超过八十个汉字不应直接撑爆玩家更新弹窗。',
+    },
+  ]);
+  assert(
+    groupedSample[0]!.summaries.length === 2 &&
+      groupedSample[0]!.summaries[0]!.startsWith('⚔️') &&
+      (groupedSample[0]!.details?.length ?? 0) === 1,
+    '带 highlights 的版本应直接展示玩家图标要点，并将完整 summary 收纳进 details',
+  );
+  assert(
+    groupedSample[1]!.summaries.length === 1 &&
+      groupedSample[1]!.summaries[0]!.length <= 64 &&
+      (groupedSample[1]!.details?.length ?? 0) === 1,
+    `超长历史工程说明应自动精简为短句并保留 details（实际 ${groupedSample[1]!.summaries[0]}）`,
+  );
+  assert(
+    summarizeForPlayer({ id: 'x', version: '0.0.1', date: '2026-01-01', summary: '短句原样保留' })[0] ===
+      '短句原样保留',
+    '简短 summary 应原样保留不改写',
+  );
 
   const lines = ['头条说明', '第二条', '第三条'];
   const pending = [

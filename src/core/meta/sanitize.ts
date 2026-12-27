@@ -754,6 +754,7 @@ export function sanitizeMetaState(raw: RawMetaSave): MetaState {
         continue;
       }
       const loadout: HeroGearLoadout = {};
+      let rawCrestSubUid: string | null = null;
       for (const [slotKey, uidVal] of Object.entries(rawLoadout as Record<string, unknown>)) {
         if (slotKey === 'saddle' && typeof uidVal === 'string') {
           const legacyInfo = legacySaddlesByUid.get(uidVal);
@@ -762,12 +763,28 @@ export function sanitizeMetaState(raw: RawMetaSave): MetaState {
           }
           continue;
         }
+        if (slotKey === 'crestSub' && typeof uidVal === 'string') {
+          rawCrestSubUid = uidVal;
+          continue;
+        }
         if (!isGearSlot(slotKey) || typeof uidVal !== 'string') {
           continue;
         }
         const item = gearByUid.get(uidVal);
         if (item && item.slot === slotKey) {
           loadout[slotKey] = item.uid;
+        }
+      }
+      if (rawCrestSubUid) {
+        const subItem = gearByUid.get(rawCrestSubUid);
+        const primaryCrest = loadout.crest ? gearByUid.get(loadout.crest) : undefined;
+        if (
+          subItem &&
+          subItem.slot === 'crest' &&
+          (!primaryCrest ||
+            (subItem.uid !== primaryCrest.uid && subItem.templateId !== primaryCrest.templateId))
+        ) {
+          loadout.crestSub = subItem.uid;
         }
       }
       if (Object.keys(loadout).length > 0) {

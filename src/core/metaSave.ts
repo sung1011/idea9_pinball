@@ -50,11 +50,15 @@ import {
 import {
   GEAR_RARITY_META,
   GEAR_TEMPLATES,
+  LANCE_MASTERY_XP_THRESHOLDS,
   createPostBattleLootDraft,
+  lanceMasteryLevelForXp,
+  lanceMasteryXpOf,
   rollBattleChestGear,
   rollCrownChestGear,
   rollGearItem,
   type LootDraftSource,
+  type OwnedGearItem,
 } from './knightGear';
 import {
   MOUNT_SPECIES_IDS,
@@ -93,6 +97,7 @@ import {
   type GearSalvageResult,
   type HeroEffectiveMount,
   type HeroStyleMode,
+  type LanceMasteryGainNote,
   type MatchHistoryItem,
   type MetaActionResult,
   type MetaDomainCtx,
@@ -151,6 +156,7 @@ export {
   type GearSalvageResult,
   type HeroEffectiveMount,
   type HeroStyleMode,
+  type LanceMasteryGainNote,
   type MatchHistoryItem,
   type MetaActionResult,
   type MetaMatchSettlement,
@@ -406,9 +412,46 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
     getStatusMessage: () => statusMessage,
   };
   const bountyOps = createBountyDomainOps(domainCtx);
-  const gearOps = createGearDomainOps(domainCtx);
   const stableOps = createStableDomainOps(domainCtx);
+  const gearOps = createGearDomainOps(domainCtx, stableOps.getHeroEffectiveMount);
   const recordsOps = createRecordsDomainOps(domainCtx);
+
+  const grantLanceBattleMastery = (
+    inventory: OwnedGearItem[],
+    hero: HeroId,
+    xpDelta: number,
+  ): { nextInventory: OwnedGearItem[]; gain?: LanceMasteryGainNote } => {
+    const lanceUid = state.equippedGear[hero]?.lance;
+    if (!lanceUid || xpDelta <= 0) {
+      return { nextInventory: inventory };
+    }
+    const idx = inventory.findIndex((g) => g.uid === lanceUid && g.slot === 'lance');
+    if (idx < 0) {
+      return { nextInventory: inventory };
+    }
+    const target = inventory[idx]!;
+    const maxXp = LANCE_MASTERY_XP_THRESHOLDS[LANCE_MASTERY_XP_THRESHOLDS.length - 1]!;
+    const prevXp = lanceMasteryXpOf(target);
+    if (prevXp >= maxXp) {
+      return { nextInventory: inventory };
+    }
+    const nextXp = Math.min(maxXp, prevXp + xpDelta);
+    const levelBefore = lanceMasteryLevelForXp(prevXp);
+    const levelAfter = lanceMasteryLevelForXp(nextXp);
+    const updated: OwnedGearItem = { ...target, masteryXp: nextXp };
+    const nextInventory = inventory.slice();
+    nextInventory[idx] = updated;
+    return {
+      nextInventory,
+      gain: {
+        uid: updated.uid,
+        name: GEAR_TEMPLATES[updated.templateId].name,
+        xpGained: nextXp - prevXp,
+        levelBefore,
+        levelAfter,
+      },
+    };
+  };
 
   const boundHeroMountList = (
     map: Readonly<Partial<Record<HeroId, OwnedMount>>> = state.heroMounts,
@@ -1230,6 +1273,12 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
           carryingWax += state.pendingLootDraft.bonusWax;
         }
       }
+      // 枪锋百炼熟练度：实战自动累积经验（胜 +45 / 平 +32 / 负 +25 + 击破加分）
+      const lanceXpDelta =
+        (outcome === 'win' ? 45 : outcome === 'draw' ? 32 : 25) +
+        Math.min(30, Math.max(0, Math.floor(input.kills ?? 0)) * 5);
+      const lanceMasteryRes = grantLanceBattleMastery(carryingInventory, input.hero, lanceXpDelta);
+      carryingInventory = lanceMasteryRes.nextInventory;
       const draftSource: LootDraftSource =
         input.highFeat && outcome === 'win'
           ? 'pvp_feat'
@@ -1349,6 +1398,14 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       } else if (bountyAdvance.pointsGained > 0) {
         parts.push(`悬赏进度 +${bountyAdvance.pointsGained}`);
       }
+      if (lanceMasteryRes.gain && lanceMasteryRes.gain.xpGained > 0) {
+        const g = lanceMasteryRes.gain;
+        parts.push(
+          g.levelAfter > g.levelBefore
+            ? `枪锋熟练 +${g.xpGained}（晋升 Lv.${g.levelAfter}${g.levelAfter === 2 ? '·解锁铭刻' : ''}）`
+            : `枪锋熟练 +${g.xpGained}`,
+        );
+      }
       parts.push(
         mountDrop.hatched
           ? `马厩附赠 燕麦 +${matchOats} · [${MOUNT_TIER_META[mountDrop.hatched.tier].short}]${mountDisplayTitle(mountDrop.hatched)}`
@@ -1372,6 +1429,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         chestSlotsFull: chestSlotsFull || undefined,
         lootDraft,
         mountBonus,
+        lanceMastery: lanceMasteryRes.gain,
         note: parts.join(' · '),
       };
     },
@@ -1447,6 +1505,12 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
           carryingWax += state.pendingLootDraft.bonusWax;
         }
       }
+      const pveLanceMastery = grantLanceBattleMastery(
+        carryingInventory,
+        input.hero ?? chapter.hero,
+        input.grade === 'S' ? 50 : 35,
+      );
+      carryingInventory = pveLanceMastery.nextInventory;
       const pveArenaTier = Math.max(arenaForTrophies(state.trophies).index, Math.min(4, Math.floor(chIdx / 2)));
       const pveNowMs = input.nowMs ?? Date.now();
       const { draft: pveLootDraft, nextPity } = createPostBattleLootDraft({
@@ -1517,6 +1581,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         newlyUnlockedPvp: !wasPvpUnlocked && nextHeroSet.size > 0,
         lootDraft: pveLootDraft,
         mountBonus: pveMountBonus,
+        lanceMastery: pveLanceMastery.gain,
       };
     },
     completeTutorial() {
@@ -1656,12 +1721,30 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         state.gearInventory.length > 0
           ? state.gearInventory
           : [
-              rollGearItem({ templateId: 'lance_rebound', rarity: 'royal', nowMs: now + 1, isNew: true }),
-              rollGearItem({ templateId: 'crest_warlord', rarity: 'royal', nowMs: now + 2, isNew: true }),
-              rollGearItem({ templateId: 'lance_siege', rarity: 'gilded', nowMs: now + 3, isNew: true }),
-              rollGearItem({ templateId: 'crest_aegis', rarity: 'gilded', nowMs: now + 4, isNew: true }),
-              rollGearItem({ templateId: 'lance_rapier', rarity: 'steel', nowMs: now + 5, isNew: true }),
-              rollGearItem({ templateId: 'crest_echo', rarity: 'gilded', nowMs: now + 6, isNew: true }),
+              {
+                ...rollGearItem({ templateId: 'lance_rebound', rarity: 'royal', nowMs: now + 1, isNew: true }),
+                masteryXp: 210,
+                engravingId: 'ricochet_crest' as const,
+              },
+              {
+                ...rollGearItem({ templateId: 'crest_warlord', rarity: 'royal', nowMs: now + 2, isNew: true }),
+                attuneLevel: 2,
+              },
+              {
+                ...rollGearItem({ templateId: 'lance_siege', rarity: 'gilded', nowMs: now + 3, isNew: true }),
+                masteryXp: 90,
+                engravingId: 'heavy_press' as const,
+              },
+              {
+                ...rollGearItem({ templateId: 'crest_chalice', rarity: 'gilded', nowMs: now + 4, isNew: true }),
+                attuneLevel: 1,
+              },
+              {
+                ...rollGearItem({ templateId: 'crest_aegis', rarity: 'gilded', nowMs: now + 5, isNew: true }),
+                attuneLevel: 1,
+              },
+              rollGearItem({ templateId: 'lance_rapier', rarity: 'steel', nowMs: now + 6, isNew: true }),
+              rollGearItem({ templateId: 'crest_echo', rarity: 'gilded', nowMs: now + 7, isNew: true }),
             ];
       const ensuredHeroMounts: Partial<Record<HeroId, OwnedMount>> = { ...state.heroMounts };
       if (!ensuredHeroMounts.hook || ensuredHeroMounts.hook.tier < 5) {

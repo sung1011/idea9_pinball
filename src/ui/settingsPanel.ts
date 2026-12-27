@@ -102,6 +102,7 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
   let granting = false;
   let resetConfirming = false;
   let currentHero: HeroId = actions.getHero?.() ?? 'hook';
+  const expandedVersions = new Set<string>();
 
   const fab = el('button', 'settingsFab');
   fab.type = 'button';
@@ -415,20 +416,45 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
       for (const group of notes) {
         const row = el('div', 'settingsVerRow');
         const meta = el('p', 'settingsVerMeta');
-        meta.append(el('strong', '', group.version), el('span', '', group.date));
+        meta.append(el('strong', '', `v${group.version}`), el('span', '', group.date));
+        const hasDetail = Boolean(group.details && group.details.length > 0);
+        const isExpanded = expandedVersions.has(group.version);
+        if (hasDetail) {
+          const detailBtn = el('button', 'settingsVerDetailBtn', isExpanded ? '收起 ▴' : '详情 ▾');
+          detailBtn.type = 'button';
+          detailBtn.dataset.versionDetailToggle = group.version;
+          detailBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+          detailBtn.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            if (expandedVersions.has(group.version)) {
+              expandedVersions.delete(group.version);
+            } else {
+              expandedVersions.add(group.version);
+            }
+            render();
+          });
+          meta.appendChild(detailBtn);
+        }
         row.appendChild(meta);
-        const list = el('ul', 'settingsNotes');
+        const list = el('ul', 'settingsNotes isHighlights');
         for (const line of group.summaries) {
           list.appendChild(el('li', '', line));
         }
         row.appendChild(list);
+        if (hasDetail && isExpanded && group.details) {
+          const detailBox = el('div', 'settingsVerDetail');
+          for (const d of group.details) {
+            detailBox.appendChild(el('p', '', d));
+          }
+          row.appendChild(detailBox);
+        }
         body.appendChild(row);
       }
       return;
     }
 
     body.appendChild(el('p', 'settingsNotesTitle', '最近更新'));
-    const fallback = el('ul', 'settingsNotes');
+    const fallback = el('ul', 'settingsNotes isHighlights');
     for (const item of CHANGE_LOG.slice(0, 6)) {
       fallback.appendChild(el('li', '', item.title));
     }

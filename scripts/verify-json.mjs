@@ -35,6 +35,17 @@ for (const [idx, v] of versions.entries()) {
   if (!v.id || !v.version || !/^\d{4}-\d{2}-\d{2}$/.test(v.date) || !v.summary) {
     throw new Error(`public/versions.json 第 ${idx} 项字段不完整: ${JSON.stringify(v)}`);
   }
+  if (v.highlights !== undefined) {
+    if (
+      !Array.isArray(v.highlights) ||
+      v.highlights.length === 0 ||
+      v.highlights.some((h) => typeof h !== 'string' || !h.trim() || h.trim().length > 80)
+    ) {
+      throw new Error(
+        `public/versions.json 第 ${idx} 项 highlights 须为非空短句数组（每条 ≤ 80 字）: ${v.id}`,
+      );
+    }
+  }
   if (seen.has(v.id)) {
     throw new Error(`public/versions.json 存在重复 id: ${v.id}`);
   }
@@ -47,8 +58,12 @@ const m = appVerSrc.match(
 );
 if (m) {
   const firstTitle = m[2].replace(/\\(['"\\])/g, '$1');
-  if (firstTitle !== versions[0].summary) {
-    console.warn('⚠ 提示: versions.json 首条 summary 与 appVersion.ts CHANGE_LOG 首条不一致');
+  const expectedHeadline =
+    Array.isArray(versions[0].highlights) && versions[0].highlights[0]
+      ? versions[0].highlights[0]
+      : versions[0].summary;
+  if (firstTitle !== expectedHeadline && firstTitle !== versions[0].summary) {
+    console.warn('⚠ 提示: versions.json 首条摘要与 appVersion.ts CHANGE_LOG 首条不一致');
   }
 }
 

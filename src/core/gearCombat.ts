@@ -151,18 +151,25 @@ export function processGearCombatFrame(
   return { heals, tags };
 }
 
-/** 施放必杀技瞬间触发余震共鸣石：全普通技能回冷 + 3.5s 枪尖增伤。 */
+/** 施放必杀技瞬间触发余震共鸣石 / 炽星协鸣：全普通技能回冷 + 3.5s 枪尖增伤。 */
 export function triggerGearOnUltCast(ball: BallBody): GearCombatFloatTag | null {
   const mods = ball.gearMods;
-  if (!ball.inPlay || !mods || mods.ultCdRefundSec <= 0) {
+  if (!ball.inPlay || !mods || (mods.ultCdRefundSec <= 0 && mods.postUltDmgPct <= 0)) {
     return null;
   }
-  ball.pendingCdRefund += mods.ultCdRefundSec;
-  ball.gearUltBuffRemain = Math.max(ball.gearUltBuffRemain ?? 0, 3.5);
+  if (mods.ultCdRefundSec > 0) {
+    ball.pendingCdRefund += mods.ultCdRefundSec;
+  }
+  if (mods.postUltDmgPct > 0 || mods.ultCdRefundSec > 0) {
+    ball.gearUltBuffRemain = Math.max(ball.gearUltBuffRemain ?? 0, 3.5);
+  }
   return {
     x: ball.x,
     y: ball.y - 0.55,
-    text: `余震 -${mods.ultCdRefundSec.toFixed(1)}s`,
+    text:
+      mods.ultCdRefundSec > 0
+        ? `余震 -${mods.ultCdRefundSec.toFixed(1)}s`
+        : `炽星增伤 +${Math.round(mods.postUltDmgPct * 100)}%`,
     color: 0xc4b5fd,
     scaleMul: 1.15,
   };

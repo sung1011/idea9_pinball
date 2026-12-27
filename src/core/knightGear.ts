@@ -53,6 +53,133 @@ export type GearSubStat = {
   rollQuality: number;
 };
 
+export const LANCE_MASTERY_MAX_LEVEL = 5;
+/** 枪锋百炼熟练度阶梯（Lv.1 见习 → Lv.5 宗师；实战自动累积，亦可铁匠铺淬锋加速） */
+export const LANCE_MASTERY_XP_THRESHOLDS = [0, 60, 160, 320, 560] as const;
+export const LANCE_MASTERY_TITLES = ['见习', '熟手', '骁锐', '贯甲', '宗师'] as const;
+export const LANCE_ENGRAVING_UNLOCK_LEVEL = 2;
+export const LANCE_HONE_XP_GAIN = 55;
+export const LANCE_HONE_GOLD_COST = 45;
+export const LANCE_HONE_WAX_COST = 1;
+export const LANCE_ENGRAVE_GOLD_COST = 40;
+export const LANCE_ENGRAVE_WAX_COST = 1;
+
+export const LANCE_ENGRAVING_IDS = [
+  'keen_edge',
+  'swift_tempo',
+  'ricochet_crest',
+  'heavy_press',
+] as const;
+export type LanceEngravingId = (typeof LANCE_ENGRAVING_IDS)[number];
+
+export type LanceEngravingDef = {
+  id: LanceEngravingId;
+  name: string;
+  short: string;
+  icon: string;
+  desc: string;
+  accent: string;
+};
+
+export const LANCE_ENGRAVINGS: Readonly<Record<LanceEngravingId, LanceEngravingDef>> = {
+  keen_edge: {
+    id: 'keen_edge',
+    name: '锐锋破甲',
+    short: '锐锋',
+    icon: '🗡️',
+    desc: '枪尖刺击伤 +5%，破盾与残血穿透 +10%',
+    accent: '#ef4444',
+  },
+  swift_tempo: {
+    id: 'swift_tempo',
+    name: '疾刺回气',
+    short: '疾刺',
+    icon: '⚡',
+    desc: '枪尖冷却 -0.10s，强拧窗刺中额外 +3 必杀能量',
+    accent: '#3b82f6',
+  },
+  ricochet_crest: {
+    id: 'ricochet_crest',
+    name: '折锋借势',
+    short: '折锋',
+    icon: '🌀',
+    desc: '弹墙折返提速 +0.55 格/秒，撞后强拧延长 +0.08s',
+    accent: '#14b8a6',
+  },
+  heavy_press: {
+    id: 'heavy_press',
+    name: '镇军重势',
+    short: '重势',
+    icon: '🔨',
+    desc: '满冲锋伤害 +7%，拼枪压制动量 +1.0',
+    accent: '#f59e0b',
+  },
+};
+
+export const CREST_SCHOOL_IDS = ['crimson_oath', 'bastion_vow', 'astral_echo'] as const;
+export type CrestSchoolId = (typeof CREST_SCHOOL_IDS)[number];
+
+export type CrestSchoolDef = {
+  id: CrestSchoolId;
+  name: string;
+  short: string;
+  icon: string;
+  accent: string;
+  mountLineages: readonly ('ember' | 'iron' | 'gale' | 'frost')[];
+  mountResonanceName: string;
+  mountResonanceDesc: string;
+};
+
+export const CREST_SCHOOLS: Readonly<Record<CrestSchoolId, CrestSchoolDef>> = {
+  crimson_oath: {
+    id: 'crimson_oath',
+    name: '炽战圣印',
+    short: '炽战',
+    icon: '🔥',
+    accent: '#e04f3e',
+    mountLineages: ['ember'],
+    mountResonanceName: '炎枪炽徽 · 三柱共振',
+    mountResonanceDesc: '配赤焰血统坐骑：满冲锋伤 +5%、开局必杀 +4',
+  },
+  bastion_vow: {
+    id: 'bastion_vow',
+    name: '铁壁誓印',
+    short: '铁壁',
+    icon: '🛡️',
+    accent: '#3b82f6',
+    mountLineages: ['iron'],
+    mountResonanceName: '铁骑金盾 · 三柱共振',
+    mountResonanceDesc: '配玄铁血统坐骑：最大生命 +14、抗击退 +6%',
+  },
+  astral_echo: {
+    id: 'astral_echo',
+    name: '星穹回响印',
+    short: '星穹',
+    icon: '✨',
+    accent: '#8b5cf6',
+    mountLineages: ['gale', 'frost'],
+    mountResonanceName: '风霜星轨 · 三柱共振',
+    mountResonanceDesc: '配苍岚/星霜坐骑：弹墙 +0.35 格/秒、强拧 +0.05s、大招缩冷 +0.3s',
+  },
+};
+
+export const CREST_TEMPLATE_SCHOOL: Readonly<Record<string, CrestSchoolId>> = {
+  crest_warlord: 'crimson_oath',
+  crest_chalice: 'crimson_oath',
+  crest_aegis: 'bastion_vow',
+  crest_resonance: 'astral_echo',
+  crest_echo: 'astral_echo',
+};
+
+export const CREST_ATTUNE_MAX_LEVEL = 3;
+export const CREST_ATTUNE_COSTS: readonly { gold: number; wax: number }[] = [
+  { gold: 70, wax: 2 },
+  { gold: 140, wax: 4 },
+  { gold: 240, wax: 6 },
+];
+/** 圣徽注灵各阶位对本徽主机制的增幅（0/1/2/3 阶） */
+export const CREST_ATTUNE_SCALE = [1, 1.08, 1.16, 1.25] as const;
+
 export type OwnedGearItem = {
   uid: string;
   templateId: GearTemplateId;
@@ -61,11 +188,20 @@ export type OwnedGearItem = {
   subStats: readonly GearSubStat[];
   /** 鎏金/皇家传奇在铁匠铺重铸时可锁定 1 条副词条索引 */
   lockedSubIndex?: number;
+  /** 枪锋专属：百炼实战熟练度经验（Lv.1→Lv.5） */
+  masteryXp?: number;
+  /** 枪锋专属：Lv.2 解锁的 4 选 1 战术铭刻 */
+  engravingId?: LanceEngravingId;
+  /** 圣徽专属：圣印祭坛注灵阶位（0..3） */
+  attuneLevel?: number;
   obtainedAt: number;
   isNew?: boolean;
 };
 
-export type HeroGearLoadout = Partial<Record<GearSlot, string>>;
+export type HeroGearLoadout = Partial<Record<GearSlot, string>> & {
+  /** 圣印祭坛副共鸣圣徽（须与主圣徽不同模板，用于点亮双印套装共鸣） */
+  crestSub?: string;
+};
 
 export type LootDraftSource = 'pvp_loss' | 'pvp_win' | 'pvp_feat' | 'pve_clear' | 'pve_s';
 
@@ -106,8 +242,8 @@ export type GearRarityMeta = {
 };
 
 export const GEAR_SLOT_META: Readonly<Record<GearSlot, { label: string; short: string; focus: string }>> = {
-  lance: { label: '枪锋', short: '枪', focus: '拼枪压制 · 破盾收割 · 枪尖节奏' },
-  crest: { label: '圣徽', short: '徽', focus: '必杀充能 · 击破续航 · 绝境反打' },
+  lance: { label: '枪锋', short: '枪', focus: '百炼熟练度 · 战术铭刻 · 枪尖压制' },
+  crest: { label: '圣徽', short: '徽', focus: '双印套装共鸣 · 圣印注灵 · 三柱共振' },
 };
 
 export const GEAR_RARITY_META: Readonly<Record<GearRarity, GearRarityMeta>> = {
@@ -429,10 +565,214 @@ export function formatGearSubStat(stat: GearSubStat): string {
   return `${def.label} ${def.format(stat.value)}`;
 }
 
+export function isLanceEngravingId(v: unknown): v is LanceEngravingId {
+  return typeof v === 'string' && (LANCE_ENGRAVING_IDS as readonly string[]).includes(v);
+}
+
+export function isCrestSchoolId(v: unknown): v is CrestSchoolId {
+  return typeof v === 'string' && (CREST_SCHOOL_IDS as readonly string[]).includes(v);
+}
+
+export function lanceMasteryXpOf(item: OwnedGearItem | null | undefined): number {
+  if (!item || item.slot !== 'lance') {
+    return 0;
+  }
+  const raw = item.masteryXp ?? 0;
+  return Number.isFinite(raw) && raw > 0 ? Math.min(99999, Math.floor(raw)) : 0;
+}
+
+export function lanceMasteryLevelForXp(xp: number): 1 | 2 | 3 | 4 | 5 {
+  const safe = Number.isFinite(xp) && xp > 0 ? Math.floor(xp) : 0;
+  let lv: 1 | 2 | 3 | 4 | 5 = 1;
+  for (let i = 1; i < LANCE_MASTERY_XP_THRESHOLDS.length; i += 1) {
+    if (safe >= LANCE_MASTERY_XP_THRESHOLDS[i]!) {
+      lv = (i + 1) as 1 | 2 | 3 | 4 | 5;
+    }
+  }
+  return lv;
+}
+
+export type LanceMasterySnapshot = {
+  level: 1 | 2 | 3 | 4 | 5;
+  title: string;
+  xp: number;
+  floorXp: number;
+  nextXp: number | null;
+  progress: number;
+  isMax: boolean;
+  engravingUnlocked: boolean;
+  /** 宗师（Lv.5）令已铭刻战术效果额外增强 1.25× */
+  masterworkBonus: boolean;
+  spearDmgBonusPct: number;
+  joustPowerBonus: number;
+};
+
+export function lanceMasterySnapshotOf(item: OwnedGearItem | null | undefined): LanceMasterySnapshot {
+  const xp = lanceMasteryXpOf(item);
+  const level = lanceMasteryLevelForXp(xp);
+  const thresholds: readonly number[] = LANCE_MASTERY_XP_THRESHOLDS;
+  const floorXp = thresholds[level - 1] ?? 0;
+  const nextXp = level < LANCE_MASTERY_MAX_LEVEL ? (thresholds[level] ?? null) : null;
+  const progress =
+    nextXp === null
+      ? 1
+      : Math.max(0, Math.min(1, (xp - floorXp) / Math.max(1, nextXp - floorXp)));
+  const bonusRank = level - 1;
+  return {
+    level,
+    title: LANCE_MASTERY_TITLES[level - 1] ?? '见习',
+    xp,
+    floorXp,
+    nextXp,
+    progress,
+    isMax: level >= LANCE_MASTERY_MAX_LEVEL,
+    engravingUnlocked: level >= LANCE_ENGRAVING_UNLOCK_LEVEL,
+    masterworkBonus: level >= LANCE_MASTERY_MAX_LEVEL,
+    spearDmgBonusPct: Number((bonusRank * 0.02).toFixed(2)),
+    joustPowerBonus: Number((bonusRank * 0.25).toFixed(2)),
+  };
+}
+
+export function crestSchoolOf(templateId: GearTemplateId): CrestSchoolId | null {
+  return CREST_TEMPLATE_SCHOOL[templateId] ?? null;
+}
+
+export function crestAttuneLevelOf(item: OwnedGearItem | null | undefined): 0 | 1 | 2 | 3 {
+  if (!item || item.slot !== 'crest') {
+    return 0;
+  }
+  const raw = item.attuneLevel ?? 0;
+  if (!Number.isFinite(raw) || raw <= 0) {
+    return 0;
+  }
+  return Math.min(CREST_ATTUNE_MAX_LEVEL, Math.floor(raw)) as 0 | 1 | 2 | 3;
+}
+
+export function crestAttuneCostFor(level: number): { gold: number; wax: number } | null {
+  if (level < 0 || level >= CREST_ATTUNE_MAX_LEVEL) {
+    return null;
+  }
+  return CREST_ATTUNE_COSTS[level] ?? null;
+}
+
+export type CrestResonanceSetId =
+  | 'crimson_2pc'
+  | 'astral_2pc'
+  | 'crimson_bastion'
+  | 'crimson_astral'
+  | 'bastion_astral';
+
+export type CrestResonanceSummary = {
+  primarySchool: CrestSchoolId | null;
+  subSchool: CrestSchoolId | null;
+  setId: CrestResonanceSetId | null;
+  setName: string;
+  setKind: 'none' | 'pure' | 'hybrid';
+  setDesc: string;
+  /** 注灵共鸣增幅倍率（主圣徽每注灵 1 阶使套装共鸣再 +10%） */
+  attuneScale: number;
+  mountHarmonyActive: boolean;
+  mountHarmonyName: string;
+  mountHarmonyDesc: string;
+};
+
+const CREST_SET_META: Readonly<
+  Record<CrestResonanceSetId, { name: string; kind: 'pure' | 'hybrid'; desc: string }>
+> = {
+  crimson_2pc: {
+    name: '炽战双印 · 赤炎战魂',
+    kind: 'pure',
+    desc: '同源双印：开局必杀 +6，击破敌骑额外回血 +14 并获 +10 护盾',
+  },
+  astral_2pc: {
+    name: '星穹双印 · 星轨永动',
+    kind: 'pure',
+    desc: '同源双印：放必杀额外缩冷 0.6s，技能挥空返冷 +8%，强拧窗 +0.06s',
+  },
+  crimson_bastion: {
+    name: '赤壁协鸣 · 血战铁壁',
+    kind: 'hybrid',
+    desc: '跨派双印：最大生命 +18，受重击额外回能 +2，濒危护盾 +14',
+  },
+  crimson_astral: {
+    name: '炽星协鸣 · 烈焰回响',
+    kind: 'hybrid',
+    desc: '跨派双印：开局必杀 +5，枪尖伤 +4%，放必杀后 3.5s 枪尖伤 +7%',
+  },
+  bastion_astral: {
+    name: '壁星协鸣 · 守望星盾',
+    kind: 'hybrid',
+    desc: '跨派双印：最大生命 +16，抗击退 +8%，硬控减免 +8%，放必杀缩冷 +0.4s',
+  },
+};
+
+export function evaluateCrestResonance(
+  primaryCrest: OwnedGearItem | null | undefined,
+  subCrest: OwnedGearItem | null | undefined,
+  mountLineages?: readonly ('ember' | 'iron' | 'gale' | 'frost')[],
+): CrestResonanceSummary {
+  const primarySchool =
+    primaryCrest && primaryCrest.slot === 'crest' ? crestSchoolOf(primaryCrest.templateId) : null;
+  const validSub =
+    primaryCrest &&
+    subCrest &&
+    subCrest.slot === 'crest' &&
+    subCrest.uid !== primaryCrest.uid &&
+    subCrest.templateId !== primaryCrest.templateId
+      ? subCrest
+      : null;
+  const subSchool = validSub ? crestSchoolOf(validSub.templateId) : null;
+
+  let setId: CrestResonanceSetId | null = null;
+  if (primarySchool && subSchool) {
+    if (primarySchool === 'crimson_oath' && subSchool === 'crimson_oath') {
+      setId = 'crimson_2pc';
+    } else if (primarySchool === 'astral_echo' && subSchool === 'astral_echo') {
+      setId = 'astral_2pc';
+    } else {
+      const pair = [primarySchool, subSchool].sort().join('+');
+      if (pair === 'bastion_vow+crimson_oath') {
+        setId = 'crimson_bastion';
+      } else if (pair === 'astral_echo+crimson_oath') {
+        setId = 'crimson_astral';
+      } else if (pair === 'astral_echo+bastion_vow') {
+        setId = 'bastion_astral';
+      }
+    }
+  }
+
+  const attuneLv = crestAttuneLevelOf(primaryCrest);
+  const attuneScale = Number((1 + attuneLv * 0.1).toFixed(2));
+  const setMeta = setId ? CREST_SET_META[setId] : null;
+  const schoolDef = primarySchool ? CREST_SCHOOLS[primarySchool] : null;
+  const mountHarmonyActive = Boolean(
+    schoolDef &&
+      mountLineages &&
+      mountLineages.some((lin) => schoolDef.mountLineages.includes(lin)),
+  );
+
+  return {
+    primarySchool,
+    subSchool,
+    setId,
+    setName: setMeta?.name ?? '未激活双印共鸣',
+    setKind: setMeta?.kind ?? 'none',
+    setDesc: setMeta?.desc ?? '在圣印祭坛装配第 2 枚不同模板圣徽即可激活双印套装共鸣',
+    attuneScale,
+    mountHarmonyActive,
+    mountHarmonyName: schoolDef?.mountResonanceName ?? '三柱血脉共振',
+    mountHarmonyDesc: schoolDef?.mountResonanceDesc ?? '装备主圣徽并与契合血统坐骑同行即可激活',
+  };
+}
+
 export function gearScoreOf(item: OwnedGearItem): number {
   const rankScore = (GEAR_RARITY_META[item.rarity].rank + 1) * 100;
   const subScore = item.subStats.reduce((sum, s) => sum + Math.round(20 + s.rollQuality * 30), 0);
-  return rankScore + subScore;
+  const masteryBonus =
+    item.slot === 'lance'
+      ? (lanceMasteryLevelForXp(lanceMasteryXpOf(item)) - 1) * 28 + (item.engravingId ? 24 : 0)
+      : crestAttuneLevelOf(item) * 35;
+  return rankScore + subScore + masteryBonus;
 }
 
 function quantize(val: number, step: number): number {
@@ -822,16 +1162,61 @@ export const EMPTY_GEAR_MODS: Readonly<GearCombatModifiers> = Object.freeze({
   maxHpFlat: 0,
 });
 
+export type CompileGearOpts = {
+  /** 圣印祭坛副共鸣圣徽（与主圣徽不同模板时激活双印套装共鸣并继承 45% 副词条） */
+  crestSub?: OwnedGearItem | null;
+  /** 当前骑士生效坐骑的血统列表（含异变神兽双亲），用于判定三柱血脉共振 */
+  mountLineages?: readonly ('ember' | 'iron' | 'gale' | 'frost')[];
+};
+
+function applyGearSubStats(
+  mods: GearCombatModifiers,
+  subStats: readonly GearSubStat[],
+  scale: number,
+): void {
+  for (const sub of subStats) {
+    const sv = sub.value * scale;
+    switch (sub.kind) {
+      case 'spearDmgPct':
+        mods.spearDmgPct += sv;
+        break;
+      case 'spearCdFlat':
+        mods.spearCdDelta -= sv;
+        break;
+      case 'wallBounceSpeed':
+        mods.wallBounceSpeed += sv;
+        break;
+      case 'fineTuneBonus':
+        mods.fineTuneBonus += sv;
+        break;
+      case 'turnRatePct':
+        mods.turnRatePct += sv;
+        break;
+      case 'kbResistPct':
+        mods.kbResistPct += sv;
+        break;
+      case 'startUlt':
+        mods.startUlt += sv;
+        break;
+      case 'maxHpFlat':
+        mods.maxHpFlat += sv;
+        break;
+    }
+  }
+}
+
 /**
- * 将骑士已装备的战具三件套编译为实时战斗修正参数。
- * 见习草场（arenaIndex === 0）对副词条施加 0.75× 公平缓和系数，核心机制 100% 完整保留。
+ * 将骑士已装备的战具（枪锋百炼熟练度/铭刻 + 圣徽主副双印套装共鸣/注灵 + 坐骑三柱血脉共振）编译为实时战斗修正参数。
+ * 见习草场（arenaIndex === 0）对副词条与养成增幅施加 0.75× 公平缓和系数，核心机制 100% 完整保留。
  */
 export function compileGearModifiers(
   items: readonly (OwnedGearItem | null | undefined)[],
   arenaIndex = 2,
+  opts?: CompileGearOpts,
 ): GearCombatModifiers {
   const mods: GearCombatModifiers = { ...EMPTY_GEAR_MODS };
   const subScale = arenaIndex <= 0 ? 0.75 : 1;
+  let primaryCrest: OwnedGearItem | null = null;
 
   for (const item of items) {
     if (!item) {
@@ -841,8 +1226,14 @@ export function compileGearModifiers(
     if (!def) {
       continue;
     }
-    const v1 = tierAt(def.tierValues, item.rarity);
-    const v2 = def.auxValues ? tierAt(def.auxValues, item.rarity) : 0;
+    const attuneLv = item.slot === 'crest' ? crestAttuneLevelOf(item) : 0;
+    const attuneMul = item.slot === 'crest' ? (CREST_ATTUNE_SCALE[attuneLv] ?? 1) : 1;
+    const v1 = tierAt(def.tierValues, item.rarity) * attuneMul;
+    const v2 = (def.auxValues ? tierAt(def.auxValues, item.rarity) : 0) * attuneMul;
+
+    if (item.slot === 'crest' && !primaryCrest) {
+      primaryCrest = item;
+    }
 
     switch (item.templateId) {
       case 'lance_siege':
@@ -872,53 +1263,125 @@ export function compileGearModifiers(
         break;
       case 'crest_aegis':
         mods.aegisShieldHp += v1;
-        mods.aegisPushRadius = Math.max(mods.aegisPushRadius, v2);
+        mods.aegisPushRadius = Math.max(
+          mods.aegisPushRadius,
+          (def.auxValues ? tierAt(def.auxValues, item.rarity) : 2.6) + attuneLv * 0.15,
+        );
         break;
       case 'crest_resonance':
         mods.ultCdRefundSec += v1;
         mods.postUltDmgPct += v2;
         break;
       case 'crest_echo':
-        mods.missCdRefundRatio = Math.max(mods.missCdRefundRatio, v1);
+        mods.missCdRefundRatio = Math.max(mods.missCdRefundRatio, Math.min(0.48, v1));
         mods.missFollowDmgPct += v2;
         break;
     }
 
-    for (const sub of item.subStats) {
-      const sv = sub.value * subScale;
-      switch (sub.kind) {
-        case 'spearDmgPct':
-          mods.spearDmgPct += sv;
-          break;
-        case 'spearCdFlat':
-          mods.spearCdDelta -= sv;
-          break;
-        case 'wallBounceSpeed':
-          mods.wallBounceSpeed += sv;
-          break;
-        case 'fineTuneBonus':
-          mods.fineTuneBonus += sv;
-          break;
-        case 'turnRatePct':
-          mods.turnRatePct += sv;
-          break;
-        case 'kbResistPct':
-          mods.kbResistPct += sv;
-          break;
-        case 'startUlt':
-          mods.startUlt += sv;
-          break;
-        case 'maxHpFlat':
-          mods.maxHpFlat += sv;
-          break;
+    // 枪锋专属养成：百炼熟练度（Lv.2~Lv.5）+ 战术铭刻（Lv.2 解锁，Lv.5 宗师 1.25× 共振）
+    if (item.slot === 'lance') {
+      const mSnap = lanceMasterySnapshotOf(item);
+      if (mSnap.level > 1) {
+        mods.spearDmgPct += mSnap.spearDmgBonusPct * subScale;
+        mods.joustPowerBonus += mSnap.joustPowerBonus * subScale;
       }
+      if (mSnap.engravingUnlocked && item.engravingId) {
+        const engScale = (mSnap.masterworkBonus ? 1.25 : 1) * subScale;
+        switch (item.engravingId) {
+          case 'keen_edge':
+            mods.spearDmgPct += 0.05 * engScale;
+            mods.breakerPenRatio = Math.min(0.55, mods.breakerPenRatio + 0.1 * engScale);
+            break;
+          case 'swift_tempo':
+            mods.spearCdDelta -= 0.1 * engScale;
+            mods.fineTuneUltGain += Math.round(3 * engScale);
+            break;
+          case 'ricochet_crest':
+            mods.wallBounceSpeed += 0.55 * engScale;
+            mods.fineTuneBonus += 0.08 * engScale;
+            break;
+          case 'heavy_press':
+            mods.fullGallopDmgPct += 0.07 * engScale;
+            mods.joustPowerBonus += 1.0 * engScale;
+            break;
+        }
+      }
+    }
+
+    applyGearSubStats(mods, item.subStats, subScale);
+  }
+
+  // 圣徽专属养成：辅共鸣圣徽（继承 45% 副词条）+ 双印套装共鸣 + 三柱血脉共振
+  const validSub =
+    primaryCrest &&
+    opts?.crestSub &&
+    opts.crestSub.slot === 'crest' &&
+    opts.crestSub.uid !== primaryCrest.uid &&
+    opts.crestSub.templateId !== primaryCrest.templateId
+      ? opts.crestSub
+      : null;
+
+  if (validSub) {
+    applyGearSubStats(mods, validSub.subStats, subScale * 0.45);
+  }
+
+  const resonance = evaluateCrestResonance(primaryCrest, validSub, opts?.mountLineages);
+  if (resonance.setId) {
+    const rs = resonance.attuneScale * subScale;
+    switch (resonance.setId) {
+      case 'crimson_2pc':
+        mods.startUlt += 6 * rs;
+        mods.killHealHp += 14 * rs;
+        mods.killShieldHp += 10 * rs;
+        break;
+      case 'astral_2pc':
+        mods.ultCdRefundSec += 0.6 * rs;
+        mods.missCdRefundRatio = Math.min(0.52, mods.missCdRefundRatio + 0.08 * rs);
+        mods.fineTuneBonus += 0.06 * rs;
+        break;
+      case 'crimson_bastion':
+        mods.maxHpFlat += 18 * rs;
+        mods.wrathUltOnHit += 2 * rs;
+        mods.aegisShieldHp += 14 * rs;
+        break;
+      case 'crimson_astral':
+        mods.startUlt += 5 * rs;
+        mods.spearDmgPct += 0.04 * rs;
+        mods.postUltDmgPct += 0.07 * rs;
+        break;
+      case 'bastion_astral':
+        mods.maxHpFlat += 16 * rs;
+        mods.kbResistPct += 0.08 * rs;
+        mods.ccResistPct += 0.08 * rs;
+        mods.ultCdRefundSec += 0.4 * rs;
+        break;
+    }
+  }
+
+  if (resonance.mountHarmonyActive && resonance.primarySchool) {
+    switch (resonance.primarySchool) {
+      case 'crimson_oath':
+        mods.fullGallopDmgPct += 0.05 * subScale;
+        mods.startUlt += 4 * subScale;
+        break;
+      case 'bastion_vow':
+        mods.maxHpFlat += 14 * subScale;
+        mods.kbResistPct += 0.06 * subScale;
+        break;
+      case 'astral_echo':
+        mods.wallBounceSpeed += 0.35 * subScale;
+        mods.fineTuneBonus += 0.05 * subScale;
+        mods.ultCdRefundSec += 0.3 * subScale;
+        break;
     }
   }
 
   mods.kbResistPct = Math.min(0.55, Math.max(0, mods.kbResistPct));
   mods.ccResistPct = Math.min(0.42, Math.max(0, mods.ccResistPct));
-  mods.startUlt = Math.min(45, Math.max(0, Math.round(mods.startUlt)));
-  mods.maxHpFlat = Math.min(72, Math.max(0, Math.round(mods.maxHpFlat)));
+  mods.breakerPenRatio = Math.min(0.55, Math.max(0, mods.breakerPenRatio));
+  mods.missCdRefundRatio = Math.min(0.52, Math.max(0, mods.missCdRefundRatio));
+  mods.startUlt = Math.min(48, Math.max(0, Math.round(mods.startUlt)));
+  mods.maxHpFlat = Math.min(84, Math.max(0, Math.round(mods.maxHpFlat)));
   return mods;
 }
 
@@ -1002,6 +1465,19 @@ export function sanitizeOwnedGearItem(raw: unknown): OwnedGearItem | null {
     obj.lockedSubIndex < subStats.length
       ? obj.lockedSubIndex
       : undefined;
+  const masteryXp =
+    tpl.slot === 'lance' && typeof obj.masteryXp === 'number' && Number.isFinite(obj.masteryXp) && obj.masteryXp > 0
+      ? Math.min(99999, Math.floor(obj.masteryXp))
+      : undefined;
+  const engravingId =
+    tpl.slot === 'lance' && isLanceEngravingId(obj.engravingId) ? obj.engravingId : undefined;
+  const attuneLevel =
+    tpl.slot === 'crest' &&
+    typeof obj.attuneLevel === 'number' &&
+    Number.isFinite(obj.attuneLevel) &&
+    obj.attuneLevel > 0
+      ? Math.min(CREST_ATTUNE_MAX_LEVEL, Math.floor(obj.attuneLevel))
+      : undefined;
   return {
     uid: obj.uid,
     templateId: tpl.id,
@@ -1009,6 +1485,9 @@ export function sanitizeOwnedGearItem(raw: unknown): OwnedGearItem | null {
     rarity: obj.rarity,
     subStats,
     lockedSubIndex,
+    ...(masteryXp !== undefined ? { masteryXp } : {}),
+    ...(engravingId !== undefined ? { engravingId } : {}),
+    ...(attuneLevel !== undefined ? { attuneLevel } : {}),
     obtainedAt: typeof obj.obtainedAt === 'number' && Number.isFinite(obj.obtainedAt) ? obj.obtainedAt : 0,
     isNew: Boolean(obj.isNew),
   };

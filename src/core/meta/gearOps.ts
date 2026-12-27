@@ -2,26 +2,44 @@ import { nextRandom } from '../rng';
 import { HERO_IDS, heroZh, isHeroId, type HeroId } from '../../heroes/heroIds';
 import { arenaForTrophies } from '../rankSystem';
 import {
+  CREST_ATTUNE_MAX_LEVEL,
   GEAR_RARITY_META,
   GEAR_SLOTS,
   GEAR_TEMPLATES,
+  LANCE_ENGRAVE_GOLD_COST,
+  LANCE_ENGRAVE_WAX_COST,
+  LANCE_ENGRAVINGS,
+  LANCE_HONE_GOLD_COST,
+  LANCE_HONE_WAX_COST,
+  LANCE_HONE_XP_GAIN,
+  LANCE_MASTERY_XP_THRESHOLDS,
   compileGearModifiers,
+  crestAttuneCostFor,
+  crestAttuneLevelOf,
+  evaluateCrestResonance,
   gearScoreOf,
   isGearSlot,
+  isLanceEngravingId,
+  lanceMasterySnapshotOf,
+  lanceMasteryXpOf,
   reforgeGearItem,
   rollGearItem,
   temperGearItem,
+  type CrestResonanceSummary,
   type GearCombatModifiers,
   type GearSlot,
   type HeroGearLoadout,
   type OwnedGearItem,
   type PendingLootDraft,
 } from '../knightGear';
-import type { MetaDomainCtx, MetaStore } from './types';
+import { MOUNT_SPECIES, type MountBaseLineage } from '../mountStable';
+import type { HeroEffectiveMount, MetaDomainCtx, MetaStore } from './types';
 
 export type GearDomainOps = Pick<
   MetaStore,
   | 'getHeroGear'
+  | 'getHeroCrestSub'
+  | 'getHeroCrestResonance'
   | 'getHeroGearList'
   | 'getHeroGearMods'
   | 'unseenGearCount'
@@ -29,6 +47,11 @@ export type GearDomainOps = Pick<
   | 'isGearEquippedByAny'
   | 'equipGear'
   | 'unequipGear'
+  | 'equipCrestSub'
+  | 'unequipCrestSub'
+  | 'honeLanceMastery'
+  | 'engraveLance'
+  | 'attuneCrest'
   | 'toggleGearSubLock'
   | 'reforgeGear'
   | 'temperGear'
@@ -47,7 +70,10 @@ export function pickBestCandidateFromDraft(draft: PendingLootDraft): OwnedGearIt
   return [...draft.candidates].sort((a, b) => gearScoreOf(b) - gearScoreOf(a))[0] ?? draft.candidates[0] ?? null;
 }
 
-export function createGearDomainOps(ctx: MetaDomainCtx): GearDomainOps {
+export function createGearDomainOps(
+  ctx: MetaDomainCtx,
+  getHeroEffectiveMount?: (hero: HeroId) => HeroEffectiveMount,
+): GearDomainOps {
   const gearByUid = (uid: string | undefined): OwnedGearItem | null => {
     if (!uid) {
       return null;
@@ -63,6 +89,40 @@ export function createGearDomainOps(ctx: MetaDomainCtx): GearDomainOps {
     };
   };
 
+  const getHeroCrestSub = (hero: HeroId): OwnedGearItem | null => {
+    const loadout = ctx.getState().equippedGear[hero];
+    const sub = gearByUid(loadout?.crestSub);
+    if (!sub || sub.slot !== 'crest') {
+      return null;
+    }
+    const primary = gearByUid(loadout?.crest);
+    if (primary && (primary.uid === sub.uid || primary.templateId === sub.templateId)) {
+      return null;
+    }
+    return sub;
+  };
+
+  const getHeroMountLineages = (hero: HeroId): MountBaseLineage[] => {
+    const eff = getHeroEffectiveMount?.(hero);
+    if (!eff?.mount || eff.effectiveTier <= 0) {
+      return [];
+    }
+    const spec = MOUNT_SPECIES[eff.mount.speciesId];
+    if (!spec) {
+      return [];
+    }
+    if (spec.parents && spec.parents.length > 0) {
+      return [...new Set<MountBaseLineage>([spec.lineage, ...spec.parents])];
+    }
+    return [spec.lineage];
+  };
+
+  const getHeroCrestResonance = (hero: HeroId): CrestResonanceSummary => {
+    const primary = getHeroGear(hero).crest;
+    const sub = getHeroCrestSub(hero);
+    return evaluateCrestResonance(primary, sub, getHeroMountLineages(hero));
+  };
+
   const getHeroGearList = (hero: HeroId): OwnedGearItem[] => {
     const rec = getHeroGear(hero);
     const out: OwnedGearItem[] = [];
@@ -71,28 +131,39 @@ export function createGearDomainOps(ctx: MetaDomainCtx): GearDomainOps {
         out.push(rec[slot]!);
       }
     }
+    const sub = getHeroCrestSub(hero);
+    if (sub && !out.some((g) => g.uid === sub.uid)) {
+      out.push(sub);
+    }
     return out;
   };
 
-  const getHeroGearMods = (hero: HeroId): GearCombatModifiers =>
-    compileGearModifiers(getHeroGearList(hero), arenaForTrophies(ctx.getState().trophies).index);
+  const getHeroGearMods = (hero: HeroId): GearCombatModifiers => {
+    const rec = getHeroGear(hero);
+    const primaryItems: OwnedGearItem[] = [];
+    if (rec.lance) primaryItems.push(rec.lance);
+    if (rec.crest) primaryItems.push(rec.crest);
+    return compileGearModifiers(primaryItems, arenaForTrophies(ctx.getState().trophies).index, {
+      crestSub: getHeroCrestSub(hero),
+      mountLineages: getHeroMountLineages(hero),
+    });
+  };
 
   const isGearEquippedByAny = (uid: string): HeroId[] => {
     const owners: HeroId[] = [];
     for (const h of HERO_IDS) {
       const loadout = ctx.getState().equippedGear[h];
-      if (loadout && (loadout.lance === uid || loadout.crest === uid)) {
+      if (loadout && (loadout.lance === uid || loadout.crest === uid || loadout.crestSub === uid)) {
         owners.push(h);
       }
     }
     return owners;
   };
 
-
-
-
   return {
     getHeroGear,
+    getHeroCrestSub,
+    getHeroCrestResonance,
     getHeroGearList,
     getHeroGearMods,
     unseenGearCount: () => ctx.getState().gearInventory.filter((g) => Boolean(g.isNew)).length,
@@ -119,6 +190,20 @@ export function createGearDomainOps(ctx: MetaDomainCtx): GearDomainOps {
       }
       const prevLoadout = ctx.getState().equippedGear[hero] ?? {};
       const nextLoadout: HeroGearLoadout = { ...prevLoadout, [item.slot]: item.uid };
+      if (item.slot === 'crest' && prevLoadout.crestSub) {
+        const subItem = gearByUid(prevLoadout.crestSub);
+        if (prevLoadout.crestSub === item.uid) {
+          // 若把辅共鸣圣徽升为主圣徽，自动将旧主圣徽互换至辅共鸣槽
+          const prevPrimary = gearByUid(prevLoadout.crest);
+          if (prevPrimary && prevPrimary.uid !== item.uid && prevPrimary.templateId !== item.templateId) {
+            nextLoadout.crestSub = prevPrimary.uid;
+          } else {
+            delete nextLoadout.crestSub;
+          }
+        } else if (subItem && subItem.templateId === item.templateId) {
+          delete nextLoadout.crestSub;
+        }
+      }
       const nextEquipped = { ...ctx.getState().equippedGear, [hero]: nextLoadout };
       const nextInventory = item.isNew
         ? ctx.getState().gearInventory.map((g) => (g.uid === item.uid ? { ...g, isNew: false } : g))
@@ -148,6 +233,219 @@ export function createGearDomainOps(ctx: MetaDomainCtx): GearDomainOps {
       return ok
         ? { ok: true, message: `已卸下${heroZh(hero)}的${slot === 'lance' ? '枪锋' : '圣徽'}` }
         : { ok: false, message: ctx.getStatusMessage() || '保存失败' };
+    },
+    equipCrestSub(hero, uid) {
+      if (!isHeroId(hero)) {
+        return { ok: false, message: '未知骑士' };
+      }
+      const item = gearByUid(uid);
+      if (!item || item.slot !== 'crest') {
+        return { ok: false, message: '仅圣徽可置入圣印辅共鸣槽' };
+      }
+      const prevLoadout = ctx.getState().equippedGear[hero] ?? {};
+      const primary = gearByUid(prevLoadout.crest);
+      if (!primary) {
+        return { ok: false, message: '请先装备主圣徽，再装配辅共鸣圣徽激活双印套装' };
+      }
+      if (primary.uid === item.uid) {
+        return { ok: false, message: '该圣徽已是主圣徽，请选择另一枚不同圣徽作为辅共鸣' };
+      }
+      if (primary.templateId === item.templateId) {
+        return { ok: false, message: '辅共鸣圣徽须与主圣徽不同原型，才能激发双印套装共鸣' };
+      }
+      const nextLoadout: HeroGearLoadout = { ...prevLoadout, crestSub: item.uid };
+      const nextInventory = item.isNew
+        ? ctx.getState().gearInventory.map((g) => (g.uid === item.uid ? { ...g, isNew: false } : g))
+        : ctx.getState().gearInventory;
+      const ok = ctx.persist({
+        ...ctx.getState(),
+        equippedGear: { ...ctx.getState().equippedGear, [hero]: nextLoadout },
+        gearInventory: nextInventory,
+      });
+      if (!ok) {
+        return { ok: false, message: ctx.getStatusMessage() || '保存失败' };
+      }
+      const res = evaluateCrestResonance(primary, item, getHeroMountLineages(hero));
+      const tpl = GEAR_TEMPLATES[item.templateId];
+      return {
+        ok: true,
+        message: `${heroZh(hero)}辅共鸣装配「${tpl.name}」· 已点亮【${res.setName}】！`,
+      };
+    },
+    unequipCrestSub(hero) {
+      if (!isHeroId(hero)) {
+        return { ok: false, message: '未知骑士' };
+      }
+      const prevLoadout = ctx.getState().equippedGear[hero];
+      if (!prevLoadout?.crestSub) {
+        return { ok: false, message: '当前未装配辅共鸣圣徽' };
+      }
+      const nextLoadout: HeroGearLoadout = { ...prevLoadout };
+      delete nextLoadout.crestSub;
+      const ok = ctx.persist({
+        ...ctx.getState(),
+        equippedGear: { ...ctx.getState().equippedGear, [hero]: nextLoadout },
+      });
+      return ok
+        ? { ok: true, message: `已卸下${heroZh(hero)}的辅共鸣圣徽` }
+        : { ok: false, message: ctx.getStatusMessage() || '保存失败' };
+    },
+    honeLanceMastery(uid) {
+      const item = gearByUid(uid);
+      if (!item || item.slot !== 'lance') {
+        return { ok: false, message: '仅枪锋可进行百炼磨砺淬锋', goldSpent: 0, waxSpent: 0 };
+      }
+      const snap = lanceMasterySnapshotOf(item);
+      if (snap.isMax) {
+        return { ok: false, message: '该枪锋已达 Lv.5 宗师满级熟练度', goldSpent: 0, waxSpent: 0 };
+      }
+      if (ctx.getState().gold < LANCE_HONE_GOLD_COST) {
+        return {
+          ok: false,
+          message: `金币不足（淬锋需 ${LANCE_HONE_GOLD_COST} 金币，当前 ${ctx.getState().gold} 金币）`,
+          goldSpent: 0,
+          waxSpent: 0,
+        };
+      }
+      if (ctx.getState().reforgeWax < LANCE_HONE_WAX_COST) {
+        return {
+          ok: false,
+          message: `重铸火漆不足（淬锋需 ${LANCE_HONE_WAX_COST} 枚，当前 ${ctx.getState().reforgeWax} 枚）`,
+          goldSpent: 0,
+          waxSpent: 0,
+        };
+      }
+      const maxXp = LANCE_MASTERY_XP_THRESHOLDS[LANCE_MASTERY_XP_THRESHOLDS.length - 1]!;
+      const nextXp = Math.min(maxXp, lanceMasteryXpOf(item) + LANCE_HONE_XP_GAIN);
+      const honed: OwnedGearItem = { ...item, masteryXp: nextXp, isNew: false };
+      const afterSnap = lanceMasterySnapshotOf(honed);
+      const nextInventory = ctx.getState().gearInventory.map((g) => (g.uid === uid ? honed : g));
+      const ok = ctx.persist({
+        ...ctx.getState(),
+        gold: ctx.getState().gold - LANCE_HONE_GOLD_COST,
+        reforgeWax: ctx.getState().reforgeWax - LANCE_HONE_WAX_COST,
+        gearInventory: nextInventory,
+      });
+      if (!ok) {
+        return { ok: false, message: ctx.getStatusMessage() || '保存失败', goldSpent: 0, waxSpent: 0 };
+      }
+      const leveled = afterSnap.level > snap.level;
+      const unlockTip = leveled && afterSnap.level === 2 ? ' · 战术铭刻槽已解锁！' : leveled && afterSnap.isMax ? ' · 宗师铭刻 1.25× 共振激活！' : '';
+      return {
+        ok: true,
+        message: leveled
+          ? `百炼淬锋晋升 Lv.${afterSnap.level}「${afterSnap.title}」${unlockTip}`
+          : `磨砺淬锋 +${LANCE_HONE_XP_GAIN} 熟练度（${afterSnap.xp}/${afterSnap.nextXp ?? maxXp}）`,
+        item: honed,
+        goldSpent: LANCE_HONE_GOLD_COST,
+        waxSpent: LANCE_HONE_WAX_COST,
+      };
+    },
+    engraveLance(uid, engravingId) {
+      const item = gearByUid(uid);
+      if (!item || item.slot !== 'lance') {
+        return { ok: false, message: '仅枪锋可篆刻战术铭刻', goldSpent: 0, waxSpent: 0 };
+      }
+      if (!isLanceEngravingId(engravingId)) {
+        return { ok: false, message: '未知铭刻类型', goldSpent: 0, waxSpent: 0 };
+      }
+      const snap = lanceMasterySnapshotOf(item);
+      if (!snap.engravingUnlocked) {
+        return {
+          ok: false,
+          message: '枪锋熟练度达 Lv.2「熟手」解锁铭刻（出战积累或点击「磨砺淬锋」即可达成）',
+          goldSpent: 0,
+          waxSpent: 0,
+        };
+      }
+      if (item.engravingId === engravingId) {
+        return {
+          ok: true,
+          message: `当前已篆刻「${LANCE_ENGRAVINGS[engravingId].name}」`,
+          item,
+          goldSpent: 0,
+          waxSpent: 0,
+        };
+      }
+      if (ctx.getState().gold < LANCE_ENGRAVE_GOLD_COST) {
+        return {
+          ok: false,
+          message: `金币不足（铭刻需 ${LANCE_ENGRAVE_GOLD_COST} 金币，当前 ${ctx.getState().gold} 金币）`,
+          goldSpent: 0,
+          waxSpent: 0,
+        };
+      }
+      if (ctx.getState().reforgeWax < LANCE_ENGRAVE_WAX_COST) {
+        return {
+          ok: false,
+          message: `重铸火漆不足（铭刻需 ${LANCE_ENGRAVE_WAX_COST} 枚，当前 ${ctx.getState().reforgeWax} 枚）`,
+          goldSpent: 0,
+          waxSpent: 0,
+        };
+      }
+      const engraved: OwnedGearItem = { ...item, engravingId, isNew: false };
+      const nextInventory = ctx.getState().gearInventory.map((g) => (g.uid === uid ? engraved : g));
+      const ok = ctx.persist({
+        ...ctx.getState(),
+        gold: ctx.getState().gold - LANCE_ENGRAVE_GOLD_COST,
+        reforgeWax: ctx.getState().reforgeWax - LANCE_ENGRAVE_WAX_COST,
+        gearInventory: nextInventory,
+      });
+      const eDef = LANCE_ENGRAVINGS[engravingId];
+      return ok
+        ? {
+            ok: true,
+            message: `已为「${GEAR_TEMPLATES[item.templateId].name}」篆刻【${eDef.icon} ${eDef.name}】！`,
+            item: engraved,
+            goldSpent: LANCE_ENGRAVE_GOLD_COST,
+            waxSpent: LANCE_ENGRAVE_WAX_COST,
+          }
+        : { ok: false, message: ctx.getStatusMessage() || '保存失败', goldSpent: 0, waxSpent: 0 };
+    },
+    attuneCrest(uid) {
+      const item = gearByUid(uid);
+      if (!item || item.slot !== 'crest') {
+        return { ok: false, message: '仅圣徽可在圣印祭坛注灵', goldSpent: 0, waxSpent: 0 };
+      }
+      const lv = crestAttuneLevelOf(item);
+      const cost = crestAttuneCostFor(lv);
+      if (!cost || lv >= CREST_ATTUNE_MAX_LEVEL) {
+        return { ok: false, message: '该圣徽已达满阶「注灵 +3」', goldSpent: 0, waxSpent: 0 };
+      }
+      if (ctx.getState().gold < cost.gold) {
+        return {
+          ok: false,
+          message: `金币不足（注灵需 ${cost.gold} 金币，当前 ${ctx.getState().gold} 金币）`,
+          goldSpent: 0,
+          waxSpent: 0,
+        };
+      }
+      if (ctx.getState().reforgeWax < cost.wax) {
+        return {
+          ok: false,
+          message: `重铸火漆不足（注灵需 ${cost.wax} 枚，当前 ${ctx.getState().reforgeWax} 枚）`,
+          goldSpent: 0,
+          waxSpent: 0,
+        };
+      }
+      const nextLv = lv + 1;
+      const attuned: OwnedGearItem = { ...item, attuneLevel: nextLv, isNew: false };
+      const nextInventory = ctx.getState().gearInventory.map((g) => (g.uid === uid ? attuned : g));
+      const ok = ctx.persist({
+        ...ctx.getState(),
+        gold: ctx.getState().gold - cost.gold,
+        reforgeWax: ctx.getState().reforgeWax - cost.wax,
+        gearInventory: nextInventory,
+      });
+      return ok
+        ? {
+            ok: true,
+            message: `圣印注灵成功！「${GEAR_TEMPLATES[item.templateId].name}」升至注灵 +${nextLv}（主机制与套装共鸣同步提升）`,
+            item: attuned,
+            goldSpent: cost.gold,
+            waxSpent: cost.wax,
+          }
+        : { ok: false, message: ctx.getStatusMessage() || '保存失败', goldSpent: 0, waxSpent: 0 };
     },
     toggleGearSubLock(uid, subIndex) {
       const item = gearByUid(uid);
@@ -314,10 +612,16 @@ export function createGearDomainOps(ctx: MetaDomainCtx): GearDomainOps {
         const l = ctx.getState().equippedGear[h];
         if (l?.lance) keepUids.add(l.lance);
         if (l?.crest) keepUids.add(l.crest);
+        if (l?.crestSub) keepUids.add(l.crestSub);
       }
       const bestByTemplate = new Map<string, OwnedGearItem>();
       for (const item of ctx.getState().gearInventory) {
-        if (item.rarity === 'royal') {
+        if (
+          item.rarity === 'royal' ||
+          (item.masteryXp ?? 0) > 0 ||
+          Boolean(item.engravingId) ||
+          (item.attuneLevel ?? 0) > 0
+        ) {
           keepUids.add(item.uid);
         }
         const prev = bestByTemplate.get(item.templateId);
@@ -332,7 +636,7 @@ export function createGearDomainOps(ctx: MetaDomainCtx): GearDomainOps {
       if (toMelt.length === 0) {
         return {
           ok: false,
-          message: '暂无可安全熔炼的冗余低品战具（已保护已装备件、传奇件与各款最佳件）',
+          message: '暂无可安全熔炼的冗余低品战具（已保护已装备/辅共鸣、已养成/注灵、传奇件与各款最佳件）',
           count: 0,
           goldGained: 0,
           waxGained: 0,
@@ -387,7 +691,15 @@ export function createGearDomainOps(ctx: MetaDomainCtx): GearDomainOps {
       const nextInventory = [itemToStore, ...ctx.getState().gearInventory];
       const nextEquipped = { ...ctx.getState().equippedGear };
       if (equipToHero && isHeroId(equipToHero)) {
-        nextEquipped[equipToHero] = { ...(nextEquipped[equipToHero] ?? {}), [itemToStore.slot]: itemToStore.uid };
+        const prev = nextEquipped[equipToHero] ?? {};
+        const nextLoadout: HeroGearLoadout = { ...prev, [itemToStore.slot]: itemToStore.uid };
+        if (itemToStore.slot === 'crest' && prev.crestSub) {
+          const subItem = gearByUid(prev.crestSub);
+          if (subItem && subItem.templateId === itemToStore.templateId) {
+            delete nextLoadout.crestSub;
+          }
+        }
+        nextEquipped[equipToHero] = nextLoadout;
       }
       const ok = ctx.persist({
         ...ctx.getState(),
@@ -445,14 +757,31 @@ export function createGearDomainOps(ctx: MetaDomainCtx): GearDomainOps {
     gmGrantGearPack() {
       const now = Date.now();
       const pack: OwnedGearItem[] = [
-        rollGearItem({ templateId: 'lance_rebound', rarity: 'royal', nowMs: now + 1, isNew: true }),
-        rollGearItem({ templateId: 'lance_siege', rarity: 'gilded', nowMs: now + 2, isNew: true }),
+        {
+          ...rollGearItem({ templateId: 'lance_rebound', rarity: 'royal', nowMs: now + 1, isNew: true }),
+          masteryXp: 210,
+          engravingId: 'ricochet_crest',
+        },
+        {
+          ...rollGearItem({ templateId: 'lance_siege', rarity: 'gilded', nowMs: now + 2, isNew: true }),
+          masteryXp: 90,
+          engravingId: 'heavy_press',
+        },
         rollGearItem({ templateId: 'lance_rapier', rarity: 'steel', nowMs: now + 3, isNew: true }),
         rollGearItem({ templateId: 'lance_breaker', rarity: 'iron', nowMs: now + 4, isNew: true }),
-        rollGearItem({ templateId: 'crest_warlord', rarity: 'royal', nowMs: now + 5, isNew: true }),
-        rollGearItem({ templateId: 'crest_aegis', rarity: 'gilded', nowMs: now + 6, isNew: true }),
+        {
+          ...rollGearItem({ templateId: 'crest_warlord', rarity: 'royal', nowMs: now + 5, isNew: true }),
+          attuneLevel: 2,
+        },
+        {
+          ...rollGearItem({ templateId: 'crest_aegis', rarity: 'gilded', nowMs: now + 6, isNew: true }),
+          attuneLevel: 1,
+        },
         rollGearItem({ templateId: 'crest_chalice', rarity: 'steel', nowMs: now + 7, isNew: true }),
-        rollGearItem({ templateId: 'crest_resonance', rarity: 'gilded', nowMs: now + 8, isNew: true }),
+        {
+          ...rollGearItem({ templateId: 'crest_resonance', rarity: 'gilded', nowMs: now + 8, isNew: true }),
+          attuneLevel: 1,
+        },
         rollGearItem({ templateId: 'crest_echo', rarity: 'iron', nowMs: now + 9, isNew: true }),
       ];
       const ok = ctx.persist({
@@ -463,7 +792,7 @@ export function createGearDomainOps(ctx: MetaDomainCtx): GearDomainOps {
         seenLobbyTabs: ctx.getState().seenLobbyTabs.filter((t) => t !== 'forge'),
       });
       return ok
-        ? { ok: true, message: `已赐予 9 件多品质枪锋与圣徽（含 2 件皇家传奇）、+800 金币与 +30 重铸火漆！` }
+        ? { ok: true, message: `已赐予 9 件多品质枪锋与圣徽（含已铭刻传奇枪锋与注灵圣徽）、+800 金币与 +30 重铸火漆！` }
         : { ok: false, message: ctx.getStatusMessage() || '保存失败' };
     },
   };

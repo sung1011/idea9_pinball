@@ -368,4 +368,122 @@ export function verifyKnightGear(): void {
     invAfter.filter((g) => g.rarity === 'royal').length === royalCountBefore,
     '一键熔炼冗余绝不能熔掉皇家传奇战具',
   );
+
+  // 4) 三柱战备分化校验：枪锋百炼熟练度/铭刻 + 圣徽双印套装共鸣/注灵/三柱坐骑共振 + 无损存档读写
+  const diffStore = createMetaStore(makeMemoryStorage());
+  diffStore.gmUnlockAll();
+  diffStore.gmGrantGearPack();
+  diffStore.gmAdjustGold(3000);
+
+  const freshLance = diffStore
+    .getState()
+    .gearInventory.find((g) => g.slot === 'lance' && (g.masteryXp ?? 0) === 0);
+  assert(Boolean(freshLance), '应存在初始 Lv.1 枪锋用于验证熟练度与铭刻解锁');
+  assert(diffStore.equipGear('hook', freshLance!.uid).ok, '应成功装备 Lv.1 枪锋给钩刺');
+
+  // Lv.1 未解锁铭刻时应被拒绝
+  const earlyEngrave = diffStore.engraveLance(freshLance!.uid, 'keen_edge');
+  assert(!earlyEngrave.ok, '熟练度不足 Lv.2 时不得提前篆刻战术铭刻');
+
+  // PvP 实战自动增长枪锋熟练度
+  const battleRes = diffStore.recordMatch({
+    matchId: 'lance-mastery-m1',
+    mode: 'arenaBrawl',
+    hero: 'hook',
+    winner: 'red',
+    playerTeam: 'red',
+    practice: false,
+    scoreText: '6:2',
+    kills: 4,
+    nowMs: T0 + 90000,
+  });
+  assert(
+    Boolean(battleRes.lanceMastery) &&
+      battleRes.lanceMastery!.xpGained >= 60 &&
+      battleRes.lanceMastery!.levelAfter >= 2,
+    `胜局 + 4 杀应使 Lv.1 枪锋获得 >=60 熟练度并升至 Lv.2（实际 ${JSON.stringify(battleRes.lanceMastery)}）`,
+  );
+
+  // 磨砺淬锋进一步成长 & 铭刻生效
+  const modsBeforeEngrave = diffStore.getHeroGearMods('hook');
+  const engraveOk = diffStore.engraveLance(freshLance!.uid, 'keen_edge');
+  assert(engraveOk.ok && engraveOk.item?.engravingId === 'keen_edge', '达 Lv.2 后应成功篆刻「锐锋破甲」');
+  const modsAfterEngrave = diffStore.getHeroGearMods('hook');
+  assert(
+    modsAfterEngrave.spearDmgPct > modsBeforeEngrave.spearDmgPct + 0.03 &&
+      modsAfterEngrave.breakerPenRatio > modsBeforeEngrave.breakerPenRatio,
+    '篆刻「锐锋破甲」应真实提升枪尖伤与破甲穿透',
+  );
+  const honeOk = diffStore.honeLanceMastery(freshLance!.uid);
+  assert(honeOk.ok && (honeOk.item?.masteryXp ?? 0) > (engraveOk.item?.masteryXp ?? 0), '磨砺淬锋应提升枪锋熟练度');
+
+  // 圣徽双印套装共鸣（同源炽战双印 + 跨派炽星协鸣 + 三柱坐骑共振 + 圣印注灵）
+  const warlordCrest = diffStore.getState().gearInventory.find((g) => g.templateId === 'crest_warlord');
+  const chaliceCrest = diffStore.getState().gearInventory.find((g) => g.templateId === 'crest_chalice');
+  const echoCrest = diffStore.getState().gearInventory.find((g) => g.templateId === 'crest_echo');
+  assert(Boolean(warlordCrest && chaliceCrest && echoCrest), 'GM 战具库应包含战神/饮血/余韵圣徽');
+
+  assert(diffStore.equipGear('hook', warlordCrest!.uid).ok, '应成功装备战神怒火徽为主圣徽');
+  const modsSingleCrest = diffStore.getHeroGearMods('hook');
+  // 钩刺 GM 满档已结契赤焰/苍岚双血统神兽 phoenix_gryphon -> 应自动点亮炽战三柱血脉共振
+  const resBeforeSub = diffStore.getHeroCrestResonance('hook');
+  assert(
+    resBeforeSub.mountHarmonyActive && resBeforeSub.primarySchool === 'crimson_oath',
+    '赤焰双亲神驹与炽战圣徽应自动点亮「炎枪炽徽 · 三柱共振」',
+  );
+
+  // 拒绝把主圣徽自身或同原型装入辅共鸣槽
+  assert(!diffStore.equipCrestSub('hook', warlordCrest!.uid).ok, '主圣徽自身不得重复装配至辅共鸣槽');
+
+  // 装配饮血爵作为辅共鸣 -> 激活炽战同源双印
+  assert(diffStore.equipCrestSub('hook', chaliceCrest!.uid).ok, '应成功装配饮血爵为辅共鸣圣徽');
+  const resCrimson2pc = diffStore.getHeroCrestResonance('hook');
+  assert(
+    resCrimson2pc.setId === 'crimson_2pc' && resCrimson2pc.setKind === 'pure',
+    `战神+饮血应激活炽战同源双印（实际 ${resCrimson2pc.setId}）`,
+  );
+  const modsCrimson2pc = diffStore.getHeroGearMods('hook');
+  assert(
+    modsCrimson2pc.killHealHp > modsSingleCrest.killHealHp && modsCrimson2pc.startUlt >= modsSingleCrest.startUlt,
+    '炽战双印应提升击破回血与初始怒气',
+  );
+
+  // 圣印注灵升级应提升主机制与共鸣系数
+  const attuneTarget = chaliceCrest!.uid;
+  const attRes = diffStore.attuneCrest(attuneTarget);
+  assert(attRes.ok && attRes.item?.attuneLevel === 1, '圣印注灵应将圣徽升至 +1');
+
+  // 切换为炽星跨派协鸣（战神+余韵）并验证 triggerGearOnUltCast 触发增伤窗
+  assert(diffStore.equipCrestSub('hook', echoCrest!.uid).ok, '应可切换辅共鸣为余韵返冷章激活炽星协鸣');
+  assert(diffStore.getHeroCrestResonance('hook').setId === 'crimson_astral', '战神+余韵应激活「炽星协鸣」');
+  const astralBall = createBallBody({ x: 10, y: 10, color: 0xe04f3e, team: 'red', hero: 'hook' });
+  attachGearModsToBall(astralBall, diffStore.getHeroGearMods('hook'), { resetHp: true });
+  const astralUltTag = triggerGearOnUltCast(astralBall);
+  assert(
+    astralUltTag !== null && (astralBall.gearUltBuffRemain ?? 0) >= 3.5,
+    '炽星协鸣施放必杀应激活 3.5s 枪尖增伤窗',
+  );
+
+  // 一键熔炼冗余保护辅共鸣圣徽
+  diffStore.salvageRedundantGear();
+  assert(
+    diffStore.getHeroCrestSub('hook')?.uid === echoCrest!.uid,
+    '一键熔炼冗余绝不能熔掉已装配的辅共鸣圣徽',
+  );
+
+  // 存档导出/导入无损保留 masteryXp / engravingId / attuneLevel / crestSub
+  const exported = diffStore.exportSaveJson();
+  const restoreStore = createMetaStore(makeMemoryStorage());
+  const importRes = restoreStore.importSaveJson(exported);
+  assert(importRes.ok, `含三柱养成数据的存档应无损导入：${importRes.message}`);
+  const restoredLance = restoreStore.getHeroGear('hook').lance;
+  const restoredSub = restoreStore.getHeroCrestSub('hook');
+  const restoredAttuned = restoreStore.getState().gearInventory.find((g) => g.uid === attuneTarget);
+  assert(
+    restoredLance?.engravingId === 'keen_edge' &&
+      (restoredLance.masteryXp ?? 0) > 60 &&
+      restoredSub?.uid === echoCrest!.uid &&
+      restoredAttuned?.attuneLevel === 1,
+    '导入后应完整还原枪锋熟练度/铭刻、辅共鸣圣徽与圣印注灵阶位',
+  );
 }

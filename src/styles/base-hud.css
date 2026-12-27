@@ -1275,6 +1275,18 @@ canvas {
   gap: 6px;
 }
 
+.settingsNotes.isHighlights {
+  list-style: none;
+  padding-left: 0;
+  gap: 5px;
+  font-size: 12.5px;
+  line-height: 1.42;
+}
+
+.settingsNotes.isHighlights li {
+  color: var(--ink);
+}
+
 .settingsFlash {
   margin: 0;
   color: var(--ink);
@@ -1285,7 +1297,7 @@ canvas {
 .settingsVerRow {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   padding: 8px 10px;
   border: 2px solid var(--wood-frame);
   border-radius: 12px;
@@ -1296,7 +1308,7 @@ canvas {
   margin: 0;
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   font-weight: 700;
   color: var(--ink);
@@ -1306,6 +1318,39 @@ canvas {
   color: var(--ink-muted);
   font-size: 12px;
   font-weight: 500;
+}
+
+.settingsVerDetailBtn {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1.5px solid var(--wood-frame);
+  border-radius: 999px;
+  background: var(--button-idle);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.settingsVerDetailBtn:hover {
+  background: var(--button-pressed);
+}
+
+.settingsVerDetail {
+  margin-top: 2px;
+  padding: 6px 8px;
+  border-top: 1px dashed rgba(92, 58, 26, 0.35);
+  font-size: 11.5px;
+  line-height: 1.48;
+  color: var(--ink-muted);
+}
+
+.settingsVerDetail p {
+  margin: 0;
+}
+
+.settingsVerDetail p + p {
+  margin-top: 4px;
 }
 
 .updatePrompt {
@@ -2992,6 +3037,7 @@ canvas {
 .campaignDetailCol,
 .armorySkillsScroller,
 .forgeInvGrid,
+.forgeDetailScroll,
 .forgeSubsBox,
 .mmPanel.isVersus {
   -webkit-overflow-scrolling: touch;

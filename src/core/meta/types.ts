@@ -21,9 +21,11 @@ import type {
 } from '../rankSystem';
 import type { CombatTechSnapshot, HookTechId, TechBranch } from '../techIds';
 import type {
+  CrestResonanceSummary,
   GearCombatModifiers,
   GearSlot,
   HeroGearLoadout,
+  LanceEngravingId,
   OwnedGearItem,
   PendingLootDraft,
 } from '../knightGear';
@@ -71,6 +73,14 @@ export type MountDropBonus = {
   note?: string;
 };
 
+export type LanceMasteryGainNote = {
+  uid: string;
+  name: string;
+  xpGained: number;
+  levelBefore: number;
+  levelAfter: number;
+};
+
 export type OpenBattleChestResult = {
   ok: boolean;
   message: string;
@@ -94,6 +104,7 @@ export type PveRunSettlement = PveChapterRecord & {
   newlyUnlockedPvp?: boolean;
   lootDraft?: PendingLootDraft | null;
   mountBonus?: MountDropBonus;
+  lanceMastery?: LanceMasteryGainNote;
 };
 
 export type MatchHistoryItem = {
@@ -294,6 +305,7 @@ export type MetaMatchSettlement = {
   chestSlotsFull?: boolean;
   lootDraft?: PendingLootDraft | null;
   mountBonus?: MountDropBonus;
+  lanceMastery?: LanceMasteryGainNote;
   note: string;
 };
 
@@ -404,8 +416,10 @@ export type MetaStore = {
   getRingTiltRecord: () => RingTiltPersonalRecord;
   recordRingTiltRun: (input: RecordRingTiltRunInput) => RecordRingTiltRunResult;
   completeTutorial: () => MetaActionResult;
-  /** 骑士战具三件套与皇家铁匠铺 */
+  /** 骑士战具三柱：枪锋（百炼熟练度与铭刻）/ 圣徽（双印套装共鸣与注灵） */
   getHeroGear: (hero: HeroId) => Record<GearSlot, OwnedGearItem | null>;
+  getHeroCrestSub: (hero: HeroId) => OwnedGearItem | null;
+  getHeroCrestResonance: (hero: HeroId) => CrestResonanceSummary;
   getHeroGearList: (hero: HeroId) => OwnedGearItem[];
   getHeroGearMods: (hero: HeroId) => GearCombatModifiers;
   unseenGearCount: () => number;
@@ -413,6 +427,11 @@ export type MetaStore = {
   isGearEquippedByAny: (uid: string) => HeroId[];
   equipGear: (hero: HeroId, uid: string) => MetaActionResult;
   unequipGear: (hero: HeroId, slot: GearSlot) => MetaActionResult;
+  equipCrestSub: (hero: HeroId, uid: string) => MetaActionResult;
+  unequipCrestSub: (hero: HeroId) => MetaActionResult;
+  honeLanceMastery: (uid: string) => GearCraftResult;
+  engraveLance: (uid: string, engravingId: LanceEngravingId) => GearCraftResult;
+  attuneCrest: (uid: string) => GearCraftResult;
   toggleGearSubLock: (uid: string, subIndex: number) => MetaActionResult;
   reforgeGear: (uid: string, rng?: () => number) => GearCraftResult;
   temperGear: (uid: string, rng?: () => number) => GearCraftResult;

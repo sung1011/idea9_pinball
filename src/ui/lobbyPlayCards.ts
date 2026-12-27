@@ -3,7 +3,10 @@ import {
   GEAR_RARITY_META,
   GEAR_SLOT_META,
   GEAR_TEMPLATES,
+  LANCE_ENGRAVINGS,
+  crestAttuneLevelOf,
   formatGearSubStat,
+  lanceMasterySnapshotOf,
   type GearSlot,
   type OwnedGearItem,
 } from '../core/knightGear';
@@ -47,7 +50,7 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-/** 主界面出战骑士立绘旁：三柱战备竖列（枪锋 · 铁匠铺 / 坐骑马具 · 皇家马厩 / 圣徽 · 铁匠铺）。 */
+/** 主界面出战骑士立绘旁：三柱战备竖列（枪锋·熟练铭刻 / 坐骑马具·马厩合成 / 圣徽·双印共鸣）。 */
 export function renderPlayGearRack(opts: {
   meta: MetaStore;
   hero: HeroId;
@@ -58,6 +61,8 @@ export function renderPlayGearRack(opts: {
   rack.setAttribute('aria-label', `${heroZh(opts.hero)}战备三柱（枪锋 / 坐骑马具 / 圣徽）`);
   const state = opts.meta.getState();
   const equipped = opts.meta.getHeroGear(opts.hero);
+  const crestSub = opts.meta.getHeroCrestSub(opts.hero);
+  const crestRes = opts.meta.getHeroCrestResonance(opts.hero);
   const effMount = opts.meta.getHeroEffectiveMount(opts.hero);
   const ownedCount = state.gearInventory.length;
   const equippedCount =
@@ -72,7 +77,7 @@ export function renderPlayGearRack(opts: {
     const btn = el(
       'button',
       item
-        ? `lobbyGearSlotBtnA isFilled isRarity-${item.rarity}`
+        ? `lobbyGearSlotBtnA isFilled isRarity-${item.rarity}${slot === 'crest' && crestRes.setId ? ' isResonanceLit' : ''}`
         : 'lobbyGearSlotBtnA isEmpty',
     );
     btn.type = 'button';
@@ -85,10 +90,26 @@ export function renderPlayGearRack(opts: {
       const icon = el('span', 'lobbyGearSlotIconA');
       icon.innerHTML = gearItemSvg(item.templateId, item.rarity, 28);
       const name = el('span', 'lobbyGearSlotNameA', tpl.name.slice(0, 4));
-      const rDot = el('span', `lobbyGearRarityPip isRarity-${item.rarity}`, rm.short);
+      let pipLabel = rm.short;
+      let extraTooltip = '';
+      if (slot === 'lance') {
+        const snap = lanceMasterySnapshotOf(item);
+        pipLabel = snap.level > 1 ? `L${snap.level}` : rm.short;
+        const engDef = item.engravingId ? LANCE_ENGRAVINGS[item.engravingId] : null;
+        extraTooltip = `\n百炼熟练：Lv.${snap.level}「${snap.title}」${engDef ? ` · 铭刻：${engDef.icon}${engDef.name}` : ''}`;
+      } else if (slot === 'crest') {
+        const att = crestAttuneLevelOf(item);
+        pipLabel = crestRes.setId ? '双印' : att > 0 ? `+${att}` : rm.short;
+        const subLine = crestSub
+          ? `\n辅共鸣：${GEAR_TEMPLATES[crestSub.templateId].name} · 【${crestRes.setName}】`
+          : '\n辅共鸣：未装配（前往圣印祭坛装配第 2 枚圣徽激活套装）';
+        const harmLine = crestRes.mountHarmonyActive ? `\n三柱共振：✓ ${crestRes.mountHarmonyName}` : '';
+        extraTooltip = `${att > 0 ? `\n圣印注灵：+${att}` : ''}${subLine}${harmLine}`;
+      }
+      const rDot = el('span', `lobbyGearRarityPip isRarity-${item.rarity}`, pipLabel);
       btn.append(icon, name, rDot);
       const subText = item.subStats.length > 0 ? ` · ${item.subStats.map(formatGearSubStat).join(' / ')}` : '';
-      btn.title = `[${rm.label}] ${tpl.name}（${sm.label}）\n${tpl.describe(item.rarity)}${subText}\n点击前往铁匠铺更换或重铸`;
+      btn.title = `[${rm.label}] ${tpl.name}（${sm.label}）\n${tpl.describe(item.rarity)}${extraTooltip}${subText}\n点击前往铁匠铺培养或更换`;
     } else {
       const icon = el('span', 'lobbyGearSlotIconA isMuted');
       icon.innerHTML = gearSlotSvg(slot, 20);

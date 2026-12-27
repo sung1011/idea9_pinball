@@ -259,12 +259,18 @@ export function createMatchmakingOverlay(host: HTMLElement): MatchmakingOverlay 
     if ((gear && gear.length > 0) || mount) {
       const pips = el('div', 'mmGearPips');
       if (gear) {
+        let seenCrest = false;
         for (const item of gear) {
           const tpl = GEAR_TEMPLATES[item.templateId];
           const sm = GEAR_SLOT_META[item.slot];
           const rm = GEAR_RARITY_META[item.rarity];
-          const pip = el('span', `mmGearPip isRarity-${item.rarity}`, `${sm.short}·${tpl.name.slice(0, 2)}`);
-          pip.title = `[${rm.label}] ${tpl.name}（${sm.label}）`;
+          const isSubCrest = item.slot === 'crest' && seenCrest;
+          if (item.slot === 'crest') {
+            seenCrest = true;
+          }
+          const prefix = isSubCrest ? '辅' : sm.short;
+          const pip = el('span', `mmGearPip isRarity-${item.rarity}`, `${prefix}·${tpl.name.slice(0, 2)}`);
+          pip.title = `[${rm.label}] ${tpl.name}（${isSubCrest ? '辅共鸣圣徽' : sm.label}）`;
           pips.appendChild(pip);
         }
       }

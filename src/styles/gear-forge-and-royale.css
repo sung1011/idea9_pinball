@@ -700,7 +700,7 @@
 
 .forgeInvBadge {
   position: absolute;
-  bottom: 3px;
+  top: 22px;
   right: 3px;
   padding: 0.5px 4px;
   border-radius: 5px;
@@ -1158,6 +1158,362 @@
   opacity: 0.86;
   line-height: 1.15;
   white-space: nowrap;
+}
+
+/* ==================== 三柱分化工作台（百炼枪坊 / 圣印祭坛） ==================== */
+.lobbyGearSlotBtnA.isResonanceLit {
+  box-shadow: 0 0 0 1.5px #d8b4fe, 0 0 10px rgba(139, 92, 246, 0.52);
+}
+
+.forgeInvBadge.isSubCrest {
+  background: linear-gradient(180deg, #8B5CF6 0%, #5B21B6 100%);
+  color: #FAF5FF;
+}
+
+.forgeRightCol.isPillar-lance {
+  border-color: #9A4A1C;
+  background: linear-gradient(180deg, #FBF1DB 0%, #EED5AA 100%);
+}
+
+.forgeRightCol.isPillar-crest {
+  border-color: #5B3D8F;
+  background: linear-gradient(180deg, #F6EFFC 0%, #E6D8F5 100%);
+}
+
+.forgeDetailScroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.forgeDetailScroll .forgeSubsBox {
+  flex: none;
+  overflow: visible;
+}
+
+.forgePillarBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1.4px solid #24150B;
+  font-size: 9.2px;
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.forgePillarBadge.isLance {
+  background: linear-gradient(180deg, #FDE68A 0%, #F59E0B 100%);
+  color: #2B1303;
+}
+
+.forgePillarBadge.isCrest.isSchool-crimson_oath {
+  background: linear-gradient(180deg, #FCA5A5 0%, #DC2626 100%);
+  color: #FFF7F7;
+}
+
+.forgePillarBadge.isCrest.isSchool-bastion_vow {
+  background: linear-gradient(180deg, #93C5FD 0%, #2563EB 100%);
+  color: #F4FAFF;
+}
+
+.forgePillarBadge.isCrest.isSchool-astral_echo {
+  background: linear-gradient(180deg, #D8B4FE 0%, #7C3AED 100%);
+  color: #FAF5FF;
+}
+
+.forgePillarBox {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 7px;
+  border-radius: 8px;
+  border: 1.6px solid rgba(124, 86, 47, 0.55);
+  background: rgba(255, 251, 240, 0.88);
+}
+
+.forgePillarBox.isLance {
+  border-color: #B45309;
+  background: linear-gradient(180deg, #FFFBF0 0%, #FBF0D6 100%);
+}
+
+.forgePillarBox.isCrest {
+  border-color: #6D28D9;
+  background: linear-gradient(180deg, #FCF8FF 0%, #F1E6FC 100%);
+}
+
+.forgePillarHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.forgePillarTitleCol {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.forgePillarSubNote {
+  font-size: 9px;
+  font-weight: 700;
+  color: #6B4D2B;
+  line-height: 1.2;
+}
+
+.forgePillarMiniBtn {
+  flex: none;
+  padding: 3px 7px;
+  border-radius: 7px;
+  border: 1.6px solid #24150B;
+  font-size: 9.4px;
+  font-weight: 900;
+  line-height: 1.15;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.forgePillarMiniBtn.isHone {
+  background: linear-gradient(180deg, #FFE680 0%, #E59819 100%);
+  color: #2B1303;
+}
+
+.forgePillarMiniBtn.isAttune {
+  background: linear-gradient(180deg, #DDD6FE 0%, #9333EA 100%);
+  color: #FFFDF8;
+}
+
+.forgePillarMiniBtn.isMaxed {
+  background: linear-gradient(180deg, #FEF3C7 0%, #EAB308 100%);
+  color: #422006;
+  cursor: default;
+}
+
+.forgeMasteryBarRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.forgeMasteryTrack {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(92, 58, 26, 0.32);
+  background: rgba(92, 58, 26, 0.16);
+  overflow: hidden;
+}
+
+.forgeMasteryFill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #F59E0B 0%, #D97706 100%);
+}
+
+.forgeMasteryFill.isMax {
+  background: linear-gradient(90deg, #FDE047 0%, #EA580C 100%);
+}
+
+.forgeMasteryXpText {
+  flex: none;
+  font-size: 9px;
+  font-weight: 900;
+  color: #78350F;
+  font-variant-numeric: tabular-nums;
+}
+
+.forgeEngraveHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 1px;
+}
+
+.forgeEngraveGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.forgeEngraveBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 3.5px 5px;
+  border-radius: 7px;
+  border: 1.5px solid #B59268;
+  background: rgba(255, 252, 244, 0.9);
+  color: #2B180B;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.08s ease, border-color 0.12s ease;
+}
+
+.forgeEngraveBtn:hover:not(.isLocked) {
+  border-color: #B45309;
+  filter: brightness(1.03);
+}
+
+.forgeEngraveBtn.isActive {
+  border-color: #B45309;
+  background: linear-gradient(180deg, #FFF3C4 0%, #FBD36B 100%);
+  box-shadow: 0 0 0 1px #24150B;
+}
+
+.forgeEngraveBtn.isLocked {
+  opacity: 0.6;
+  border-style: dashed;
+}
+
+.forgeEngraveTitle {
+  font-size: 9.8px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.forgeEngraveDesc {
+  font-size: 8.6px;
+  font-weight: 700;
+  color: #5C4022;
+  line-height: 1.2;
+}
+
+.forgeCrestPairRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.forgeCrestPairChip {
+  padding: 1.5px 6px;
+  border-radius: 6px;
+  border: 1.2px solid #A894C4;
+  background: rgba(255, 255, 255, 0.72);
+  color: #5B4B75;
+  font-size: 9.2px;
+  font-weight: 800;
+}
+
+.forgeCrestPairChip.isLit {
+  border-color: #6D28D9;
+  background: #EDE9FE;
+  color: #3B0764;
+}
+
+.forgeCrestPairChip.isSubLit {
+  border-color: #0284C7;
+  background: #E0F2FE;
+  color: #0C4A6E;
+}
+
+.forgeCrestPairPlus {
+  font-size: 10px;
+  font-weight: 900;
+  color: #6D28D9;
+}
+
+.forgeCrestSubClearBtn {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 6px;
+  border: 1.2px solid #7C2D12;
+  background: #FEE2E2;
+  color: #7F1D1D;
+  font-size: 8.8px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.forgeResonanceCard {
+  padding: 4px 6px;
+  border-radius: 7px;
+  border: 1.4px dashed #9B7BC7;
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.forgeResonanceCard.isActive {
+  border-style: solid;
+  border-color: #7C3AED;
+  background: linear-gradient(180deg, #F5EEFF 0%, #E4D2FA 100%);
+}
+
+.forgeResonanceTitle {
+  display: block;
+  font-size: 10px;
+  font-weight: 900;
+  color: #4C1D95;
+  line-height: 1.2;
+}
+
+.forgeResonanceDesc {
+  margin: 1.5px 0 0;
+  font-size: 9px;
+  font-weight: 700;
+  color: #3B285C;
+  line-height: 1.25;
+}
+
+.forgeMountHarmonyRow {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 3.5px 6px;
+  border-radius: 7px;
+  border: 1.2px dashed #A68A64;
+  background: rgba(255, 250, 238, 0.72);
+}
+
+.forgeMountHarmonyRow.isActive {
+  border-style: solid;
+  border-color: #15803D;
+  background: linear-gradient(180deg, #ECFDF5 0%, #D1FAE5 100%);
+}
+
+.forgeHarmonyLabel {
+  font-size: 9.4px;
+  font-weight: 900;
+  color: #166534;
+  line-height: 1.2;
+}
+
+.forgeMountHarmonyRow:not(.isActive) .forgeHarmonyLabel {
+  color: #6B4D2B;
+}
+
+.forgeHarmonyDesc {
+  font-size: 8.7px;
+  font-weight: 700;
+  color: #475569;
+  line-height: 1.2;
+}
+
+.forgeEquipDualRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.forgePrimaryBtn.isSubCrestBtn {
+  background: linear-gradient(180deg, #DDD6FE 0%, #8B5CF6 100%);
+  color: #FFFDF8;
+}
+
+.forgePrimaryBtn.isSubCrestBtn.isDisabled {
+  opacity: 0.52;
+  background: #DFD8E8;
+  border-color: #7E6F94;
+  color: #5C4D72;
 }
 
 /* ==================== 战后火漆翻牌（ResultPanel 内嵌战利品） ==================== */
