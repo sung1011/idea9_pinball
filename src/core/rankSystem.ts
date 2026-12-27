@@ -1,3 +1,4 @@
+import { nextRandom } from './rng';
 import { HERO_IDS, heroZh, type HeroId } from '../heroes/heroIds';
 import {
   isBombTagMode,
@@ -690,7 +691,7 @@ export function generateMatchCardRoster(opts: {
   extraHeroes?: readonly HeroId[];
   random?: () => number;
 }): MatchCardParticipant[] {
-  const rand = opts.random ?? Math.random;
+  const rand = opts.random ?? nextRandom;
   const pool = [...RIVAL_NAMES];
   const takeName = (): string => {
     const idx = Math.floor(rand() * pool.length);

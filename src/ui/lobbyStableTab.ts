@@ -30,7 +30,6 @@ import {
   lineageCrestSvg,
   mountEmblemSvg,
   oatBundleSvg,
-  stableHorseshoeSvg,
 } from './mountIcons';
 
 export type StableSubTab = 'detail' | 'codex' | 'shop';
@@ -62,110 +61,7 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-/**
- * 主大厅中央战马左侧对称挂牌（与右侧「战备 3 柱」左右呼应，不挤占左下 4 键军需坞）。
- * 实时展示当前骑士的专属契约坐骑或御厩共鸣保底状态，点击直达皇家马厩合成工作台。
- */
-export function renderPlayMountCard(opts: {
-  meta: MetaStore;
-  hero: HeroId;
-  onOpenStable: () => void;
-}): HTMLElement {
-  const { meta, hero, onOpenStable } = opts;
-  const state = meta.getState();
-  const eff = meta.getHeroEffectiveMount(hero);
-  const grazing = meta.getStableGrazingPending();
-  const mergePairs = meta.mergeableMountPairCount();
-  const codexClaimable = meta.claimableMountCodexCount();
-  const freeLeft = meta.remainingDailyFreeMountSummons();
-  const hasAlert = grazing.gold >= 16 || mergePairs > 0 || codexClaimable > 0 || freeLeft > 0;
-
-  const rack = el('aside', 'lobbyMountCardA');
-  rack.setAttribute('aria-label', `${heroZh(hero)}专属坐骑契约与皇家马厩入口`);
-
-  const cap = el('div', 'lobbyMountCapA', '皇家马厩');
-  rack.appendChild(cap);
-
-  const btn = el(
-    'button',
-    eff.mount && eff.effectiveTier > 0
-      ? `lobbyMountBtnA isFilled isTier-${eff.effectiveTier}${MOUNT_SPECIES[eff.mount.speciesId].isHybrid ? ' isHybrid' : ''}${!eff.isBound && eff.isResonant ? ' isResonant' : ''}`
-      : 'lobbyMountBtnA isDefault',
-  );
-  btn.type = 'button';
-  btn.dataset.lobbyMountEntry = '1';
-  btn.dataset.equippedMount =
-    eff.mount && eff.effectiveTier > 0
-      ? `${eff.mount.speciesId}:T${eff.effectiveTier}${eff.isBound ? '' : ':res'}`
-      : 'default';
-
-  if (eff.mount && eff.effectiveTier > 0) {
-    const m = eff.mount;
-    const effTier = eff.effectiveTier as MountTier;
-    const spec = MOUNT_SPECIES[m.speciesId];
-    const tMeta = MOUNT_TIER_META[effTier];
-    const mods = compileMountModifiers(m, meta.currentArena().index, {
-      hero,
-      effectiveTier: effTier,
-      isResonant: eff.isResonant,
-    })!;
-    const visual = createMountVisualBadge({
-      speciesId: m.speciesId,
-      tier: effTier,
-      size: 'md',
-      heroOverride: m.useSpeciesSprite ? undefined : hero,
-    });
-    const tierLabel = eff.isBound
-      ? spec.isHybrid
-        ? `${tMeta.short}异`
-        : tMeta.short
-      : `共${tMeta.short}`;
-    const tierPip = el(
-      'span',
-      `lobbyMountTierPip isTier-${effTier}${!eff.isBound ? ' isResonant' : ''}`,
-      tierLabel,
-    );
-    const titleStr = eff.isBound
-      ? mountDisplayTitle({ speciesId: m.speciesId, tier: effTier }).slice(0, 5)
-      : '御厩共鸣';
-    const nameEl = el('span', 'lobbyMountNameA', titleStr);
-    const traitEl = el('span', 'lobbyMountTraitA', spec.traitName);
-    btn.append(visual, tierPip, nameEl, traitEl);
-    const handlingLine = describeMountHandling(mods).join('；');
-    btn.title = `${eff.isBound ? '专属契约坐骑' : '御厩共鸣保底'}：[${tMeta.short}] ${mountDisplayTitle({ speciesId: m.speciesId, tier: effTier })}\n血脉特技：${spec.traitName} — ${spec.traitSummary}\n马具物理手感：${handlingLine}\n点击进入皇家马厩合成培养`;
-  } else {
-    const icon = el('span', 'lobbyMountDefaultIconA');
-    icon.innerHTML = stableHorseshoeSvg(28);
-    const nameEl = el('span', 'lobbyMountNameA', '本命战兽');
-    const hintEl = el('span', 'lobbyMountTraitA', '合马结契');
-    btn.append(icon, nameEl, hintEl);
-    btn.title = '当前使用骑士本命战兽 · 点击进入皇家马厩合成神驹并缔结专属契约（含完整马具物理手感）！';
-  }
-
-  const statusText =
-    grazing.gold >= 16
-      ? `收 +${grazing.gold}金`
-      : mergePairs > 0
-        ? `可合 ×${mergePairs}`
-        : freeLeft > 0
-          ? `免费 ×${freeLeft}`
-          : `繁育 ${state.stableMounts.length}/${STABLE_GRID_SIZE}`;
-  const statusChip = el('span', hasAlert ? 'lobbyMountStatusChip isHot' : 'lobbyMountStatusChip', statusText);
-  btn.appendChild(statusChip);
-
-  if (hasAlert) {
-    const dot = el('span', 'lobbyMountAlertDot', codexClaimable > 0 ? '赏' : '!');
-    btn.appendChild(dot);
-  }
-
-  btn.addEventListener('click', (ev) => {
-    ev.preventDefault();
-    ev.stopPropagation();
-    onOpenStable();
-  });
-  rack.appendChild(btn);
-  return rack;
-}
+export { renderPlayMountCard } from './lobbyPlayCards';
 
 /** 皇家马厩全屏羊皮纸双栏工作台：左 4×4 繁育牧场合成棋盘（离格契约不占格子），右 每英雄专属契约/共鸣保底/马具物理手感/图鉴/马驿。 */
 export function renderStableTab(opts: {

@@ -1,4 +1,10 @@
-import type { AppVersions, VersionGroup, VersionState } from '../ui/appVersion';
+import {
+  POLL_MS,
+  parseLatestVersion,
+  type AppVersions,
+  type VersionGroup,
+  type VersionState,
+} from '../ui/appVersion';
 import { createUpdatePrompt } from '../ui/updatePrompt';
 
 function assert(cond: boolean, message: string): void {
@@ -29,6 +35,7 @@ function mockVersions(pending: VersionGroup[], onApply?: () => void): AppVersion
     getState: () => state,
     subscribe: () => () => {},
     refresh: async () => {},
+    loadHistory: async () => {},
     checkUpdate: async () => {},
     applyUpdate: async () => {
       onApply?.();
@@ -56,8 +63,13 @@ function fullyInside(inner: DOMRect, outer: DOMRect, pad = 0.5): boolean {
   );
 }
 
-/** 有新版本弹框：更新钮在标题下、列表前；无更新不出现；点更新仍走 applyUpdate。 */
+/** 有新版本弹框：更新钮在标题下、列表前；无更新不出现；点更新仍走 applyUpdate；且后台轮询符合 60s + latest.json 规范。 */
 export function verifyUpdatePrompt(): void {
+  assert(POLL_MS >= 60_000, `版本轮询：POLL_MS 应 >= 60000ms（实际 ${POLL_MS}）`);
+  const ptr = parseLatestVersion({ id: 'v0.0.168-test', version: '0.0.168', date: '2026-12-26' });
+  assert(ptr !== null && ptr.id === 'v0.0.168-test', '版本指针：应正确解析有效 latest.json');
+  assert(parseLatestVersion({ id: '', version: '0.0.1' }) === null, '版本指针：缺失字段应返回 null');
+
   const lines = ['头条说明', '第二条', '第三条'];
   const pending = [
     group({ version: '0.0.70', summaries: lines.slice(0, 2), ids: ['a'] }),

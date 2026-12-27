@@ -1,3 +1,4 @@
+import { nextRandom } from './rng';
 import { MAP_HEIGHT, MAP_WIDTH } from './constants';
 import type { BallBody } from './ballBody';
 import type { CollisionHit } from './collisionDamage';
@@ -81,7 +82,7 @@ function isOutsideRect(ball: BallBody, rect: BombTagSafeRect): boolean {
 }
 
 /** 炙弹传劫（热山芋狂飙 · 8 人同屏高压甩锅淘汰）局内控制器 */
-export function createBombTagController(random: () => number = Math.random): BombTagController {
+export function createBombTagController(random: () => number = nextRandom): BombTagController {
   let round = 0;
   let roundPhase: 'grace' | 'ticking' = 'grace';
   let graceRemain = BOMB_TAG_GRACE_SEC;

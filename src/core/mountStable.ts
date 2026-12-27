@@ -1,3 +1,4 @@
+import { nextRandom } from './rng';
 import type { HeroId } from '../heroes/heroIds';
 import type { CampaignChapterId } from './pveTypes';
 
@@ -699,12 +700,12 @@ export function mountLineageForCampaignChapter(chapterId: CampaignChapterId): Mo
   }
 }
 
-export function rollRandomBaseLineage(rng: () => number = Math.random): MountBaseLineage {
+export function rollRandomBaseLineage(rng: () => number = nextRandom): MountBaseLineage {
   const idx = Math.floor(rng() * MOUNT_BASE_LINEAGES.length) % MOUNT_BASE_LINEAGES.length;
   return MOUNT_BASE_LINEAGES[Math.max(0, idx)] ?? 'ember';
 }
 
-export function rollRandomGene(rng: () => number = Math.random): MountGeneId {
+export function rollRandomGene(rng: () => number = nextRandom): MountGeneId {
   const idx = Math.floor(rng() * MOUNT_GENE_IDS.length) % MOUNT_GENE_IDS.length;
   return MOUNT_GENE_IDS[Math.max(0, idx)] ?? 'fiery';
 }
@@ -721,7 +722,7 @@ export function createOwnedMount(opts: {
   useSpeciesSprite?: boolean;
 }): OwnedMount {
   const now = opts.now ?? Date.now();
-  const rng = opts.rng ?? Math.random;
+  const rng = opts.rng ?? nextRandom;
   const uid = `mnt_${now.toString(36)}_${Math.floor(rng() * 1e7).toString(36)}`;
   const primaryGene = opts.primaryGene ?? rollRandomGene(rng);
   const secondaryGene =
@@ -1029,7 +1030,7 @@ export function resolveMountMerge(opts: {
   nextPityCount: number;
   bonusMount: OwnedMount | null;
 } {
-  const rng = opts.rng ?? Math.random;
+  const rng = opts.rng ?? nextRandom;
   const now = opts.now ?? Date.now();
   const preview = previewMountMerge({
     source: opts.source,

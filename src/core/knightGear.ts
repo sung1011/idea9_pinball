@@ -1,3 +1,4 @@
+import { nextRandom } from './rng';
 import type { HeroId } from '../heroes/heroIds';
 
 export const GEAR_SLOTS = ['lance', 'crest'] as const;
@@ -445,7 +446,7 @@ function quantize(val: number, step: number): number {
 export function rollSubStat(
   kind: GearSubStatKind,
   rarity: GearRarity,
-  rng: () => number = Math.random,
+  rng: () => number = nextRandom,
 ): GearSubStat {
   const def = GEAR_SUB_STAT_DEFS[kind];
   const [lo, hi] = def.ranges[rarity];
@@ -458,7 +459,7 @@ export function rollSubStat(
 
 export function rollSubStatsForRarity(
   rarity: GearRarity,
-  rng: () => number = Math.random,
+  rng: () => number = nextRandom,
   keepSub?: { index: number; stat: GearSubStat },
 ): GearSubStat[] {
   const count = GEAR_RARITY_META[rarity].subCount;
@@ -487,7 +488,7 @@ export function rollSubStatsForRarity(
 
 let gearSeq = 1;
 
-export function createGearUid(nowMs: number, rng: () => number = Math.random): string {
+export function createGearUid(nowMs: number, rng: () => number = nextRandom): string {
   gearSeq += 1;
   const tail = Math.floor(rng() * 0xffff)
     .toString(36)
@@ -497,7 +498,7 @@ export function createGearUid(nowMs: number, rng: () => number = Math.random): s
 
 export function pickRarityWeighted(
   weights: readonly [number, number, number, number],
-  rng: () => number = Math.random,
+  rng: () => number = nextRandom,
 ): GearRarity {
   const total = weights[0] + weights[1] + weights[2] + weights[3];
   if (total <= 0) {
@@ -521,7 +522,7 @@ export function rollGearItem(opts: {
   rng?: () => number;
   isNew?: boolean;
 }): OwnedGearItem {
-  const rng = opts.rng ?? Math.random;
+  const rng = opts.rng ?? nextRandom;
   const nowMs = opts.nowMs ?? Date.now();
   const rarity = opts.rarity ?? 'steel';
   let template: GearTemplateDef;
@@ -564,7 +565,7 @@ export function crownChestRarityWeights(arenaIndex: number): readonly [number, n
 export function rollBattleChestGear(
   arenaIndex: number,
   nowMs = Date.now(),
-  rng: () => number = Math.random,
+  rng: () => number = nextRandom,
 ): { item: OwnedGearItem; waxGranted: number } {
   const rarity = pickRarityWeighted(battleChestRarityWeights(arenaIndex), rng);
   const item = rollGearItem({ rarity, nowMs, rng, isNew: true });
@@ -575,7 +576,7 @@ export function rollBattleChestGear(
 export function rollCrownChestGear(
   arenaIndex: number,
   nowMs = Date.now(),
-  rng: () => number = Math.random,
+  rng: () => number = nextRandom,
 ): { item: OwnedGearItem; waxGranted: number } {
   const rarity = pickRarityWeighted(crownChestRarityWeights(arenaIndex), rng);
   const item = rollGearItem({ rarity, nowMs, rng, isNew: true });
@@ -592,7 +593,7 @@ export function createPostBattleLootDraft(opts: {
   nowMs?: number;
   rng?: () => number;
 }): { draft: PendingLootDraft; nextPity: number } {
-  const rng = opts.rng ?? Math.random;
+  const rng = opts.rng ?? nextRandom;
   const nowMs = opts.nowMs ?? Date.now();
   const idx = Math.max(0, Math.min(5, opts.arenaIndex));
 
@@ -684,7 +685,7 @@ export function createPostBattleLootDraft(opts: {
 export function reforgeGearItem(
   item: OwnedGearItem,
   lockIndex: number | undefined,
-  rng: () => number = Math.random,
+  rng: () => number = nextRandom,
 ): OwnedGearItem {
   const canLock = GEAR_RARITY_META[item.rarity].subCount >= 2;
   const validLock =
@@ -705,7 +706,7 @@ export function reforgeGearItem(
 }
 
 /** 淬火升品：生铁 → 精钢 → 鎏金 → 皇家传奇，保留已有副词条并随新品质小幅拔高、补齐新词条槽。 */
-export function temperGearItem(item: OwnedGearItem, rng: () => number = Math.random): OwnedGearItem | null {
+export function temperGearItem(item: OwnedGearItem, rng: () => number = nextRandom): OwnedGearItem | null {
   const nextRarity = GEAR_RARITY_META[item.rarity].temperNext;
   if (!nextRarity) {
     return null;
@@ -938,7 +939,7 @@ const HERO_BOT_GEAR_PREFS: Readonly<Record<HeroId, readonly [GearTemplateId, Gea
 export function generateBotGearLoadout(
   hero: HeroId,
   arenaIndex: number,
-  rng: () => number = Math.random,
+  rng: () => number = nextRandom,
 ): OwnedGearItem[] {
   if (arenaIndex < 2) {
     return [];

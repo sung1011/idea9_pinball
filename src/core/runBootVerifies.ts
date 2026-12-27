@@ -97,13 +97,29 @@ import { verifyCombatFeel } from './verifyCombatFeel';
 import { verifySpectacleAndTouch } from './verifySpectacleAndTouch';
 import { verifyDepth25d } from './verifyDepth25d';
 import { verifyBattle25d } from './verifyBattle25d';
+import { verifyEngineeringUpgrades } from './verifyEngineeringUpgrades';
 import { verifyBootLoader } from '../ui/bootLoader';
+import { registerLobbyTabsSync } from '../ui/lobbyTabLoader';
+import { buildBountyModalOverlay } from '../ui/lobbyBountyModal';
+import { renderCampaignTabView } from '../ui/lobbyCampaignTab';
+import { renderForgeTab } from '../ui/lobbyForgeTab';
+import { renderKnightsTabView } from '../ui/lobbyKnightsTab';
+import { renderRoadTabView } from '../ui/lobbyRoadTab';
+import { renderStableTab } from '../ui/lobbyStableTab';
 
 /**
  * 独立按需加载的引擎自检套件（仅在 DEV 模式或 URL 带 ?verify=1 时动态导入）。
  * 生产首屏不下载本 chunk，大幅缩减主包体积并消除 verifySkillIcons 带来的 45 张技能图多余请求。
  */
 export function runCoreBootVerifies(): void {
+  registerLobbyTabsSync({
+    bounty: buildBountyModalOverlay,
+    campaign: renderCampaignTabView,
+    forge: renderForgeTab,
+    knights: renderKnightsTabView,
+    road: renderRoadTabView,
+    stable: renderStableTab,
+  });
   verifyBootLoader();
   verifyM2();
   verifyM3();
@@ -187,6 +203,7 @@ export function runCoreBootVerifies(): void {
   verifyHeroIdentity();
   verifyDepth25d();
   verifyBattle25d();
+  verifyEngineeringUpgrades();
 }
 
 export function runHookRiderRunVerify(): void {

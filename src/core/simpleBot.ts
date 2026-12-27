@@ -1,3 +1,4 @@
+import { resolveRng } from './rng';
 import { arenaCenter, arenaHeight, arenaWidth } from './arenaBounds';
 import { applyHeroArchetype, clearKitAuras, skillsBlocked, type BallBody } from './ballBody';
 import { isBrakeConvoyPassenger } from './hookBrakeConvoy';
@@ -331,6 +332,7 @@ export type SimpleBot = {
 
 export type SimpleBotOpts = {
   random?: () => number;
+  seed?: number;
   hookChance?: number;
   hero?: HeroId;
   rankTier?: number;
@@ -781,7 +783,7 @@ function pickMirrorAction(
  * 支持提前量预判、残血/高悬赏优先集火、全七英雄 1–4 技能与 5 键必杀择机释放。
  */
 export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): SimpleBot {
-  const random = opts.random ?? Math.random;
+  const random = resolveRng({ random: opts.random, seed: opts.seed });
   const hookChance = opts.hookChance ?? 0.35;
   bot.hero = opts.hero ?? bot.hero ?? 'hook';
   let baseIntervalScale = 1;

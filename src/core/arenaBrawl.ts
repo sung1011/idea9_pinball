@@ -1,3 +1,4 @@
+import { nextRandom } from './rng';
 import type { HeroId } from '../heroes/heroIds';
 import type { BallBody } from './ballBody';
 import type { CollisionHit } from './collisionDamage';
@@ -35,7 +36,7 @@ export const ARENA_BRAWL_ROOKIE_ENEMY_HEROES: readonly HeroId[] = [
   'arc',
 ] as const;
 
-export function pickArenaBrawlRookieEnemyHero(random: () => number = Math.random): HeroId {
+export function pickArenaBrawlRookieEnemyHero(random: () => number = nextRandom): HeroId {
   const idx = Math.floor(Math.max(0, Math.min(0.999999, random())) * ARENA_BRAWL_ROOKIE_ENEMY_HEROES.length);
   return ARENA_BRAWL_ROOKIE_ENEMY_HEROES[idx] ?? 'hook';
 }
@@ -341,7 +342,7 @@ export type ArenaBrawlField = {
   snapshot: (active: boolean) => ArenaBrawlSnapshot | null;
 };
 
-export function createArenaBrawlField(random: () => number = Math.random): ArenaBrawlField {
+export function createArenaBrawlField(random: () => number = nextRandom): ArenaBrawlField {
   let orbs: BrawlOrb[] = [];
   let bursts: BrawlPitBurst[] = [];
   let nextOrbId = 1;

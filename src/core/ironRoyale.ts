@@ -1,3 +1,4 @@
+import { nextRandom } from './rng';
 import { LARGE_MAP_HEIGHT, LARGE_MAP_WIDTH } from './arenaBounds';
 import { openActiveRam, type BallBody } from './ballBody';
 import { resolveHitAttackKind, spearTipHitsBody, type CollisionHit } from './collisionDamage';
@@ -147,7 +148,7 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 export function createIronRoyaleController(
-  random: () => number = Math.random,
+  random: () => number = nextRandom,
 ): IronRoyaleController {
   let nextId = 1;
   let safeCx = LARGE_MAP_WIDTH * 0.5;

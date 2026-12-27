@@ -1,3 +1,4 @@
+import { nextRandom } from './rng';
 import { HERO_IDS, heroZh, isHeroId, type HeroId } from '../heroes/heroIds';
 
 export const KOF_LINEUP_SIZE = 3;
@@ -157,7 +158,7 @@ export function cycleKofSlotHero(
 /** 为对手蓝方随机抽取 3 位互不重复的车轮战出战阵容。 */
 export function buildOpponentKofLineup(
   seedFirst?: HeroId,
-  random: () => number = Math.random,
+  random: () => number = nextRandom,
 ): [HeroId, HeroId, HeroId] {
   const bag = [...HERO_IDS];
   const out: HeroId[] = [];

@@ -92,6 +92,7 @@ import { createMatchmakingOverlay, type MatchPlan } from './ui/matchmakingOverla
 import type { ResultTechInfo } from './ui/resultPanel';
 import { createFieldOverlay } from './render/fieldOverlay';
 import { bindDebugVelocity } from './debug/debugVelocity';
+import { createFixedTimestep } from './core/fixedTimestep';
 import { applyOpeningCharge } from './core/openingCharge';
 import { createActionBus, isAimUiTarget } from './input/actionBus';
 import { bindPcInput } from './input/pcInput';
@@ -114,17 +115,10 @@ import {
 import { createBattleScarsView } from './render/battleScars';
 import { createDioramaBackdrop } from './render/dioramaBackdrop';
 import { createDioramaExtrusion } from './render/dioramaExtrusion';
-import { createBombTagView } from './render/bombTagView';
 import { createDepth25dView } from './render/depth25dView';
-import { createPoloView } from './render/poloView';
-import type { PveStageView } from './render/pveStageView';
-import type { RoyaleLootView } from './render/royaleLootView';
-import type { RallyTrackView } from './render/rallyTrackView';
-import type { PinballTableView } from './render/pinballTableView';
-import type { RingTiltView } from './render/ringTiltView';
+import { createModeViewRegistry } from './render/modeViewRegistry';
 import { ROYALE_DRAFT_TIME_SCALE } from './core/ironRoyaleShared';
 import { ensureModeModuleLoaded, isModeModuleReady } from './core/modeModuleRegistry';
-import type { RoyaleDraftHud } from './ui/royaleDraftHud';
 import {
   ensureHeroRiderPacks,
   loadHeroRiderArts,
@@ -270,158 +264,21 @@ async function boot(bootLoader: BootLoader): Promise<void> {
 
   const world = new Container();
   const arena = createArenaView();
-  const poloView = createPoloView();
-  const bombTagView = createBombTagView();
-  const pveStageUnderSlot = new Container();
-  const pveStageOverSlot = new Container();
-  const rallyTrackUnderSlot = new Container();
-  const rallyTrackOverSlot = new Container();
-  const royaleLootUnderSlot = new Container();
-  const royaleLootOverSlot = new Container();
-  const pinballUnderSlot = new Container();
-  const pinballOverSlot = new Container();
-  const ringTiltUnderSlot = new Container();
-  const ringTiltOverSlot = new Container();
-  let pveStageView: PveStageView | null = null;
-  let rallyTrackView: RallyTrackView | null = null;
-  let royaleLootView: RoyaleLootView | null = null;
-  let pinballTableView: PinballTableView | null = null;
-  let ringTiltView: RingTiltView | null = null;
-  let royaleDraftHud: RoyaleDraftHud | null = null;
-  let pveViewPromise: Promise<void> | null = null;
-  let rallyViewPromise: Promise<void> | null = null;
-  let royaleViewPromise: Promise<void> | null = null;
-  let pinballViewPromise: Promise<void> | null = null;
-  let ringTiltViewPromise: Promise<void> | null = null;
-  const ensurePveStageViewLoaded = (): Promise<void> => {
-    if (pveStageView) {
-      return Promise.resolve();
-    }
-    if (!pveViewPromise) {
-      pveViewPromise = import('./render/pveStageView')
-        .then(({ createPveStageView }) => {
-          if (!pveStageView) {
-            pveStageView = createPveStageView();
-            pveStageUnderSlot.addChild(pveStageView.under);
-            pveStageOverSlot.addChild(pveStageView.over);
-          }
-        })
-        .catch((err) => {
-          pveViewPromise = null;
-          throw err;
-        });
-    }
-    return pveViewPromise;
-  };
-  const ensureRallyTrackViewLoaded = (): Promise<void> => {
-    if (rallyTrackView) {
-      return Promise.resolve();
-    }
-    if (!rallyViewPromise) {
-      rallyViewPromise = import('./render/rallyTrackView')
-        .then(({ createRallyTrackView }) => {
-          if (!rallyTrackView) {
-            rallyTrackView = createRallyTrackView();
-            rallyTrackUnderSlot.addChild(rallyTrackView.under);
-            rallyTrackOverSlot.addChild(rallyTrackView.over);
-          }
-        })
-        .catch((err) => {
-          rallyViewPromise = null;
-          throw err;
-        });
-    }
-    return rallyViewPromise;
-  };
-  const ensureRoyaleViewsLoaded = (): Promise<void> => {
-    if (royaleLootView && royaleDraftHud) {
-      return Promise.resolve();
-    }
-    if (!royaleViewPromise) {
-      royaleViewPromise = Promise.all([
-        import('./render/royaleLootView'),
-        import('./ui/royaleDraftHud'),
-      ])
-        .then(([{ createRoyaleLootView }, { createRoyaleDraftHud }]) => {
-          if (!royaleLootView) {
-            royaleLootView = createRoyaleLootView();
-            royaleLootUnderSlot.addChild(royaleLootView.under);
-            royaleLootOverSlot.addChild(royaleLootView.over);
-          }
-          if (!royaleDraftHud) {
-            royaleDraftHud = createRoyaleDraftHud(host, (idx) => {
-              match.chooseRoyaleDraft(idx);
-            });
-          }
-        })
-        .catch((err) => {
-          royaleViewPromise = null;
-          throw err;
-        });
-    }
-    return royaleViewPromise;
-  };
-  const ensurePinballTableViewLoaded = (): Promise<void> => {
-    if (pinballTableView) {
-      return Promise.resolve();
-    }
-    if (!pinballViewPromise) {
-      pinballViewPromise = import('./render/pinballTableView')
-        .then(({ createPinballTableView }) => {
-          if (!pinballTableView) {
-            pinballTableView = createPinballTableView();
-            pinballUnderSlot.addChild(pinballTableView.under);
-            pinballOverSlot.addChild(pinballTableView.over);
-          }
-        })
-        .catch((err) => {
-          pinballViewPromise = null;
-          throw err;
-        });
-    }
-    return pinballViewPromise;
-  };
-  const ensureRingTiltViewLoaded = (): Promise<void> => {
-    if (ringTiltView) {
-      return Promise.resolve();
-    }
-    if (!ringTiltViewPromise) {
-      ringTiltViewPromise = import('./render/ringTiltView')
-        .then(({ createRingTiltView }) => {
-          if (!ringTiltView) {
-            ringTiltView = createRingTiltView();
-            ringTiltUnderSlot.addChild(ringTiltView.under);
-            ringTiltOverSlot.addChild(ringTiltView.over);
-          }
-        })
-        .catch((err) => {
-          ringTiltViewPromise = null;
-          throw err;
-        });
-    }
-    return ringTiltViewPromise;
-  };
+  const modeViews = createModeViewRegistry({
+    hudHost: host,
+    onChooseRoyaleDraft: (idx) => {
+      match.chooseRoyaleDraft(idx);
+    },
+  });
   const ensureModeBundleReady = async (mode: MatchModeId): Promise<void> => {
-    const jobs: Promise<void>[] = [ensureModeModuleLoaded(mode)];
-    if (isPveMode(mode)) {
-      jobs.push(ensurePveStageViewLoaded());
-    } else if (isIronRoyaleMode(mode)) {
-      jobs.push(ensureRoyaleViewsLoaded());
-    } else if (isIronRallyMode(mode)) {
-      jobs.push(ensureRallyTrackViewLoaded());
-    } else if (isRoyalPinballMode(mode)) {
-      jobs.push(ensurePinballTableViewLoaded());
-    } else if (isRingTiltMode(mode)) {
-      jobs.push(ensureRingTiltViewLoaded());
-    }
-    await Promise.all(jobs);
+    await Promise.all([ensureModeModuleLoaded(mode), modeViews.ensureLoaded(mode)]);
   };
   world.addChild(arena.root);
-  world.addChild(poloView.under);
-  world.addChild(bombTagView.under);
-  world.addChild(pinballUnderSlot);
-  world.addChild(ringTiltUnderSlot);
-  world.addChild(pveStageUnderSlot);
+  world.addChild(modeViews.slots.polo.under);
+  world.addChild(modeViews.slots.bombTag.under);
+  world.addChild(modeViews.slots.pinball.under);
+  world.addChild(modeViews.slots.ringTilt.under);
+  world.addChild(modeViews.slots.pve.under);
 
   const buildCampaignTechs = (mode: MatchModeId): CombatTechSnapshot => {
     const base = buildAllBranchTechs('a');
@@ -468,7 +325,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     setIronRallyTrackEnabled(isIronRallyMode(mode));
     setPinballTableWallEnabled(isRoyalPinballMode(mode));
     arena.syncMode(mode);
-    poloView.syncMode(mode);
+    modeViews.syncMode(mode);
   };
   applyWorldRules(matchMode);
   await ensureModeBundleReady(matchMode);
@@ -484,8 +341,8 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   (window as unknown as { __ksForcePveAct?: (act: PveActId) => void }).__ksForcePveAct = (act) => {
     match.debugForcePveAct(act);
   };
-  poloView.sync(match.snapshot().poloBall ?? null, match.snapshot().poloBurst ?? null);
-  world.addChild(rallyTrackUnderSlot);
+  modeViews.syncFrame(match.snapshot(), balls, 0);
+  world.addChild(modeViews.slots.rally.under);
   const hoofDust = createHoofDustView();
   world.addChild(hoofDust.root);
   const battleScars = createBattleScarsView();
@@ -512,11 +369,11 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   world.addChild(wellSkillFx.under);
   world.addChild(mirrorSkillFx.under);
   world.addChild(newHeroesFx.under);
-  world.addChild(royaleLootUnderSlot);
+  world.addChild(modeViews.slots.royale.under);
   world.addChild(knockoutSpectacle.under);
   world.addChild(depth25d.under);
-  world.addChild(poloView.over);
-  world.addChild(pveStageOverSlot);
+  world.addChild(modeViews.slots.polo.over);
+  world.addChild(modeViews.slots.pve.over);
   const ballsLayer = new Container();
   world.addChild(ballsLayer);
   let viewHandles: Array<{ ball: typeof player; view: BallView }> = balls
@@ -538,11 +395,11 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   world.addChild(wellSkillFx.over);
   world.addChild(mirrorSkillFx.over);
   world.addChild(newHeroesFx.over);
-  world.addChild(royaleLootOverSlot);
-  world.addChild(rallyTrackOverSlot);
-  world.addChild(bombTagView.over);
-  world.addChild(pinballOverSlot);
-  world.addChild(ringTiltOverSlot);
+  world.addChild(modeViews.slots.royale.over);
+  world.addChild(modeViews.slots.rally.over);
+  world.addChild(modeViews.slots.bombTag.over);
+  world.addChild(modeViews.slots.pinball.over);
+  world.addChild(modeViews.slots.ringTilt.over);
   const aimPreview = createAimPreview();
   world.addChild(aimPreview.root);
   const combatHitFx = createCombatHitFxView();
@@ -554,6 +411,16 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   const combatFeel = createCombatFeel();
   const combatAudio = createCombatAudio();
   const battleCamera = createBattleCamera();
+  const fixedClock = createFixedTimestep();
+  let pendingSkillPress: SkillSlot | 0 = 0;
+  let pendingConfirmRelease = false;
+  let pendingCancelAim = false;
+  const resetFixedSimulationState = (): void => {
+    fixedClock.reset();
+    pendingSkillPress = 0;
+    pendingConfirmRelease = false;
+    pendingCancelAim = false;
+  };
   let realSkillDemo: SkillDemoSandbox | null = null;
   let skillDemoLoadPromise: Promise<SkillDemoSandbox> | null = null;
   let skillDemoMountSeq = 0;
@@ -653,12 +520,12 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   const ballsLayerOrigIndex = world.getChildIndex(ballsLayer);
   const groundContainers25D: readonly Container[] = [
     arena.root,
-    poloView.under,
-    bombTagView.under,
-    pinballUnderSlot,
-    ringTiltUnderSlot,
-    pveStageUnderSlot,
-    rallyTrackUnderSlot,
+    modeViews.slots.polo.under,
+    modeViews.slots.bombTag.under,
+    modeViews.slots.pinball.under,
+    modeViews.slots.ringTilt.under,
+    modeViews.slots.pve.under,
+    modeViews.slots.rally.under,
     hoofDust.root,
     battleScars.root,
     mountFxView.root,
@@ -670,15 +537,15 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     wellSkillFx.under,
     mirrorSkillFx.under,
     newHeroesFx.under,
-    royaleLootUnderSlot,
+    modeViews.slots.royale.under,
     knockoutSpectacle.under,
     depth25d.under,
     fields.root,
     aimPreview.root,
   ];
   const overContainers25D: readonly Container[] = [
-    poloView.over,
-    pveStageOverSlot,
+    modeViews.slots.polo.over,
+    modeViews.slots.pve.over,
     hookSkillFx.over,
     ringSkillFx.over,
     chainSkillFx.over,
@@ -687,11 +554,11 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     wellSkillFx.over,
     mirrorSkillFx.over,
     newHeroesFx.over,
-    royaleLootOverSlot,
-    rallyTrackOverSlot,
-    bombTagView.over,
-    pinballOverSlot,
-    ringTiltOverSlot,
+    modeViews.slots.royale.over,
+    modeViews.slots.rally.over,
+    modeViews.slots.bombTag.over,
+    modeViews.slots.pinball.over,
+    modeViews.slots.ringTilt.over,
     combatHitFx.root,
     knockoutSpectacle.over,
     depth25d.over,
@@ -1161,11 +1028,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     ultCutin.clear();
     arena.clearInteract();
     hookSkillFx.clear();
-    poloView.clear();
-    bombTagView.clear();
-    pinballTableView?.clear();
-    ringTiltView?.clear();
-    pveStageView?.clear();
+    modeViews.clearAll();
     combatStats.reset();
     combatStatsPanel.sync(isPveMode(matchMode) ? [player] : balls, player.id);
     match.setPractice(practice);
@@ -1176,11 +1039,8 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       control.setHero(player, player.hero);
       applyBattleGearLoadouts();
     }
-    poloView.sync(match.snapshot().poloBall ?? null, match.snapshot().poloBurst ?? null);
-    bombTagView.sync(match.snapshot().bombTag ?? null, balls, 0);
-    pinballTableView?.sync(match.snapshot().royalPinball ?? null, balls, 0);
-    ringTiltView?.sync(match.snapshot().ringTilt ?? null, balls, 0);
-    pveStageView?.sync(match.snapshot().pve ?? null, balls, 0);
+    modeViews.syncFrame(match.snapshot(), balls, 0);
+    resetFixedSimulationState();
     control.reset();
     bus.reset();
     touchPad.releaseStick();
@@ -1277,6 +1137,20 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     camera25d: {
       isEnabled: () => camera25d.isEnabled(),
       setEnabled: (enabled) => camera25d.setEnabled(enabled),
+    },
+    saveTransfer: {
+      exportJson: () => metaStore.exportSaveJson(),
+      importJson: (raw) => {
+        const res = metaStore.importSaveJson(raw);
+        if (res.ok) {
+          if (!metaStore.isHeroUnlocked(player.hero)) {
+            applyPlayerHero(firstUnlockedHero());
+          }
+          syncBotsRankTier();
+          lobbySync();
+        }
+        return res;
+      },
     },
     getHero: () => player.hero,
     getMode: () => matchMode,
@@ -1719,31 +1593,8 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       prevSkillCds.clear();
       audioMatchId = '';
       liveWorldTransform = transform;
-      poloView.under.visible = false;
-      poloView.over.visible = false;
-      bombTagView.under.visible = false;
-      bombTagView.over.visible = false;
-      if (pinballTableView) {
-        pinballTableView.under.visible = false;
-        pinballTableView.over.visible = false;
-      }
-      if (ringTiltView) {
-        ringTiltView.under.visible = false;
-        ringTiltView.over.visible = false;
-      }
-      if (pveStageView) {
-        pveStageView.under.visible = false;
-        pveStageView.over.visible = false;
-      }
-      if (royaleLootView) {
-        royaleLootView.under.visible = false;
-        royaleLootView.over.visible = false;
-      }
-      if (rallyTrackView) {
-        rallyTrackView.under.visible = false;
-        rallyTrackView.over.visible = false;
-      }
-      royaleDraftHud?.sync(null, false);
+      resetFixedSimulationState();
+      modeViews.hideAll();
       knockoutSpectacle.under.visible = false;
       knockoutSpectacle.over.visible = false;
       depth25d.under.visible = false;
@@ -1799,18 +1650,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       return;
     }
     skillDemoSandbox.ensureBattleClean();
-    poloView.under.visible = true;
-    poloView.over.visible = true;
-    bombTagView.under.visible = true;
-    bombTagView.over.visible = true;
-    if (pinballTableView) {
-      pinballTableView.under.visible = true;
-      pinballTableView.over.visible = true;
-    }
-    if (ringTiltView) {
-      ringTiltView.under.visible = true;
-      ringTiltView.over.visible = true;
-    }
+    modeViews.showForBattle(matchMode);
     knockoutSpectacle.under.visible = true;
     knockoutSpectacle.over.visible = true;
     depth25d.under.visible = true;
@@ -1835,42 +1675,62 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     }
     const rawSample = bus.sample(player.x, player.y);
     const sample = applyMobileAimAssist(player, rawSample, control.getAimingSlot(), balls);
-    if (dt > 0) {
+    if (sample.skillPress !== 0) {
+      pendingSkillPress = sample.skillPress;
+    }
+    if (sample.confirmRelease) {
+      pendingConfirmRelease = true;
+    }
+    if (sample.cancelAim) {
+      pendingCancelAim = true;
+    }
+    const { steppedDt } = fixedClock.advance(dt, (stepDt) => {
+      const stepSnap = match.snapshot();
+      const stepSample = {
+        ...sample,
+        skillPress: pendingSkillPress,
+        confirmRelease: pendingConfirmRelease,
+        cancelAim: pendingCancelAim,
+      };
+      pendingSkillPress = 0;
+      pendingConfirmRelease = false;
+      pendingCancelAim = false;
+
       if (isTutorialMode(matchMode)) {
         consumeAimBreak(player);
       }
-      const charging = snap.openingChargeRemain > 0;
-      const stalled = snap.phase === 'countdown';
+      const charging = stepSnap.openingChargeRemain > 0;
+      const stalled = stepSnap.phase === 'countdown';
       const skillHits = charging
-        ? control.tick(player, sample, dt, balls, { skills: false, steer: false })
+        ? control.tick(player, stepSample, stepDt, balls, { skills: false, steer: false })
         : stalled
-          ? control.tick(player, sample, dt, balls, { skills: false, steer: true, stalled: true })
-          : control.tick(player, sample, dt, balls);
+          ? control.tick(player, stepSample, stepDt, balls, { skills: false, steer: true, stalled: true })
+          : control.tick(player, stepSample, stepDt, balls);
       if (charging) {
-        applyOpeningCharge(player, dt, snap.openingChargeRemain);
+        applyOpeningCharge(player, stepDt, stepSnap.openingChargeRemain);
       }
       for (const { ai } of botHandles) {
         skillHits.push(
-          ...ai.tick(dt, balls, snap.phase, snap.openingChargeRemain, isControlPointMode(matchMode), {
-            potion: snap.potion,
-            potionWarn: snap.potionWarn,
-            poloBall: snap.poloBall,
-            fireRing: snap.fireRing,
-            altar: snap.altar,
-            brawlOrbs: snap.arenaBrawl?.orbs,
-            brawlPits: snap.arenaBrawl?.pits,
-            royale: snap.ironRoyale
+          ...ai.tick(stepDt, balls, stepSnap.phase, stepSnap.openingChargeRemain, isControlPointMode(matchMode), {
+            potion: stepSnap.potion,
+            potionWarn: stepSnap.potionWarn,
+            poloBall: stepSnap.poloBall,
+            fireRing: stepSnap.fireRing,
+            altar: stepSnap.altar,
+            brawlOrbs: stepSnap.arenaBrawl?.orbs,
+            brawlPits: stepSnap.arenaBrawl?.pits,
+            royale: stepSnap.ironRoyale
               ? {
-                  stage: snap.ironRoyale.stage,
-                  crates: snap.ironRoyale.crates,
-                  orbs: snap.ironRoyale.orbs,
-                  airdropWarns: snap.ironRoyale.airdropWarns,
+                  stage: stepSnap.ironRoyale.stage,
+                  crates: stepSnap.ironRoyale.crates,
+                  orbs: stepSnap.ironRoyale.orbs,
+                  airdropWarns: stepSnap.ironRoyale.airdropWarns,
                 }
               : null,
-            rally: snap.ironRally
+            rally: stepSnap.ironRally
               ? {
-                  lavaPhase: snap.ironRally.lava.phase,
-                  riders: snap.ironRally.riders,
+                  lavaPhase: stepSnap.ironRally.lava.phase,
+                  riders: stepSnap.ironRally.riders,
                 }
               : null,
             bombTag: match.bombTagBotContext(),
@@ -1879,28 +1739,28 @@ async function boot(bootLoader: BootLoader): Promise<void> {
           }),
         );
       }
-      const step = stepPhysics(balls, dt, {
-        stalls: snap.stallsOn ? snap.stalls : [],
+      const step = stepPhysics(balls, stepDt, {
+        stalls: stepSnap.stallsOn ? stepSnap.stalls : [],
         pveGateX: match.pveGateBarrierX(),
-        altarBell: snap.altar
-          ? { x: snap.altar.x, y: snap.altar.y, radius: snap.altar.bellRadius }
+        altarBell: stepSnap.altar
+          ? { x: stepSnap.altar.x, y: stepSnap.altar.y, radius: stepSnap.altar.bellRadius }
           : null,
       });
       if (charging) {
-        applyOpeningCharge(player, 0, snap.openingChargeRemain);
+        applyOpeningCharge(player, 0, stepSnap.openingChargeRemain);
         for (const ball of balls) {
           if (ball !== player && !ball.pveRole) {
-            applyOpeningCharge(ball, 0, snap.openingChargeRemain);
+            applyOpeningCharge(ball, 0, stepSnap.openingChargeRemain);
           }
         }
       }
-      skillHits.push(...control.afterPhysics(player, dt, balls, step.wallHitIds.includes(player.id)));
+      skillHits.push(...control.afterPhysics(player, stepDt, balls, step.wallHitIds.includes(player.id)));
       for (const { ball, ai } of botHandles) {
-        skillHits.push(...ai.afterPhysics(dt, balls, step.wallHitIds.includes(ball.id)));
+        skillHits.push(...ai.afterPhysics(stepDt, balls, step.wallHitIds.includes(ball.id)));
       }
       if (
         isTutorialMode(matchMode) &&
-        snap.phase === 'playing' &&
+        stepSnap.phase === 'playing' &&
         !control.getCaster().isHardBusy() &&
         !control.getCaster().isDisplacing() &&
         !control.isBraking()
@@ -1921,7 +1781,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
         }
       }
       const frameHits = [...step.hits, ...skillHits];
-      match.tick(dt, frameHits, step.bellRamIds, step.wallHitIds, step.contactPairs);
+      match.tick(stepDt, frameHits, step.bellRamIds, step.wallHitIds, step.contactPairs);
       if (isKofDuelMode(matchMode) && control.getCaster().getHero() !== player.hero) {
         const keepHp = player.hp;
         const keepUlt = player.ultEnergy;
@@ -1950,8 +1810,8 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       const shieldGrants = takeHookShieldGrants();
       const hookPullTags = takeHookPullTags();
       const baseHits = [...frameHits, ...extraHits];
-      const mountFrame = processMountCombatFrame(mountCombatField, balls, baseHits, dt, {
-        stalled: snap.phase === 'countdown',
+      const mountFrame = processMountCombatFrame(mountCombatField, balls, baseHits, stepDt, {
+        stalled: stepSnap.phase === 'countdown',
       });
       const allHits = [...baseHits, ...mountFrame.zoneHits];
       const gearFrame = processGearCombatFrame(balls, allHits, knockouts);
@@ -2101,9 +1961,12 @@ async function boot(bootLoader: BootLoader): Promise<void> {
         combatFloats.spawnTag(pt.x, pt.y, pt.text, pt.color, pt.scaleMul ?? 1.32, 1.35);
         combatAudio.playHookFarPull({ x: pt.x, y: pt.y }, true);
       }
+    });
+    if (steppedDt > 0) {
+      const postSnap = match.snapshot();
       combatAudio.tickWarhorseFoley({
-        dt,
-        active: player.inPlay && (snap.phase === 'playing' || snap.phase === 'overtime') && !settings.isOpen(),
+        dt: steppedDt,
+        active: player.inPlay && (postSnap.phase === 'playing' || postSnap.phase === 'overtime') && !settings.isOpen(),
         speed: Math.hypot(player.vx, player.vy),
         airborne: player.airborneRemain > 0.05,
         braking: control.isBraking(),
@@ -2111,10 +1974,10 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       });
       hoofDust.sync(
         isPveMode(matchMode) ? balls.filter((b) => !b.pveRole || b.pveRole === 'scout') : balls,
-        dt,
+        steppedDt,
       );
-      mountFxView.sync(mountCombatField, dt);
-      battleScars.tick(dt);
+      mountFxView.sync(mountCombatField, steppedDt);
+      battleScars.tick(steppedDt);
       combatStatsPanel.sync(isPveMode(matchMode) ? [player] : balls, player.id);
     }
     combatHitFx.tick(rawDt);
@@ -2454,7 +2317,6 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       true,
       tilt25d > 1e-4 ? computeVisibleWorldTrapezoid(liveWorldTransform, params25d) : null,
     );
-    royaleDraftHud?.sync(next.ironRoyale, next.phase !== 'result');
     pveHud.sync(next, true);
     tutorialHud.sync({
       snap: next,
@@ -2475,14 +2337,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     arena.syncStalls(next.stalls);
     arena.syncMode(next.mode);
     arena.syncInteract(balls, dt, next.poloBall ?? null);
-    poloView.syncMode(next.mode);
-    poloView.sync(next.poloBall ?? null, next.poloBurst ?? null, dt);
-    bombTagView.sync(next.bombTag ?? null, balls, dt);
-    pinballTableView?.sync(next.royalPinball ?? null, balls, dt);
-    ringTiltView?.sync(next.ringTilt ?? null, balls, dt);
-    pveStageView?.sync(next.pve ?? null, balls, dt);
-    royaleLootView?.sync(next.ironRoyale, balls, dt);
-    rallyTrackView?.sync(next.ironRally, balls, dt);
+    modeViews.syncFrame(next, balls, dt);
     const ultBlocked =
       !player.inPlay ||
       next.skillsLocked ||

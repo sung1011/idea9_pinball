@@ -2515,3 +2515,104 @@
   font-size: 10.5px;
   line-height: 1.28;
 }
+
+/* ---------- P0-3 新手分阶段引导与大厅降噪 ---------- */
+.lobbyOnboardingStrip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  border: 2px solid #2A190C;
+  background: linear-gradient(180deg, rgba(254, 246, 224, 0.96) 0%, rgba(242, 222, 179, 0.96) 100%);
+  box-shadow:
+    0 4px 10px rgba(15, 22, 8, 0.34),
+    inset 0 1.5px 0 rgba(255, 253, 245, 0.85);
+}
+
+.lobbyOnboardingRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lobbyOnboardingTag {
+  font-size: 10px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #E89A1C 0%, #B8650A 100%);
+  color: #FFFDF4;
+  border: 1px solid #3B1E08;
+  flex: none;
+}
+
+.lobbyOnboardingTitle {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #2B1707;
+  line-height: 1.2;
+}
+
+.lobbyOnboardingHint {
+  font-size: 10px;
+  color: #6B4423;
+  line-height: 1.25;
+}
+
+.lobbyModeGroup.isOnboardingFolded {
+  display: none;
+}
+
+.lobbyModeExpandBtn {
+  width: 100%;
+  margin: 4px 0 6px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  border: 1.5px dashed rgba(114, 72, 30, 0.55);
+  background: rgba(248, 236, 206, 0.85);
+  color: #5C3614;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.lobbyModeExpandBtn:hover {
+  background: rgba(255, 244, 214, 0.98);
+  border-color: #9A5B14;
+}
+
+.lobbyModeRecTag {
+  font-size: 9px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #D94826;
+  color: #FFF9EC;
+  margin-left: 3px;
+  flex: none;
+}
+
+.lobbyStartCtaA.isOnboardingFocus {
+  animation: lobbyCtaPulse 2.2s ease-in-out infinite;
+}
+
+@keyframes lobbyCtaPulse {
+  0%, 100% {
+    box-shadow: 0 6px 18px rgba(217, 134, 16, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(255, 224, 118, 0.45), 0 8px 24px rgba(217, 134, 16, 0.72);
+  }
+}
+
+.lobbyDockCardA.isOnboardingSoft {
+  opacity: 0.78;
+}
+
+.lobbyDockCardA.isOnboardingSoft:hover {
+  opacity: 1;
+}
+

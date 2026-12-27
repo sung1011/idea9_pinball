@@ -123,127 +123,23 @@ typecheck: node_modules ## 运行 TypeScript 类型检查 (tsc --noEmit)
 
 tc: typecheck ## typecheck 的简写别名
 
-verify-json: ## 校验 JSON 配置与 versions.json / CHANGE_LOG 同步状态
-	@$(NODE) -e '\
-		const fs = require("fs"); \
-		for (const file of ["package.json", "tsconfig.json", "public/site.webmanifest", "public/versions.json"]) { \
-			JSON.parse(fs.readFileSync(file, "utf8")); \
-		} \
-		const versions = JSON.parse(fs.readFileSync("public/versions.json", "utf8")); \
-		if (!Array.isArray(versions) || versions.length === 0) { \
-			throw new Error("public/versions.json 为空或不是数组"); \
-		} \
-		const seen = new Set(); \
-		for (const [idx, v] of versions.entries()) { \
-			if (!v.id || !v.version || !/^\d{4}-\d{2}-\d{2}$$/.test(v.date) || !v.summary) { \
-				throw new Error(`public/versions.json 第 $${idx} 项字段不完整: $${JSON.stringify(v)}`); \
-			} \
-			if (seen.has(v.id)) { \
-				throw new Error(`public/versions.json 存在重复 id: $${v.id}`); \
-			} \
-			seen.add(v.id); \
-		} \
-		const appVerSrc = fs.readFileSync("src/ui/appVersion.ts", "utf8"); \
-		const m = appVerSrc.match(/CHANGE_LOG:\s*readonly\s+ChangeLogItem\[\]\s*=\s*\[\s*\{\s*title:\s*(['\''"])([\s\S]*?)\1\s*\}/); \
-		if (m) { \
-			const firstTitle = m[2].replace(/\\(['\''"\\])/g, "$$1"); \
-			if (firstTitle !== versions[0].summary) { \
-				console.warn("⚠ 提示: versions.json 首条 summary 与 appVersion.ts CHANGE_LOG 首条不一致"); \
-			} \
-		} \
-		console.log(`✓ JSON 校验通过 (versions.json 共 $${versions.length} 条，最新 $${versions[0].version})`); \
-	'
+verify-json: ## 校验 JSON 配置与 versions.json / latest.json / CHANGE_LOG 同步状态
+	@$(NODE) scripts/verify-json.mjs
 
 check: typecheck verify-json ## 快速静态检查 (TS 类型检查 + JSON/版本校验)
 
 build: node_modules verify-json ## 生产环境完整构建 (tsc + vite build -> dist/)
 	$(NPM) run build
 
-verify: build ## 无头浏览器启动自检 (运行 boot 内全部 verify* 用例)
-	@if [ ! -x "$(CHROME)" ]; then \
-		echo "未找到 Google Chrome: $(CHROME)"; \
-		echo "可通过 CHROME=/path/to/chrome make verify 指定浏览器路径。"; \
-		exit 1; \
-	fi
-	@TMP_PROFILE=$$(mktemp -d); \
-	SERVER_PID=""; \
-	cleanup() { \
-		if [ -n "$$SERVER_PID" ]; then kill "$$SERVER_PID" 2>/dev/null || true; fi; \
-		rm -rf "$$TMP_PROFILE"; \
-	}; \
-	trap cleanup EXIT INT TERM; \
-	$(VITE) preview --host 127.0.0.1 --port $(VERIFY_PORT) --strictPort >/dev/null 2>&1 & \
-	SERVER_PID=$$!; \
-	ready=0; \
-	for _ in $$(seq 1 30); do \
-		if lsof -tiTCP:$(VERIFY_PORT) -sTCP:LISTEN >/dev/null 2>&1; then ready=1; break; fi; \
-		sleep 0.15; \
-	done; \
-	if [ "$$ready" -ne 1 ]; then \
-		echo "✗ 启动临时预览服务失败 (端口 $(VERIFY_PORT))"; \
-		exit 1; \
-	fi; \
-	echo "正在无头 Chrome 中执行启动自检 (verify*)..."; \
-	ERR_LOG="$$TMP_PROFILE/chrome_err.log"; \
-	DOM=$$("$(CHROME)" --headless=new --disable-gpu --no-first-run --no-default-browser-check \
-		--enable-logging=stderr --user-data-dir="$$TMP_PROFILE" --virtual-time-budget=5000 \
-		--dump-dom "http://127.0.0.1:$(VERIFY_PORT)$(BASE_PATH)" 2>"$$ERR_LOG" || true); \
-	if printf '%s' "$$DOM" | grep -q 'data-verify-boot="ok"'; then \
-		echo "✓ 启动自检全部通过 (data-verify-boot=\"ok\")"; \
-	else \
-		echo "✗ 启动自检未通过，未检测到 data-verify-boot=\"ok\""; \
-		grep -E "CONSOLE|Uncaught|Error" "$$ERR_LOG" | head -n 20 || true; \
-		exit 1; \
-	fi
+test: node_modules ## 脱离浏览器运行纯逻辑 Node 自检套件 (毫秒~秒级)
+	$(NPM) test
 
-test: verify ## verify 的别名
+verify: build ## 无头浏览器全量启动自检 (?verify=1 覆盖 84+ verify* 用例)
+	$(NPM) run verify:browser
 
 ##@ 版本与发布
 bump: ## 追加新版本记录 (用法: make bump SLUG=xxx SUMMARY="说明" [VER=0.0.x])
-	@if [ -z "$$SLUG" ] || [ -z "$$SUMMARY" ]; then \
-		echo "用法: make bump SLUG=feature-name SUMMARY=\"本次更新说明\" [VER=0.0.117]"; \
-		exit 1; \
-	fi
-	@$(NODE) -e '\
-		const fs = require("fs"); \
-		const slug = process.env.SLUG.trim().replace(/^v?\d+\.\d+\.\d+-/, ""); \
-		const summary = process.env.SUMMARY.trim(); \
-		const versionsPath = "public/versions.json"; \
-		const versions = JSON.parse(fs.readFileSync(versionsPath, "utf8")); \
-		let ver = (process.env.VER || "").trim().replace(/^v/, ""); \
-		if (!ver) { \
-			const cur = (versions[0] && versions[0].version) || "0.0.0"; \
-			const parts = cur.split(".").map(Number); \
-			if (parts.length !== 3 || parts.some(Number.isNaN)) { \
-				throw new Error(`无法自动递增版本号: $${cur}，请显式传入 VER=x.y.z`); \
-			} \
-			parts[2] += 1; \
-			ver = parts.join("."); \
-		} \
-		const id = `v$${ver}-$${slug}`; \
-		if (versions.some((v) => v.id === id)) { \
-			throw new Error(`版本 id 已存在: $${id}`); \
-		} \
-		const now = new Date(); \
-		const date = [ \
-			now.getFullYear(), \
-			String(now.getMonth() + 1).padStart(2, "0"), \
-			String(now.getDate()).padStart(2, "0"), \
-		].join("-"); \
-		const entry = { id, version: ver, date, summary }; \
-		versions.unshift(entry); \
-		fs.writeFileSync(versionsPath, JSON.stringify(versions, null, 2) + "\n"); \
-		const appVerPath = "src/ui/appVersion.ts"; \
-		const appVerSrc = fs.readFileSync(appVerPath, "utf8"); \
-		const marker = "export const CHANGE_LOG: readonly ChangeLogItem[] = [\n"; \
-		if (!appVerSrc.includes(marker)) { \
-			throw new Error("未在 src/ui/appVersion.ts 中找到 CHANGE_LOG 锚点"); \
-		} \
-		const escaped = summary.replace(/\\/g, "\\\\").replace(/'\''/g, "\\'\''"); \
-		const nextSrc = appVerSrc.replace(marker, `$${marker}  { title: '\''$${escaped}'\'' },\n`); \
-		fs.writeFileSync(appVerPath, nextSrc); \
-		console.log(`✓ 已追加版本 $${id} ($${date}) 并同步 src/ui/appVersion.ts`); \
-	'
+	@$(NODE) scripts/bump-version.mjs
 
 status: ## 查看当前版本、Git 工作区状态与最近提交
 	@$(MAKE) --no-print-directory version

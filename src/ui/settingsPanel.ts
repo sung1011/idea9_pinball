@@ -37,6 +37,11 @@ export type SettingsActions = {
     isEnabled: () => boolean;
     setEnabled: (enabled: boolean) => void;
   };
+  /** 本机存档导出/导入备份（防清缓存丢档，可选）。 */
+  saveTransfer?: {
+    exportJson: () => string;
+    importJson: (raw: string) => { ok: boolean; message: string };
+  };
   /** 仅 GM 页段位杯数增减（可选）。 */
   onGrantTrophies?: (delta: number) => boolean;
   /** 仅 GM 页金币增减（可选）。 */
@@ -134,6 +139,9 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
       ev.preventDefault();
       resetConfirming = false;
       tab = item.id;
+      if (tab === 'version') {
+        void actions.versions.loadHistory?.();
+      }
       render();
     });
     nav.appendChild(btn);
@@ -156,6 +164,9 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
     resetConfirming = false;
     overlay.classList.add('isOn');
     fab.classList.add('isOn');
+    if (tab === 'version') {
+      void actions.versions.loadHistory?.();
+    }
     render();
   };
 
@@ -285,6 +296,79 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
       body.appendChild(camCard);
     }
 
+    if (actions.saveTransfer) {
+      const saveApi = actions.saveTransfer;
+      const saveCard = el('div', 'settingsAudioCard');
+      saveCard.dataset.saveBackupCard = '1';
+      const row = el('div', 'settingsAudioRow');
+      row.style.flexWrap = 'wrap';
+      row.style.gap = '6px';
+      const nameEl = el('span', 'settingsAudioLabel', '本机存档');
+      const exportBtn = el('button', 'settingsAudioToggle isOn', '导出存档');
+      exportBtn.type = 'button';
+      exportBtn.dataset.saveAction = 'export';
+      exportBtn.style.minWidth = '72px';
+      const importBtn = el('button', 'settingsAudioToggle', '导入存档');
+      importBtn.type = 'button';
+      importBtn.dataset.saveAction = 'import';
+      importBtn.style.minWidth = '72px';
+      const statusEl = el('p', 'settingsHint', '支持导出 JSON 备份，防止清缓存或换设备丢失进度。');
+      statusEl.style.margin = '4px 0 0';
+      statusEl.style.width = '100%';
+
+      const fileInput = document.createElement('input');
+      fileInput.type = 'file';
+      fileInput.accept = '.json,application/json';
+      fileInput.style.display = 'none';
+
+      exportBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        try {
+          const json = saveApi.exportJson();
+          const now = new Date();
+          const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+          const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `knight-joust-save-${stamp}.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          statusEl.textContent = `已导出存档文件 knight-joust-save-${stamp}.json（${(json.length / 1024).toFixed(1)} KB）`;
+        } catch {
+          statusEl.textContent = '导出失败：当前浏览器不支持文件下载。';
+        }
+      });
+
+      importBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        fileInput.value = '';
+        fileInput.click();
+      });
+
+      fileInput.addEventListener('change', () => {
+        const file = fileInput.files?.[0];
+        if (!file) {
+          return;
+        }
+        void file
+          .text()
+          .then((text) => {
+            const res = saveApi.importJson(text);
+            statusEl.textContent = res.message;
+          })
+          .catch(() => {
+            statusEl.textContent = '导入失败：无法读取所选文件。';
+          });
+      });
+
+      row.append(nameEl, exportBtn, importBtn, fileInput);
+      saveCard.append(row, statusEl);
+      body.appendChild(saveCard);
+    }
+
     addHint(body, kitSettingsHint(currentHero));
     addHint(body, '点地 / 鼠标只纠偏方向，不加油门。瞄准中触屏点空白即瞄向并释放，滑动只改朝向。右键 / Esc 取消瞄准。');
     addHint(
@@ -320,7 +404,10 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
     if (state.flash) {
       body.appendChild(el('p', 'settingsFlash', state.flash));
     }
-    addHint(body, '新版只靠轮询 versions.json。确认后本机记住，不再反复弹。发版请往该文件追加条目。');
+    addHint(
+      body,
+      '后台仅每 60 秒轻量检查 latest.json（切后台暂停），仅在有新版或查看记录时按需拉取完整更新日志。',
+    );
 
     const notes = state.history;
     if (notes.length > 0) {

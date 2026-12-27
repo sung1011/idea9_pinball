@@ -1,3 +1,4 @@
+import { resolveRng } from './rng';
 import {
   arenaCenter,
   LARGE_MAP_HEIGHT,
@@ -8,7 +9,6 @@ import {
   applyHeroArchetype,
   clearKitAuras,
   clearPotionBuffs,
-  createBallBody,
   grantInvincible,
   type BallBody,
   type TeamId,
@@ -16,8 +16,8 @@ import {
 import { breakHookBrakeConvoyFor } from './hookBrakeConvoy';
 import { applyHpLoss } from './hpLoss';
 import { ALL_TEAM_IDS, BOUNTY8_TEAM_IDS, FOUR_TEAM_IDS, TEAM_META } from './teamMeta';
-import { clearUltEnergy, ULT_ENERGY_MAX } from './ultEnergy';
-import { HERO_IDS, heroZh, pickRandomHero, type HeroId } from '../heroes/heroIds';
+import { ULT_ENERGY_MAX } from './ultEnergy';
+import { HERO_IDS, heroZh, type HeroId } from '../heroes/heroIds';
 import type { CollisionHit } from './collisionDamage';
 import {
   ALTAR_BELL_RADIUS,
@@ -29,9 +29,6 @@ import {
   ALTAR_PUSH_SPEED_SOLO,
   ALTAR_RAIL_HALF_SPAN,
   ASSIST_SCORE,
-  ASSIST_WINDOW_SEC,
-  BALL_RADIUS,
-  BLUE_SPAWNS,
   BOUNTY_SHUTDOWN_SPEED_SEC,
   BOUNTY_SHUTDOWN_ULT,
   BOUNTY_STREAK_MIN,
@@ -41,10 +38,8 @@ import {
   EIGHT_KILL_LIMIT,
   EIGHT_KILL_MATCH_POINT,
   EIGHT_KILL_RIFT_ENABLED,
-  facingTowardControl,
   MAP_HEIGHT,
   MAP_WIDTH,
-  MAX_HP,
   MATCH_COUNTDOWN_SEC,
   MATCH_OVERTIME_SEC,
   MATCH_PLAY_SEC,
@@ -54,7 +49,6 @@ import {
   POLO_MATCH_POINT,
   POLO_PLAY_SEC,
   POTION_SPEED_CAP,
-  RED_SPAWNS,
   RESPAWN_SEC,
   SPAWN_INVINCIBLE_SEC,
   SPEED_CAP,
@@ -82,22 +76,17 @@ import {
 import { createBombTagController } from './bombTag';
 import {
   BOMB_TAG_PLAY_SEC,
-  BOMB_TAG_SPAWN_RING,
   type BombTagBotContext,
   type BombTagController,
-  type BombTagSnapshot,
   type BombTagSoundEvent,
 } from './bombTagShared';
 import {
   ROYALE_PLAY_MAX_SEC,
   type IronRoyaleController,
-  type RoyaleFieldSnapshot,
 } from './ironRoyaleShared';
 import {
   RALLY_PLAY_SEC,
-  RALLY_START_GRID,
   type IronRallyController,
-  type RallyFieldSnapshot,
   type RallyGhostPoint,
   type RallySoundEvent,
 } from './ironRallyShared';
@@ -111,21 +100,17 @@ import {
 import { clearNonCombatSkillHandler } from './nonCombatHooks';
 import {
   PINBALL_PLAY_SEC,
-  PINBALL_SPAWNS,
   PINBALL_TEAM_IDS,
   pinballGradeForScore,
   type PinballBotContext,
-  type PinballSnapshot,
   type PinballSoundEvent,
   type RoyalPinballController,
 } from './royalPinballShared';
 import {
   RING_TILT_PLAY_SEC,
-  RING_TILT_SPAWNS,
   RING_TILT_TEAM_IDS,
   type RingTiltBotContext,
   type RingTiltController,
-  type RingTiltSnapshot,
   type RingTiltSoundEvent,
 } from './ringTiltShared';
 import type { PveChapter1Controller } from './pveChapterTypes';
@@ -143,7 +128,6 @@ import {
   KOF_VICTOR_ULT_BONUS,
   kofSlotLabel,
   normalizeKofLineup,
-  type KofDuelSnapshot,
   type KofSlotIndex,
 } from './kofDuel';
 import {
@@ -157,701 +141,126 @@ import {
   ARENA_BRAWL_ROOKIE_PLAYER_PIT_WINDOW_SEC,
   createArenaBrawlField,
   type ArenaBrawlRookieTier,
-  type ArenaBrawlSnapshot,
 } from './arenaBrawl';
-import type { PveActId, PveSnapshot, PveUnitRole } from './pveTypes';
+import type { PveActId } from './pveTypes';
 import type { HealPulse } from './combatFloat';
 import { snapChargeFacing } from './openingCharge';
-import { createPoloField, type PoloBallSnapshot, type PoloGoalBurst } from './poloBall';
-import { createPotionField, POTION_KIND_LABEL, type PotionPickup, type PotionWarning } from './potionField';
-import { createRiftHazard, type RiftSnapshot } from './riftHazard';
+import { createPoloField } from './poloBall';
+import { createPotionField, POTION_KIND_LABEL } from './potionField';
+import { createRiftHazard } from './riftHazard';
 import { stallsForBalls, type StallFence } from './stallFences';
 import { clearHookBleeds } from './hookBleed';
+import {
+  BOUNTY8_ASSIST_GOLD,
+  BOUNTY8_BASE_KILL_GOLD,
+  BOUNTY8_BASE_STARS,
+  BOUNTY8_ELO_K,
+  BOUNTY8_ELO_SCALE,
+  BOUNTY8_INIT_GOLD,
+  BOUNTY8_KILL_HEAL,
+  BOUNTY8_KILL_SPEED_SEC,
+  BOUNTY8_KILL_ULT,
+  BOUNTY8_LOSS_RATIO,
+  BOUNTY8_MAX_STARS,
+  BOUNTY8_MIN_GOLD,
+  BOUNTY8_PLAY_SEC,
+  BOUNTY8_RELIC_POINTS,
+  BOUNTY8_SCORE_LIMIT,
+  BOUNTY8_SHUTDOWN_HEAL,
+  BOUNTY8_SHUTDOWN_SPEED_SEC,
+  BOUNTY8_SHUTDOWN_ULT,
+  FIRE_RING_END_SEC,
+  FIRE_RING_MAX_RADIUS,
+  FIRE_RING_MIN_RADIUS,
+  FIRE_RING_START_SEC,
+  FIRE_RING_TICK_DAMAGE,
+  FIRE_RING_TICK_SEC,
+  FOUR_TEAMS_PLAY_SEC,
+  FOUR_TEAMS_SCORE_LIMIT,
+  bountyTierStarsForGold,
+  computeEloBountyExchange,
+  countTeamInPoint,
+  findAssistSource,
+  findBountyCoHunter,
+  inControlPoint,
+  midpointHold,
+  type AltarSnapshot,
+  type BountyFloatNotice,
+  type DamageMark,
+  type EloBountyExchange,
+  type FireRingSnapshot,
+  type KnockoutNotice,
+  type MatchConfig,
+  type MatchEvent,
+  type MatchPhase,
+  type MatchSnapshot,
+  type MatchWinner,
+  type MidpointHold,
+  type StandingEntry,
+} from './match/types';
+import {
+  allocMatchId,
+  createMatchRoster,
+  createRosterForMode,
+  facingTowardPoint,
+  pickMatchRosterKits,
+  resetBall,
+  type MatchRosterKitOpts,
+  type MatchRosterKits,
+} from './match/rosterFactory';
 
-/** 四军争霸（大地图 4 队 2v2v2v2）：先夺 12 分获胜，正赛 150s，带战鼓烈焰缩圈 */
-export const FOUR_TEAMS_SCORE_LIMIT = 12;
-export const FOUR_TEAMS_PLAY_SEC = 150;
-export const FIRE_RING_START_SEC = 24;
-export const FIRE_RING_END_SEC = 132;
-export const FIRE_RING_MAX_RADIUS = 46;
-export const FIRE_RING_MIN_RADIUS = 15.5;
-export const FIRE_RING_TICK_SEC = 0.5;
-export const FIRE_RING_TICK_DAMAGE = 7;
-
-/**
- * 八骑赏金（大地图 8 骑各自为战 · 单轨实时头顶赏金 + 正和改良 Elo 算法）：
- * - 每骑开局初始头顶赏金 100（所见即所得，头顶赏金数 = 实时总赏金）；
- * - 击破按双方当前头顶赏金分差走 Elo 期望公式：保底 15 + round(40 × (1 - E_killer))，死者折算 55% 掉落（保底 60）；
- * - 4s 内非尾刀参与者获 +10 协猎助攻赏金，拾取黄金圣物 +25 赏金，击破附带即时回血与必杀充能；
- * - 率先达到 300 赏金立即夺魁结算，或 135s 时间到按实时赏金排定 1~8 名。
- */
-export const BOUNTY8_INIT_GOLD = 100;
-export const BOUNTY8_MIN_GOLD = 60;
-export const BOUNTY8_SCORE_LIMIT = 300;
-export const BOUNTY8_PLAY_SEC = 135;
-export const BOUNTY8_ELO_SCALE = 120;
-export const BOUNTY8_ELO_K = 40;
-export const BOUNTY8_BASE_KILL_GOLD = 15;
-export const BOUNTY8_LOSS_RATIO = 0.55;
-export const BOUNTY8_ASSIST_GOLD = 10;
-export const BOUNTY8_RELIC_POINTS = 25;
-export const BOUNTY8_KILL_HEAL = 22;
-export const BOUNTY8_KILL_ULT = 20;
-export const BOUNTY8_KILL_SPEED_SEC = 1.2;
-export const BOUNTY8_SHUTDOWN_HEAL = 38;
-export const BOUNTY8_SHUTDOWN_ULT = 40;
-export const BOUNTY8_SHUTDOWN_SPEED_SEC = 2.2;
-export const BOUNTY8_BASE_STARS = 2;
-export const BOUNTY8_MAX_STARS = 7;
-
-export function bountyTierStarsForGold(gold: number): number {
-  if (gold >= 210) {
-    return 5;
-  }
-  if (gold >= 150) {
-    return 4;
-  }
-  if (gold >= 120) {
-    return 3;
-  }
-  return 2;
-}
-
-export type EloBountyExchange = {
-  expected: number;
-  killerGain: number;
-  victimLoss: number;
+export {
+  BOUNTY8_ASSIST_GOLD,
+  BOUNTY8_BASE_KILL_GOLD,
+  BOUNTY8_BASE_STARS,
+  BOUNTY8_ELO_K,
+  BOUNTY8_ELO_SCALE,
+  BOUNTY8_INIT_GOLD,
+  BOUNTY8_KILL_HEAL,
+  BOUNTY8_KILL_SPEED_SEC,
+  BOUNTY8_KILL_ULT,
+  BOUNTY8_LOSS_RATIO,
+  BOUNTY8_MAX_STARS,
+  BOUNTY8_MIN_GOLD,
+  BOUNTY8_PLAY_SEC,
+  BOUNTY8_RELIC_POINTS,
+  BOUNTY8_SCORE_LIMIT,
+  BOUNTY8_SHUTDOWN_HEAL,
+  BOUNTY8_SHUTDOWN_SPEED_SEC,
+  BOUNTY8_SHUTDOWN_ULT,
+  FIRE_RING_END_SEC,
+  FIRE_RING_MAX_RADIUS,
+  FIRE_RING_MIN_RADIUS,
+  FIRE_RING_START_SEC,
+  FIRE_RING_TICK_DAMAGE,
+  FIRE_RING_TICK_SEC,
+  FOUR_TEAMS_PLAY_SEC,
+  FOUR_TEAMS_SCORE_LIMIT,
+  bountyTierStarsForGold,
+  computeEloBountyExchange,
+  countTeamInPoint,
+  createMatchRoster,
+  createRosterForMode,
+  findAssistSource,
+  findBountyCoHunter,
+  inControlPoint,
+  midpointHold,
+  pickMatchRosterKits,
+  type AltarSnapshot,
+  type BountyFloatNotice,
+  type EloBountyExchange,
+  type FireRingSnapshot,
+  type KnockoutNotice,
+  type MatchConfig,
+  type MatchEvent,
+  type MatchPhase,
+  type MatchRosterKitOpts,
+  type MatchRosterKits,
+  type MatchSnapshot,
+  type MatchWinner,
+  type MidpointHold,
+  type StandingEntry,
 };
-
-/** 正和改良 Elo 赏金结算：保底击杀奖 + 按双方头顶赏金差浮动的悬赏，死者按 55% 折算掉落且不低于保底线 60。 */
-export function computeEloBountyExchange(killerGold: number, victimGold: number): EloBountyExchange {
-  const kGold = Math.max(BOUNTY8_MIN_GOLD, killerGold);
-  const vGold = Math.max(BOUNTY8_MIN_GOLD, victimGold);
-  const expected = 1 / (1 + Math.pow(10, (vGold - kGold) / BOUNTY8_ELO_SCALE));
-  const eloBonus = BOUNTY8_ELO_K * (1 - expected);
-  const killerGain = Math.max(
-    BOUNTY8_BASE_KILL_GOLD,
-    BOUNTY8_BASE_KILL_GOLD + Math.round(eloBonus),
-  );
-  const rawLoss = Math.round(BOUNTY8_LOSS_RATIO * eloBonus);
-  const maxDrop = Math.max(0, Math.round(vGold) - BOUNTY8_MIN_GOLD);
-  const victimLoss = Math.max(0, Math.min(maxDrop, rawLoss));
-  return { expected, killerGain, victimLoss };
-}
-
-export type MatchPhase = 'countdown' | 'playing' | 'overtime' | 'result';
-export type MidpointHold = 'red' | 'blue' | 'none';
-export type MatchWinner = TeamId | null;
-
-export type StandingEntry = {
-  team: TeamId;
-  label: string;
-  score: number;
-  kills: number;
-  bountyGold?: number;
-  bountyStars?: number;
-  eliminated?: boolean;
-  perkCount?: number;
-  rallyLap?: number;
-  rallyFinished?: boolean;
-  rallyFinishSec?: number;
-  bombPasses?: number;
-  isPlayerTeam: boolean;
-  rank: number;
-};
-
-export type FireRingSnapshot = {
-  cx: number;
-  cy: number;
-  radius: number;
-  maxRadius: number;
-  nextRadius?: number;
-  active: boolean;
-};
-
-export type MatchConfig = {
-  countdownSec?: number;
-  playSec?: number;
-  overtimeSec?: number;
-  scoreLimit?: number;
-  clockScale?: number;
-  mode?: MatchModeId;
-  random?: () => number;
-  practice?: boolean;
-  arenaBrawlRookieTier?: ArenaBrawlRookieTier;
-  kofRedLineup?: readonly [HeroId, HeroId, HeroId];
-  kofBlueLineup?: readonly [HeroId, HeroId, HeroId];
-};
-
-export type MatchEvent = {
-  kind: 'knockout' | 'assist' | 'midpoint' | 'phase' | 'score' | 'potion' | 'goal';
-  text: string;
-  team?: TeamId;
-  points?: number;
-};
-
-export type KnockoutNotice = {
-  victimId: number;
-  victimLabel: string;
-  victimTeam?: TeamId;
-  victimPveRole?: PveUnitRole;
-  x: number;
-  y: number;
-  sourceId: number;
-  sourceLabel: string;
-  sourceTeam?: TeamId;
-  bountyShutdown: boolean;
-  killerStreak: number;
-  bountyGain?: number;
-  pitKill?: boolean;
-};
-
-export type BountyFloatNotice = {
-  x: number;
-  y: number;
-  text: string;
-  color: number;
-  scaleMul?: number;
-};
-
-export type AltarSnapshot = {
-  x: number;
-  y: number;
-  radius: number;
-  bellRadius: number;
-  minX: number;
-  maxX: number;
-  /** 推进归一化进度（-1 蓝方推抵左端终线 .. 0 中央起始点 .. +1 红方推抵右端终线） */
-  progress: number;
-  pushing: MidpointHold;
-  contested: boolean;
-  bellPulseRemain: number;
-  bellPulseTeam: MidpointHold;
-};
-
-export type MatchSnapshot = {
-  phase: MatchPhase;
-  timeLeft: number;
-  suddenDeath: boolean;
-  mode: MatchModeId;
-  redScore: number;
-  blueScore: number;
-  redKills: number;
-  blueKills: number;
-  redGoals?: number;
-  blueGoals?: number;
-  redBreakScore: number;
-  blueBreakScore: number;
-  redHoldScore: number;
-  blueHoldScore: number;
-  elapsedSec: number;
-  finishReason: string;
-  midpoint: MidpointHold;
-  midpointAfterglow?: boolean;
-  altar?: AltarSnapshot | null;
-  matchPoint?: boolean;
-  winner: MatchWinner;
-  events: MatchEvent[];
-  respawns: Record<number, number>;
-  stallsOn: boolean;
-  stalls: StallFence[];
-  openingChargeRemain: number;
-  skillsLocked: boolean;
-  potion: PotionPickup | null;
-  potionWarn?: PotionWarning | null;
-  poloBall?: PoloBallSnapshot | null;
-  poloBurst?: PoloGoalBurst | null;
-  arenaBrawl?: ArenaBrawlSnapshot | null;
-  kofDuel?: KofDuelSnapshot | null;
-  ironRoyale?: RoyaleFieldSnapshot | null;
-  ironRally?: RallyFieldSnapshot | null;
-  bombTag?: BombTagSnapshot | null;
-  royalPinball?: PinballSnapshot | null;
-  ringTilt?: RingTiltSnapshot | null;
-  rift: RiftSnapshot | null;
-  standings?: readonly StandingEntry[];
-  fireRing?: FireRingSnapshot | null;
-  pve?: PveSnapshot | null;
-  playerRank?: number;
-  matchId: string;
-  practice: boolean;
-};
-
-type DamageMark = {
-  victimId: number;
-  sourceId: number;
-  at: number;
-};
-
-export function inControlPoint(ball: BallBody, cx = CONTROL_POINT.x, cy = CONTROL_POINT.y): boolean {
-  const dx = ball.x - cx;
-  const dy = ball.y - cy;
-  return Math.hypot(dx, dy) <= CONTROL_POINT.radius;
-}
-
-export function countTeamInPoint(
-  balls: readonly BallBody[],
-  team: TeamId,
-  cx = CONTROL_POINT.x,
-  cy = CONTROL_POINT.y,
-): number {
-  let n = 0;
-  for (const ball of balls) {
-    if (ball.inPlay && ball.team === team && inControlPoint(ball, cx, cy)) {
-      n += 1;
-    }
-  }
-  return n;
-}
-
-export function midpointHold(redCount: number, blueCount: number): MidpointHold {
-  if (redCount > blueCount) {
-    return 'red';
-  }
-  if (blueCount > redCount) {
-    return 'blue';
-  }
-  return 'none';
-}
-
-export function findAssistSource(
-  marks: readonly DamageMark[],
-  victimId: number,
-  killerId: number,
-  killerTeam: TeamId,
-  now: number,
-  balls: readonly BallBody[],
-  windowSec = ASSIST_WINDOW_SEC,
-): BallBody | null {
-  let best: DamageMark | null = null;
-  for (const mark of marks) {
-    if (mark.victimId !== victimId || mark.sourceId === killerId) {
-      continue;
-    }
-    if (now - mark.at > windowSec || now - mark.at < 0) {
-      continue;
-    }
-    const source = balls.find((ball) => ball.id === mark.sourceId);
-    if (!source || source.team !== killerTeam) {
-      continue;
-    }
-    if (!best || mark.at > best.at) {
-      best = mark;
-    }
-  }
-  return best ? (balls.find((ball) => ball.id === best.sourceId) ?? null) : null;
-}
-
-/** 八骑赏金独狼混战协猎助攻：4s 内曾伤害过目标的最近一名第三方骑手可分得协猎赏金。 */
-export function findBountyCoHunter(
-  marks: readonly DamageMark[],
-  victimId: number,
-  killerId: number,
-  now: number,
-  balls: readonly BallBody[],
-  windowSec = ASSIST_WINDOW_SEC,
-): BallBody | null {
-  let best: DamageMark | null = null;
-  for (const mark of marks) {
-    if (mark.victimId !== victimId || mark.sourceId === killerId || mark.sourceId === victimId) {
-      continue;
-    }
-    if (now - mark.at > windowSec || now - mark.at < 0) {
-      continue;
-    }
-    const source = balls.find((ball) => ball.id === mark.sourceId);
-    if (!source) {
-      continue;
-    }
-    if (!best || mark.at > best.at) {
-      best = mark;
-    }
-  }
-  return best ? (balls.find((ball) => ball.id === best.sourceId) ?? null) : null;
-}
-
-export type MatchRosterKits = {
-  player: HeroId;
-  ally: HeroId;
-  blue1: HeroId;
-  blue2: HeroId;
-};
-
-export type MatchRosterKitOpts = Partial<MatchRosterKits>;
-
-/** 红1 用玩家缺省；红2 / 蓝1 / 蓝2 从含镜卫全池均匀随机，允许同局重复。 */
-export function pickMatchRosterKits(
-  player: HeroId = 'hook',
-  random: () => number = Math.random,
-): MatchRosterKits {
-  return {
-    player,
-    ally: pickRandomHero(random),
-    blue1: pickRandomHero(random),
-    blue2: pickRandomHero(random),
-  };
-}
-
-/** 本机固定 2v2：红1 玩家 + 红2 简 bot vs 蓝1/蓝2 简 bot；未指定的 bot kit 开局随机。 */
-export function createMatchRoster(
-  kits: MatchRosterKitOpts = {},
-  random: () => number = Math.random,
-): BallBody[] {
-  const resolved: MatchRosterKits = {
-    player: kits.player ?? 'hook',
-    ally: kits.ally ?? pickRandomHero(random),
-    blue1: kits.blue1 ?? pickRandomHero(random),
-    blue2: kits.blue2 ?? pickRandomHero(random),
-  };
-  const reds = RED_SPAWNS.map((spawn, i) =>
-    createRosterBall({
-      x: spawn.x,
-      y: spawn.y,
-      facingX: spawn.facingX,
-      facingY: spawn.facingY,
-      color: i === 0 ? 0xe24a4a : 0xc43d3d,
-      label: `红${i + 1}`,
-      team: 'red',
-      teamSlot: i + 1,
-      hero: i === 0 ? resolved.player : resolved.ally,
-    }),
-  );
-  const blues = BLUE_SPAWNS.map((spawn, i) =>
-    createRosterBall({
-      x: spawn.x,
-      y: spawn.y,
-      facingX: spawn.facingX,
-      facingY: spawn.facingY,
-      color: i === 0 ? 0x3d7cf0 : 0x4f9bff,
-      label: `蓝${i + 1}`,
-      team: 'blue',
-      teamSlot: i + 1,
-      hero: i === 0 ? resolved.blue1 : resolved.blue2,
-    }),
-  );
-  return [...reds, ...blues];
-}
-
-function facingTowardPoint(x: number, y: number, tx: number, ty: number): { x: number; y: number } {
-  const dx = tx - x;
-  const dy = ty - y;
-  const len = Math.hypot(dx, dy);
-  return len > 1e-6 ? { x: dx / len, y: dy / len } : { x: 1, y: 0 };
-}
-
-/**
- * 按玩法生成出战阵容：
- * - 经典 3 玩法：2v2 共 4 骑；
- * - 四军争霸（fourTeams）：大地图四角 4 队 × 2 骑 = 8 骑（红1 为本机玩家，红2 为友军）；
- * - 八骑赏金（bounty8）：大地图八门环列 8 名独立独狼骑手（红骑为本机玩家，每人初始 2★ 悬赏）。
- */
-export function createRosterForMode(
-  mode: MatchModeId,
-  opts: { player?: HeroId; botHeroes?: readonly HeroId[] } = {},
-  random: () => number = Math.random,
-): BallBody[] {
-  if (isPveMode(mode)) {
-    const mod = getRegisteredPveModeModule(mode as PveMatchModeId);
-    if (!mod) {
-      throw new Error(`PvE 模式模块尚未加载: ${mode}`);
-    }
-    return mod.createRoster();
-  }
-  const playerHero = opts.player ?? 'hook';
-  const botAt = (idx: number): HeroId => opts.botHeroes?.[idx] ?? pickRandomHero(random);
-  if (isKofDuelMode(mode)) {
-    const midY = MAP_HEIGHT * 0.5;
-    return [
-      createRosterBall({
-        x: 4.4,
-        y: midY,
-        facingX: 1,
-        facingY: 0,
-        color: 0xe24a4a,
-        label: '红1',
-        team: 'red',
-        teamSlot: 1,
-        hero: playerHero,
-      }),
-      createRosterBall({
-        x: MAP_WIDTH - 4.4,
-        y: midY,
-        facingX: -1,
-        facingY: 0,
-        color: 0x3d7cf0,
-        label: '蓝1',
-        team: 'blue',
-        teamSlot: 1,
-        hero: botAt(0),
-      }),
-    ];
-  }
-  if (isRoyalPinballMode(mode)) {
-    return PINBALL_SPAWNS.map((sp, idx) => {
-      const meta = TEAM_META[sp.team];
-      return createRosterBall({
-        x: sp.x,
-        y: sp.y,
-        facingX: sp.facingX,
-        facingY: sp.facingY,
-        color: meta.main,
-        label: idx === 0 ? '红1' : `${meta.short}骑`,
-        team: sp.team,
-        teamSlot: idx + 1,
-        hero: idx === 0 ? playerHero : botAt(idx - 1),
-      });
-    });
-  }
-  if (isRingTiltMode(mode)) {
-    return RING_TILT_SPAWNS.map((sp, idx) => {
-      const meta = TEAM_META[sp.team];
-      return createRosterBall({
-        x: sp.x,
-        y: sp.y,
-        facingX: sp.facingX,
-        facingY: sp.facingY,
-        color: meta.main,
-        label: idx === 0 ? '红1' : `${meta.short}骑`,
-        team: sp.team,
-        teamSlot: idx + 1,
-        hero: idx === 0 ? playerHero : botAt(idx - 1),
-      });
-    });
-  }
-  if (isBombTagMode(mode)) {
-    return BOUNTY8_TEAM_IDS.map((team, idx) => {
-      const sp = BOMB_TAG_SPAWN_RING[idx] ?? BOMB_TAG_SPAWN_RING[0]!;
-      const meta = TEAM_META[team];
-      return createRosterBall({
-        x: sp.x,
-        y: sp.y,
-        facingX: sp.facingX,
-        facingY: sp.facingY,
-        color: meta.main,
-        label: `${meta.short}骑`,
-        team,
-        teamSlot: idx + 1,
-        hero: idx === 0 ? playerHero : botAt(idx - 1),
-        bountyGold: 0,
-        bountyRank: 0,
-        bountyStars: 0,
-      });
-    });
-  }
-  if (!isLargeMapMode(mode)) {
-    return createMatchRoster(
-      {
-        player: playerHero,
-        ally: botAt(0),
-        blue1: botAt(1),
-        blue2: botAt(2),
-      },
-      random,
-    );
-  }
-
-  const cx = LARGE_MAP_WIDTH * 0.5;
-  const cy = LARGE_MAP_HEIGHT * 0.5;
-
-  if (isFourTeamsMode(mode)) {
-    const cornerSpawns: Record<'red' | 'blue' | 'gold' | 'jade', readonly [{ x: number; y: number }, { x: number; y: number }]> = {
-      red: [
-        { x: 7.5, y: 8.5 },
-        { x: 11.4, y: 12.6 },
-      ],
-      gold: [
-        { x: LARGE_MAP_WIDTH - 7.5, y: 8.5 },
-        { x: LARGE_MAP_WIDTH - 11.4, y: 12.6 },
-      ],
-      jade: [
-        { x: 7.5, y: LARGE_MAP_HEIGHT - 8.5 },
-        { x: 11.4, y: LARGE_MAP_HEIGHT - 12.6 },
-      ],
-      blue: [
-        { x: LARGE_MAP_WIDTH - 7.5, y: LARGE_MAP_HEIGHT - 8.5 },
-        { x: LARGE_MAP_WIDTH - 11.4, y: LARGE_MAP_HEIGHT - 12.6 },
-      ],
-    };
-    const out: BallBody[] = [];
-    let botIdx = 0;
-    for (const team of FOUR_TEAM_IDS as readonly ('red' | 'blue' | 'gold' | 'jade')[]) {
-      const meta = TEAM_META[team];
-      const pair = cornerSpawns[team];
-      for (let slot = 0; slot < 2; slot += 1) {
-        const sp = pair[slot];
-        const face = facingTowardPoint(sp.x, sp.y, cx, cy);
-        const isSelf = team === 'red' && slot === 0;
-        out.push(
-          createRosterBall({
-            x: sp.x,
-            y: sp.y,
-            facingX: face.x,
-            facingY: face.y,
-            color: meta.main,
-            label: `${meta.short}${slot + 1}`,
-            team,
-            teamSlot: slot + 1,
-            hero: isSelf ? playerHero : botAt(botIdx++),
-            bountyGold: 0,
-            bountyRank: 0,
-            bountyStars: 0,
-          }),
-        );
-      }
-    }
-    return out;
-  }
-
-  // 铁蹄狂飙（ironRally）：8 骑按 2×4 错位发车格排布于南直道，齐朝正东，玩家默认第 5 位（下标 4）开局超车拼枪
-  if (isIronRallyMode(mode)) {
-    const slotOrder = [4, 0, 1, 2, 3, 5, 6, 7];
-    return BOUNTY8_TEAM_IDS.map((team, idx) => {
-      const grid = RALLY_START_GRID[slotOrder[idx] ?? idx] ?? RALLY_START_GRID[0]!;
-      const meta = TEAM_META[team];
-      return createRosterBall({
-        x: grid.x,
-        y: grid.y,
-        facingX: 1,
-        facingY: 0,
-        color: meta.main,
-        label: `${meta.short}骑`,
-        team,
-        teamSlot: idx + 1,
-        hero: idx === 0 ? playerHero : botAt(idx - 1),
-        bountyGold: 0,
-        bountyRank: 0,
-        bountyStars: 0,
-      });
-    });
-  }
-
-  // 八骑赏金（bounty8）与铁骑吃鸡（ironRoyale）：8 骑沿大地图椭圆八门环列，齐朝皇庭中心
-  const isBounty = isBounty8Mode(mode);
-  const rx = 33.5;
-  const ry = 17.2;
-  return BOUNTY8_TEAM_IDS.map((team, idx) => {
-    const ang = Math.PI + idx * (Math.PI / 4);
-    const sx = cx + Math.cos(ang) * rx;
-    const sy = cy + Math.sin(ang) * ry;
-    const face = facingTowardPoint(sx, sy, cx, cy);
-    const meta = TEAM_META[team];
-    return createRosterBall({
-      x: sx,
-      y: sy,
-      facingX: face.x,
-      facingY: face.y,
-      color: meta.main,
-      label: `${meta.short}骑`,
-      team,
-      teamSlot: idx + 1,
-      hero: idx === 0 ? playerHero : botAt(idx - 1),
-      bountyGold: isBounty ? BOUNTY8_INIT_GOLD : 0,
-      bountyRank: isBounty ? idx + 1 : 0,
-      bountyStars: isBounty ? BOUNTY8_BASE_STARS : 0,
-    });
-  });
-}
-
-function createRosterBall(init: {
-  x: number;
-  y: number;
-  facingX: number;
-  facingY: number;
-  color: number;
-  label: string;
-  team: TeamId;
-  teamSlot: number;
-  hero?: HeroId;
-  bountyGold?: number;
-  bountyRank?: number;
-  bountyStars?: number;
-}): BallBody {
-  const ball = createBallBody({
-    x: init.x,
-    y: init.y,
-    facingX: init.facingX,
-    facingY: init.facingY,
-    color: init.color,
-    label: init.label,
-    team: init.team,
-    teamSlot: init.teamSlot,
-    spawnX: init.x,
-    spawnY: init.y,
-    hero: init.hero,
-    bountyGold: init.bountyGold,
-    bountyRank: init.bountyRank,
-    bountyStars: init.bountyStars,
-  });
-  applyHeroArchetype(ball, ball.hero, { resetHp: true });
-  return ball;
-}
-
-let nextMatchSeq = 1;
-
-function allocMatchId(): string {
-  const id = `m${nextMatchSeq}`;
-  nextMatchSeq += 1;
-  return id;
-}
-
-function resetBall(ball: BallBody, openingInvincible: number, roster: readonly BallBody[], mode: MatchModeId): void {
-  breakHookBrakeConvoyFor(ball, roster);
-  if (ball.royalePerks) {
-    ball.royalePerks = undefined;
-    ball.radius = BALL_RADIUS;
-    ball.maxHp = MAX_HP;
-  }
-  ball.rallyBuff = undefined;
-  ball.bombTag = undefined;
-  ball.nonCombatNoDamage = undefined;
-  ball.pinballBuff = undefined;
-  ball.ringTiltBuff = undefined;
-  ball.x = ball.spawnX;
-  ball.y = ball.spawnY;
-  ball.vx = 0;
-  ball.vy = 0;
-  ball.hp = ball.maxHp;
-  ball.inPlay = true;
-  ball.activeRamRemain = 0;
-  ball.spearCdRemain = 0;
-  ball.fineTuneRemain = 0;
-  ball.invincibleRemain = openingInvincible;
-  ball.stunRemain = 0;
-  ball.lastHardCcAt = -1e9;
-  ball.frictionMul = 1;
-  ball.allowOverCap = false;
-  ball.suppressCombat = false;
-  ball.hasAim = false;
-  ball.killStreak = 0;
-  ball.bountyGold = isBounty8Mode(mode) ? BOUNTY8_INIT_GOLD : 0;
-  ball.bountyRank = isBounty8Mode(mode) ? ball.teamSlot : 0;
-  ball.bountyStars = isBounty8Mode(mode) ? BOUNTY8_BASE_STARS : 0;
-  clearKitAuras(ball);
-  clearPotionBuffs(ball);
-  clearUltEnergy(ball);
-  if (ball.gearMods && ball.gearMods.startUlt > 0) {
-    ball.ultEnergy = Math.max(ball.ultEnergy, ball.gearMods.startUlt);
-  }
-  if (isIronRallyMode(mode)) {
-    ball.facingX = 1;
-    ball.facingY = 0;
-    ball.aimX = 1;
-    ball.aimY = 0;
-  } else if (isLargeMapMode(mode)) {
-    const c = arenaCenter();
-    const face = facingTowardPoint(ball.x, ball.y, c.x, c.y);
-    ball.facingX = face.x;
-    ball.facingY = face.y;
-    ball.aimX = face.x;
-    ball.aimY = face.y;
-  } else {
-    const face = facingTowardControl(ball.x, ball.y);
-    ball.facingX = face.facingX;
-    ball.facingY = face.facingY;
-    ball.aimX = face.facingX;
-    ball.aimY = face.facingY;
-  }
-}
 
 export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) {
   const countdownSec = config.countdownSec ?? MATCH_COUNTDOWN_SEC;
@@ -914,7 +323,7 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
   let practice = !!config.practice;
   let brawlRookieTier: ArenaBrawlRookieTier = config.arenaBrawlRookieTier ?? 'standard';
   let matchId = allocMatchId();
-  const rng = config.random ?? Math.random;
+  const rng = resolveRng({ random: config.random, seed: config.seed });
   const potions = createPotionField(rng);
   const rift = createRiftHazard(rng);
   const polo = createPoloField();
@@ -3947,3 +3356,4 @@ export function createMatchSession(balls: BallBody[], config: MatchConfig = {}) 
 }
 
 export type MatchSession = ReturnType<typeof createMatchSession>;
+

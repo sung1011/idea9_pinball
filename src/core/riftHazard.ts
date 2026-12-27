@@ -1,3 +1,4 @@
+import { nextRandom } from './rng';
 import { applyHardCc } from './hardCc';
 import { applyHpLoss } from './hpLoss';
 import { knockbackSpeed } from './collisionDamage';
@@ -80,7 +81,7 @@ function burstHits(balls: readonly BallBody[], cx: number, cy: number, now: numb
   return hits;
 }
 
-export function createRiftHazard(random: () => number = Math.random) {
+export function createRiftHazard(random: () => number = nextRandom) {
   let phase: 'idle' | RiftPhase = 'idle';
   let x = MAP_WIDTH / 2;
   let y = MAP_HEIGHT / 2;

@@ -6,7 +6,11 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "verify:json": "node scripts/verify-json.mjs",
+    "test": "node --test scripts/run-node-verifies.mjs",
+    "verify:browser": "node scripts/verify-browser.mjs",
+    "verify": "npm run verify:json && npm test && npm run build && npm run verify:browser"
   },
   "dependencies": {
     "pixi.js": "^8.13.2"

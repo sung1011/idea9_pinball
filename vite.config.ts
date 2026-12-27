@@ -16,7 +16,7 @@ function gitShortSha(): string {
 }
 
 const LAZY_DYNAMIC_CHUNK_RE =
-  /\/src\/(core\/(pveChapter\d+|pveTutorial|ironRoyale|ironRally|royalPinball|ringTilt|skillDemoScripts|runBootVerifies|verify[^/]+)|render\/(pveStageView|royaleLootView|rallyTrackView|pinballTableView|ringTiltView|skillDemoSandbox)|ui\/royaleDraftHud)\.ts$/;
+  /\/src\/(core\/(pveChapter\d+|pveTutorial|ironRoyale|ironRally|royalPinball|ringTilt|skillDemoScripts|runBootVerifies|runNodeVerifies|verify[^/]+)|render\/(poloView|bombTagView|pveStageView|royaleLootView|rallyTrackView|pinballTableView|ringTiltView|skillDemoSandbox)|ui\/(royaleDraftHud|lobbyForgeTab|lobbyStableTab|lobbyKnightsTab|lobbyCampaignTab|lobbyRoadTab|lobbyBountyModal))\.ts$/;
 
 export default defineConfig({
   base: '/idea9_pinball/',
@@ -35,6 +35,9 @@ export default defineConfig({
           if (LAZY_DYNAMIC_CHUNK_RE.test(norm)) {
             return undefined;
           }
+          if (norm.includes('/src/audio/')) {
+            return 'game-audio';
+          }
           if (
             norm.includes('/src/core/') ||
             norm.includes('/src/heroes/') ||
@@ -42,7 +45,7 @@ export default defineConfig({
           ) {
             return 'game-core';
           }
-          if (norm.includes('/src/render/') || norm.includes('/src/audio/')) {
+          if (norm.includes('/src/render/')) {
             return 'game-render';
           }
           return undefined;

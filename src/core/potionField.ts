@@ -1,3 +1,4 @@
+import { nextRandom } from './rng';
 import { isLargeArenaEnabled, LARGE_MAP_HEIGHT, LARGE_MAP_WIDTH } from './arenaBounds';
 import type { BallBody } from './ballBody';
 import {
@@ -121,7 +122,7 @@ export function applyPotionToBall(ball: BallBody, kind: PotionKind): number {
   return 0;
 }
 
-export function createPotionField(random: () => number = Math.random) {
+export function createPotionField(random: () => number = nextRandom) {
   let pickup: PotionPickup | null = null;
   let planned: PotionPickup | null = null;
   const firstSec = (): number => (isLargeArenaEnabled() ? LARGE_POTION_FIRST_SEC : POTION_FIRST_SEC);

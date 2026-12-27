@@ -23,12 +23,18 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - name: Install
         run: npm ci
+      - name: Verify JSON & Version Sync
+        run: npm run verify:json
+      - name: Run Headless Node Unit Verifies
+        run: npm test
       - name: Build
         run: npm run build
+      - name: Run Headless Browser Boot Verify (?verify=1)
+        run: npm run verify:browser
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact

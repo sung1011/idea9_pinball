@@ -43,14 +43,15 @@ import {
   GEAR_TEMPLATES,
   type OwnedGearItem,
 } from '../core/knightGear';
+import { computeOnboardingProfile } from '../core/onboardingStage';
 import { forgeAnvilSvg, gearItemSvg, waxSealSvg } from './gearIcons';
 import {
   renderChestDropModal,
-  renderForgeTab,
   renderPlayGearRack,
+  renderPlayMountCard,
   type ChestDropModalData,
-  type ForgeTabState,
-} from './lobbyForgeTab';
+} from './lobbyPlayCards';
+import type { ForgeTabState } from './lobbyForgeTab';
 import {
   HERO_ROLE_BRIEF,
   arenaBadgeCrestSvg,
@@ -70,15 +71,14 @@ import {
   targetGuideSvg,
   trophyGobletSvg,
 } from './lobbyIcons';
-import { buildBountyModalOverlay } from './lobbyBountyModal';
-import { renderCampaignTabView } from './lobbyCampaignTab';
-import { renderKnightsTabView, type KnightsTabState } from './lobbyKnightsTab';
-import { renderRoadTabView, type RoadTabState } from './lobbyRoadTab';
+import type { KnightsTabState } from './lobbyKnightsTab';
+import type { RoadTabState } from './lobbyRoadTab';
+import type { StableTabState } from './lobbyStableTab';
 import {
-  renderPlayMountCard,
-  renderStableTab,
-  type StableTabState,
-} from './lobbyStableTab';
+  ensureLobbyTabLoaded,
+  getCachedLobbyTabs,
+  type LobbyLazyModuleKey,
+} from './lobbyTabLoader';
 import type { LobbySkillDemoBridge } from '../render/skillDemoSandbox';
 
 export type LobbyTabId = 'play' | 'campaign' | 'knights' | 'forge' | 'stable' | 'road';
@@ -116,6 +116,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
   };
   let inspectModeChoice: PvpUnlockChoice | null = null;
   let modeDrawerOpen = false;
+  let modeSecondaryExpanded = false;
   let bountyDrawerOpen = false;
   let inspectBountyStageId: DailyBountyStageId | null = null;
   let selectedChapterId: CampaignChapterId = 'ch1_hook';
@@ -776,18 +777,23 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     });
     rightControls.appendChild(goldBtn);
 
-    const waxBtn = el('button', 'lobbyWaxPlaque isWaxPillA');
-    waxBtn.type = 'button';
-    waxBtn.dataset.lobbyAction = 'open-forge-wax';
-    waxBtn.title = `重铸火漆 ${state.reforgeWax}（开启宝箱、每日悬赏与战后翻牌产出 · 点击前往皇家铁匠铺重铸词条与淬火升品）`;
-    const waxIcon = el('span', 'lobbyWaxIcon');
-    waxIcon.innerHTML = waxSealSvg(17);
-    waxBtn.append(waxIcon, el('strong', 'lobbyWaxNum', String(state.reforgeWax)));
-    waxBtn.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      switchNavTab('forge');
-    });
-    rightControls.appendChild(waxBtn);
+    const onboardingTop = computeOnboardingProfile(state);
+    root.dataset.onboardingStage = String(onboardingTop.stage);
+
+    if (onboardingTop.showWaxInTopBar) {
+      const waxBtn = el('button', 'lobbyWaxPlaque isWaxPillA');
+      waxBtn.type = 'button';
+      waxBtn.dataset.lobbyAction = 'open-forge-wax';
+      waxBtn.title = `重铸火漆 ${state.reforgeWax}（开启宝箱、每日悬赏与战后翻牌产出 · 点击前往皇家铁匠铺重铸词条与淬火升品）`;
+      const waxIcon = el('span', 'lobbyWaxIcon');
+      waxIcon.innerHTML = waxSealSvg(17);
+      waxBtn.append(waxIcon, el('strong', 'lobbyWaxNum', String(state.reforgeWax)));
+      waxBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        switchNavTab('forge');
+      });
+      rightControls.appendChild(waxBtn);
+    }
 
     const tutIsNew = opts.meta.isTutorialNew();
     const tutWrap = el('div', 'lobbyTutorialWrap');
@@ -907,6 +913,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
 
   const renderPlayTab = (): void => {
     const state = opts.meta.getState();
+    const onboarding = computeOnboardingProfile(state);
     const arena = arenaForTrophies(state.trophies);
     const unlockedList = opts.meta.unlockedHeroes();
     const pvpUnlocked = opts.meta.isPvpUnlocked();
@@ -1234,25 +1241,37 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       inspectBountyStageId = null;
     }
 
-    const bountyModalOverlay = buildBountyModalOverlay({
-      meta: opts.meta,
-      bountyBoard,
-      open: bountyDrawerOpen,
-      inspectStageId: inspectBountyStageId,
-      onSetInspectStageId: (id) => {
-        inspectBountyStageId = id;
-      },
-      onClose: () => {
-        bountyDrawerOpen = false;
-        inspectBountyStageId = null;
-      },
-      onClaimSuccess: () => {
-        triggerGoldPulse();
-        opts.onChanged?.();
-      },
-      showToast,
-      render,
-    });
+    let bountyModalOverlay: HTMLElement | null = null;
+    if (bountyDrawerOpen) {
+      const buildBounty = getCachedLobbyTabs().bounty;
+      if (buildBounty) {
+        bountyModalOverlay = buildBounty({
+          meta: opts.meta,
+          bountyBoard,
+          open: bountyDrawerOpen,
+          inspectStageId: inspectBountyStageId,
+          onSetInspectStageId: (id) => {
+            inspectBountyStageId = id;
+          },
+          onClose: () => {
+            bountyDrawerOpen = false;
+            inspectBountyStageId = null;
+          },
+          onClaimSuccess: () => {
+            triggerGoldPulse();
+            opts.onChanged?.();
+          },
+          showToast,
+          render,
+        });
+      } else {
+        void ensureLobbyTabLoaded('bounty', () => {
+          if (visible && bountyDrawerOpen) {
+            render();
+          }
+        });
+      }
+    }
 
     const openChestWithModal = (slotIdx: number, fallbackName: string): void => {
       const opened = opts.meta.openBattleChest(slotIdx);
@@ -1370,7 +1389,12 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     // 2) 皇家铁匠铺（骑士战具三件套装配、副词条重铸与淬火升品）
     const unseenGear = opts.meta.unseenGearCount();
     const forgeIsNew = opts.meta.isLobbyTabNew('forge');
-    const forgeBtn = el('button', 'lobbyDockCardA isForgeDockA');
+    const forgeBtn = el(
+      'button',
+      onboarding.stage === 0 && state.gearInventory.length === 0
+        ? 'lobbyDockCardA isForgeDockA isOnboardingSoft'
+        : 'lobbyDockCardA isForgeDockA',
+    );
     forgeBtn.type = 'button';
     forgeBtn.dataset.lobbyNav = 'forge';
     forgeBtn.dataset.isNew = unseenGear > 0 || forgeIsNew ? '1' : '0';
@@ -1639,6 +1663,9 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         pill.append(iconSpan, labelSpan, tagSpan);
       } else {
         pill.appendChild(el('span', 'lobbyModeLabel', item.label));
+        if (item.id === 'arenaBrawl' && onboarding.stage < 2) {
+          pill.appendChild(el('span', 'lobbyModeRecTag', '推荐'));
+        }
       }
       if (!choiceUnlocked) {
         const lockSpan = el('span', 'lobbyModeLock');
@@ -1673,9 +1700,35 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       return pill;
     };
 
+    const foldSecondary = onboarding.foldSecondaryModesByDefault && !modeSecondaryExpanded;
     const groupNodes: HTMLElement[] = [];
+    let secondaryCount = 0;
     for (const grp of modeGroups) {
-      const sec = el('div', 'lobbyModeGroup');
+      if (grp.id !== 'classic') {
+        secondaryCount += grp.ids.length;
+      }
+    }
+    for (const grp of modeGroups) {
+      if (grp.id === 'large' && foldSecondary) {
+        const expandBtn = el(
+          'button',
+          'lobbyModeExpandBtn',
+          `展开更多 8 人与娱乐玩法 (${secondaryCount}) ▾`,
+        );
+        expandBtn.type = 'button';
+        expandBtn.dataset.lobbyAction = 'expand-secondary-modes';
+        expandBtn.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          modeSecondaryExpanded = true;
+          render();
+        });
+        groupNodes.push(expandBtn);
+      }
+      const sec = el(
+        'div',
+        foldSecondary && grp.id !== 'classic' ? 'lobbyModeGroup isOnboardingFolded' : 'lobbyModeGroup',
+      );
       sec.dataset.modeGroup = grp.id;
       const gHead = el('div', 'lobbyModeGroupHead');
       gHead.append(
@@ -1750,9 +1803,14 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     modeDrawer.append(drawerHead, ...groupNodes, modeBriefCard);
     modeSelectorWrap.append(modeCardBtn, modeDrawer);
 
+    const startFocus = pvpUnlocked && onboarding.stage === 0 && activeChoice === 'arenaBrawl';
     const startFrame = el(
       'button',
-      pvpUnlocked ? 'lobbyOakMatchBtn lobbyStartCtaA' : 'lobbyOakMatchBtn lobbyStartCtaA isPvpLocked',
+      !pvpUnlocked
+        ? 'lobbyOakMatchBtn lobbyStartCtaA isPvpLocked'
+        : startFocus
+          ? 'lobbyOakMatchBtn lobbyStartCtaA isOnboardingFocus'
+          : 'lobbyOakMatchBtn lobbyStartCtaA',
     );
     startFrame.type = 'button';
     startFrame.dataset.lobbyAction = 'start-match';
@@ -1782,8 +1840,12 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
                 ? '败局不掉杯'
                 : `负 ${arena.loseDelta}`;
         const voucherNote = state.doubleVoucherCount > 0 ? ' · 双倍券生效中' : '';
+        const ctaTitle =
+          activeChoice === 'arenaBrawl' && onboarding.primaryCtaOverride
+            ? onboarding.primaryCtaOverride
+            : '开始对战';
         goldPlate.append(
-          el('span', 'lobbyMatchBtnTitle', '开始对战'),
+          el('span', 'lobbyMatchBtnTitle', ctaTitle),
           el('span', 'lobbyMatchBtnStake', `胜 +${arena.winDelta} / ${stakeLose}${voucherNote}`),
         );
       }
@@ -1856,6 +1918,18 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       bottomRightCol.append(kofBar);
     }
 
+    if (onboarding.banner && pvpUnlocked) {
+      const strip = el('div', 'lobbyOnboardingStrip');
+      strip.dataset.onboardingBanner = String(onboarding.stage);
+      const headRow = el('div', 'lobbyOnboardingRow');
+      headRow.append(
+        el('span', 'lobbyOnboardingTag', onboarding.banner.stepTag),
+        el('strong', 'lobbyOnboardingTitle', onboarding.banner.title),
+      );
+      strip.append(headRow, el('span', 'lobbyOnboardingHint', onboarding.banner.hint));
+      bottomRightCol.append(strip);
+    }
+
     bottomRightCol.append(modeSelectorWrap, startFrame);
     const openStableForHero = (targetHero: HeroId): void => {
       stableState.hero = targetHero;
@@ -1864,24 +1938,54 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       stableState.pendingHybrid = null;
       switchNavTab('stable');
     };
-    const mountCard = renderPlayMountCard({
-      meta: opts.meta,
-      hero: showHero,
-      onOpenStable: () => openStableForHero(showHero),
-    });
-    const gearRack = renderPlayGearRack({
-      meta: opts.meta,
-      hero: showHero,
-      onOpenForge: (slot) => {
-        forgeState.hero = showHero;
-        forgeState.filterSlot = slot;
-        forgeState.selectedUid = opts.meta.getHeroGear(showHero)[slot]?.uid ?? null;
-        switchNavTab('forge');
-      },
-      onOpenStable: () => openStableForHero(showHero),
-    });
-    grid.append(centerCol, mountCard, gearRack, bottomLeftDock, bottomRightCol, bountyModalOverlay);
+    const playChildren: HTMLElement[] = [centerCol];
+    if (onboarding.showPlayMountCard) {
+      playChildren.push(
+        renderPlayMountCard({
+          meta: opts.meta,
+          hero: showHero,
+          onOpenStable: () => openStableForHero(showHero),
+        }),
+      );
+    }
+    if (onboarding.showPlayGearRack) {
+      playChildren.push(
+        renderPlayGearRack({
+          meta: opts.meta,
+          hero: showHero,
+          onOpenForge: (slot) => {
+            forgeState.hero = showHero;
+            forgeState.filterSlot = slot;
+            forgeState.selectedUid = opts.meta.getHeroGear(showHero)[slot]?.uid ?? null;
+            switchNavTab('forge');
+          },
+          onOpenStable: () => openStableForHero(showHero),
+        }),
+      );
+    }
+    playChildren.push(bottomLeftDock, bottomRightCol);
+    if (bountyModalOverlay) {
+      playChildren.push(bountyModalOverlay);
+    }
+    grid.append(...playChildren);
     stageBody.appendChild(grid);
+  };
+
+  const renderLazyTabPlaceholder = (key: LobbyLazyModuleKey, label: string): void => {
+    const board = el('div', 'lobbyOakBoard');
+    const sheet = el('div', 'lobbyParchmentInner');
+    sheet.style.display = 'grid';
+    sheet.style.placeItems = 'center';
+    sheet.style.minHeight = '220px';
+    sheet.appendChild(el('p', 'lobbyToastMsg', `正在开启${label}…`));
+    board.appendChild(sheet);
+    attachBoardCloseBtn(board);
+    stageBody.appendChild(board);
+    void ensureLobbyTabLoaded(key, () => {
+      if (visible && activeTab === key) {
+        render();
+      }
+    });
   };
 
   /**
@@ -1891,7 +1995,12 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
    * 3) 展示技能对应的「荣耀大道强化」，点击直接跳转到荣耀大道对应节点并弹出悬浮说明窗。
    */
   const renderKnightsTab = (): void => {
-    renderKnightsTabView({
+    const fn = getCachedLobbyTabs().knights;
+    if (!fn) {
+      renderLazyTabPlaceholder('knights', '骑士名册');
+      return;
+    }
+    fn({
       meta: opts.meta,
       stageBody,
       knightsState,
@@ -1913,7 +2022,12 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
   };
 
   const renderRoadTab = (): void => {
-    renderRoadTabView({
+    const fn = getCachedLobbyTabs().road;
+    if (!fn) {
+      renderLazyTabPlaceholder('road', '荣耀大道');
+      return;
+    }
+    fn({
       meta: opts.meta,
       stageBody,
       roadState,
@@ -1943,7 +2057,12 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
   };
 
   const renderCampaignTab = (): void => {
-    renderCampaignTabView({
+    const fn = getCachedLobbyTabs().campaign;
+    if (!fn) {
+      renderLazyTabPlaceholder('campaign', '英雄战役');
+      return;
+    }
+    fn({
       meta: opts.meta,
       stageBody,
       selectedChapterId,
@@ -1962,9 +2081,14 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
   };
 
   const renderForgeBoard = (): void => {
+    const fn = getCachedLobbyTabs().forge;
+    if (!fn) {
+      renderLazyTabPlaceholder('forge', '皇家铁匠铺');
+      return;
+    }
     const board = el('div', 'lobbyOakBoard');
     const sheet = el('div', 'lobbyParchmentInner isForge');
-    renderForgeTab({
+    fn({
       body: sheet,
       meta: opts.meta,
       forgeState,
@@ -1990,9 +2114,14 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
   };
 
   const renderStableBoard = (): void => {
+    const fn = getCachedLobbyTabs().stable;
+    if (!fn) {
+      renderLazyTabPlaceholder('stable', '皇家马厩');
+      return;
+    }
     const board = el('div', 'lobbyOakBoard');
     const sheet = el('div', 'lobbyParchmentInner isStable');
-    renderStableTab({
+    fn({
       body: sheet,
       meta: opts.meta,
       stableState,

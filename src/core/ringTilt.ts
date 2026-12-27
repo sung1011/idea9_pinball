@@ -1,3 +1,4 @@
+import { nextRandom } from './rng';
 import { openFineTune, type BallBody } from './ballBody';
 import { spearAimDir, spearTipPos } from './collisionDamage';
 import {
@@ -199,7 +200,7 @@ function ringColorOf(kind: TiltRingKind): number {
 }
 
 export function createRingTiltController(
-  random: () => number = Math.random,
+  random: () => number = nextRandom,
 ): RingTiltController {
   let rings: RingInternal[] = [];
   let riders = new Map<number, RiderInternal>();

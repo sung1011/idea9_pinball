@@ -1,3 +1,4 @@
+import { nextRandom } from './rng';
 import type { HeroId } from '../heroes/heroIds';
 import type { BallBody } from './ballBody';
 import { BALL_RADIUS, SPEAR_TIP_CD } from './constants';
@@ -416,7 +417,7 @@ export function royaleCanEquipMore(ball: Pick<BallBody, 'royalePerks'>): boolean
 export function grantRoyalePerk(
   ball: BallBody,
   id: RoyalePerkId,
-  random: () => number = Math.random,
+  random: () => number = nextRandom,
 ): RoyalePerkId[] {
   const st = ensureRoyalePerks(ball);
   if (st.perks.includes(id)) {
@@ -528,7 +529,7 @@ function pickWeighted<T>(items: readonly { item: T; weight: number }[], random: 
 export function rollRoyaleDraftOptions(
   ball: Pick<BallBody, 'hero' | 'royalePerks'>,
   tier: RoyaleLootTier,
-  random: () => number = Math.random,
+  random: () => number = nextRandom,
 ): RoyalePerkDef[] {
   const owned = new Set<RoyalePerkId>(ball.royalePerks?.perks ?? []);
   const available = ROYALE_PERK_DEFS.filter((d) => !owned.has(d.id));
@@ -573,7 +574,7 @@ export function rollRoyaleDraftOptions(
 export function pickBotRoyalePerk(
   ball: Pick<BallBody, 'hero' | 'royalePerks'>,
   options: readonly RoyalePerkDef[],
-  random: () => number = Math.random,
+  random: () => number = nextRandom,
 ): RoyalePerkDef | null {
   if (options.length === 0) {
     return null;

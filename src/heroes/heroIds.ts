@@ -1,3 +1,4 @@
+import { nextRandom } from '../core/rng';
 export type HeroId =
   | 'hook'
   | 'ring'
@@ -28,7 +29,7 @@ export function isHeroId(value: string): value is HeroId {
 }
 
 /** 全池均匀随机；同局允许重复。 */
-export function pickRandomHero(random: () => number = Math.random): HeroId {
+export function pickRandomHero(random: () => number = nextRandom): HeroId {
   const n = HERO_IDS.length;
   let idx = Math.floor(random() * n);
   if (!Number.isFinite(idx) || idx < 0) {

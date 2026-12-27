@@ -1,3 +1,4 @@
+import { nextRandom } from './rng';
 import { heroArchetypeOf } from '../heroes/heroArchetype';
 import { openActiveRam, openFineTune, type BallBody } from './ballBody';
 import { spearAimDir, spearTipPos } from './collisionDamage';
@@ -228,7 +229,7 @@ function clampInsideArena(x: number, y: number, r: number): { x: number; y: numb
 }
 
 export function createRoyalPinballController(
-  random: () => number = Math.random,
+  random: () => number = nextRandom,
 ): RoyalPinballController {
   let seedKey = pinballDailySeedKey();
   let layoutIndex: 0 | 1 | 2 = pinballLayoutIndexForSeed(seedKey);
