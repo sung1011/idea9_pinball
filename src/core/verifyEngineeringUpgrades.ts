@@ -18,8 +18,16 @@ import {
   createMetaStore,
   memoryMetaStorage,
 } from './metaSave';
+import {
+  formatBalanceReport,
+  runHeroBalanceSimulation,
+} from './balanceSimulator';
 import { computeOnboardingProfile } from './onboardingStage';
 import { stepPhysics } from './physicsStep';
+import {
+  isSwRegistrationEligible,
+  resolveSwCacheStrategy,
+} from './pwaRegister';
 import { createSeededRng, deriveSubSeed, setDefaultRngSeed } from './rng';
 import { createSimpleBot } from './simpleBot';
 
@@ -309,5 +317,111 @@ export function verifyEngineeringUpgrades(): void {
   assert(
     spikeSteps <= MAX_FIXED_SUBSTEPS && spikeAdv.steps === spikeSteps,
     `卡顿大帧应限制最大追帧子步数 <= ${MAX_FIXED_SUBSTEPS}（实际 ${spikeSteps}）`,
+  );
+
+  // 5. P2-2: PWA Service Worker 路由策略与注册资格纯函数校验
+  assert(
+    resolveSwCacheStrategy('https://example.com/idea9_pinball/latest.json') === 'network-only',
+    'latest.json 必须严格 network-only 以防版本轮询命中旧缓存',
+  );
+  assert(
+    resolveSwCacheStrategy('https://example.com/idea9_pinball/versions.json') === 'network-only',
+    'versions.json 必须严格 network-only',
+  );
+  assert(
+    resolveSwCacheStrategy('https://example.com/idea9_pinball/sw.js') === 'network-only',
+    'sw.js 自身必须严格 network-only',
+  );
+  assert(
+    resolveSwCacheStrategy('https://example.com/idea9_pinball/?verify=1', 'navigate') === 'network-only',
+    '带 ?verify=1 巡检请求必须绕过 SW 缓存',
+  );
+  assert(
+    resolveSwCacheStrategy('https://example.com/idea9_pinball/?_reload=123', 'navigate') === 'network-only',
+    '带 ?_reload= 强刷请求必须绕过 SW 缓存',
+  );
+  assert(
+    resolveSwCacheStrategy('https://example.com/idea9_pinball/', 'navigate') === 'network-first',
+    '主页面导航必须走 network-first（离线可回退缓存壳页）',
+  );
+  assert(
+    resolveSwCacheStrategy('https://example.com/idea9_pinball/assets/game-core-AbCd1234.js') === 'cache-first',
+    '带 Vite 内容哈希的 JS 资源必须走 cache-first 0ms 秒开',
+  );
+  assert(
+    resolveSwCacheStrategy('https://example.com/idea9_pinball/assets/index-ZzYy9876.css') === 'cache-first',
+    '带 Vite 内容哈希的 CSS 资源必须走 cache-first',
+  );
+  assert(
+    resolveSwCacheStrategy('https://example.com/idea9_pinball/art/hero_hook.webp') === 'stale-while-revalidate',
+    '美术图片贴图应走 stale-while-revalidate',
+  );
+  assert(
+    !isSwRegistrationEligible({
+      isDev: false,
+      search: '?verify=1',
+      protocol: 'https:',
+      hostname: 'sung1011.github.io',
+      hasServiceWorker: true,
+    }),
+    '?verify=1 场景禁止注册 SW',
+  );
+  assert(
+    !isSwRegistrationEligible({
+      isDev: true,
+      search: '',
+      protocol: 'http:',
+      hostname: 'localhost',
+      hasServiceWorker: true,
+    }),
+    'DEV 模式默认禁止注册 SW（除非显式带 ?sw=1）',
+  );
+  assert(
+    isSwRegistrationEligible({
+      isDev: false,
+      search: '',
+      protocol: 'https:',
+      hostname: 'sung1011.github.io',
+      hasServiceWorker: true,
+    }),
+    '生产 HTTPS 环境应允许注册 SW',
+  );
+  assert(
+    isSwRegistrationEligible({
+      isDev: false,
+      search: '',
+      protocol: 'http:',
+      hostname: 'localhost',
+      hasServiceWorker: true,
+    }),
+    '生产预览 localhost 环境应允许注册 SW',
+  );
+
+  // 6. P2-1: 蒙特卡洛英雄平衡性模拟器确定性与对称场次校验
+  const simOpt = {
+    mode: 'duel' as const,
+    branch: 'none' as const,
+    heroes: ['hook', 'ring'] as const,
+    matchesPerPair: 1,
+    maxMatchSec: 18,
+    seed: 20261226,
+  };
+  const balA = runHeroBalanceSimulation(simOpt);
+  const balB = runHeroBalanceSimulation(simOpt);
+  assert(balA.totalMatches === 2, `2 骑士 1v1 镜像对决应恰好跑 2 场（实际 ${balA.totalMatches}）`);
+  assert(
+    balA.heroes.length === 2 &&
+      balA.heroes[0]!.matches === 2 &&
+      balA.heroes[1]!.matches === 2,
+    '1v1 镜像对决每位骑士场次必须严格相等',
+  );
+  assert(
+    JSON.stringify(balA.heroes) === JSON.stringify(balB.heroes),
+    '同种子两次平衡性仿真统计必须逐位一致',
+  );
+  const balTxt = formatBalanceReport(balA);
+  assert(
+    balTxt.includes('钩刺') && balTxt.includes('磁环') && balTxt.includes('胜率标准差'),
+    '平衡性报表应完整输出骑士中文名与胜率标准差摘要',
   );
 }

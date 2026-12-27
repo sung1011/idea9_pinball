@@ -153,6 +153,7 @@ import { createResultPanel } from './ui/resultPanel';
 import { createTutorialHud } from './ui/tutorialHud';
 import { createUltCutinBanner } from './ui/ultCutinBanner';
 import { createAppVersions, hardReload } from './ui/appVersion';
+import { registerPwaServiceWorker } from './core/pwaRegister';
 import { createSettingsPanel } from './ui/settingsPanel';
 import { createUpdatePrompt } from './ui/updatePrompt';
 import { bindLandscapeLock, whenLandscapeLockSettled } from './ui/lockLandscape';
@@ -1119,6 +1120,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
   };
   syncHeroUi();
   const appVersions = createAppVersions();
+  registerPwaServiceWorker();
   createUpdatePrompt(host, appVersions);
   const settings = createSettingsPanel(host, {
     onOpen: () => {

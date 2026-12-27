@@ -51,6 +51,7 @@ export const APP_VERSION = {
 };
 
 export const CHANGE_LOG: readonly ChangeLogItem[] = [
+  { title: '📊 新增 10 骑士蒙特卡洛平衡性压测（支持 1v1/2v2 与流派分支，确定性可复现）' },
   { title: '⚔️ 枪锋专属「百炼枪坊」：实战自动涨熟练度，Lv.2 解锁 4 选 1 战术铭刻' },
   { title: '⚡ 工程与新手体验升级：轻量版本检测、新手分阶段引导与 JSON 存档备份上线' },
   { title: '🐎 马具并入皇家马厩：每骑士专属契约坐骑 + 御厩共鸣全营地保底' },

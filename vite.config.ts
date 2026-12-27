@@ -16,7 +16,13 @@ function gitShortSha(): string {
 }
 
 const LAZY_DYNAMIC_CHUNK_RE =
-  /\/src\/(core\/(pveChapter\d+|pveTutorial|ironRoyale|ironRally|royalPinball|ringTilt|skillDemoScripts|runBootVerifies|runNodeVerifies|verify[^/]+)|render\/(poloView|bombTagView|pveStageView|royaleLootView|rallyTrackView|pinballTableView|ringTiltView|skillDemoSandbox)|ui\/(royaleDraftHud|lobbyForgeTab|lobbyStableTab|lobbyKnightsTab|lobbyCampaignTab|lobbyRoadTab|lobbyBountyModal))\.ts$/;
+  /\/src\/(core\/(pveChapter\d+|pveTutorial|ironRoyale|ironRally|royalPinball|ringTilt|skillDemoScripts|balanceSimulator|runBootVerifies|runNodeVerifies|verify[^/]+)|render\/(poloView|bombTagView|pveStageView|royaleLootView|rallyTrackView|pinballTableView|ringTiltView|skillDemoSandbox)|ui\/(royaleDraftHud|lobbyForgeTab|lobbyStableTab|lobbyKnightsTab|lobbyCampaignTab|lobbyRoadTab|lobbyBountyModal))\.ts$/;
+
+const GAME_META_CHUNK_RE =
+  /\/src\/core\/(metaSave|meta\/[^/]+|dailyBounties|onboardingStage|heroTechSlots|techSave|pwaRegister)\.ts$/;
+
+const GAME_MATCH_CHUNK_RE =
+  /\/src\/core\/(matchSession|match\/[^/]+|simpleBot|arenaBrawl|bombTag|combatStats|combatFloat|matchFieldReset|modeModuleRegistry|mountCombat|pvpDifficulty)\.ts$/;
 
 export default defineConfig({
   base: '/idea9_pinball/',
@@ -37,6 +43,12 @@ export default defineConfig({
           }
           if (norm.includes('/src/audio/')) {
             return 'game-audio';
+          }
+          if (GAME_META_CHUNK_RE.test(norm)) {
+            return 'game-meta';
+          }
+          if (GAME_MATCH_CHUNK_RE.test(norm)) {
+            return 'game-match';
           }
           if (
             norm.includes('/src/core/') ||

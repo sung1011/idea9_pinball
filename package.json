@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "verify:json": "node scripts/verify-json.mjs",
     "test": "node --test scripts/run-node-verifies.mjs",
+    "balance:sim": "node scripts/run-balance-sim.mjs",
     "verify:browser": "node scripts/verify-browser.mjs",
     "verify": "npm run verify:json && npm test && npm run build && npm run verify:browser"
   },

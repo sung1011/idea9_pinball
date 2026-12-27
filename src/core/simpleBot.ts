@@ -34,6 +34,7 @@ import { getStake } from './ropeStakes';
 import type { ActionSample, SkillSlot } from '../input/actionTypes';
 import type { MatchPhase } from './matchSession';
 import { createSkillCaster, type SkillCaster, type SkillCds } from './skillCaster';
+import type { CombatTechSnapshot } from './techIds';
 import { applyOpeningCharge } from './openingCharge';
 import { stepWarhorseGait } from './warhorseGait';
 import { clearUltEnergy, tickUltEnergy } from './ultEnergy';
@@ -337,6 +338,7 @@ export type SimpleBotOpts = {
   hero?: HeroId;
   rankTier?: number;
   profile?: BotBehaviorProfile | null;
+  techs?: () => CombatTechSnapshot;
 };
 
 function nextWait(random: () => number, scale = 1): number {
@@ -829,14 +831,15 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
     syncEffectiveTuning();
   };
   applyTier(opts.rankTier);
-  let caster = createSkillCaster(bot.hero);
+  const casterOpts = opts.techs ? { techs: opts.techs } : undefined;
+  let caster = createSkillCaster(bot.hero, casterOpts);
   let wait = nextWait(random, intervalScale) * 0.35;
 
   return {
     tick(dt, roster, phase, chargeRemain = 0, seekMid = true, ctx) {
       if (caster.getHero() !== bot.hero) {
         caster.reset();
-        caster = createSkillCaster(bot.hero);
+        caster = createSkillCaster(bot.hero, casterOpts);
         wait = nextWait(random, intervalScale) * 0.35;
       }
       tickUltEnergy(bot, dt);

@@ -1,5 +1,16 @@
 [
   {
+    "id": "v0.0.170-balance-sim-pwa-and-chunk-split",
+    "version": "0.0.170",
+    "date": "2026-12-27",
+    "highlights": [
+      "📊 新增 10 骑士蒙特卡洛平衡性压测（支持 1v1/2v2 与流派分支，确定性可复现）",
+      "⚡ 上线 PWA 离线缓存与秒开体验（哈希资源 0ms 缓存命中，版本检测实时不陈旧）",
+      "🧩 大厅视图拆解 4 个独立模块，核心代码三分包，全首方业务包降至 400KB 以下"
+    ],
+    "summary": "落地三项工程升级：1) 自动化 10 骑士蒙特卡洛平衡性模拟器（npm run balance:sim / make balance-sim），基于真实 60Hz 物理与全技能 AI 引擎自动统计 1v1 镜像对决与 2v2 破阵擂台胜率、K/D、场均伤害、克制关系与异常离群标记；2) PWA Service Worker 离线缓存与二次秒开（public/sw.js + pwaRegister.ts），带内容哈希 JS/CSS 走 Cache-First、美术贴图走 SWR、HTML 走 Network-First 离线回退，并严格绕过 latest.json/versions.json/?verify=1，设置页版本卡同步展示 PWA 缓存状态；3) 将 2374 行 lobbyView.ts 拆解为 lobbyCrownBurst/lobbyTopBeam/lobbyPlayStage/lobbyModeDeck 四个内聚模块（瘦身 57%），并在 vite.config.ts 将 game-core 无环拆分为 game-core (389KB) / game-meta (111KB) / game-match (95KB)，全首方生产分包均低于 400KB。"
+  },
+  {
     "id": "v0.0.169-three-pillar-gear-and-concise-changelog",
     "version": "0.0.169",
     "date": "2026-12-27",

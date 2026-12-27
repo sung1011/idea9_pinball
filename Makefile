@@ -14,11 +14,11 @@ BASE_PATH    := /idea9_pinball/
 PROD_URL     := https://sung1011.github.io/idea9_pinball/
 CHROME       ?= /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
 
-export SLUG SUMMARY VER
+export SLUG SUMMARY HIGHLIGHTS VER
 
 .PHONY: help install i ci \
         dev dev-open lan preview open open-prod stop \
-        typecheck tc verify-json check build verify test \
+        typecheck tc verify-json check build verify test balance-sim \
         version bump status st deploy \
         stats size clean clean-all reinstall
 
@@ -133,6 +133,9 @@ build: node_modules verify-json ## 生产环境完整构建 (tsc + vite build ->
 
 test: node_modules ## 脱离浏览器运行纯逻辑 Node 自检套件 (毫秒~秒级)
 	$(NPM) test
+
+balance-sim: node_modules ## 10 骑士蒙特卡洛自动化平衡性压测 (--quick 快速模式)
+	$(NPM) run balance:sim -- --quick
 
 verify: build ## 无头浏览器全量启动自检 (?verify=1 覆盖 84+ verify* 用例)
 	$(NPM) run verify:browser

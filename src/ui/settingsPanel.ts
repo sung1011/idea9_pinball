@@ -2,6 +2,7 @@ import type { AudioPrefs } from '../audio/audioPrefs';
 import type { MatchModeId } from '../core/matchMode';
 import type { HeroId } from '../heroes/heroIds';
 import { kitSettingsHint } from '../heroes/kitLabels';
+import { isPwaOfflineReady } from '../core/pwaRegister';
 import { APP_VERSION, CHANGE_LOG, type AppVersions } from './appVersion';
 
 export type SettingsTab = 'general' | 'version' | 'gm';
@@ -383,7 +384,14 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
     const current = state.installed?.version ?? APP_VERSION.version;
     const card = el('div', 'settingsVerCard');
     card.appendChild(el('p', 'settingsVer', `当前版本 ${current}`));
-    card.appendChild(el('p', 'settingsHint', `构建 ${APP_VERSION.sha}`));
+    const pwaReady = isPwaOfflineReady();
+    card.appendChild(
+      el(
+        'p',
+        'settingsHint',
+        `构建 ${APP_VERSION.sha} · ${pwaReady ? 'PWA 离线缓存已就绪（秒开）' : 'PWA 静态加速已启用'}`,
+      ),
+    );
     body.appendChild(card);
 
     const check = el('button', 'settingsWide', '检查更新');

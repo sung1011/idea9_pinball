@@ -67,6 +67,14 @@ if (m) {
   }
 }
 
+if (!fs.existsSync('public/sw.js')) {
+  throw new Error('缺少 PWA Service Worker 文件: public/sw.js');
+}
+const swSrc = fs.readFileSync('public/sw.js', 'utf8');
+if (!swSrc.includes('ks-static-v1') || !swSrc.includes('/latest.json')) {
+  throw new Error('public/sw.js 缺少核心缓存命名空间或 latest.json 绕过策略');
+}
+
 console.log(
-  `✓ JSON 校验通过 (versions.json 共 ${versions.length} 条，latest.json 已同步 ${versions[0].version})`,
+  `✓ JSON & PWA 校验通过 (versions.json 共 ${versions.length} 条，latest.json 已同步 ${versions[0].version}，sw.js 就绪)`,
 );
