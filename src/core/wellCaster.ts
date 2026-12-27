@@ -146,8 +146,10 @@ export function createWellCaster(
     pulseIndex: number,
   ): CollisionHit[] => {
     const blastBranch = resolveTechBranch(getTechs?.(), 'wellBlast');
+    const passiveMul = ball.archetypeApplied ? 0.72 : 1;
     const basePulseDmg =
-      WELL_BLAST.damage + (blastBranch === 'a' ? WELL_BLAST_TECH.bonusPulseDamage : 0);
+      (WELL_BLAST.damage + (blastBranch === 'a' ? WELL_BLAST_TECH.bonusPulseDamage : 0)) *
+      passiveMul;
     const isFinale = pulseIndex === WELL_BLAST.pulses;
     const radius =
       WELL_BLAST.radius + (blastBranch === 'b' && isFinale ? WELL_BLAST_TECH.finaleExtraRadius : 0);
@@ -273,13 +275,14 @@ export function createWellCaster(
     by: number,
   ): CollisionHit[] => {
     const hits: CollisionHit[] = [];
+    const dualDmg = ball.archetypeApplied ? 10 : 16;
     for (const [cx, cy] of [
       [ax, ay],
       [bx, by],
     ] as const) {
       spawnBoomFlash(ball.id, cx, cy, 2.6);
       for (const { target } of pickEnemiesAround(ball, roster, cx, cy, 2.6)) {
-        const h = applySkillDamage(target, ball, 16);
+        const h = applySkillDamage(target, ball, dualDmg);
         if (h) {
           hits.push(h);
         }
@@ -422,8 +425,9 @@ export function createWellCaster(
     const hits: CollisionHit[] = [];
     // 基础索桩仅做纯粹立桩阻挡；流派 A「烈火共振桩」解锁落桩砸地爆炸推开
     if (stakeBranch === 'a') {
+      const slamDmg = ball.archetypeApplied ? 20 : 28;
       for (const { target, dist } of pickEnemiesAround(ball, roster, markX, markY, 2.7)) {
-        const dmg = applySkillDamage(target, ball, 28);
+        const dmg = applySkillDamage(target, ball, slamDmg);
         if (dmg) {
           hits.push(dmg);
         }
@@ -482,9 +486,10 @@ export function createWellCaster(
           victims.push({ x: item.target.x, y: item.target.y });
         }
         if (reelBranch === 'a') {
+          const reelBlastDmg = ball.archetypeApplied ? 12 : 18;
           spawnBoomFlash(ball.id, stake.x, stake.y, 2.8);
           for (const { target } of pickEnemiesAround(ball, roster, stake.x, stake.y, 2.8)) {
-            const blast = applySkillDamage(target, ball, 18);
+            const blast = applySkillDamage(target, ball, reelBlastDmg);
             if (blast) {
               hits.push(blast);
             }

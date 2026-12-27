@@ -8,7 +8,7 @@ export const PRISM_SHUTTLE = {
   speed: 17.5,
   maxDist: 14.5,
   radius: 0.52,
-  damage: 22,
+  damage: 26,
   maxBounces: 2,
   branchAMaxBounces: 3,
   branchABounceDmgMul: 0.4,
@@ -80,7 +80,7 @@ export const PRISM_ULT = {
   duration: 3.5,
   speed: 10.8,
   hitRadius: 1.18,
-  damage: 32,
+  damage: 38,
   hitIcd: 0.5,
 } as const;
 

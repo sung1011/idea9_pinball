@@ -991,7 +991,7 @@ export function applyPrismBasicDart(
   const stackMul = stacks > 0 ? 1 + 0.3 * stacks : 1;
   const extraBurst = stacks > 0 ? (source.prismWallExtraBurst ?? 0) : 0;
   const speed = Math.hypot(source.vx, source.vy);
-  const rawDart = (13.5 + Math.min(4.5, speed * 0.55)) * (banked ? 1.25 : 1);
+  const rawDart = (16.5 + Math.min(5.5, speed * 0.7)) * (banked ? 1.25 : 1);
   const base = rawDart * gearDmgMul * stackMul + extraBurst;
   const nailAnvilMul =
     target.archetypeApplied && target.hero === 'nail' && Math.hypot(target.vx, target.vy) <= 3.8
@@ -1039,7 +1039,7 @@ export function applyPrismBasicDart(
   source.spearCdRemain = Math.max(0.7, srcArch.spearCd * royaleCdFactor + (srcGear?.spearCdDelta ?? 0));
   const kbResist = Math.min(0.55, (vicGear?.kbResistPct ?? 0) + (target.mountMods?.kbResistPct ?? 0));
   const vicKbMul = vicArch ? vicArch.knockbackTakenMul : 1;
-  const kb = 1.15 * (1 - kbResist) * vicKbMul * royaleKnockbackMul(source);
+  const kb = 2.2 * (1 - kbResist) * vicKbMul * royaleKnockbackMul(source);
   target.vx += impactDx * kb;
   target.vy += impactDy * kb;
   spawnPrismBurst({

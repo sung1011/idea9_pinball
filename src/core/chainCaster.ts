@@ -287,12 +287,14 @@ export function createChainCaster(
     if (ally) {
       applyHealHot(picked.target, CHAIN_HEAL.allyDps, CHAIN_HEAL.duration, ball.id);
       if (healBranch === 'a') {
-        applyHealHot(ball, CHAIN_HEAL.allyDps, CHAIN_HEAL.duration, ball.id);
+        const selfHot = ball.archetypeApplied ? CHAIN_HEAL.allyDps * 0.65 : CHAIN_HEAL.allyDps;
+        applyHealHot(ball, selfHot, CHAIN_HEAL.duration, ball.id);
       }
       boostForward(picked.target, CHAIN_HEAL.allyBoostSpeed);
       boostForward(ball, CHAIN_HEAL.allyBoostSpeed);
     } else {
-      const burnDps = healBranch === 'b' ? 22 : CHAIN_HEAL.dps;
+      const passiveEnemyScale = ball.archetypeApplied ? 0.55 : 1;
+      const burnDps = (healBranch === 'b' ? 22 : CHAIN_HEAL.dps) * passiveEnemyScale;
       applyBurn(picked.target, burnDps, CHAIN_HEAL.duration, ball.id);
       if (healBranch === 'b') {
         picked.target.vx *= 0.75;
@@ -316,6 +318,7 @@ export function createChainCaster(
   const startLeech = (ball: BallBody, target: BallBody): void => {
     const shieldBranch = resolveTechBranch(getTechs?.(), 'chainShield');
     const dur = CHAIN_SHIELD.duration + (shieldBranch === 'a' ? CHAIN_SHIELD_TECH.extraDurationSec : 0);
+    const leechScale = ball.archetypeApplied ? 0.62 : 1;
     const off = bindOffset(ball, target);
     leechRemain = dur;
     leechElapsed = 0;
@@ -327,7 +330,7 @@ export function createChainCaster(
     target.leechRemain = leechRemain;
     applyHealHot(
       ball,
-      CHAIN_SHIELD.dps + (shieldBranch === 'a' ? CHAIN_SHIELD_TECH.extraDpsHeal : 0),
+      (CHAIN_SHIELD.dps + (shieldBranch === 'a' ? CHAIN_SHIELD_TECH.extraDpsHeal : 0)) * leechScale,
       dur,
       ball.id,
     );
@@ -470,7 +473,7 @@ export function createChainCaster(
       enemy.chainTetherOwnerId = ball.id;
       enemy.chainTetherMaxDist = Math.max(2.6, Math.min(5.2, gap));
       if (towBranch === 'a' && ball.inPlay && ball.hp > 0) {
-        ball.hp = Math.min(ball.maxHp, ball.hp + 12);
+        ball.hp = Math.min(ball.maxHp, ball.hp + (ball.archetypeApplied ? 6 : 12));
       }
     }
     spawnChainBurst({
@@ -623,7 +626,8 @@ export function createChainCaster(
           continue;
         }
         if (Math.hypot(other.x - ball.x, other.y - ball.y) <= 5.0 + other.radius) {
-          other.hp = Math.min(other.maxHp, other.hp + 18);
+          const healAmt = other.id === ball.id && ball.archetypeApplied ? 10 : 18;
+          other.hp = Math.min(other.maxHp, other.hp + healAmt);
           other.burnRemain = 0;
           other.burnDps = 0;
           boostForward(other, 7.6);
@@ -841,7 +845,8 @@ export function createChainCaster(
     const step = Math.min(dt, leechRemain);
     leechElapsed += step;
     const hits: CollisionHit[] = [];
-    const dmg = applySkillDamage(target, ball, CHAIN_SHIELD.dps * step);
+    const leechScale = ball.archetypeApplied ? 0.62 : 1;
+    const dmg = applySkillDamage(target, ball, CHAIN_SHIELD.dps * leechScale * step);
     if (dmg) {
       hits.push(dmg);
     }

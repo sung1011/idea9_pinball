@@ -19,7 +19,7 @@ import type { HeroId } from '../heroes/heroIds';
 import { ARC_MARK, ARC_SIDESTEP, ARC_ULT } from '../heroes/arcKit';
 import { CHAIN_HEAL, CHAIN_SCRAMBLE, CHAIN_SHIELD, CHAIN_TOW, CHAIN_ULT } from '../heroes/chainKit';
 import { GALE_BOOMERANG, GALE_ULT } from '../heroes/galeKit';
-import { HOOK_PULL } from '../heroes/hookKit';
+import { HOOK_PULL, HOOK_SHOVE, HOOK_STAB } from '../heroes/hookKit';
 import { ULT_ENERGY_MAX } from './ultEnergy';
 import { MIRROR_REFLECT, MIRROR_SHATTER, MIRROR_ULT } from '../heroes/mirrorKit';
 import { NAIL_PIN, NAIL_RAM, NAIL_ULT } from '../heroes/nailKit';
@@ -178,6 +178,19 @@ export function computeHeroPersonalityAim(
       if (nearest && nearest.dist > 0.8 && nearest.dist <= 5.2) {
         const toWall = normVec(nearest.x - bot.x, nearest.y - bot.y, baseAimX, baseAimY);
         return normVec(toWall.x * 0.72 + baseAimX * 0.28, toWall.y * 0.72 + baseAimY * 0.28, baseAimX, baseAimY);
+      }
+    }
+    if (bot.hero === 'prism') {
+      if (bot.spearCdRemain <= 0.15 && enemyDist <= 5.0) {
+        return { x: baseAimX, y: baseAimY };
+      }
+      if (enemyDist < 3.6) {
+        const awayX = bot.x - enemy.x;
+        const awayY = bot.y - enemy.y;
+        const tanSign = bot.id % 2 === 0 ? 1 : -1;
+        const tanX = -awayY * tanSign;
+        const tanY = awayX * tanSign;
+        return normVec(awayX * 0.58 + tanX * 0.42, awayY * 0.58 + tanY * 0.42, baseAimX, baseAimY);
       }
     }
     // 平时从场地内侧切入，把敌骑向最近边墙驱赶以便触发壁震/折弹
@@ -540,25 +553,33 @@ function pickPrismAction(
   leadX: number,
   leadY: number,
 ): ActionSample | null {
+  // 折星移动朝向可能正朝墙面弹壁蓄锋或拉距，放技能必须瞄准预判敌骑方向而非墙面方向！
+  const toLead = enemy ? normVec(leadX - bot.x, leadY - bot.y, jx, jy) : { x: jx, y: jy };
+  const sx = toLead.x;
+  const sy = toLead.y;
   if (enemy && ultReady(bot) && enemyD <= 10.5) {
-    return castSample(5, jx, jy, leadX, leadY);
+    return castSample(5, sx, sy, leadX, leadY);
   }
   if (getPinnedPrismShuttle(bot.id)) {
-    return castSample(1, jx, jy, leadX, leadY);
+    return castSample(1, sx, sy, leadX, leadY);
   }
   if (enemy && enemyD <= PRISM_LOCK.range && cds[1] <= 0) {
-    return castSample(2, jx, jy, leadX, leadY);
+    return castSample(2, sx, sy, leadX, leadY);
   }
-  if (enemy && enemyD <= PRISM_SHUTTLE.maxDist * 0.72 && cds[0] <= 0) {
-    return castSample(1, jx, jy, leadX, leadY);
+  // 先布弹力斜板（落在己方与敌方中段偏敌侧），便于紧接 1·飞梭撞板三散射或阻敌近身
+  if (enemy && enemyD >= 2.1 && enemyD <= PRISM_BOARD.range + 2.2 && cds[2] <= 0 && !getPrismBoard(bot.id)) {
+    const boardDist = Math.max(2.0, Math.min(PRISM_BOARD.range, enemyD * 0.62));
+    return castSample(3, sx, sy, bot.x + sx * boardDist, bot.y + sy * boardDist);
   }
-  if (enemy && enemyD >= 2.2 && enemyD <= PRISM_BOARD.range + 1.8 && cds[2] <= 0 && !getPrismBoard(bot.id)) {
-    return castSample(3, jx, jy, leadX, leadY);
+  if (enemy && enemyD <= PRISM_SHUTTLE.maxDist * 0.85 && cds[0] <= 0) {
+    return castSample(1, sx, sy, leadX, leadY);
   }
   return null;
 }
 
 function pickHookAction(
+  bot: BallBody,
+  enemyD: number,
   cds: SkillCds,
   speed: number,
   inHookRange: boolean,
@@ -569,6 +590,22 @@ function pickHookAction(
   energy = 0,
   hasEnemy = false,
 ): ActionSample | null {
+  if (bot.archetypeApplied) {
+    if (hasEnemy && energy + 1e-6 >= ULT_ENERGY_MAX && enemyD <= 10.5) {
+      return castSample(5, jx, jy);
+    }
+    // 钩刺招牌连招：近身优先打 2·连刺（三段突刺+尾段硬直/流血），中距 1·钩矛生擒入甜区，中近距 3·盾冲压阵撞墙
+    if (hasEnemy && enemyD <= HOOK_STAB.range + 0.65 && cds[1] <= 0) {
+      return castSample(2, jx, jy);
+    }
+    if (hasEnemy && enemyD <= HOOK_PULL.range && enemyD >= 2.0 && cds[0] <= 0) {
+      return castSample(1, jx, jy);
+    }
+    if (hasEnemy && enemyD <= HOOK_SHOVE.dashDist + 1.4 && cds[2] <= 0) {
+      return castSample(3, jx, jy);
+    }
+    return null;
+  }
   if (hasEnemy && energy + 1e-6 >= ULT_ENERGY_MAX) {
     return castSample(5, jx, jy);
   }
@@ -1576,6 +1613,8 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
                           : bot.hero === 'prism'
                             ? pickPrismAction(bot, enemy, approach.enemyD, cds, jx, jy, leadPos.x, leadPos.y)
                             : pickHookAction(
+                              bot,
+                              approach.enemyD,
                               cds,
                               speed,
                               !!enemy && approach.enemyD <= HOOK_PULL.range && approach.enemyD > 0.8,

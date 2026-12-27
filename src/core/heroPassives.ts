@@ -351,7 +351,7 @@ export function createHeroPassiveEngine(): PassiveEngine {
         ball.passiveActiveRemain = Math.max(ball.passiveActiveRemain ?? 0, ball.armorRemain);
       }
 
-      // 4) 链生：圣律愈链（自动牵连近旁伤友或敌骑；A/B派无目标时脚下立圣泉信标/灼敌火柱）
+      // 4) 链生：圣律愈链（自动牵连近旁伤友或微灼近敌）
       else if (hero === 'chain') {
         if (cds[0] <= 1e-4 && !skillsBlocked(ball) && !caster.isHardBusy()) {
           const healBranch = resolveTechBranch(techs, 'chainHeal');
@@ -369,16 +369,6 @@ export function createHeroPassiveEngine(): PassiveEngine {
               target.y - ball.y,
               target.x,
               target.y,
-            );
-          } else if (healBranch === 'a' || healBranch === 'b') {
-            triggerCanonicalPassive(
-              caster,
-              ball,
-              roster,
-              1,
-              icdSec,
-              ball.facingX,
-              ball.facingY,
             );
           }
         }
