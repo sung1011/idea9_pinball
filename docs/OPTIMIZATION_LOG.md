@@ -306,5 +306,26 @@
 | **180 局确定性 AI 行为一致性**（seed `20261227`） | `stdDev 12.7% / 钉壳 69.4% / 震锤 52.8%` | **`stdDev 12.7% / 钉壳 69.4% / 震锤 52.8%`** | **100.00% 逐局全同** |
 | **自动化验证** | 31/31 单测 + 全量 verify | **31/31 单测 + 全量 verify** | 零回归 |
 
+---
+
+## 工程优化 Round 4（`v0.0.177` · P3 超大模块无环拆解 #2：`matchSession.ts`）
+
+### 架构拆解与分包约束
+继 `simpleBot.ts` 瘦身 79% 后，继续将仓库头号超大单文件 [`matchSession.ts`](file:///home/antigravity/sung1011/idea9_pinball/src/core/matchSession.ts)（`3,359` 行）按严格单向无环 DAG 抽离出 3 个高内聚子模块至 `src/core/match/`（直接命中 [`vite.config.ts`](file:///home/antigravity/sung1011/idea9_pinball/vite.config.ts) 既有 `match\/[^/]+` 规则并归入 `game-match` 分包），所有公开导出与重导出 100% 向后兼容：
+1. [`standings.ts`](file:///home/antigravity/sung1011/idea9_pinball/src/core/match/standings.ts)（283 行）：活跃阵营判定 `activeTeamsForMatch`、全模式排位计分 `computeMatchStandings`、8 人赏金榜单同步 `syncBountyBallsOnBoard` 与缩圈火环快照 `computeMatchFireRing`；
+2. [`altarEngine.ts`](file:///home/antigravity/sung1011/idea9_pinball/src/core/match/altarEngine.ts)（361 行）：圣坛推车与中央铜钟柱独立状态机 `createAltarEngine`，统一封装轨道坐标、掠阵余温、双骑推速、撞钟寸进脉冲、防穿铜钟推离与快照导出；
+3. [`knockoutResolver.ts`](file:///home/antigravity/sung1011/idea9_pinball/src/core/match/knockoutResolver.ts)（913 行）：全模式击倒裁决与助攻击杀引擎（`latestMarkSource`、`latestEnemyMarkWithin`、`nearestOpposingRider`、`grantShutdownBounty`、`grantBountyKillSustain`、`resolveMatchKnockout`、`processMatchKnockouts`），覆盖赏金 ELO 转移、破阵擂台熔岩处决、3v3 车轮接力、吃鸡淘汰与铁蹄/弹珠台/挑环多模式分支。
+
+### 量化对比（`v0.0.176` → `v0.0.177`）
+
+| 工程指标 | 优化前 (`v0.0.176`) | 优化后 (`v0.0.177`) | 改善幅度 |
+|---|---:|---:|---:|
+| **`matchSession.ts` 主文件行数** | `3,359 行` | **`2,202 行`** | **`-34.4%`（-1,157 行）** |
+| **循环依赖 / TypeScript 警告** | `0` | **`0`（严格单向 DAG）** | 零循环 |
+| **`game-core` / `game-match` 分包体积** | `391.24 kB / 96.64 kB` | **`391.24 kB / 99.30 kB`** | `game-core` 零增长（+0.00 kB），稳守 `<400 kB` |
+| **180 局确定性压测等价性**（seed `20261227`） | `stdDev 12.7% / 极差 37.5% / 钉壳 69.4%` | **`stdDev 12.7% / 极差 37.5% / 钉壳 69.4%`** | **100.00% 逐局全同** |
+| **自动化验证** | 31/31 单测 + 全量 verify | **31/31 单测 + 全量 verify** | 零回归 |
+
+
 
 

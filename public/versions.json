@@ -1,5 +1,16 @@
 [
   {
+    "id": "v0.0.177-refactor-matchsession-acyclic-modules",
+    "version": "0.0.177",
+    "date": "2026-12-27",
+    "highlights": [
+      "🏗️ 赛局引擎无环解耦：matchSession.ts 瘦身 34%（3359→2202 行），抽离 3 大核心子模块",
+      "🎯 圣坛推车、击倒赏金裁决与全模式排位独立成块，180 局确定性压测 100% 等价",
+      "📦 game-core 体积继续保持 391KB 零增长，全部首方分包稳居 400KB 红线以下"
+    ],
+    "summary": "持续优化第 4 轮（P3 超大模块无环拆解 #2）：将 3,359 行的赛局主控文件 matchSession.ts 按严格单向无环 DAG 抽离出 3 个高内聚子模块至 src/core/match/——standings（全模式排位/赏金榜单同步/缩圈火环）、altarEngine（圣坛推车与中央铜钟状态机）与 knockoutResolver（全模式击倒/助攻击杀/熔岩处决/3v3 车轮接力/赏金 ELO 裁决），主控文件净减 1,157 行（-34.4%）至 2,202 行；继续命中既有 game-match 分包规则（game-core 保持 391.24KB 零增长，零循环依赖警告）。经 31/31 Node 单测与 180 局确定性种子（20261227）压测比对，胜率与战斗细节 100% 逐局全同。"
+  },
+  {
     "id": "v0.0.176-refactor-simplebot-acyclic-modules",
     "version": "0.0.176",
     "date": "2026-12-27",
