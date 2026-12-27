@@ -668,9 +668,14 @@ export function createWellCaster(
     y0: number;
     x1: number;
     y1: number;
-    hitIcds: Map<number, number>;
   };
-  let activeUltNet: { x: number; y: number; remain: number; strands: SpiderStrand[] } | null = null;
+  let activeUltNet: {
+    x: number;
+    y: number;
+    remain: number;
+    strands: SpiderStrand[];
+    hitIcds: Map<number, number>;
+  } | null = null;
 
   const buildSpiderStrands = (ball: BallBody, mx: number, my: number): SpiderStrand[] => {
     const w = arenaWidth();
@@ -709,31 +714,32 @@ export function createWellCaster(
       y0: my,
       x1: a.x,
       y1: a.y,
-      hitIcds: new Map<number, number>(),
     }));
   };
 
   const sweepSpiderStrands = (
     ball: BallBody,
     strands: SpiderStrand[],
+    hitIcds: Map<number, number>,
     roster: readonly BallBody[],
     dt: number,
   ): CollisionHit[] => {
     const hits: CollisionHit[] = [];
-    for (const strand of strands) {
-      for (const [id, rem] of [...strand.hitIcds.entries()]) {
-        if (rem - dt <= 0) {
-          strand.hitIcds.delete(id);
-        } else {
-          strand.hitIcds.set(id, rem - dt);
-        }
+    for (const [id, rem] of [...hitIcds.entries()]) {
+      if (rem - dt <= 0) {
+        hitIcds.delete(id);
+      } else {
+        hitIcds.set(id, rem - dt);
       }
+    }
+    for (const strand of strands) {
       const picked = pickEnemiesOnLine(ball, roster, strand.x0, strand.y0, strand.x1, strand.y1, 0.52);
       for (const { target } of picked) {
-        if (strand.hitIcds.has(target.id)) {
+        if (hitIcds.has(target.id)) {
           continue;
         }
-        strand.hitIcds.set(target.id, 0.9);
+        // 全网共享 0.9s 单目标受击内冷，避免 5 道放射线在中心交汇处同帧叠伤 5×34=170 点
+        hitIcds.set(target.id, 0.9);
         const dmg = applySkillDamage(target, ball, 34, {
           noUltCredit: true,
           allowOfflineSource: true,
@@ -761,8 +767,9 @@ export function createWellCaster(
     placeStake(ball, markX, markY, stakeBranch ?? undefined);
     const strands = buildSpiderStrands(ball, markX, markY);
     const webDuration = 3.6;
-    activeUltNet = { x: markX, y: markY, remain: webDuration, strands };
-    const hits = sweepSpiderStrands(ball, strands, roster, 0);
+    const hitIcds = new Map<number, number>();
+    activeUltNet = { x: markX, y: markY, remain: webDuration, strands, hitIcds };
+    const hits = sweepSpiderStrands(ball, strands, hitIcds, roster, 0);
     spawnWellBurst({
       kind: 'ultNet',
       ownerId: ball.id,
@@ -952,7 +959,7 @@ export function createWellCaster(
     const hits: CollisionHit[] = [...stakeBurnHits, ...pendingHits];
     pendingHits = [];
     if (activeUltNet) {
-      hits.push(...sweepSpiderStrands(ball, activeUltNet.strands, roster, step));
+      hits.push(...sweepSpiderStrands(ball, activeUltNet.strands, activeUltNet.hitIcds, roster, step));
       activeUltNet.remain -= step;
       if (activeUltNet.remain <= TIME_EPS) {
         activeUltNet = null;

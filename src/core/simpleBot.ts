@@ -601,20 +601,34 @@ function pickHookAction(
   jy: number,
   energy = 0,
   hasEnemy = false,
+  leadX?: number,
+  leadY?: number,
 ): ActionSample | null {
   if (bot.archetypeApplied) {
-    if (hasEnemy && energy + 1e-6 >= ULT_ENERGY_MAX && enemyD <= 10.5) {
-      return castSample(5, jx, jy);
+    const toLead =
+      hasEnemy && leadX !== undefined && leadY !== undefined
+        ? normVec(leadX - bot.x, leadY - bot.y, jx, jy)
+        : { x: jx, y: jy };
+    const sx = toLead.x;
+    const sy = toLead.y;
+    if (
+      hasEnemy &&
+      energy + 1e-6 >= ULT_ENERGY_MAX &&
+      bot.hp >= bot.maxHp * 0.32 &&
+      enemyD >= 2.2 &&
+      enemyD <= 11.5
+    ) {
+      return castSample(5, sx, sy);
     }
-    // 钩刺招牌连招：近身优先打 2·连刺（三段突刺+尾段硬直/流血），中距 1·钩矛生擒入甜区，中近距 3·盾冲压阵撞墙
+    // 钩刺招牌连招：近身优先打 2·连刺（三段突刺+尾段回血/流血），中距 1·钩矛精准预判生擒入甜区，中近距 3·盾冲压阵撞墙
     if (hasEnemy && enemyD <= HOOK_STAB.range + 0.65 && cds[1] <= 0) {
-      return castSample(2, jx, jy);
+      return castSample(2, sx, sy);
     }
-    if (hasEnemy && enemyD <= HOOK_PULL.range && enemyD >= 2.0 && cds[0] <= 0) {
-      return castSample(1, jx, jy);
+    if (hasEnemy && enemyD <= HOOK_PULL.range && enemyD >= 1.8 && cds[0] <= 0) {
+      return castSample(1, sx, sy);
     }
     if (hasEnemy && enemyD <= HOOK_SHOVE.dashDist + 1.4 && cds[2] <= 0) {
-      return castSample(3, jx, jy);
+      return castSample(3, sx, sy);
     }
     return null;
   }
@@ -634,6 +648,12 @@ function pickHookAction(
     return castSample(4, jx, jy);
   }
   return null;
+}
+
+function distToNearestWall(ball: Pick<BallBody, 'x' | 'y'>): number {
+  const w = arenaWidth();
+  const h = arenaHeight();
+  return Math.min(ball.x, w - ball.x, ball.y, h - ball.y);
 }
 
 function nearestWallDir(bot: BallBody): { x: number; y: number } {
@@ -663,14 +683,20 @@ function pickRingAction(
   const toLead = enemy ? normVec(leadX - bot.x, leadY - bot.y, jx, jy) : { x: jx, y: jy };
   const sx = toLead.x;
   const sy = toLead.y;
-  // 已进入贴壁滑行：二段主动按 3 朝敌骑超导强弹（携带 14.2 速 + 主动撞窗 + 30 磁暴冲击 + 辉环贴脸）
+  // 已进入贴壁滑行：确认贴到墙面完成超导充能（或敌已贴身）后再二段按 3 朝敌骑 14.2 速强弹，避免半路提前空弹
   if (bot.slideWalls && enemy) {
-    return castSample(3, sx, sy, leadX, leadY);
+    if (distToNearestWall(bot) <= 1.55 || enemyD <= 3.2) {
+      return castSample(3, sx, sy, leadX, leadY);
+    }
+    return null;
   }
   if (enemy && ultReady(bot) && enemyD <= RING_ULT.placeRange + 1.8) {
     return castSample(5, sx, sy, leadX, leadY);
   }
-  // 先落囚环关敌再放斥波把敌轰撞环壁/边墙触发电震/壁震联动
+  // 敌骑贴墙时优先瞬发 2·斥波直接打满壁震双爆；其余时机先落 4·囚环再轰斥波撞电笼
+  if (enemy && enemyD <= RING_WAVE.range && cds[1] <= 0 && distToNearestWall(enemy) <= 3.2) {
+    return castSample(2, sx, sy, leadX, leadY);
+  }
   if (enemy && enemyD <= RING_TRAP.placeRange + 1.0 && cds[3] <= 0) {
     return castSample(4, sx, sy, leadX, leadY);
   }
@@ -1680,6 +1706,8 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
                               jy,
                               bot.ultEnergy,
                               !!enemy,
+                              leadPos.x,
+                              leadPos.y,
                             );
         if (picked && (picked.skillPress !== 5 || ultCastChance >= 1 || random() < ultCastChance)) {
           sample = picked;

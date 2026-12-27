@@ -1,5 +1,5 @@
 import type { BallBody } from './ballBody';
-import { consumeAimBreak, openActiveRam, skillsBlocked } from './ballBody';
+import { consumeAimBreak, grantBonusShield, openActiveRam, skillsBlocked } from './ballBody';
 import { spearAimDir, type CollisionHit } from './collisionDamage';
 import type { HeroId } from '../heroes/heroIds';
 import { applyHardCc } from './hardCc';
@@ -20,6 +20,7 @@ import {
   beginUltBack,
   beginUltCharge,
   finishUltThrust,
+  HOOK_ARCHETYPE_ULT_STEP_TIME,
   keepUltFacing,
   restoreUltChargeVel,
   sweepUltHits,
@@ -774,6 +775,21 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
     if (dmg) {
       hits.push(dmg);
     }
+    if (ball.archetypeApplied && isValidTechEnemy(ball, target)) {
+      grantBonusShield(ball, 10, 2.0);
+      if (ball.team) {
+        for (const ally of roster) {
+          if (
+            ally.inPlay &&
+            ally.id !== ball.id &&
+            ally.team === ball.team &&
+            Math.hypot(ally.x - ball.x, ally.y - ball.y) <= 7.5
+          ) {
+            grantBonusShield(ally, 22, 2.6);
+          }
+        }
+      }
+    }
     let triggeredFar = false;
     if (
       pullBranch === 'a' &&
@@ -1223,12 +1239,18 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
 
     const hits: CollisionHit[] = pendingHits;
     pendingHits = [];
-    if (isUltEffect(effect) && skillsBlocked(ball)) {
-      finishUltThrust(ball);
-      effect = null;
-      aimingSlot = 0;
-      syncVisualFx(ball);
-      return hits;
+    if (isUltEffect(effect)) {
+      if (ball.archetypeApplied) {
+        // 无畏冲锋实战霸体：免受常规硬直/沉默打断
+        ball.stunRemain = 0;
+        ball.silenceRemain = 0;
+      } else if (skillsBlocked(ball)) {
+        finishUltThrust(ball);
+        effect = null;
+        aimingSlot = 0;
+        syncVisualFx(ball);
+        return hits;
+      }
     }
     if (effect?.kind === 'windup') {
       effect.remain -= step;
@@ -1326,12 +1348,17 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
         }
       }
     }
-    if (isUltEffect(effect) && skillsBlocked(ball)) {
-      finishUltThrust(ball);
-      effect = null;
-      aimingSlot = 0;
-      syncVisualFx(ball);
-      return [];
+    if (isUltEffect(effect)) {
+      if (ball.archetypeApplied) {
+        ball.stunRemain = 0;
+        ball.silenceRemain = 0;
+      } else if (skillsBlocked(ball)) {
+        finishUltThrust(ball);
+        effect = null;
+        aimingSlot = 0;
+        syncVisualFx(ball);
+        return [];
+      }
     }
     if (effect?.kind === 'ultBack') {
       if (wallHit) {
@@ -1339,7 +1366,8 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
         ball.vx = 0;
         ball.vy = 0;
       } else {
-        effect.remainDist -= (HOOK_ULT.stepDist / HOOK_ULT.stepTime) * Math.max(0, dt);
+        const stepTime = ball.archetypeApplied ? HOOK_ARCHETYPE_ULT_STEP_TIME : HOOK_ULT.stepTime;
+        effect.remainDist -= (HOOK_ULT.stepDist / stepTime) * Math.max(0, dt);
       }
       keepUltFacing(ball, effect);
       syncVisualFx(ball);
@@ -1447,6 +1475,22 @@ export function createHookCaster(getTechs?: () => CombatTechSnapshot): SkillCast
         ball.hp > 0
       ) {
         grantHookShoveShield(ball);
+        if (ball.archetypeApplied) {
+          ball.hookShoveShieldHp = Math.max(ball.hookShoveShieldHp, 28);
+          ball.hookShoveShieldRemain = Math.max(ball.hookShoveShieldRemain, 2.4);
+          if (ball.team) {
+            for (const ally of roster) {
+              if (
+                ally.inPlay &&
+                ally.id !== ball.id &&
+                ally.team === ball.team &&
+                Math.hypot(ally.x - ball.x, ally.y - ball.y) <= 6.0
+              ) {
+                grantBonusShield(ally, 18, 2.4);
+              }
+            }
+          }
+        }
         effect.shieldUsed = true;
         grantedShield = true;
       }

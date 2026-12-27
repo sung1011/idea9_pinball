@@ -1,6 +1,6 @@
 import { arenaHeight, arenaWidth } from './arenaBounds';
 import type { BallBody } from './ballBody';
-import { consumeAimBreak, openActiveRam, skillsBlocked } from './ballBody';
+import { consumeAimBreak, grantBonusShield, openActiveRam, skillsBlocked } from './ballBody';
 import type { CollisionHit } from './collisionDamage';
 import type { HeroId } from '../heroes/heroIds';
 import {
@@ -156,7 +156,13 @@ export function createRingCaster(
     fieldRemain = RING_FIELD.duration + (glowBranch === 'a' ? RING_GLOW_TECH.extraDurationSec : 0);
     fieldVortex = glowBranch === 'b';
     ball.fieldRemain = fieldRemain;
-    const openDmg = RING_FIELD.openDamage + (glowBranch === 'a' ? RING_GLOW_TECH.openBonusDamage : 0);
+    if (ball.archetypeApplied) {
+      grantBonusShield(ball, 24, 3.0);
+    }
+    const openDmg =
+      RING_FIELD.openDamage +
+      (ball.archetypeApplied ? 6 : 0) +
+      (glowBranch === 'a' ? RING_GLOW_TECH.openBonusDamage : 0);
     const hits: CollisionHit[] = [];
     if (glowBranch === 'b') {
       for (const { target } of pickEnemiesAround(ball, roster, ball.x, ball.y, RING_GLOW_TECH.vortexRadius)) {
@@ -328,10 +334,11 @@ export function createRingCaster(
       waveRange,
       false,
     );
+    const waveDmg = ball.archetypeApplied ? 30 : RING_WAVE.damage;
     const targets: Array<{ x: number; y: number }> = [];
     for (const item of picked) {
       targets.push({ x: item.target.x, y: item.target.y });
-      const dmg = applySkillDamage(item.target, ball, RING_WAVE.damage);
+      const dmg = applySkillDamage(item.target, ball, waveDmg);
       if (dmg) {
         hits.push(dmg);
       }
@@ -406,8 +413,9 @@ export function createRingCaster(
     });
     markTrapOccupants(roster);
     const hits: CollisionHit[] = [];
+    const trapOpenDmg = ball.archetypeApplied ? 22 : RING_TRAP.openDamage;
     for (const { target } of pickEnemiesAround(ball, roster, markX, markY, radius)) {
-      const lockHit = applySkillDamage(target, ball, RING_TRAP.openDamage);
+      const lockHit = applySkillDamage(target, ball, trapOpenDmg);
       if (lockHit) {
         hits.push(lockHit);
       }
@@ -599,7 +607,8 @@ export function createRingCaster(
       if (dist > RING_FIELD.radius) {
         continue;
       }
-      const dmg = applySkillDamage(other, ball, RING_FIELD.dps * dt);
+      const fieldDps = ball.archetypeApplied ? 16 : RING_FIELD.dps;
+      const dmg = applySkillDamage(other, ball, fieldDps * dt);
       if (dmg) {
         hits.push(dmg);
       }
@@ -739,8 +748,12 @@ export function createRingCaster(
         if (dist <= ball.radius + other.radius + TOUCH_PAD) {
           slideImpactRemain = 0;
           const amount = slideImpactWallCharged
-            ? RING_SLIDE.wallImpactDamage
-            : RING_SLIDE.impactDamage;
+            ? ball.archetypeApplied
+              ? 38
+              : RING_SLIDE.wallImpactDamage
+            : ball.archetypeApplied
+              ? 28
+              : RING_SLIDE.impactDamage;
           const hit = applySkillDamage(
             other,
             ball,

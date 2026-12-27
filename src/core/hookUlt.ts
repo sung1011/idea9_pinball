@@ -1,5 +1,5 @@
 import { arenaHeight, arenaWidth } from './arenaBounds';
-import type { BallBody } from './ballBody';
+import { grantBonusShield, type BallBody } from './ballBody';
 import { spearAimDir } from './collisionDamage';
 import { HOOK_ULT } from '../heroes/hookKit';
 import { spawnHookBurst } from './hookSkillFx';
@@ -10,6 +10,7 @@ import type { CollisionHit } from './collisionDamage';
 
 const EPS = 1e-8;
 const TOUCH_PAD = 0.12;
+export const HOOK_ARCHETYPE_ULT_STEP_TIME = 0.55;
 
 export type UltBackEffect = {
   kind: 'ultBack';
@@ -51,7 +52,11 @@ export function liveSpear(ball: BallBody): { x: number; y: number } {
 export function beginUltBack(ball: BallBody, step: number): UltBackEffect {
   const spear = liveSpear(ball);
   const back = unitVec(-spear.x, -spear.y) ?? { x: -1, y: 0 };
-  const stompLife = Math.max(1.2, HOOK_ULT.stepTime * 2.3);
+  const stepTime = ball.archetypeApplied ? HOOK_ARCHETYPE_ULT_STEP_TIME : HOOK_ULT.stepTime;
+  if (ball.archetypeApplied && step === 1) {
+    grantBonusShield(ball, 30, 3.0);
+  }
+  const stompLife = Math.max(1.2, stepTime * 2.3);
   spawnHookBurst({
     kind: 'ultStomp',
     ownerId: ball.id,
@@ -66,7 +71,7 @@ export function beginUltBack(ball: BallBody, step: number): UltBackEffect {
   return {
     kind: 'ultBack',
     step,
-    remain: HOOK_ULT.stepTime,
+    remain: stepTime,
     remainDist: HOOK_ULT.stepDist,
     dirX: back.x,
     dirY: back.y,
@@ -106,7 +111,8 @@ export function applyUltBackVel(ball: BallBody, effect: UltBackEffect): void {
     ball.vy = 0;
     return;
   }
-  const speed = HOOK_ULT.stepDist / HOOK_ULT.stepTime;
+  const stepTime = ball.archetypeApplied ? HOOK_ARCHETYPE_ULT_STEP_TIME : HOOK_ULT.stepTime;
+  const speed = HOOK_ULT.stepDist / stepTime;
   ball.vx = effect.dirX * speed;
   ball.vy = effect.dirY * speed;
   ball.allowOverCap = true;

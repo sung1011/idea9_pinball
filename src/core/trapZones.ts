@@ -78,12 +78,13 @@ export function tickTrapZone(
   }
   const hits: CollisionHit[] = [];
   if (zone.branch === 'a' && owner && roster && step > 0) {
+    const cageDps = owner.archetypeApplied ? 14 : 10;
     for (const ball of roster) {
       if (!ball.inPlay || !isEnemyOfZone(zone, ball)) {
         continue;
       }
       if (isInsideTrap(zone, ball.x, ball.y)) {
-        const dmg = applySkillDamage(ball, owner, 10 * step, { allowOfflineSource: true });
+        const dmg = applySkillDamage(ball, owner, cageDps * step, { allowOfflineSource: true });
         if (dmg) {
           hits.push(dmg);
         }

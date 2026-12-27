@@ -141,14 +141,18 @@ export function applyChainEqualize(caster: BallBody, roster: readonly BallBody[]
   const allies = participants.filter((ball) => isAllyOf(caster, ball));
   const hasLowerAlly = allies.some((ball) => chainHpRatio(ball) + EPS < avg);
 
+  const maxEnemyDrop = caster.archetypeApplied ? 65 : CHAIN_ULT.maxEnemyDrop;
+  const minEnemyDamage = caster.archetypeApplied ? 32 : CHAIN_ULT.minEnemyDamage;
+  const allyHealRatio = caster.archetypeApplied ? 0.06 : CHAIN_ULT.allyHealRatio;
+
   for (const ball of participants) {
     const avgHp = Math.min(ball.maxHp, Math.max(0, ball.maxHp * avg));
     if (isAllyOf(caster, ball)) {
       ball.hp = hasLowerAlly ? avgHp : Math.max(ball.hp, avgHp);
     } else {
       const before = ball.hp;
-      const eqDrop = Math.min(CHAIN_ULT.maxEnemyDrop, Math.max(0, before - avgHp));
-      const drop = Math.min(before, Math.max(CHAIN_ULT.minEnemyDamage, eqDrop));
+      const eqDrop = Math.min(maxEnemyDrop, Math.max(0, before - avgHp));
+      const drop = Math.min(before, Math.max(minEnemyDamage, eqDrop));
       ball.hp = Math.max(0, before - drop);
       const actualLost = before - ball.hp;
       if (actualLost > 0) {
@@ -173,7 +177,7 @@ export function applyChainEqualize(caster: BallBody, roster: readonly BallBody[]
       continue;
     }
     const before = ball.hp;
-    ball.hp = Math.min(ball.maxHp, ball.hp + ball.maxHp * CHAIN_ULT.allyHealRatio);
+    ball.hp = Math.min(ball.maxHp, ball.hp + ball.maxHp * allyHealRatio);
     const gained = ball.hp - before;
     if (gained > 0) {
       heals.push({

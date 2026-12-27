@@ -176,10 +176,10 @@ export const HERO_KIT_PROFILES: Readonly<Record<HeroId, HeroKitProfile>> = {
       canonicalSlot: 1,
       name: '超导辉环',
       short: '辉环',
-      icdSec: 7.5,
-      summary: '撞墙/撞柱折返自动展开随身减速磁环',
+      icdSec: 5.5,
+      summary: '撞墙/撞柱折返自动展开随身减速磁环与磁盾',
       detail:
-        '仅在撞击边墙或矮柱折返瞬间，自动爆发磁震并展开随身辉环磁场（持续磁灼并减速敌军，内冷 7.5 秒）。强化流派可升级超导过载或聚磁涡旋拉扯。',
+        '仅在撞击边墙或矮柱折返瞬间，自动爆发磁震、凝结磁护盾并展开随身辉环磁场（持续磁灼并减速敌军，内冷 5.5 秒）。强化流派可升级超导过载或聚磁涡旋拉扯。',
     },
     spearTrait: '枪尖戳中额外附加可观磁斥推力，利于把敌推向边墙',
   },
