@@ -1,5 +1,16 @@
 [
   {
+    "id": "v0.0.178-test-regression-and-mobile-browser-guard",
+    "version": "0.0.178",
+    "date": "2026-12-27",
+    "highlights": [
+      "🛡️ 自动化回归防线升级：新增 6 组 Wave 4 核心机制与模块化单测（总计 32/32 全绿）",
+      "📱 浏览器 CI 新增桌面热区与 844×390 横屏手机触屏滚屏守卫，自动拦截布局与锁滚回归",
+      "📦 全测试守卫走懒分包隔离，game-core 保持 391KB 零体积代价，5 轮持续优化全线收官"
+    ],
+    "summary": "持续优化第 5 轮（P4 自动化回归覆盖补强）：1) 新增 src/core/verifyWave4Regressions.ts 并接入 Node 自动化测试套件（31→32 项全绿），永久守护井绳必杀 5 线共享 0.9s 受击内冷、震锤 AI 侧绕走位不拖偏直线技能瞄准、镜卫必杀 2v2 0.78× 棱镜分光与 0.6× 友军折光、闪弧 1A 惊雷护体盾、钩刺破阵协同护盾以及新拆无环子模块 altarEngine/standings 行为；2) 扩充 scripts/verify-browser.mjs 至三阶段守卫，每次 CI 自动巡检 1280×720 桌面端零 <30px 微型按钮与零越界、以及 844×390 触摸仿真手机横屏零横向溢出与全滚屏区 pan-y 放行；3) 全部新测试保持懒分包隔离，game-core 体积维持 391.24KB 零增长。"
+  },
+  {
     "id": "v0.0.177-refactor-matchsession-acyclic-modules",
     "version": "0.0.177",
     "date": "2026-12-27",

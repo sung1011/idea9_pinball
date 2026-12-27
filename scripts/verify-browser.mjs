@@ -416,6 +416,156 @@ async function main() {
     console.log(
       `✓ 生产模式 PWA & 大厅交互校验通过 — sw=${swInfo.count}, caches=[${swInfo.caches.join(',')}], staticCached=${ui.staticCount}, knightsLazy=ok, pwaStatus=ok, badResponses=0`,
     );
+
+    // 第三阶段：双端布局、触控热区与移动端横屏 (844×390) 触屏滚屏回归守卫
+    const phase3ExceptionsBefore = exceptions.length;
+    const phase3ConsoleBefore = consoleErrors.length;
+
+    // 3A) 桌面端 1280×720：设置弹窗与玩法抽屉内无 <30px 微型按钮且严禁越出视口
+    const deskAuditRes = await cdp.send('Runtime.evaluate', {
+      expression: `(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const auditBox = (sel) => {
+          const el = document.querySelector(sel);
+          if (!el) return { found: false, tinyBtns: ['missing'], overflow: true };
+          const r = el.getBoundingClientRect();
+          const overflow = r.top < -2 || r.left < -2 || r.bottom > window.innerHeight + 2 || r.right > window.innerWidth + 2;
+          const tinyBtns = [];
+          for (const b of el.querySelectorAll('button')) {
+            const st = getComputedStyle(b);
+            if (st.display === 'none' || st.visibility === 'hidden') continue;
+            const br = b.getBoundingClientRect();
+            if (br.width === 0 || br.height === 0) continue;
+            if (Math.min(br.width, br.height) < 29.5) {
+              tinyBtns.push((b.textContent || b.getAttribute('aria-label') || b.className).trim().slice(0, 24) + '(' + Math.round(br.width) + 'x' + Math.round(br.height) + ')');
+            }
+          }
+          return { found: true, tinyBtns, overflow };
+        };
+        // 当前设置弹窗已开启，切回「常规」页巡检全部设置开关按钮
+        const generalTab = Array.from(document.querySelectorAll('.settingsTabBtn, button')).find(
+          (b) => b.textContent && b.textContent.trim() === '常规',
+        );
+        generalTab?.click();
+        await sleep(80);
+        const settingsAudit = auditBox('.settingsPanel');
+        document.querySelector('.settingsClose')?.click();
+        await sleep(80);
+
+        document.querySelector('.lobbyModeCardA')?.click();
+        await sleep(100);
+        const drawerAudit = auditBox('.lobbyModeDrawer.isOpen');
+        document.querySelector('.lobbyModeDrawer .lobbySkillPopClose')?.click();
+        await sleep(60);
+
+        return { settingsAudit, drawerAudit };
+      })()`,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    const deskAudit = deskAuditRes?.result?.value;
+    if (
+      !deskAudit?.settingsAudit?.found ||
+      deskAudit.settingsAudit.overflow ||
+      deskAudit.settingsAudit.tinyBtns.length > 0 ||
+      !deskAudit?.drawerAudit?.found ||
+      deskAudit.drawerAudit.overflow ||
+      deskAudit.drawerAudit.tinyBtns.length > 0
+    ) {
+      throw new Error(`桌面端 1280×720 热区/布局守卫失败: ${JSON.stringify(deskAudit)}`);
+    }
+
+    // 3B) 移动端横屏 844×390（触摸仿真）：校验零越界、弹窗/抽屉/名册滚屏区均放行 pan-y
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 844,
+      height: 390,
+      deviceScaleFactor: 2,
+      mobile: true,
+      screenOrientation: { type: 'landscapePrimary', angle: 90 },
+    });
+    await cdp.send('Emulation.setTouchEmulationEnabled', {
+      enabled: true,
+      maxTouchPoints: 5,
+    });
+    await new Promise((r) => setTimeout(r, 180));
+
+    const mobAuditRes = await cdp.send('Runtime.evaluate', {
+      expression: `(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const hOverflow = document.documentElement.scrollWidth > vw + 2;
+        const checkBox = (sel) => {
+          const el = document.querySelector(sel);
+          if (!el) return { found: false, overflow: true, touchAction: 'missing' };
+          const r = el.getBoundingClientRect();
+          const st = getComputedStyle(el);
+          return {
+            found: true,
+            overflow: r.top < -2 || r.left < -2 || r.bottom > vh + 2 || r.right > vw + 2,
+            touchAction: st.touchAction,
+          };
+        };
+
+        document.querySelector('.lobbyModeCardA')?.click();
+        await sleep(100);
+        const drawer = checkBox('.lobbyModeDrawer.isOpen');
+        document.querySelector('.lobbyModeDrawer .lobbySkillPopClose')?.click();
+        await sleep(60);
+
+        document.querySelector('button[aria-label="设置"]')?.click();
+        await sleep(100);
+        const settings = checkBox('.settingsPanel');
+        document.querySelector('.settingsClose')?.click();
+        await sleep(60);
+
+        document.querySelector('[data-lobby-nav="knights"]')?.click();
+        let scrollTrap = null;
+        const kStart = Date.now();
+        while (Date.now() - kStart < 6000) {
+          const scroller = document.querySelector('.armorySkillsScroller, .armorySkillDescPane');
+          if (scroller) {
+            const ta = getComputedStyle(scroller).touchAction;
+            scrollTrap = ta === 'none' ? scroller.className + ':' + ta : null;
+            break;
+          }
+          await sleep(100);
+        }
+        document.querySelector('.lobbyBackHomeBtnA')?.click();
+        await sleep(100);
+
+        return { vw, vh, hOverflow, drawer, settings, scrollTrap };
+      })()`,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    const mob = mobAuditRes?.result?.value;
+    const touchOk = (ta) => typeof ta === 'string' && ta !== 'none' && ta !== 'missing';
+    if (
+      !mob ||
+      mob.hOverflow ||
+      !mob.drawer?.found ||
+      mob.drawer.overflow ||
+      !touchOk(mob.drawer.touchAction) ||
+      !mob.settings?.found ||
+      mob.settings.overflow ||
+      !touchOk(mob.settings.touchAction) ||
+      mob.scrollTrap
+    ) {
+      throw new Error(`移动端横屏 844×390 布局与触屏滚屏守卫失败: ${JSON.stringify(mob)}`);
+    }
+
+    const phase3Exceptions = exceptions.slice(phase3ExceptionsBefore);
+    const phase3ConsoleErrors = consoleErrors.slice(phase3ConsoleBefore);
+    if (phase3Exceptions.length > 0 || phase3ConsoleErrors.length > 0) {
+      throw new Error(
+        `双端布局守卫期间出现异常: exceptions=${JSON.stringify(phase3Exceptions)}, consoleErrors=${JSON.stringify(phase3ConsoleErrors)}`,
+      );
+    }
+
+    console.log(
+      `✓ 双端布局与触屏滚屏回归守卫通过 — desktop(1280×720) tinyBtns=0 overflow=0, mobile(${mob.vw}×${mob.vh}) overflow=0 touchScroll=[drawer:${mob.drawer.touchAction}, settings:${mob.settings.touchAction}] scrollTrap=none`,
+    );
   } finally {
     cleanup();
   }

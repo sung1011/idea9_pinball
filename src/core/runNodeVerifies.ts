@@ -26,6 +26,7 @@ import { verifyQuake } from './verifyQuake';
 import { verifyRing } from './verifyRing';
 import { verifySkillDemos } from './verifySkillDemos';
 import { verifyWarhorseGait } from './verifyWarhorseGait';
+import { verifyWave4Regressions } from './verifyWave4Regressions';
 import { verifyWell } from './verifyWell';
 import {
   verifyEngineeringUpgrades,
@@ -67,6 +68,7 @@ export const NODE_VERIFY_CASES: readonly NodeVerifyCase[] = [
   { name: 'verifyGale', run: verifyGale },
   { name: 'verifyPrism', run: verifyPrism },
   { name: 'verifyHeroIdentity', run: verifyHeroIdentity },
+  { name: 'verifyWave4Regressions', run: verifyWave4Regressions },
   { name: 'verifyHookBrakeConvoy', run: verifyHookBrakeConvoy },
   { name: 'verifyMatchFieldReset', run: verifyMatchFieldReset },
   { name: 'verifyCombatFloat', run: verifyCombatFloat },

@@ -51,6 +51,7 @@ export const APP_VERSION = {
 };
 
 export const CHANGE_LOG: readonly ChangeLogItem[] = [
+  { title: '🛡️ 自动化回归防线升级：新增 6 组 Wave 4 核心机制与模块化单测（总计 32/32 全绿）' },
   { title: '🏗️ 赛局引擎无环解耦：matchSession.ts 瘦身 34%（3359→2202 行），抽离 3 大核心子模块' },
   { title: '🧩 AI 引擎无环模块化拆解：simpleBot.ts 瘦身 79%（1758→369 行），拆分为 4 个内聚子模块' },
   { title: '📱 双端触控热区升级：放大顶栏、玩法抽屉关闭钮/卡片与设置开关，误触率大幅降低' },
