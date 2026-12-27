@@ -1169,10 +1169,10 @@
 }
 
 .lobbyHeroQuickArrow {
-  width: 28px;
-  height: 32px;
+  width: 38px;
+  height: 38px;
   padding: 0;
-  border-radius: 10px;
+  border-radius: 11px;
   border: 2.2px solid #24150B;
   background: linear-gradient(180deg, #FFE47A 0%, #ECA41C 62%, #C97F0A 100%);
   color: #2B1707;
@@ -1221,7 +1221,9 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 5px 8px 5px 14px;
+  min-height: 38px;
+  padding: 6px 10px 6px 14px;
+  box-sizing: border-box;
   border-radius: 13px;
   background: linear-gradient(180deg, #FBF1D4 0%, #F1DFB5 68%, #E5CD96 100%);
   border: 2.4px solid #24150B;
@@ -1345,12 +1347,12 @@
 .lobbySubNavPill {
   position: absolute;
   left: 50%;
-  top: 11px;
+  top: 7px;
   transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 4px;
+  padding: 3px;
   border-radius: 999px;
   background: rgba(31, 19, 10, 0.88);
   border: 2px solid #24150B;
@@ -1365,7 +1367,7 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  height: 30px;
+  height: 38px;
   padding: 0 11px;
   border-radius: 999px;
   border: 1.5px solid transparent;
@@ -1808,7 +1810,7 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  height: 26px;
+  height: 34px;
   padding: 0 6px 1px;
   margin: 0;
   gap: 6px;
@@ -2216,9 +2218,9 @@
   right: 0;
   bottom: calc(100% + 4px);
   width: 396px;
-  max-height: min(312px, calc(100vh - 120px));
+  max-height: min(366px, calc(100dvh - 76px));
   overflow-y: auto;
-  padding: 5px 8px 6px;
+  padding: 7px 9px 8px;
   border-radius: 13px;
   border: 2.5px solid #24150B;
   background: linear-gradient(180deg, #FBF1DA 0%, #EAD4A8 100%);
@@ -2237,24 +2239,24 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 2px;
+  margin-bottom: 4px;
 }
 
 .lobbyModeDrawerHead .lobbySkillPopClose {
-  width: 18px;
-  height: 18px;
-  font-size: 12px;
+  width: 32px;
+  height: 32px;
+  font-size: 16px;
   line-height: 1;
 }
 
 .lobbyModeDrawerTitle {
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 900;
   color: #2A190C;
 }
 
 .lobbyModeGroup {
-  margin-bottom: 3px;
+  margin-bottom: 4px;
 }
 
 .lobbyModeGroupHead {
@@ -2262,12 +2264,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  margin-bottom: 1.5px;
+  margin-bottom: 2px;
   padding: 0 2px;
 }
 
 .lobbyModeGroupTitle {
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 900;
   color: #4A2E14;
   letter-spacing: 0.02em;
@@ -2300,7 +2302,7 @@
 .lobbyTurfModeRow.isDrawerGridA {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 3px;
+  gap: 4px;
   width: 100%;
   margin-bottom: 0;
 }
@@ -2310,10 +2312,10 @@
 }
 
 .lobbyModePill.isDrawerPillA {
-  min-height: 21px;
-  padding: 0 6px;
-  border-radius: 7px;
-  font-size: 10.5px;
+  min-height: 32px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-size: 11px;
 }
 
 .lobbyModeDrawer .lobbyModeMultiTag {
@@ -2567,13 +2569,14 @@
 
 .lobbyModeExpandBtn {
   width: 100%;
+  min-height: 32px;
   margin: 4px 0 6px;
-  padding: 5px 10px;
+  padding: 6px 10px;
   border-radius: 9px;
   border: 1.5px dashed rgba(114, 72, 30, 0.55);
   background: rgba(248, 236, 206, 0.85);
   color: #5C3614;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 800;
   cursor: pointer;
   transition: background 0.14s ease, border-color 0.14s ease;

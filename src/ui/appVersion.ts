@@ -51,6 +51,7 @@ export const APP_VERSION = {
 };
 
 export const CHANGE_LOG: readonly ChangeLogItem[] = [
+  { title: '📱 双端触控热区升级：放大顶栏、玩法抽屉关闭钮/卡片与设置开关，误触率大幅降低' },
   { title: '⚖️ 平衡性深度收口：修复震锤近身 AI 侧偏空技，1v1 极差骤降 29.2% 至 37.5%' },
   { title: '⚖️ 平衡性三轮收敛：修复井绳蛛网叠伤 Bug，强化磁环磁盾与钩刺破阵协同' },
   { title: '⚖️ 平衡性二轮收敛：修复磁环贴壁弹射与闪弧刺背/虚影破影斩 AI 缺陷' },

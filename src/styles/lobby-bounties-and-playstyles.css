@@ -29,13 +29,13 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  height: 26px;
-  padding: 0 7px;
-  border-radius: 8px;
+  height: 34px;
+  padding: 0 9px;
+  border-radius: 9px;
   border: 1.6px solid #D4A553;
   background: linear-gradient(180deg, #4B2E16 0%, #2C1A0B 100%);
   color: #FFE49C;
-  font: 900 11px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  font: 900 11.5px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
   cursor: pointer;
   white-space: nowrap;
   box-sizing: border-box;
@@ -519,6 +519,10 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-rows: repeat(3, minmax(0, 1fr));
   gap: 7px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
 }
 
 .lobbyBountyCard {

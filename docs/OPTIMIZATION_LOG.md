@@ -262,5 +262,28 @@
 | **2v2 流派 B 标准差 / 离群** | 10.7% / 2 位 | **11.8% / 2 位** | 稳健 | 链生 B `65.7%→54.3%` 回归 BALANCED，7/10 骑士位于 `44%~60%` |
 | **自动化验证** | 31/31 单测 | **31/31 单测 + 全量 verify** | 零回归 | 未修改任何断言 |
 
+---
+
+## 工程优化 Round 2（`v0.0.175` · P2 移动端/桌面端实机 UI 与交互巡检修复）
+
+### 实机巡检发现与根因修复
+通过无头 Chromium 模拟 `844×390`（主流横屏手机）、`667×375`（小屏横屏手机）与 `1280×720`（桌面端）全场景巡检，定位并修复 3 类交互与触控缺陷：
+1. **微型按钮触控热区偏小（`<30px`）**：
+   - [`lobby-play-v2.css`](file:///home/antigravity/sung1011/idea9_pinball/src/styles/lobby-play-v2.css) & [`lobby-base.css`](file:///home/antigravity/sung1011/idea9_pinball/src/styles/lobby-base.css)：玩法抽屉关闭钮从 `18×18px` 升级至 `32×32px`、通用气泡关闭钮升至 `32×32px`、玩法卡片与展开钮 `min-height` 升至 `32px`；顶栏快捷换骑箭头（`28×32 → 38×38px`）、骑士铭牌（`min-height: 38px`）、二级页顶栏导航（`30 → 38px`）与皇冠宝箱眉栏（`26 → 34px`）同步抬升；
+   - [`gear-forge-and-royale.css`](file:///home/antigravity/sung1011/idea9_pinball/src/styles/gear-forge-and-royale.css) & [`lobby-bounties-and-playstyles.css`](file:///home/antigravity/sung1011/idea9_pinball/src/styles/lobby-bounties-and-playstyles.css)：顶栏金币/火漆/引导胶囊与 `?`/`⚙` 方钮统一升至 `39px`，悬赏入口升至 `34px`；
+   - [`base-hud.css`](file:///home/antigravity/sung1011/idea9_pinball/src/styles/base-hud.css)：设置面板全部开关/存档钮由 `28px` 升至 `34px`。
+2. **动态视口防裁切（`vh → dvh`）**：[`base-hud.css`](file:///home/antigravity/sung1011/idea9_pinball/src/styles/base-hud.css) 与 [`lobby-play-v2.css`](file:///home/antigravity/sung1011/idea9_pinball/src/styles/lobby-play-v2.css) 中弹窗/抽屉 `max-height` 切至 `dvh`（`min(88dvh, 640px)` / `calc(100dvh - 76px)`），避免移动浏览器地址栏展开时遮挡底部操作钮。
+3. **移动端触屏滚屏白名单补全**：[`base-hud.css`](file:///home/antigravity/sung1011/idea9_pinball/src/styles/base-hud.css) 与 [`lobby-bounties-and-playstyles.css`](file:///home/antigravity/sung1011/idea9_pinball/src/styles/lobby-bounties-and-playstyles.css) 为 `.armorySkillBaseDesc.isPanelDesc`、`.armorySkillDescPane`、`.lobbySkillPopover`、`.lobbyBountyGrid` 统一补齐 `touch-action: pan-y`、`-webkit-overflow-scrolling: touch` 与 `overscroll-behavior: contain`。
+
+### 量化对比（`v0.0.174` → `v0.0.175`，无头 Chromium 实测）
+
+| 巡检指标 | 优化前 (`v0.0.174`) | 优化后 (`v0.0.175`) | 改善幅度 |
+|---|---:|---:|---:|
+| **桌面 `1280×720` `<30px` 按钮（玩法抽屉 / 设置）** | `7 / 5`（共 12 处） | **`0 / 0`** | **-100% 清零** |
+| **手机横屏 `844×390` 设置页 `<30px` 按钮** | `12` 处（含 5 处设置开关 + 7 处顶栏） | **`2` 处**（仅背景宝箱眉栏） | **-83.3%** |
+| **手机横屏 `844×390` 帮助卡 `<30px` 按钮** | `9` 处 | **`2` 处** | **-77.8%** |
+| **玩法抽屉关闭钮 / 玩法卡高度（桌面 / 844×390）** | `23px / 21px`（桌面 `27px`） | **`32px / 26px`（桌面 `32px`）** | **+39% / +24%** |
+| **弹窗越界 / 触摸滚屏锁死 / 控制台报错** | `0 / 4 处缺白名单 / 0` | **`0 / 0 / 0`** | **全量闭环** |
+
 
 

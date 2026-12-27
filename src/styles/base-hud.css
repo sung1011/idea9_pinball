@@ -419,7 +419,7 @@ canvas {
 .techPanel {
   position: relative;
   width: min(420px, 92vw);
-  max-height: min(86vh, 640px);
+  max-height: min(88dvh, 640px);
   overflow: auto;
   padding: 18px 20px 16px;
   border-radius: 16px;
@@ -952,8 +952,8 @@ canvas {
 }
 
 .settingsAudioToggle {
-  height: 28px;
-  padding: 0 6px;
+  min-height: 34px;
+  padding: 0 10px;
   border: 1.5px solid var(--wood-frame);
   border-radius: 999px;
   background: var(--parchment-shadow);
@@ -3036,6 +3036,10 @@ canvas {
 .campaignChapterList,
 .campaignDetailCol,
 .armorySkillsScroller,
+.armorySkillBaseDesc.isPanelDesc,
+.armorySkillDescPane,
+.lobbySkillPopover,
+.lobbyBountyGrid,
 .forgeInvGrid,
 .forgeDetailScroll,
 .forgeSubsBox,

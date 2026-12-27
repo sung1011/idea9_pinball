@@ -48,8 +48,8 @@
 }
 
 .lobbyGoldPlaque.isCoinPillA {
-  height: 36px;
-  padding: 0 8px 0 6px;
+  height: 39px;
+  padding: 0 9px 0 7px;
   gap: 4px;
 }
 
@@ -58,19 +58,19 @@
 }
 
 .lobbyTutorialBtn.isTutPillA {
-  height: 36px;
-  padding: 0 9px 0 7px;
+  height: 39px;
+  padding: 0 10px 0 8px;
   gap: 4px;
   font-size: 12px;
 }
 
 .lobbySquareBtn.isWoodIconA {
-  width: 34px;
-  height: 34px;
+  width: 39px;
+  height: 39px;
 }
 
 .lobbySubNavBtn {
-  padding: 0 9px;
+  padding: 0 10px;
   font-size: 12px;
 }
 
@@ -79,8 +79,8 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 36px;
-  padding: 0 8px 0 6px;
+  height: 39px;
+  padding: 0 9px 0 7px;
   border-radius: 999px;
   border: 2.5px solid #24150B;
   background: linear-gradient(180deg, #4B1D1B 0%, #2D1010 100%);
