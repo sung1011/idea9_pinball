@@ -101,12 +101,13 @@ export function createMirrorCaster(
     ball.refractNovaArmed = refractBranch === 'a' || refractBranch === 'b';
     ball.mirrorRefractAllowNova = refractBranch === 'a';
     ball.mirrorRefractAllowBoost = refractBranch === 'b';
-    ball.refractLedgerMul = refractBranch === 'a' ? 1.25 : 1;
-    ball.refractNovaDamage = refractBranch === 'a' ? 28 : 0;
+    ball.refractLedgerMul = refractBranch === 'a' ? (ball.archetypeApplied ? 1.12 : 1.25) : 1;
+    ball.refractNovaDamage = refractBranch === 'a' ? (ball.archetypeApplied ? 16 : 28) : 0;
     ball.refractEndBoostSpeed = refractBranch === 'b' ? 8.2 : 0;
     ball.refractEndBoostAlly = refractBranch === 'b';
     if (refractBranch === 'a') {
-      ball.mirrorLedger = Math.max(ball.mirrorLedger, 28);
+      const seedFloor = ball.archetypeApplied ? 16 : 28;
+      ball.mirrorLedger = Math.max(ball.mirrorLedger, seedFloor);
     }
     if (refractBranch === 'b') {
       for (const other of roster) {
@@ -138,9 +139,10 @@ export function createMirrorCaster(
   ): CollisionHit[] => {
     const reflectBranch = resolveTechBranch(getTechs?.(), 'mirrorReflect');
     const beamCap =
-      MIRROR_REFLECT.cap + (reflectBranch === 'a' ? MIRROR_REFLECT_TECH.bonusCap : 0);
-    // 基础反照纯靠账本输出（0 账本仅 10 点微弱保底）；流派 A 解锁 30 点重炮保底
-    const beamBase = reflectBranch === 'a' ? 30 : 10;
+      MIRROR_REFLECT.cap +
+      (reflectBranch === 'a' ? (ball.archetypeApplied ? 0 : MIRROR_REFLECT_TECH.bonusCap) : 0);
+    // 基础反照纯靠账本输出（0 账本仅 10 点微弱保底）；流派 A 解锁重炮保底（实战底盘适度收敛）
+    const beamBase = reflectBranch === 'a' ? (ball.archetypeApplied ? 20 : 30) : 10;
     const dir = unitVec(aimX, aimY) ?? { x: ball.facingX, y: ball.facingY };
     const halfRad = (MIRROR_REFLECT.fanDeg * Math.PI) / 360;
     let spent: number;
@@ -195,7 +197,8 @@ export function createMirrorCaster(
         cds[1] = Math.max(0, cds[1] - MIRROR_REFLECT_TECH.wallCdRefund);
       }
       const refractRadius = ownWall.branch === 'a' ? 4.8 : MIRROR_REFLECT.wallRefractRadius;
-      const wallDamage = totalDamage + (ownWall.branch === 'a' ? 16 : 0);
+      const wallBonus = ownWall.branch === 'a' ? (ball.archetypeApplied ? 10 : 16) : 0;
+      const wallDamage = totalDamage + wallBonus;
       const victims: Array<{ x: number; y: number }> = [];
       for (const { target } of pickEnemiesAround(ball, roster, wx, wy, refractRadius)) {
         hitVictimIds.add(target.id);
@@ -305,7 +308,12 @@ export function createMirrorCaster(
   const resolveShatter = (ball: BallBody, roster: readonly BallBody[]): CollisionHit[] => {
     const shatterBranch = resolveTechBranch(getTechs?.(), 'mirrorShatter');
     const radius = shatterBranch === 'a' ? 4.0 : MIRROR_SHATTER.radius;
-    const ledgerCredit = shatterBranch === 'a' ? 40 : MIRROR_SHATTER.ledgerCredit;
+    const ledgerCredit =
+      shatterBranch === 'a'
+        ? ball.archetypeApplied
+          ? 30
+          : 40
+        : MIRROR_SHATTER.ledgerCredit;
     const hits: CollisionHit[] = [];
     if (shatterBranch !== 'b') {
       const selfDmg = Math.min(MIRROR_SHATTER.selfDamage, Math.max(0, ball.hp - 1));
@@ -345,8 +353,10 @@ export function createMirrorCaster(
       victims.push({ x: item.target.x, y: item.target.y });
     }
     if (enemyHits > 0 && ball.inPlay && ball.hp > 0 && shatterBranch === 'a') {
-      ball.hp = Math.min(ball.maxHp, ball.hp + enemyHits * 15);
-      cds[1] = Math.max(0, cds[1] - 2.5);
+      const healPer = ball.archetypeApplied ? 10 : 15;
+      const cdRef = ball.archetypeApplied ? 1.5 : 2.5;
+      ball.hp = Math.min(ball.maxHp, ball.hp + enemyHits * healPer);
+      cds[1] = Math.max(0, cds[1] - cdRef);
     } else if (enemyHits === 0) {
       triggerGearOnSkillMiss(ball, 3, MIRROR_SHATTER.cd);
     }

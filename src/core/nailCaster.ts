@@ -113,13 +113,13 @@ export function createNailCaster(
 
   const resolveArmor = (ball: BallBody, roster: readonly BallBody[]): CollisionHit[] => {
     const armorBranch = resolveTechBranch(getTechs?.(), 'nailArmor');
-    applyArmor(
-      ball,
-      NAIL_ARMOR.mul,
-      NAIL_ARMOR.duration + (armorBranch === 'a' ? NAIL_ARMOR_TECH.extraDurationSec : 0),
-    );
+    const armorMul = ball.archetypeApplied ? 0.5 : NAIL_ARMOR.mul;
+    const baseDur = ball.archetypeApplied ? 2.8 : NAIL_ARMOR.duration;
+    const extraDur = armorBranch === 'a' ? (ball.archetypeApplied ? 0.6 : NAIL_ARMOR_TECH.extraDurationSec) : 0;
+    applyArmor(ball, armorMul, baseDur + extraDur);
     if (armorBranch === 'a' && ball.inPlay) {
-      ball.hp = Math.min(ball.maxHp, ball.hp + NAIL_ARMOR_TECH.openHeal);
+      const openHeal = ball.archetypeApplied ? 8 : NAIL_ARMOR_TECH.openHeal;
+      ball.hp = Math.min(ball.maxHp, ball.hp + openHeal);
     }
     ball.nailArmorMendArmed = armorBranch === 'a';
     ball.armorBurstArmed = armorBranch === 'b';
@@ -164,8 +164,9 @@ export function createNailCaster(
   const resolveThorn = (ball: BallBody): void => {
     const thornBranch = resolveTechBranch(getTechs?.(), 'nailThorn');
     const win = NAIL_THORN.activeWindow + (thornBranch === 'a' ? 0.6 : 0);
-    applyReflectWindow(ball, NAIL_THORN.activeDamage, win, true);
-    ball.reflectHealOnCounter = thornBranch === 'a' ? 16 : 0;
+    const activeDmg = ball.archetypeApplied ? 28 : NAIL_THORN.activeDamage;
+    applyReflectWindow(ball, activeDmg, win, true);
+    ball.reflectHealOnCounter = thornBranch === 'a' ? (ball.archetypeApplied ? 8 : 16) : 0;
     ball.reflectSlowOnCounter = thornBranch === 'a' ? 0.45 : 0;
     thornElapsed = 0;
     thornBurstPending = true;
@@ -725,9 +726,11 @@ export function createNailCaster(
         applyPin(touched, ramBranch === 'a' ? 0.65 : 0.55, ball.team);
       }
       if (ramBranch === 'a') {
-        grantBonusShield(ball, 26, 2.4);
+        grantBonusShield(ball, ball.archetypeApplied ? 16 : 26, ball.archetypeApplied ? 2.2 : 2.4);
         if (ball.armorRemain > 0) {
-          ball.armorRemain = Math.min(6.0, ball.armorRemain + 1.5);
+          const ext = ball.archetypeApplied ? 0.8 : 1.5;
+          const cap = ball.archetypeApplied ? 4.2 : 6.0;
+          ball.armorRemain = Math.min(cap, ball.armorRemain + ext);
         }
         for (const { target } of pickEnemiesAround(ball, roster, touched.x, touched.y, 3.0)) {
           if (target.id === touched.id || target.invincibleRemain > 0) {

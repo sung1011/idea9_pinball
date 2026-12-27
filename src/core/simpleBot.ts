@@ -159,7 +159,9 @@ export function computeHeroPersonalityAim(
       bot.hero === 'prism' && (bot.prismWallStacks ?? 0) === 0 && (bot.passiveIcdRemain ?? 0) <= 0;
     const needRingWall =
       bot.hero === 'ring' &&
-      ((bot.fieldRemain <= 0 && (bot.passiveIcdRemain ?? 0) <= 0) || cds[2] <= 0.35);
+      !bot.slideWalls &&
+      ((bot.fieldRemain <= 0 && (bot.passiveIcdRemain ?? 0) <= 0) ||
+        (cds[2] <= 0.35 && bot.fieldRemain > 0));
     if ((needPrismStack || needRingWall) && enemyDist > 3.1) {
       const ownBoard = bot.hero === 'prism' ? getPrismBoard(bot.id) : null;
       const wallCandidates: Array<{ x: number; y: number; dist: number }> = [
@@ -175,7 +177,8 @@ export function computeHeroPersonalityAim(
       }
       wallCandidates.sort((a, b) => a.dist - b.dist);
       const nearest = wallCandidates[0];
-      if (nearest && nearest.dist > 0.8 && nearest.dist <= 5.2) {
+      const maxWallSeek = bot.hero === 'ring' ? 3.8 : 5.2;
+      if (nearest && nearest.dist > 0.8 && nearest.dist <= maxWallSeek) {
         const toWall = normVec(nearest.x - bot.x, nearest.y - bot.y, baseAimX, baseAimY);
         return normVec(toWall.x * 0.72 + baseAimX * 0.28, toWall.y * 0.72 + baseAimY * 0.28, baseAimX, baseAimY);
       }
@@ -202,6 +205,15 @@ export function computeHeroPersonalityAim(
 
   if (personality === 'flank_backstab') {
     if (bot.hero === 'arc' && enemyDist >= 1.7 && enemyDist <= 9.2) {
+      // 闪弧已贴近且握有主动撞窗、回印引爆或淬毒枪尖就绪时，果断直插刺背收割而非永远在外围绕圈
+      if (
+        enemyDist <= 3.2 &&
+        (bot.activeRamRemain > 0 ||
+          enemy.echoMarkRemain > 0 ||
+          (bot.grazeRemain > 0 && bot.spearCdRemain <= 0.15))
+      ) {
+        return { x: baseAimX, y: baseAimY };
+      }
       const efx = enemy.facingX;
       const efy = enemy.facingY;
       const fLen = Math.hypot(efx, efy) || 1;
@@ -624,6 +636,19 @@ function pickHookAction(
   return null;
 }
 
+function nearestWallDir(bot: BallBody): { x: number; y: number } {
+  const w = arenaWidth();
+  const h = arenaHeight();
+  const dists = [
+    { d: bot.x, x: -1, y: 0 },
+    { d: w - bot.x, x: 1, y: 0 },
+    { d: bot.y, x: 0, y: -1 },
+    { d: h - bot.y, x: 0, y: 1 },
+  ];
+  dists.sort((a, b) => a.d - b.d);
+  return { x: dists[0]!.x, y: dists[0]!.y };
+}
+
 function pickRingAction(
   bot: BallBody,
   enemy: BallBody | null,
@@ -634,20 +659,31 @@ function pickRingAction(
   leadX: number,
   leadY: number,
 ): ActionSample | null {
+  // 磁环贴墙走位时 (jx, jy) 可能指向边墙，主动攻击技能必须瞄准预判敌骑方向而非空墙！
+  const toLead = enemy ? normVec(leadX - bot.x, leadY - bot.y, jx, jy) : { x: jx, y: jy };
+  const sx = toLead.x;
+  const sy = toLead.y;
+  // 已进入贴壁滑行：二段主动按 3 朝敌骑超导强弹（携带 14.2 速 + 主动撞窗 + 30 磁暴冲击 + 辉环贴脸）
+  if (bot.slideWalls && enemy) {
+    return castSample(3, sx, sy, leadX, leadY);
+  }
   if (enemy && ultReady(bot) && enemyD <= RING_ULT.placeRange + 1.8) {
-    return castSample(5, jx, jy, leadX, leadY);
+    return castSample(5, sx, sy, leadX, leadY);
+  }
+  // 先落囚环关敌再放斥波把敌轰撞环壁/边墙触发电震/壁震联动
+  if (enemy && enemyD <= RING_TRAP.placeRange + 1.0 && cds[3] <= 0) {
+    return castSample(4, sx, sy, leadX, leadY);
   }
   if (enemy && enemyD <= RING_WAVE.range && cds[1] <= 0) {
-    return castSample(2, jx, jy, leadX, leadY);
-  }
-  if (enemy && enemyD <= RING_TRAP.placeRange + 1 && cds[3] <= 0) {
-    return castSample(4, jx, jy, leadX, leadY);
+    return castSample(2, sx, sy, leadX, leadY);
   }
   if (enemy && enemyD <= RING_FIELD.radius + 0.6 && cds[0] <= 0) {
-    return castSample(1, jx, jy, leadX, leadY);
+    return castSample(1, sx, sy, leadX, leadY);
   }
-  if (cds[2] <= 0 && (nearWall(bot) || (enemy && enemyD > 5.0 && enemyD < 13))) {
-    return castSample(3, jx, jy, leadX, leadY);
+  // 贴近边墙时才施放 3·壁行，并朝最近边墙切入立刻完成贴壁超导充能（避免平地空漂 4 秒自晕）
+  if (cds[2] <= 0 && !bot.slideWalls && nearWall(bot) && enemy && enemyD <= 11.5) {
+    const wallDir = nearestWallDir(bot);
+    return castSample(3, wallDir.x, wallDir.y, leadX, leadY);
   }
   return null;
 }
@@ -765,20 +801,34 @@ function pickArcAction(
   jx: number,
   jy: number,
 ): ActionSample | null {
+  const toEx = enemy ? (enemy.x - bot.x) || jx : jx;
+  const toEy = enemy ? (enemy.y - bot.y) || jy : jy;
+  // 虚影期间一旦近身或过半：二段主动按 4 提前现身劈出破影斩 + 刷枪尖 + 开主动撞窗
+  if (bot.phaseRemain > 0 && enemy) {
+    if (enemyD <= 2.9 || bot.phaseRemain <= 1.25) {
+      return castSample(4, toEx, toEy);
+    }
+    return null;
+  }
   if (enemy && ultReady(bot) && enemyD <= ARC_ULT.range) {
-    return castSample(5, (enemy.x - bot.x) || jx, (enemy.y - bot.y) || jy);
+    return castSample(5, toEx, toEy);
   }
   if (enemy && enemyD <= ARC_MARK.range && cds[2] <= 0) {
-    return castSample(3, jx, jy);
+    return castSample(3, toEx, toEy);
   }
   if (enemy && enemyD < 3.6 && cds[1] <= 0) {
-    return castSample(2, jx, jy);
+    return castSample(2, toEx, toEy);
   }
-  if (enemy && enemyD <= ARC_SIDESTEP.range + 1.8 && cds[0] <= 0) {
-    return castSample(1, (enemy.x - bot.x) || jx, (enemy.y - bot.y) || jy);
+  // 严格卡在侧闪有效射程（6.0 格）内施放，杜绝超距空放白白进 2.5s 罚冷
+  if (enemy && enemyD <= ARC_SIDESTEP.range - 0.1 && cds[0] <= 0) {
+    return castSample(1, toEx, toEy);
   }
-  if ((bot.hp < bot.maxHp * 0.55 || enemyD < 2.1) && cds[3] <= 0) {
-    return castSample(4, jx, jy);
+  if (
+    enemy &&
+    cds[3] <= 0 &&
+    (bot.hp < bot.maxHp * 0.6 || (enemyD <= 5.2 && enemyD >= 1.6 && cds[0] > 1.2))
+  ) {
+    return castSample(4, toEx, toEy);
   }
   return null;
 }
@@ -1583,7 +1633,13 @@ export function createSimpleBot(bot: BallBody, opts: SimpleBotOpts = {}): Simple
         cds[heroPassiveSlot(bot.hero) - 1] = 999;
       }
       const speed = Math.hypot(bot.vx, bot.vy);
-      const canAct = wait <= 0 && !caster.isHardBusy() && !skillsBlocked(bot) && rallySkillAllowed;
+      const arcPhaseCancelReady =
+        bot.hero === 'arc' && bot.phaseRemain > 0 && bot.phaseRemain <= 2.15;
+      const canAct =
+        wait <= 0 &&
+        (!caster.isHardBusy() || arcPhaseCancelReady) &&
+        !skillsBlocked(bot) &&
+        rallySkillAllowed;
 
       if (canAct) {
         wait = nextWait(random, intervalScale);

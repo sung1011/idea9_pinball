@@ -340,12 +340,12 @@ export function createHeroPassiveEngine(): PassiveEngine {
         ball.passiveActiveRemain = Math.max(ball.passiveActiveRemain ?? 0, ball.fieldRemain);
       }
 
-      // 3) 钉壳：玄甲铁垒（高速首撞稳桩 + 仅受单次 ≥14 重击时自动披甲减伤，移除放技白嫖）
+      // 3) 钉壳：玄甲铁垒（高速首撞稳桩 + 仅受单次 ≥18 重击时自动披甲减伤，移除放技白嫖）
       else if (hero === 'nail') {
         if (ball.gallopCharge < 0.35) {
           ball.passiveArmorSteadyUsed = false;
         }
-        if (hpDrop >= 14 && cds[0] <= 1e-4) {
+        if (hpDrop >= 18 && cds[0] <= 1e-4) {
           triggerCanonicalPassive(caster, ball, roster, 1, icdSec);
         }
         ball.passiveActiveRemain = Math.max(ball.passiveActiveRemain ?? 0, ball.armorRemain);
