@@ -1,5 +1,16 @@
 [
   {
+    "id": "v0.0.176-refactor-simplebot-acyclic-modules",
+    "version": "0.0.176",
+    "date": "2026-12-27",
+    "highlights": [
+      "🧩 AI 引擎无环模块化拆解：simpleBot.ts 瘦身 79%（1758→369 行），拆分为 4 个内聚子模块",
+      "🎯 180 局确定性蒙特卡洛回归 100% 逐局等价，10 位骑士与全模式 AI 手感零变动",
+      "📦 Vite 分包结构严格保持 game-core 零增长（391KB），全首方包稳居 400KB 以下"
+    ],
+    "summary": "持续优化第 3 轮（P3 超大模块无环拆解 #1）：将 1,758 行的 simpleBot.ts 严格按单向无环 DAG 拆解为 src/core/bot/ 下的 4 个高内聚子模块——botMath（选敌/预判/墙距工具）、botPersonality（五类英雄走位人格）、botHeroActions（十骑士技能择机决策）与 botModeSteering（圣坛/马球/吃鸡/狂飙/炙弹/挑环/弹珠台全模式走位），主调度文件瘦身至 369 行（-79%），并纳入 vite.config.ts 的 game-match 分包规则（game-core 维持 391.24KB 零增长）。经 180 局确定性种子（20261227）压测验证，全部 10 位骑士胜率/KD/场均伤 100% 逐位一致。"
+  },
+  {
     "id": "v0.0.175-ux-mobile-desktop-touch-and-scroll",
     "version": "0.0.175",
     "date": "2026-12-27",

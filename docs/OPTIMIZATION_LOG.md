@@ -285,5 +285,26 @@
 | **玩法抽屉关闭钮 / 玩法卡高度（桌面 / 844×390）** | `23px / 21px`（桌面 `27px`） | **`32px / 26px`（桌面 `32px`）** | **+39% / +24%** |
 | **弹窗越界 / 触摸滚屏锁死 / 控制台报错** | `0 / 4 处缺白名单 / 0` | **`0 / 0 / 0`** | **全量闭环** |
 
+---
+
+## 工程优化 Round 3（`v0.0.176` · P3 超大模块无环拆解 #1：`simpleBot.ts`）
+
+### 架构拆解与分包约束
+将 `1,758` 行的 [`simpleBot.ts`](file:///home/antigravity/sung1011/idea9_pinball/src/core/simpleBot.ts) 按严格单向无环 DAG 拆解为 4 个职责清晰的子模块，并同步纳入 [`vite.config.ts`](file:///home/antigravity/sung1011/idea9_pinball/vite.config.ts) `game-match` 分包规则，保持所有公开导出签名 100% 兼容：
+1. [`botMath.ts`](file:///home/antigravity/sung1011/idea9_pinball/src/core/bot/botMath.ts)（207 行，叶子模块）：向量归一、提前量预判、优先级选敌、墙距探测、`ActionSample` 构造与 `SimpleBotTickContext` 类型；
+2. [`botPersonality.ts`](file:///home/antigravity/sung1011/idea9_pinball/src/core/bot/botPersonality.ts)（266 行）：十骑士五类战斗走位人格映射与 `computeHeroPersonalityAim`；
+3. [`botHeroActions.ts`](file:///home/antigravity/sung1011/idea9_pinball/src/core/bot/botHeroActions.ts)（464 行）：十位骑士专属技能决策器与统一分发器 `pickHeroSkillAction`；
+4. [`botModeSteering.ts`](file:///home/antigravity/sung1011/idea9_pinball/src/core/bot/botModeSteering.ts)（651 行）：圣坛、皇家马球、破阵能量球、大逃杀、铁蹄狂飙、炙弹传劫、挑金环、皇家弹珠台与护城河避坑的全模式走位覆写 `applyModeSteering`。
+
+### 量化对比（`v0.0.175` → `v0.0.176`）
+
+| 工程指标 | 优化前 (`v0.0.175`) | 优化后 (`v0.0.176`) | 改善幅度 |
+|---|---:|---:|---:|
+| **`simpleBot.ts` 主文件行数** | `1,758 行` | **`369 行`** | **`-79.0%`（-1,389 行）** |
+| **循环依赖 / TypeScript 警告** | `0` | **`0`（严格单向 DAG）** | 零循环 |
+| **`game-core` / `game-match` 分包体积** | `391.24 kB / 96.31 kB` | **`391.24 kB / 96.64 kB`** | `game-core` 零增长（+0.00 kB），稳守 `<400 kB` |
+| **180 局确定性 AI 行为一致性**（seed `20261227`） | `stdDev 12.7% / 钉壳 69.4% / 震锤 52.8%` | **`stdDev 12.7% / 钉壳 69.4% / 震锤 52.8%`** | **100.00% 逐局全同** |
+| **自动化验证** | 31/31 单测 + 全量 verify | **31/31 单测 + 全量 verify** | 零回归 |
+
 
 

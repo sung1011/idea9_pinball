@@ -22,7 +22,7 @@ const GAME_META_CHUNK_RE =
   /\/src\/core\/(metaSave|meta\/[^/]+|dailyBounties|onboardingStage|heroTechSlots|techSave|pwaRegister)\.ts$/;
 
 const GAME_MATCH_CHUNK_RE =
-  /\/src\/core\/(matchSession|match\/[^/]+|simpleBot|arenaBrawl|bombTag|combatStats|combatFloat|matchFieldReset|modeModuleRegistry|mountCombat|pvpDifficulty)\.ts$/;
+  /\/src\/core\/(matchSession|match\/[^/]+|simpleBot|bot\/[^/]+|arenaBrawl|bombTag|combatStats|combatFloat|matchFieldReset|modeModuleRegistry|mountCombat|pvpDifficulty)\.ts$/;
 
 export default defineConfig({
   base: '/idea9_pinball/',
