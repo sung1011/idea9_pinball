@@ -105,10 +105,11 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
   const stableState: StableTabState = {
     hero: opts.getHero(),
     selectedUid: null,
+    selectedHeroBound: false,
     subTab: 'detail',
     flashUid: null,
     flashMutated: false,
-    pendingHybrid: null,
+    pickAction: null,
   };
   let chestDropModal: ChestDropModalData | null = null;
 
@@ -359,7 +360,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     chestDropModal = null;
     forgeState.flashCraftUid = null;
     stableState.flashUid = null;
-    stableState.pendingHybrid = null;
+    stableState.pickAction = null;
+    stableState.selectedHeroBound = false;
     if (nextTab !== 'road') {
       roadState.openMilestoneId = null;
       roadState.focusedMilestoneId = null;
@@ -595,7 +597,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     stableState.hero = targetHero;
     stableState.selectedUid = null;
     stableState.subTab = 'detail';
-    stableState.pendingHybrid = null;
+    stableState.pickAction = null;
+    stableState.selectedHeroBound = false;
     switchNavTab('stable');
   };
 
@@ -719,7 +722,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         stableState.hero = forgeState.hero;
         stableState.selectedUid = null;
         stableState.subTab = 'detail';
-        stableState.pendingHybrid = null;
+        stableState.pickAction = null;
+        stableState.selectedHeroBound = false;
         switchNavTab('stable');
       },
     });
@@ -909,7 +913,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       knightsState.inspectSkillSlot = DEFAULT_ROSTER_SKILL_SLOT;
       stableState.hero = opts.getHero();
       stableState.flashUid = null;
-      stableState.pendingHybrid = null;
+      stableState.pickAction = null;
+      stableState.selectedHeroBound = false;
       if (activeTab === 'forge') {
         opts.meta.markAllGearSeen();
       }
@@ -958,7 +963,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       chestDropModal = null;
       forgeState.flashCraftUid = null;
       stableState.flashUid = null;
-      stableState.pendingHybrid = null;
+      stableState.pickAction = null;
+      stableState.selectedHeroBound = false;
       inspectModeChoice = null;
       if (tab !== 'road') {
         roadState.openMilestoneId = null;

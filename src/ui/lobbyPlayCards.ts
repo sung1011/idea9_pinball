@@ -147,13 +147,13 @@ export function renderPlayGearRack(opts: {
         : grazing.gold >= 16
           ? '金'
           : mergePairs > 0
-            ? '合'
+            ? '升'
             : '';
   const mountStatusParts: string[] = [];
   if (codexClaimable > 0) mountStatusParts.push(`图鉴奖励 ×${codexClaimable}`);
   if (freeLeft > 0) mountStatusParts.push(`免费召驹 ×${freeLeft}`);
   if (grazing.gold >= 16) mountStatusParts.push(`放牧可收 +${grazing.gold}金`);
-  if (mergePairs > 0) mountStatusParts.push(`牧场可合成 ×${mergePairs}`);
+  if (mergePairs > 0) mountStatusParts.push(`牧场可升阶 ×${mergePairs}`);
   mountStatusParts.push(`牧场 ${state.stableMounts.length}/${STABLE_GRID_SIZE}`);
 
   const isHybridMount = Boolean(
@@ -209,7 +209,7 @@ export function renderPlayGearRack(opts: {
     );
     mountBtn.append(icon, name, rDot);
     const handlingText = describeMountHandling(mods).join('；');
-    mountBtn.title = `${effMount.isBound ? '专属契约坐骑' : '御厩共鸣保底'} [${tShort}] ${mountDisplayTitle({ speciesId: m.speciesId, tier: effMount.effectiveTier as MountTier })}\n血脉特技：${spec.traitName} — ${spec.traitSummary}\n马具手感：${handlingText}\n皇家马厩：${mountStatusParts.join(' · ')}\n点击前往皇家马厩合成培养`;
+    mountBtn.title = `${effMount.isBound ? '专属契约坐骑' : '御厩共鸣保底'} [${tShort}] ${mountDisplayTitle({ speciesId: m.speciesId, tier: effMount.effectiveTier as MountTier })}\n血脉特技：${spec.traitName} — ${spec.traitSummary}\n马具手感：${handlingText}\n皇家马厩：${mountStatusParts.join(' · ')}\n点击前往皇家马厩升阶或杂交培养`;
   } else {
     const icon = el('span', 'lobbyGearSlotIconA isMuted');
     icon.innerHTML = gearSlotSvg('saddle', 20);
@@ -218,7 +218,7 @@ export function renderPlayGearRack(opts: {
     if (state.stableMounts.length > 0) {
       mountBtn.appendChild(el('span', 'lobbyGearCanEquipDot', '+'));
     }
-    mountBtn.title = `坐骑马具空位 · 皇家马厩：${mountStatusParts.join(' · ')}\n点击进入皇家马厩合成神驹并缔结专属契约！`;
+    mountBtn.title = `坐骑马具空位 · 皇家马厩：${mountStatusParts.join(' · ')}\n点击进入皇家马厩升阶或杂交培养神驹并缔结专属契约！`;
   }
 
   if ((opts.showMountAlert ?? true) && mountAlertTag) {

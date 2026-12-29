@@ -414,13 +414,49 @@
   border-color: #f59e0b;
   box-shadow: 0 0 0 2.5px #fbbf24, 0 4px 12px rgba(245, 158, 11, 0.45);
 }
-.stableCell.isMergeSame {
-  border-color: #eab308;
-  animation: stableMergePulseGold 1.15s ease-in-out infinite;
+/* 方案 A 选材态：主马稳态聚焦 + 候选材料高亮呼吸 + 非候选柔暗 */
+.stablePaddockGrid.isPickMode.isPick-ascend {
+  border-color: #059669;
+  box-shadow: inset 0 2px 10px rgba(6, 78, 59, 0.42), 0 0 0 2px rgba(16, 185, 129, 0.36);
 }
-.stableCell.isMergeHybrid {
+.stablePaddockGrid.isPickMode.isPick-hybrid {
+  border-color: #6d28d9;
+  box-shadow: inset 0 2px 10px rgba(76, 29, 149, 0.42), 0 0 0 2px rgba(168, 85, 247, 0.36);
+}
+.stableCell.isPickMain {
+  border-color: #d97706;
+  box-shadow: 0 0 0 2.5px #fbbf24, 0 4px 12px rgba(217, 119, 6, 0.45);
+  z-index: 2;
+}
+.stableCell.isPickCandidate.isAscendCand {
+  border-color: #10b981;
+  animation: stableMergePulseGold 1.15s ease-in-out infinite;
+  z-index: 2;
+}
+.stableCell.isPickCandidate.isHybridCand {
   border-color: #a855f7;
   animation: stableMergePulseHybrid 1.15s ease-in-out infinite;
+  z-index: 2;
+}
+.stableCell.isPickChosen {
+  animation: none;
+  border-color: #059669;
+  box-shadow: 0 0 0 3px #34d399, 0 4px 14px rgba(16, 185, 129, 0.58);
+  transform: translateY(-1px);
+  z-index: 3;
+}
+.stableCell.isPickCandidate.isHybridCand.isPickChosen {
+  border-color: #7c3aed;
+  box-shadow: 0 0 0 3px #c084fc, 0 4px 14px rgba(124, 58, 237, 0.58);
+}
+.stableCell.isPickDimmed {
+  opacity: 0.36;
+  filter: saturate(0.35);
+  cursor: default;
+}
+.stableCell.isPickDimmed:hover {
+  transform: none;
+  border-color: #4c2d13;
 }
 .stableCell.isDragOver {
   transform: scale(1.04);
@@ -453,6 +489,26 @@
 .stableCellTag.isRiding { background: #dc2626; }
 .stableCellTag.isShared { background: #2563eb; }
 .stableCellTag.isLocked { background: #475569; }
+.stableCellTag.isPickMainTag {
+  background: linear-gradient(180deg, #f59e0b, #b45309);
+  color: #fffbeb;
+}
+.stableCellTag.isPickCandTag {
+  background: linear-gradient(180deg, #10b981, #047857);
+  color: #ecfdf5;
+}
+.stableCell.isHybridCand .stableCellTag.isPickCandTag {
+  background: linear-gradient(180deg, #a855f7, #6d28d9);
+  color: #faf5ff;
+}
+.stableCellTag.isPickChosenTag {
+  background: linear-gradient(180deg, #059669, #065f46);
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+.stableCell.isHybridCand .stableCellTag.isPickChosenTag {
+  background: linear-gradient(180deg, #7c3aed, #5b21b6);
+}
 
 .stableCellTier {
   position: absolute;
@@ -473,25 +529,6 @@
 .stableCellTier.isTier-5 { background: #fcd34d; color: #451a03; }
 .stableCellTier.isTier-6,
 .stableCellTier.isHybrid { background: linear-gradient(135deg, #fb7185, #fde047); color: #3b0712; }
-
-.stableCellMergeHint {
-  position: absolute;
-  top: 44%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 5;
-  padding: 2px 6px;
-  border-radius: 999px;
-  font-size: 9.5px;
-  font-weight: 900;
-  color: #fff;
-  border: 1.5px solid #2b1608;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
-  pointer-events: none;
-  white-space: nowrap;
-}
-.stableCellMergeHint.isSame { background: linear-gradient(180deg, #f59e0b, #b45309); }
-.stableCellMergeHint.isHybrid { background: linear-gradient(180deg, #a855f7, #6d28d9); }
 
 .stableCellFoot {
   width: 100%;
@@ -678,7 +715,7 @@
   touch-action: pan-y;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 3.5px;
   padding-right: 2px;
 }
 
@@ -687,7 +724,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 6px;
+  padding: 2.5px 6px;
   border-radius: 9px;
   background: rgba(94, 58, 25, 0.1);
   border: 1px solid rgba(94, 58, 25, 0.22);
@@ -743,7 +780,7 @@
   color: #fde047;
 }
 .stableResonancePill {
-  padding: 3px 7px;
+  padding: 2.5px 7px;
   border-radius: 999px;
   border: 1.4px solid rgba(100, 116, 139, 0.4);
   background: rgba(241, 245, 249, 0.9);
@@ -764,8 +801,8 @@
 .stableDetailCard {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 7px 9px;
+  gap: 3px;
+  padding: 4.5px 9px;
   border-radius: 11px;
   border: 2px solid #593517;
   background: linear-gradient(180deg, rgba(255, 251, 238, 0.97) 0%, rgba(244, 229, 196, 0.95) 100%);
@@ -776,27 +813,39 @@
   background: linear-gradient(180deg, #fdf8ff 0%, #f3e8ff 100%);
 }
 .stableDetailCard .mountVisualBadge.isSize-md {
-  width: 46px;
-  height: 46px;
+  width: 38px;
+  height: 38px;
 }
 
 .stableDetailHead {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
 }
 .stableDetailTitleCol {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 1.5px;
 }
 .stableDetailTitleTop {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: wrap;
+}
+.stableBoundBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9.2px;
+  font-weight: 900;
+  background: linear-gradient(180deg, #fde68a, #f59e0b);
+  color: #3a1a05;
+  border: 1px solid #92400e;
+  white-space: nowrap;
 }
 .stableDetailBadges {
   display: flex;
@@ -810,9 +859,9 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 1.5px 6px;
+  padding: 1px 6px;
   border-radius: 999px;
-  font-size: 9.8px;
+  font-size: 9.6px;
   font-weight: 900;
   background: rgba(89, 53, 23, 0.12);
   color: #42240c;
@@ -824,14 +873,14 @@
 }
 .stableDetailName {
   margin: 0;
-  font-size: 15px;
+  font-size: 13.8px;
   font-weight: 900;
   color: #2b1506;
   line-height: 1.15;
 }
 
 .stableTraitBox {
-  padding: 5px 8px;
+  padding: 3px 8px;
   border-radius: 8px;
   background: rgba(65, 38, 15, 0.075);
   border: 1.2px solid rgba(89, 53, 23, 0.22);
@@ -840,15 +889,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 1.5px;
+  margin-bottom: 1px;
 }
 .stableTraitName {
-  font-size: 11.2px;
+  font-size: 10.8px;
   font-weight: 900;
   color: #2d1606;
 }
 .stableTraitCd {
-  font-size: 9.6px;
+  font-size: 9.4px;
   font-weight: 900;
   color: #7c2d12;
   background: rgba(251, 191, 36, 0.38);
@@ -857,8 +906,8 @@
 }
 .stableTraitDesc {
   margin: 0;
-  font-size: 10.4px;
-  line-height: 1.32;
+  font-size: 10px;
+  line-height: 1.22;
   color: #4b2d15;
   font-weight: 600;
 }
@@ -870,14 +919,14 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 3px;
 }
 .stableStatChip {
   display: inline-flex;
   align-items: center;
-  padding: 2px 6.5px;
+  padding: 1.5px 6px;
   border-radius: 7px;
-  font-size: 10px;
+  font-size: 9.8px;
   font-weight: 900;
   color: #78350f;
   background: rgba(254, 243, 199, 0.92);
@@ -886,17 +935,17 @@
 }
 .stableStatChips.isCompact .stableStatChip {
   padding: 1px 5px;
-  font-size: 9.4px;
+  font-size: 9.3px;
 }
 .stableGeneChip {
   display: inline-flex;
   align-items: center;
   gap: 3.5px;
-  padding: 1.5px 6.5px 1.5px 2.5px;
+  padding: 1px 6px 1px 2.5px;
   border-radius: 999px;
   background: rgba(255, 252, 242, 0.92);
   border: 1.2px solid rgba(89, 53, 23, 0.25);
-  font-size: 10px;
+  font-size: 9.8px;
   font-weight: 800;
   color: #3f240e;
   white-space: nowrap;
@@ -905,23 +954,23 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 16px;
-  height: 16px;
+  min-width: 15px;
+  height: 15px;
   padding: 0 3px;
   border-radius: 999px;
   color: #fff;
-  font-size: 9px;
+  font-size: 8.8px;
   font-weight: 900;
   line-height: 1;
 }
 .stableGeneLockChip {
   display: inline-flex;
   align-items: center;
-  padding: 1.5px 6.5px;
+  padding: 1.5px 6px;
   border-radius: 999px;
   border: 1px dashed rgba(120, 80, 44, 0.42);
   color: #84603c;
-  font-size: 9.6px;
+  font-size: 9.4px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -929,9 +978,73 @@
 .stableDetailActions {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  margin-top: 1px;
+  gap: 4px;
+  margin-top: 0;
 }
+
+/* Row 1：显式「升阶」与「杂交」主成长入口（无材料时虚线态但清晰可点击弹提示） */
+.stableGrowthRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.stableGrowBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 25px;
+  padding: 3.5px 8px;
+  border-radius: 9px;
+  border: 1.8px solid #351b09;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.1s ease, filter 0.12s ease, box-shadow 0.12s ease;
+}
+.stableGrowBtn:active {
+  transform: translateY(1px);
+}
+.stableGrowBtn.isAscend.isReady {
+  background: linear-gradient(180deg, #6ee7b7 0%, #10b981 100%);
+  color: #022c22;
+  border-color: #064e3b;
+  box-shadow: 0 2px 0 #064e3b;
+}
+.stableGrowBtn.isAscend.isReady:hover {
+  filter: brightness(1.05);
+}
+.stableGrowBtn.isHybrid.isReady {
+  background: linear-gradient(180deg, #d8b4fe 0%, #8b5cf6 100%);
+  color: #fff;
+  border-color: #4c1d95;
+  box-shadow: 0 2px 0 #4c1d95;
+}
+.stableGrowBtn.isHybrid.isReady:hover {
+  filter: brightness(1.06);
+}
+.stableGrowBtn.isNoMaterial {
+  background: rgba(255, 248, 232, 0.78);
+  border-style: dashed;
+  border-color: rgba(120, 76, 32, 0.45);
+  color: #7c5836;
+  box-shadow: none;
+}
+.stableGrowBtn.isNoMaterial:hover {
+  background: rgba(255, 244, 218, 0.96);
+  border-color: rgba(146, 84, 26, 0.65);
+}
+.stableGrowBtn.isHybrid.isNoMaterial {
+  background: rgba(245, 243, 255, 0.8);
+  border-color: rgba(124, 58, 237, 0.42);
+  color: #6d4a9e;
+}
+.stableGrowBtn.isHybrid.isNoMaterial:hover {
+  background: rgba(237, 233, 254, 0.96);
+  border-color: rgba(124, 58, 237, 0.65);
+}
+
 .stableDetailMainActions {
   display: flex;
   align-items: stretch;
@@ -946,16 +1059,16 @@
 .stableDetailMainActions .stableDangerBtn {
   white-space: nowrap;
   flex-shrink: 0;
-  padding: 5px 8px;
+  padding: 4px 8px;
 }
 
 .stablePrimaryBtn {
-  padding: 7px 12px;
-  border-radius: 10px;
+  padding: 4.5px 10px;
+  border-radius: 9px;
   border: 2px solid #2e1607;
   background: linear-gradient(180deg, #fcd34d 0%, #ea9316 100%);
   color: #2a1204;
-  font-size: 12px;
+  font-size: 11.4px;
   font-weight: 900;
   cursor: pointer;
   box-shadow: 0 2px 0 #2e1607;
@@ -978,23 +1091,23 @@
 }
 
 .stableGhostBtn {
-  padding: 7px 11px;
-  border-radius: 10px;
+  padding: 5.5px 10px;
+  border-radius: 9px;
   border: 1.8px solid #6b4423;
   background: rgba(255, 249, 236, 0.88);
   color: #4a2a10;
-  font-size: 11.5px;
+  font-size: 11.2px;
   font-weight: 900;
   cursor: pointer;
 }
 
 .stableDangerBtn {
-  padding: 6px 9px;
+  padding: 5.5px 8px;
   border-radius: 9px;
   border: 1.6px solid #991b1b;
   background: rgba(254, 226, 226, 0.9);
   color: #991b1b;
-  font-size: 10.8px;
+  font-size: 10.6px;
   font-weight: 900;
   cursor: pointer;
 }
@@ -1003,88 +1116,282 @@
   cursor: not-allowed;
 }
 
-/* 跨系秘典杂交仪式面板 */
-.stableRitualCard {
+/* 方案 A：显式升阶 / 杂交双通道选材确认面板（固定底栏确认钮，仅中段候选列表自适应滚屏） */
+.stablePickCard {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px;
+  gap: 4.5px;
+  padding: 6px 8px;
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
   border-radius: 12px;
-  border: 2.2px solid #6d28d9;
+  border: 2px solid #059669;
+  background: linear-gradient(180deg, #f3fdf8 0%, #e4f8ee 100%);
+  box-shadow: 0 4px 14px rgba(5, 150, 105, 0.16);
+}
+.stablePickCard.isHybrid {
+  border-color: #6d28d9;
   background: linear-gradient(180deg, #faf5ff 0%, #ede9fe 100%);
   box-shadow: 0 4px 16px rgba(109, 40, 217, 0.22);
 }
-.stableRitualTitle {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 900;
-  color: #4c1d95;
-  text-align: center;
+.stablePickCard .mountVisualBadge.isSize-md {
+  width: 38px;
+  height: 38px;
 }
-.stableRitualPair {
+.stablePickCard .mountVisualBadge.isSize-sm {
+  width: 36px;
+  height: 36px;
+}
+.stablePickHead {
   display: flex;
   align-items: center;
-  justify-content: space-around;
+  justify-content: space-between;
   gap: 6px;
+  flex-shrink: 0;
 }
-.stableRitualParent {
+.stablePickTitleGroup {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  min-width: 0;
+}
+.stablePickTitle {
+  margin: 0;
+  font-size: 12.6px;
+  font-weight: 900;
+  color: #064e3b;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.stablePickCard.isHybrid .stablePickTitle {
+  color: #4c1d95;
+}
+.stablePickSub {
+  font-size: 10px;
+  font-weight: 800;
+  color: #5c3a1a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stablePickCancelMini {
+  min-height: 25px;
+  padding: 2px 8px;
+  border-radius: 7px;
+  border: 1.4px solid rgba(94, 58, 25, 0.4);
+  background: rgba(255, 255, 255, 0.88);
+  color: #4d2e13;
+  font-size: 10.2px;
+  font-weight: 900;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.stablePickCancelMini:hover {
+  background: #fff;
+  border-color: #593517;
+}
+.stablePickPrompt {
+  font-size: 9.8px;
+  font-weight: 700;
+  color: #3f4f46;
+  line-height: 1.25;
+  flex-shrink: 0;
+}
+.stablePickCard.isHybrid .stablePickPrompt {
+  color: #5b3b8c;
+}
+.stablePickList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-height: 44px;
+  max-height: 108px;
+  overflow-y: auto;
+  padding-right: 2px;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.stablePickOption {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3.5px 6px;
+  border-radius: 9px;
+  border: 1.6px solid rgba(89, 53, 23, 0.28);
+  background: rgba(255, 253, 246, 0.94);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+}
+.stablePickOption:hover {
+  border-color: #10b981;
+  background: #fff;
+}
+.stablePickCard.isHybrid .stablePickOption:hover {
+  border-color: #8b5cf6;
+}
+.stablePickOption.isPicked {
+  border-color: #059669;
+  background: linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%);
+  box-shadow: 0 0 0 1.5px rgba(16, 185, 129, 0.52);
+}
+.stablePickCard.isHybrid .stablePickOption.isPicked {
+  border-color: #7c3aed;
+  background: linear-gradient(180deg, #f5f3ff 0%, #e9d5ff 100%);
+  box-shadow: 0 0 0 1.5px rgba(139, 92, 246, 0.52);
+}
+.stablePickOptInfo {
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 1px;
-  text-align: center;
+  min-width: 0;
+  flex: 1 1 auto;
 }
-.stableRitualCard .mountVisualBadge.isSize-md {
-  width: 42px;
-  height: 42px;
+.stablePickOptTop {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  flex-wrap: nowrap;
 }
-.stableRitualParentName { font-size: 10.5px; font-weight: 900; color: #2e1065; }
-.stableRitualParentRole { font-size: 9px; font-weight: 700; color: #6d28d9; }
-.stableRitualPlus { font-size: 18px; font-weight: 900; color: #7c3aed; }
+.stablePickOptName {
+  font-size: 10.2px;
+  font-weight: 900;
+  color: #2b1506;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stablePickOptSub {
+  font-size: 9px;
+  font-weight: 700;
+  color: #5c3a1a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stablePickOptTarget {
+  font-size: 9.2px;
+  font-weight: 900;
+  color: #6d28d9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stablePickCheck {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #059669;
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+.stablePickCard.isHybrid .stablePickCheck {
+  background: #7c3aed;
+}
+
+.stablePickPreview {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1.5px solid rgba(5, 150, 105, 0.36);
+  flex-shrink: 0;
+}
+.stablePickPreviewInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2.5px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.stablePickPreviewName {
+  font-size: 11.4px;
+  font-weight: 900;
+  color: #064e3b;
+}
+.stablePickRateOk {
+  font-size: 9.6px;
+  font-weight: 900;
+  color: #065f46;
+  background: #d1fae5;
+  padding: 1px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
 
 .stableRitualTarget {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
+  gap: 7px;
+  padding: 5px 7px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.84);
   border: 1.5px solid rgba(124, 58, 237, 0.38);
+  flex-shrink: 0;
 }
-.stableRitualTargetInfo { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.stableRitualTargetInfo { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .stableRitualHeadLine {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
 }
-.stableRitualTargetName { font-size: 11.8px; font-weight: 900; color: #3b0764; }
+.stableRitualTargetName { font-size: 11.4px; font-weight: 900; color: #3b0764; }
 .stableRitualRate {
-  font-size: 10.2px;
+  font-size: 9.8px;
   font-weight: 900;
   color: #be123c;
   background: rgba(254, 226, 226, 0.9);
-  padding: 1px 6px;
+  padding: 0.5px 6px;
   border-radius: 999px;
   white-space: nowrap;
 }
-.stableRitualTrait { font-size: 10px; font-weight: 700; color: #4c1d95; line-height: 1.3; }
+.stableRitualTrait {
+  font-size: 9.6px;
+  font-weight: 700;
+  color: #4c1d95;
+  line-height: 1.24;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 
 .stableRitualCatRow {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
+  padding: 3px 7px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.78);
-  font-size: 10.5px;
+  background: rgba(255, 255, 255, 0.82);
+  font-size: 10px;
   font-weight: 700;
   color: #1e293b;
   cursor: pointer;
+  flex-shrink: 0;
 }
 .stableRitualCatText { display: inline-flex; align-items: center; gap: 4px; }
-.stableRitualGeneLabel { font-size: 10px; font-weight: 900; color: #5b21b6; }
-.stableRitualBtns { display: grid; grid-template-columns: 1.5fr 1fr; gap: 6px; }
+.stableRitualGeneLabel { font-size: 9.8px; font-weight: 900; color: #065f46; }
+.stablePickCard.isHybrid .stableRitualGeneLabel { color: #5b21b6; }
+.stablePickCard .stableGeneChips { flex-shrink: 0; }
+.stableRitualBtns { display: grid; grid-template-columns: 1.6fr 1fr; gap: 6px; flex-shrink: 0; }
 
 /* 百骏图鉴与马驿兑换 */
 .stableCodexWrap,
@@ -1360,27 +1667,32 @@
   justify-content: center;
 }
 
-/* 马厩棋盘「可升主骑」提示标 */
-.stableCellTag.isFeedHero {
-  background: linear-gradient(180deg, #34d399, #059669);
-  color: #042f2e;
-  border-color: #064e3b;
-}
-
-/* 当前骑士专属契约紧致横条（单行 2 级信息，给下方选中坐骑卡腾出完整首屏空间） */
+/* 当前骑士专属契约紧致横条（单行 2 级信息；点击可直接选中主骑进行升阶/杂交） */
 .stableHeroPactBox {
   display: flex;
   flex-direction: column;
-  padding: 6px 8px;
+  padding: 4px 8px;
   border-radius: 10px;
   border: 1.8px solid rgba(146, 98, 42, 0.42);
   background: linear-gradient(180deg, rgba(255, 250, 238, 0.96), rgba(247, 236, 210, 0.92));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
   flex-shrink: 0;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 .stableHeroPactBox.isBound {
   border-color: #d97706;
   background: linear-gradient(180deg, rgba(255, 251, 235, 0.98), rgba(254, 243, 199, 0.92));
+}
+.stableHeroPactBox.isClickable {
+  cursor: pointer;
+}
+.stableHeroPactBox.isClickable:hover {
+  border-color: #b45309;
+  box-shadow: 0 2px 8px rgba(217, 119, 6, 0.22);
+}
+.stableHeroPactBox.isInspecting {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.76), 0 3px 10px rgba(217, 119, 6, 0.28);
 }
 .stableHeroPactBox.isResonant {
   border-style: dashed;
@@ -1393,12 +1705,12 @@
 .stablePactRow {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   min-width: 0;
 }
 .stablePactRow .mountVisualBadge.isSize-xs {
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
 }
 .stablePactEmptyRow {
   display: flex;
@@ -1411,7 +1723,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 1.5px;
 }
 .stablePactTitleRow {
   display: flex;
@@ -1606,35 +1918,85 @@
     font-size: 9.2px;
   }
   .stableDetailCard {
-    padding: 6px 8px;
+    padding: 5px 7px;
     gap: 4px;
   }
   .stableDetailCard .mountVisualBadge.isSize-md {
-    width: 42px;
-    height: 42px;
+    width: 38px;
+    height: 38px;
   }
   .stableDetailName {
-    font-size: 13.5px;
+    font-size: 13px;
   }
   .stableTraitBox {
-    padding: 4px 7px;
+    padding: 3.5px 6px;
   }
   .stableTraitDesc {
-    font-size: 9.8px;
-    line-height: 1.3;
+    font-size: 9.6px;
+    line-height: 1.26;
   }
   .stableStatChip,
   .stableGeneChip {
-    font-size: 9.2px;
-    padding: 1.5px 5px;
+    font-size: 9px;
+    padding: 1px 4.5px;
+  }
+  .stableGrowBtn {
+    min-height: 25px;
+    padding: 3.5px 6px;
+    font-size: 10.2px;
   }
   .stablePrimaryBtn {
-    padding: 5.5px 9px;
-    font-size: 10.8px;
+    padding: 4.5px 8px;
+    font-size: 10.4px;
   }
   .stableGhostBtn,
   .stableDangerBtn {
-    padding: 4.5px 8px;
-    font-size: 10px;
+    padding: 4px 7px;
+    font-size: 9.8px;
+  }
+  .stablePickCard {
+    padding: 5px 6px;
+    gap: 3.5px;
+  }
+  .stablePickTitle {
+    font-size: 11.4px;
+  }
+  .stablePickSub,
+  .stablePickPrompt {
+    font-size: 9px;
+  }
+  .stablePickList {
+    max-height: none;
+    min-height: 36px;
+    gap: 3.5px;
+  }
+  .stablePickOption {
+    padding: 2.5px 5px;
+    gap: 4px;
+  }
+  .stablePickOptName {
+    font-size: 9.4px;
+  }
+  .stablePickOptSub,
+  .stablePickOptTarget {
+    font-size: 8.4px;
+  }
+  .stablePickPreview,
+  .stableRitualTarget {
+    padding: 4px 6px;
+    gap: 5px;
+  }
+  .stablePickCard .mountVisualBadge.isSize-md,
+  .stablePickCard .mountVisualBadge.isSize-sm {
+    width: 32px;
+    height: 32px;
+  }
+  .stablePickPreviewName,
+  .stableRitualTargetName {
+    font-size: 10.6px;
+  }
+  .stableRitualCatRow {
+    padding: 2.5px 6px;
+    font-size: 9.4px;
   }
 }

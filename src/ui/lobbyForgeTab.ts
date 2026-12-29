@@ -303,7 +303,7 @@ export function renderForgeTab(opts: {
     const textWrap = el('span', 'forgeSlotTextCol');
     textWrap.append(
       el('strong', 'forgeSlotItemName isEmpty', '坐骑·马具'),
-      el('span', 'forgeSlotItemMeta isMountLinkMeta', '前往皇家马厩合成 ↗'),
+      el('span', 'forgeSlotItemMeta isMountLinkMeta', '前往皇家马厩培养 ↗'),
     );
     mountLinkBtn.append(iconWrap, textWrap);
   }
@@ -478,7 +478,7 @@ export function renderForgeTab(opts: {
       el(
         'p',
         'forgeEmptyBenchDesc',
-        '• ⚔️ 枪锋（百炼枪坊）：出战自动涨熟练度，亦可磨砺淬锋；Lv.2 解锁 4 选 1 战术铭刻，Lv.5 宗师激发 1.25× 共振。\n• ✨ 圣徽（圣印祭坛）：分炽战/铁壁/星穹三大学派，装配「主圣徽 + 辅共鸣」点亮双印套装，并与契合坐骑激活三柱共振。\n• 🐎 坐骑·马具（皇家马厩）：4×4 繁育棋盘二合一合成、跨血统杂交神兽与御厩共鸣保底。',
+        '• ⚔️ 枪锋（百炼枪坊）：出战自动涨熟练度，亦可磨砺淬锋；Lv.2 解锁 4 选 1 战术铭刻，Lv.5 宗师激发 1.25× 共振。\n• ✨ 圣徽（圣印祭坛）：分炽战/铁壁/星穹三大学派，装配「主圣徽 + 辅共鸣」点亮双印套装，并与契合坐骑激活三柱共振。\n• 🐎 坐骑·马具（皇家马厩）：4×4 繁育牧场同系升阶、T3+ 跨血统杂交异变神兽与御厩共鸣保底。',
       ),
     );
     rightCol.appendChild(emptyBench);

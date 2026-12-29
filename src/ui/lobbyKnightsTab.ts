@@ -311,7 +311,7 @@ export function renderKnightsTabView(params: RenderKnightsTabParams): void {
           effMount.isBound ? spec.shortName.slice(0, 4) : '共鸣伴骑',
         );
         mountPillBtn.append(tierBadge, label, el('span', 'armoryMountPillArrow', '▸'));
-        mountPillBtn.title = `${effMount.isBound ? '专属契约坐骑' : '御厩共鸣保底'} [${tShort}] ${mountDisplayTitle({ speciesId: effMount.mount.speciesId, tier: effMount.effectiveTier as MountTier })}\n特技：${spec.traitName} — ${spec.traitSummary}\n点击前往皇家马厩为【${heroZh(inspectHero)}】合成或换骑`;
+        mountPillBtn.title = `${effMount.isBound ? '专属契约坐骑' : '御厩共鸣保底'} [${tShort}] ${mountDisplayTitle({ speciesId: effMount.mount.speciesId, tier: effMount.effectiveTier as MountTier })}\n特技：${spec.traitName} — ${spec.traitSummary}\n点击前往皇家马厩为【${heroZh(inspectHero)}】升阶或换骑`;
       } else {
         const iconSpan = el('span', 'armoryMountPillIcon');
         iconSpan.innerHTML = stableHorseshoeSvg(14);
@@ -320,7 +320,7 @@ export function renderKnightsTabView(params: RenderKnightsTabParams): void {
           el('span', 'armoryMountPillText', '马厩换骑'),
           el('span', 'armoryMountPillArrow', '▸'),
         );
-        mountPillBtn.title = `当前使用本命战兽 · 点击前往皇家马厩为【${heroZh(inspectHero)}】合成神驹并缔结契约`;
+        mountPillBtn.title = `当前使用本命战兽 · 点击前往皇家马厩为【${heroZh(inspectHero)}】升阶培养神驹并缔结契约`;
       }
 
       mountPillBtn.addEventListener('click', (ev) => {

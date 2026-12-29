@@ -125,7 +125,7 @@ export const MOUNT_GENE_DEFS: Readonly<Record<MountGeneId, MountGeneDef>> = {
     short: '熟',
     category: 'merge',
     accent: '#ec4899',
-    desc: '参与合成时 20% 概率触发【繁育暴击】返还 1 匹同系 T1 幼驹',
+    desc: '参与升阶或杂交时 20% 概率触发【繁育暴击】返还 1 匹同系 T1 幼驹',
   },
   pureblood: {
     id: 'pureblood',
@@ -927,13 +927,13 @@ export function previewMountMerge(opts: {
   };
 
   if (source.uid === target.uid) {
-    return { ...base, reason: '同一匹坐骑无法自合' };
+    return { ...base, reason: '同一匹坐骑无法自我升阶' };
   }
   if (source.locked) {
-    return { ...base, reason: '源坐骑已上锁，请先解锁再作为材料合成' };
+    return { ...base, reason: '该材料坐骑已上锁，请先解锁后再消耗' };
   }
   if (source.tier !== target.tier) {
-    return { ...base, reason: '需要两匹相同阶位（T1~T5）的坐骑才能合成' };
+    return { ...base, reason: '需要两匹相同阶位（T1~T5）的坐骑才能升阶或杂交' };
   }
   if (source.tier >= 6) {
     return { ...base, reason: 'T6 神话神驹已达最高进化阶位' };

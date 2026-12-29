@@ -300,7 +300,7 @@ export function createStableDomainOps(ctx: MetaDomainCtx): StableDomainOps {
     summonStableMount(payMode, nowMs = Date.now(), rng = nextRandom) {
       const freeSlot = findFirstFreeSlot(mountUsedSlotSet(ctx.getState().stableMounts));
       if (freeSlot < 0) {
-        return { ok: false, message: `牧场已满 (${STABLE_GRID_SIZE}/${STABLE_GRID_SIZE})，请先合成或退役多余坐骑` };
+        return { ok: false, message: `牧场已满 (${STABLE_GRID_SIZE}/${STABLE_GRID_SIZE})，请先升阶、杂交或退役多余坐骑` };
       }
       const today = formatDailyDateKey(nowMs);
       const usedToday = ctx.getState().mountDailyFreeSummonDate === today ? ctx.getState().mountDailyFreeSummonCount : 0;
@@ -415,10 +415,10 @@ export function createStableDomainOps(ctx: MetaDomainCtx): StableDomainOps {
       const tShort = MOUNT_TIER_META[upgradedBound.tier].short;
       const bonusTxt = resolved.bonusMount ? ' · 触发【早熟】额外返还 1 匹幼驹！' : '';
       const msg = resolved.mutated
-        ? `${heroZh(hero)} 契约神兽血脉异变！晋升 [${tShort}]${title}！${bonusTxt}`
+        ? `${heroZh(hero)} 专属坐骑杂交异变！晋升 [${tShort}]${title}！${bonusTxt}`
         : resolved.preview.mode === 'hybrid'
-          ? `${heroZh(hero)} 契约坐骑秘典融育升阶为 [${tShort}]${title}（灵犀保底 ${resolved.nextPityCount}/${MOUNT_PITY_MAX}）${bonusTxt}`
-          : `${heroZh(hero)} 专属坐骑融合升阶为 [${tShort}]${title}！${bonusTxt}`;
+          ? `${heroZh(hero)} 专属坐骑杂交未异变，稳升为 [${tShort}]${title}（保底 ${resolved.nextPityCount}/${MOUNT_PITY_MAX}）${bonusTxt}`
+          : `${heroZh(hero)} 专属坐骑升阶成功！晋升 [${tShort}]${title}！${bonusTxt}`;
       return {
         ok: true,
         message: msg,
@@ -451,7 +451,7 @@ export function createStableDomainOps(ctx: MetaDomainCtx): StableDomainOps {
           rng,
         });
         if (!resolved.preview.canMerge || !resolved.resultMount) {
-          return { ok: false, message: resolved.preview.reason ?? '当前两匹坐骑无法合成' };
+          return { ok: false, message: resolved.preview.reason ?? '当前两匹坐骑无法升阶或杂交' };
         }
         const actuallyUsedCatalyst = resolved.preview.mode === 'hybrid' && wantCatalyst;
         const upgradedBound: OwnedMount = { ...resolved.resultMount, slotIndex: -1, isNew: false };
@@ -484,7 +484,9 @@ export function createStableDomainOps(ctx: MetaDomainCtx): StableDomainOps {
           ok: true,
           message: resolved.mutated
             ? `${heroZh(boundTargetHero)} 契约神兽异变！诞下 [${tShort}]${title}！${bonusTxt}`
-            : `${heroZh(boundTargetHero)} 专属坐骑融合升阶为 [${tShort}]${title}！${bonusTxt}`,
+            : resolved.preview.mode === 'hybrid'
+              ? `${heroZh(boundTargetHero)} 杂交未异变，主骑稳升 [${tShort}]${title}（灵犀 +1）${bonusTxt}`
+              : `${heroZh(boundTargetHero)} 主骑升阶成功！晋升 [${tShort}]${title}！${bonusTxt}`,
           resultMount: upgradedBound,
           mutated: resolved.mutated,
           precociousBonusMount: resolved.bonusMount,
@@ -496,7 +498,7 @@ export function createStableDomainOps(ctx: MetaDomainCtx): StableDomainOps {
       const source = mountByUid(sourceUid);
       const target = mountByUid(targetUid);
       if (!source || !target) {
-        return { ok: false, message: '未找到待合成的坐骑' };
+        return { ok: false, message: '未找到选中的坐骑' };
       }
       const wantCatalyst = useCatalyst && ctx.getState().mountCatalysts > 0;
       const usedSlotsAfter = mountUsedSlotSet(ctx.getState().stableMounts.filter((m) => m.uid !== source.uid));
@@ -511,7 +513,7 @@ export function createStableDomainOps(ctx: MetaDomainCtx): StableDomainOps {
         rng,
       });
       if (!resolved.preview.canMerge || !resolved.resultMount) {
-        return { ok: false, message: resolved.preview.reason ?? '当前两匹坐骑无法合成' };
+        return { ok: false, message: resolved.preview.reason ?? '当前两匹坐骑无法升阶或杂交' };
       }
       const actuallyUsedCatalyst = resolved.preview.mode === 'hybrid' && wantCatalyst;
       const remaining = ctx.getState().stableMounts.filter((m) => m.uid !== source.uid && m.uid !== target.uid);
@@ -538,10 +540,10 @@ export function createStableDomainOps(ctx: MetaDomainCtx): StableDomainOps {
       const tShort = MOUNT_TIER_META[resolved.resultMount.tier].short;
       const bonusTxt = resolved.bonusMount ? ` · 触发【早熟】额外返还 1 匹幼驹！` : '';
       const msg = resolved.mutated
-        ? `血脉共鸣异变！诞下稀世神兽 [${tShort}]${title}！${bonusTxt}`
+        ? `跨系杂交异变！诞下稀世神兽 [${tShort}]${title}！${bonusTxt}`
         : resolved.preview.mode === 'hybrid'
-          ? `秘典融育升阶为 [${tShort}]${title}（灵犀保底 ${resolved.nextPityCount}/${MOUNT_PITY_MAX}）${bonusTxt}`
-          : `合成进化成功！获得 [${tShort}]${title}${bonusTxt}`;
+          ? `杂交未异变，稳升为 [${tShort}]${title}（保底 ${resolved.nextPityCount}/${MOUNT_PITY_MAX}）${bonusTxt}`
+          : `升阶成功！晋升 [${tShort}]${title}${bonusTxt}`;
       return {
         ok: true,
         message: msg,
@@ -617,7 +619,7 @@ export function createStableDomainOps(ctx: MetaDomainCtx): StableDomainOps {
         }
       }
       if (mergedCount === 0) {
-        return { ok: false, message: '当前没有可一键快合的未锁定同系 T1 幼驹', mergedCount: 0 };
+        return { ok: false, message: '当前没有可一键升至 T2 的未锁定同系 T1 幼驹', mergedCount: 0 };
       }
       const ok = ctx.persist({
         ...ctx.getState(),
@@ -625,7 +627,7 @@ export function createStableDomainOps(ctx: MetaDomainCtx): StableDomainOps {
         mountCodex: nextCodex,
       });
       return ok
-        ? { ok: true, message: `一键快合完成！共合出 ${mergedCount} 匹 T2 良驹`, mergedCount }
+        ? { ok: true, message: `一键升 T2 完成！共升出 ${mergedCount} 匹 T2 良驹`, mergedCount }
         : { ok: false, message: '保存失败', mergedCount: 0 };
     },
     toggleMountLock(uid) {
@@ -639,7 +641,7 @@ export function createStableDomainOps(ctx: MetaDomainCtx): StableDomainOps {
           ),
         });
         return ok
-          ? { ok: true, message: nextLocked ? `已上锁「${mountDisplayTitle(m)}」，防止误合与误退役` : `已解锁「${mountDisplayTitle(m)}」` }
+          ? { ok: true, message: nextLocked ? `已上锁「${mountDisplayTitle(m)}」，防止作为材料消耗或误退役` : `已解锁「${mountDisplayTitle(m)}」` }
           : { ok: false, message: '保存失败' };
       }
       const ownerHero = HERO_IDS.find((h) => ctx.getState().heroMounts[h]?.uid === uid);
@@ -670,7 +672,7 @@ export function createStableDomainOps(ctx: MetaDomainCtx): StableDomainOps {
         if (freeSlot < 0) {
           return {
             ok: false,
-            message: `4×4 繁育牧场已满 (${STABLE_GRID_SIZE}/${STABLE_GRID_SIZE})，请先合成或退役 1 匹牧场坐骑再解契回栏`,
+            message: `4×4 繁育牧场已满 (${STABLE_GRID_SIZE}/${STABLE_GRID_SIZE})，请先升阶、杂交或退役 1 匹牧场坐骑再解契回栏`,
           };
         }
         const nextHeroMounts: Partial<Record<HeroId, OwnedMount>> = { ...ctx.getState().heroMounts };
