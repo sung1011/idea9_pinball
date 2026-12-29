@@ -27,7 +27,6 @@ import { renderLobbyModeDeck } from './lobbyModeDeck';
 import {
   renderChestDropModal,
   renderPlayGearRack,
-  renderPlayMountCard,
   type ChestDropModalData,
 } from './lobbyPlayCards';
 import {
@@ -567,29 +566,13 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       render,
     });
 
-    const openStableForHero = (targetHero: HeroId): void => {
-      stableState.hero = targetHero;
-      stableState.selectedUid = null;
-      stableState.subTab = 'detail';
-      stableState.pendingHybrid = null;
-      switchNavTab('stable');
-    };
-
     const playChildren: HTMLElement[] = [centerCol];
-    if (onboarding.showPlayMountCard) {
-      playChildren.push(
-        renderPlayMountCard({
-          meta: opts.meta,
-          hero: showHero,
-          onOpenStable: () => openStableForHero(showHero),
-        }),
-      );
-    }
     if (onboarding.showPlayGearRack) {
       playChildren.push(
         renderPlayGearRack({
           meta: opts.meta,
           hero: showHero,
+          showMountAlert: onboarding.showPlayMountCard,
           onOpenForge: (slot) => {
             forgeState.hero = showHero;
             forgeState.filterSlot = slot;
@@ -606,6 +589,14 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     }
     grid.append(...playChildren);
     stageBody.appendChild(grid);
+  };
+
+  const openStableForHero = (targetHero: HeroId): void => {
+    stableState.hero = targetHero;
+    stableState.selectedUid = null;
+    stableState.subTab = 'detail';
+    stableState.pendingHybrid = null;
+    switchNavTab('stable');
   };
 
   const renderLazyTabPlaceholder = (key: LobbyLazyModuleKey, label: string): void => {
@@ -642,6 +633,10 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         activeTab = 'play';
         tryPickBattleHero(target);
         showToast(`已切换出战骑士：${heroZh(target)}`);
+      },
+      onOpenStable: (targetHero) => {
+        opts.skillDemo?.unmount();
+        openStableForHero(targetHero);
       },
       onJumpToCampaignChapter: (chapterId) => jumpToCampaignChapter(chapterId),
       onJumpToRoadMilestone: (milestoneId) => jumpToRoadMilestone(milestoneId),

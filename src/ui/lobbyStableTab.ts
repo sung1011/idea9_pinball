@@ -61,8 +61,6 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-export { renderPlayMountCard } from './lobbyPlayCards';
-
 /** 皇家马厩全屏羊皮纸双栏工作台：左 4×4 繁育牧场合成棋盘（离格契约不占格子），右 每英雄专属契约/共鸣保底/马具物理手感/图鉴/马驿。 */
 export function renderStableTab(opts: {
   body: HTMLElement;

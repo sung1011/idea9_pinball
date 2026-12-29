@@ -51,6 +51,7 @@ export const APP_VERSION = {
 };
 
 export const CHANGE_LOG: readonly ChangeLogItem[] = [
+  { title: '🏇 主大厅减负收口：移除立绘左侧独立「皇家马厩」挂牌，左侧草场视野更通透聚焦骑士立绘' },
   { title: '🛡️ 自动化回归防线升级：新增 6 组 Wave 4 核心机制与模块化单测（总计 32/32 全绿）' },
   { title: '🏗️ 赛局引擎无环解耦：matchSession.ts 瘦身 34%（3359→2202 行），抽离 3 大核心子模块' },
   { title: '🧩 AI 引擎无环模块化拆解：simpleBot.ts 瘦身 79%（1758→369 行），拆分为 4 个内聚子模块' },

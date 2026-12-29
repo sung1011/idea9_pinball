@@ -7,7 +7,7 @@ export type OnboardingProfile = {
   stage: OnboardingStage;
   /** 是否在顶部栏展示重铸火漆（首战前余额为 0 时隐藏降噪） */
   showWaxInTopBar: boolean;
-  /** 是否在主大厅展示左侧坐骑卡（stage >= 2 或已契约坐骑时展示） */
+  /** 是否在主大厅右侧战备三柱的坐骑槽点亮皇家马厩待办角标（stage >= 2 或已契约坐骑时激活） */
   showPlayMountCard: boolean;
   /** 是否在主大厅展示右侧三柱战备架（stage >= 1 或拥有战具/契约坐骑时展示） */
   showPlayGearRack: boolean;

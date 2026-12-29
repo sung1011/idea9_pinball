@@ -9,6 +9,12 @@ import {
   isArmoryRecruitHero,
   type MetaStore,
 } from '../core/metaSave';
+import {
+  MOUNT_SPECIES,
+  MOUNT_TIER_META,
+  mountDisplayTitle,
+  type MountTier,
+} from '../core/mountStable';
 import { campaignChapterForHero, type CampaignChapterId } from '../core/pveTypes';
 import { allHeroesRankOrder, milestoneForHeroSkill } from '../core/rankSystem';
 import {
@@ -41,6 +47,7 @@ import {
   makeNewBadge,
   mountSkillIcon,
 } from './lobbyIcons';
+import { stableHorseshoeSvg } from './mountIcons';
 
 export type KnightsTabState = {
   inspectHero: HeroId;
@@ -55,6 +62,7 @@ export type RenderKnightsTabParams = {
   getHero: () => HeroId;
   skillDemo?: LobbySkillDemoBridge;
   onDeployHeroToPlay: (hero: HeroId) => void;
+  onOpenStable?: (hero: HeroId) => void;
   onJumpToCampaignChapter: (chapterId: CampaignChapterId) => void;
   onJumpToRoadMilestone: (milestoneId: string) => void;
   onChanged?: () => void;
@@ -71,6 +79,7 @@ export function renderKnightsTabView(params: RenderKnightsTabParams): void {
     getHero,
     skillDemo,
     onDeployHeroToPlay,
+    onOpenStable,
     onJumpToCampaignChapter,
     onJumpToRoadMilestone,
     onChanged,
@@ -264,6 +273,64 @@ export function renderKnightsTabView(params: RenderKnightsTabParams): void {
 
   const actBox = el('div', 'armoryHeroAct');
   if (heroUnlocked) {
+    if (onOpenStable) {
+      const effMount = meta.getHeroEffectiveMount(inspectHero);
+      const isHybrid = Boolean(
+        effMount.mount && MOUNT_SPECIES[effMount.mount.speciesId].isHybrid,
+      );
+      const mountPillCls = [
+        'armoryMountPillBtn',
+        effMount.mount
+          ? effMount.isBound
+            ? 'isBound'
+            : 'isResonant'
+          : 'isDefault',
+        isHybrid ? 'isHybrid' : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      const mountPillBtn = el('button', mountPillCls);
+      mountPillBtn.type = 'button';
+      mountPillBtn.dataset.knightOpenStable = inspectHero;
+      mountPillBtn.dataset.mountState =
+        effMount.mount && effMount.effectiveTier > 0
+          ? `${effMount.mount.speciesId}:T${effMount.effectiveTier}${effMount.isBound ? '' : ':res'}`
+          : 'default';
+
+      if (effMount.mount && effMount.effectiveTier > 0) {
+        const spec = MOUNT_SPECIES[effMount.mount.speciesId];
+        const tShort = MOUNT_TIER_META[effMount.effectiveTier as MountTier].short;
+        const tierBadge = el(
+          'span',
+          `armoryMountPillTier isTier-${effMount.effectiveTier}${!effMount.isBound ? ' isResonant' : ''}`,
+          effMount.isBound ? (spec.isHybrid ? `${tShort}异` : tShort) : `共${tShort}`,
+        );
+        const label = el(
+          'span',
+          'armoryMountPillText',
+          effMount.isBound ? spec.shortName.slice(0, 4) : '共鸣伴骑',
+        );
+        mountPillBtn.append(tierBadge, label, el('span', 'armoryMountPillArrow', '▸'));
+        mountPillBtn.title = `${effMount.isBound ? '专属契约坐骑' : '御厩共鸣保底'} [${tShort}] ${mountDisplayTitle({ speciesId: effMount.mount.speciesId, tier: effMount.effectiveTier as MountTier })}\n特技：${spec.traitName} — ${spec.traitSummary}\n点击前往皇家马厩为【${heroZh(inspectHero)}】合成或换骑`;
+      } else {
+        const iconSpan = el('span', 'armoryMountPillIcon');
+        iconSpan.innerHTML = stableHorseshoeSvg(14);
+        mountPillBtn.append(
+          iconSpan,
+          el('span', 'armoryMountPillText', '马厩换骑'),
+          el('span', 'armoryMountPillArrow', '▸'),
+        );
+        mountPillBtn.title = `当前使用本命战兽 · 点击前往皇家马厩为【${heroZh(inspectHero)}】合成神驹并缔结契约`;
+      }
+
+      mountPillBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        onOpenStable(inspectHero);
+      });
+      actBox.appendChild(mountPillBtn);
+    }
+
     const isCur = curHero === inspectHero;
     const btn = el(
       'button',

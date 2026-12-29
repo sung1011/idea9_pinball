@@ -44,83 +44,7 @@
   }
 }
 
-/* 主大厅中央战马左侧对称伴骑挂牌（与右侧 .lobbyGearRackA 左右呼应） */
-.lobbyMountCardA {
-  position: absolute;
-  right: calc(50% + 146px);
-  top: 41%;
-  transform: translateY(-52%);
-  z-index: 15;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  width: 82px;
-  padding: 5px 5px 6px;
-  border-radius: 13px;
-  border: 2.2px solid #24150B;
-  background: linear-gradient(180deg, rgba(44, 27, 13, 0.88) 0%, rgba(28, 17, 8, 0.93) 100%);
-  box-shadow:
-    0 6px 14px rgba(10, 14, 5, 0.42),
-    inset 0 1px 0 rgba(246, 212, 146, 0.25);
-  box-sizing: border-box;
-}
-
-.lobbyMountCapA {
-  font-size: 9.5px;
-  font-weight: 900;
-  color: #F7D896;
-  letter-spacing: 0.03em;
-  line-height: 1.1;
-  white-space: nowrap;
-}
-
-.lobbyMountBtnA {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  width: 70px;
-  min-height: 112px;
-  padding: 6px 4px 5px;
-  border-radius: 10px;
-  border: 2px solid rgba(226, 194, 136, 0.45);
-  background: radial-gradient(circle at 50% 35%, rgba(86, 128, 52, 0.42), rgba(22, 14, 7, 0.72));
-  color: #FFF4DC;
-  cursor: pointer;
-  box-sizing: border-box;
-  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
-}
-
-.lobbyMountBtnA:hover {
-  transform: translateY(-2px);
-  border-color: #F6CF69;
-  box-shadow: 0 5px 14px rgba(245, 192, 74, 0.34);
-}
-
-.lobbyMountBtnA.isTier-3 { border-color: #34d399; }
-.lobbyMountBtnA.isTier-4 { border-color: #c084fc; }
-.lobbyMountBtnA.isTier-5 { border-color: #f59e0b; box-shadow: inset 0 0 12px rgba(245, 158, 11, 0.28); }
-.lobbyMountBtnA.isTier-6,
-.lobbyMountBtnA.isHybrid {
-  border-color: #fb7185;
-  background: radial-gradient(circle at 50% 32%, rgba(168, 85, 247, 0.34), rgba(24, 14, 10, 0.84));
-  box-shadow: inset 0 0 14px rgba(251, 113, 133, 0.32);
-}
-
-.lobbyMountDefaultIconA {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  background: rgba(255, 232, 178, 0.12);
-  border: 1.5px dashed rgba(246, 207, 105, 0.48);
-}
-
+/* 坐骑品阶角标（复用于右侧战备三柱中槽与匹配/马厩卡片） */
 .lobbyMountTierPip {
   position: absolute;
   top: 3px;
@@ -140,46 +64,12 @@
 .lobbyMountTierPip.isTier-5 { background: #fbbf24; color: #361904; }
 .lobbyMountTierPip.isTier-6 { background: linear-gradient(135deg, #fb7185, #fbbf24); color: #2a0a0f; }
 
-.lobbyMountNameA {
-  font-size: 10px;
-  font-weight: 900;
-  color: #FFF4DC;
-  line-height: 1.15;
-  text-align: center;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lobbyMountTraitA {
-  font-size: 8.5px;
-  font-weight: 800;
-  color: #F6CF69;
-  line-height: 1.1;
-  opacity: 0.92;
-}
-
-.lobbyMountStatusChip {
-  margin-top: 2px;
-  padding: 1.5px 5px;
-  border-radius: 999px;
-  font-size: 8.5px;
-  font-weight: 900;
-  background: rgba(255, 245, 224, 0.14);
-  color: #E7D6B6;
-  white-space: nowrap;
-}
-.lobbyMountStatusChip.isHot {
-  background: linear-gradient(180deg, #FBD35D 0%, #DF8D1B 100%);
-  color: #2B1506;
-  border: 1px solid #3B1F0A;
-}
-
-.lobbyMountAlertDot {
+/* 右侧战备三柱中槽（坐骑马具）：左上角马厩待办提醒徽标（赏/免/金/合，避开右上角阶标） */
+.lobbyGearMountAlertDot {
   position: absolute;
   top: -5px;
   left: -5px;
+  z-index: 4;
   min-width: 16px;
   height: 16px;
   padding: 0 3px;
@@ -187,12 +77,92 @@
   background: linear-gradient(180deg, #ff5f56, #c81e1e);
   border: 1.5px solid #2b1408;
   color: #fff9eb;
-  font-size: 9px;
+  font-size: 8.8px;
   font-weight: 900;
+  line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.42);
+  pointer-events: none;
+}
+
+/* 骑士名册头栏：伴骑状态与一键跳转皇家马厩胶囊钮（桌面 >=32px 热区，移动端紧凑对齐） */
+.armoryMountPillBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 3px 9px 3px 7px;
+  border-radius: 9px;
+  border: 2px solid #593517;
+  background: linear-gradient(180deg, #fff6df 0%, #ead2a1 100%);
+  color: #361e0b;
+  font: 900 11.5px/1 "WenQuanYi Micro Hei", "Droid Sans Fallback", system-ui, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.armoryMountPillBtn:hover {
+  transform: translateY(-1px);
+  border-color: #d97706;
+  box-shadow: 0 3px 8px rgba(180, 83, 9, 0.24);
+}
+.armoryMountPillBtn:active {
+  transform: translateY(1px);
+}
+.armoryMountPillBtn.isBound {
+  border-color: #b45309;
+  background: linear-gradient(180deg, #fffbeb 0%, #fde68a 100%);
+}
+.armoryMountPillBtn.isResonant {
+  border-style: dashed;
+  border-color: #0284c7;
+  background: linear-gradient(180deg, #f0f9ff 0%, #dbeafe 100%);
+  color: #0c4a6e;
+}
+.armoryMountPillBtn.isHybrid {
+  border-color: #7c3aed;
+  background: linear-gradient(180deg, #fdf4ff 0%, #f3e8ff 100%);
+  color: #3b0764;
+}
+.armoryMountPillIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+.armoryMountPillTier {
+  padding: 1px 4px;
+  border-radius: 5px;
+  font-size: 9.5px;
+  font-weight: 900;
+  line-height: 1.2;
+  background: #cbd5e1;
+  color: #1c1008;
+  border: 1px solid #351c0a;
+}
+.armoryMountPillTier.isTier-2 { background: #60a5fa; color: #081c36; }
+.armoryMountPillTier.isTier-3 { background: #34d399; color: #062c22; }
+.armoryMountPillTier.isTier-4 { background: #c084fc; color: #240740; }
+.armoryMountPillTier.isTier-5 { background: #fbbf24; color: #361904; }
+.armoryMountPillTier.isTier-6 { background: linear-gradient(135deg, #fb7185, #fbbf24); color: #2a0a0f; }
+.armoryMountPillTier.isResonant {
+  background: linear-gradient(135deg, #38bdf8, #a78bfa);
+  color: #0b182e;
+}
+.armoryMountPillText {
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.armoryMountPillArrow {
+  font-size: 10px;
+  opacity: 0.72;
 }
 
 /* 1:1 真实战场坐骑贴图徽章预览组件 */
@@ -1200,6 +1170,11 @@
   border-color: #fbbf24;
   background: linear-gradient(180deg, rgba(162, 96, 14, 0.94) 0%, rgba(86, 44, 8, 0.97) 100%);
 }
+.lobbyGearSlotBtnA.isMountSlot.isHybrid {
+  border-color: #fb7185;
+  background: linear-gradient(180deg, rgba(126, 34, 206, 0.9) 0%, rgba(74, 18, 86, 0.96) 100%);
+  box-shadow: inset 0 0 10px rgba(251, 113, 133, 0.34);
+}
 .lobbyGearSlotBtnA.isMountSlot.isResonant {
   border-style: dashed;
   border-color: #38bdf8;
@@ -1221,10 +1196,6 @@
 .mmMountPip.isResonant {
   background: linear-gradient(135deg, #38bdf8, #a78bfa) !important;
   color: #0b182e !important;
-}
-.lobbyMountBtnA.isResonant {
-  border-style: dashed;
-  border-color: #38bdf8;
 }
 
 /* 铁匠铺中间「坐骑·马具」直达马厩联动槽 */
@@ -1431,21 +1402,21 @@
 
 /* 手机横屏紧凑适配（956×440 / 844×390） */
 @media (max-height: 520px), (max-width: 980px) {
-  .lobbyMountCardA {
-    right: calc(50% + 144px);
-    width: 72px;
-    padding: 4px 4px 5px;
-    gap: 3px;
+  .lobbyGearMountAlertDot {
+    top: -4px;
+    left: -4px;
+    min-width: 14px;
+    height: 14px;
+    font-size: 8px;
   }
-  .lobbyMountBtnA {
-    width: 62px;
-    min-height: 94px;
-    padding: 4px 3px;
-    gap: 2px;
+  .armoryMountPillBtn {
+    min-height: 28px;
+    padding: 2px 7px 2px 5px;
+    gap: 4px;
+    font-size: 10.5px;
   }
-  .lobbyMountBtnA .mountVisualBadge.isSize-md {
-    width: 42px;
-    height: 42px;
+  .armoryMountPillText {
+    max-width: 56px;
   }
   .lobbyParchmentInner.isStable {
     padding: 5px 8px;
