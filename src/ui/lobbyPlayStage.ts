@@ -413,6 +413,7 @@ export function renderLobbyBottomLeftDock(opts: LobbyBottomLeftDockOpts): {
           waxGranted: opened.waxGranted ?? 1,
           gear: opened.gearGranted,
           mountBonus: opened.mountBonus,
+          astrolabeBonus: opened.astrolabeBonus,
         });
       }
       opts.onChanged?.();

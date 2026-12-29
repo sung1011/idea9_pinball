@@ -373,6 +373,25 @@ async function main() {
           }
           await sleep(100);
         }
+
+        document.querySelector('[data-lobby-nav="astrolabe"]')?.click();
+        let astrolabeLoaded = false;
+        const aStart = Date.now();
+        while (Date.now() - aStart < 8000) {
+          if (document.querySelector('[data-astrolabe-tab] .astroSvg')) {
+            astrolabeLoaded = true;
+            break;
+          }
+          await sleep(100);
+        }
+        let astrolabeRotated = false;
+        if (astrolabeLoaded) {
+          const rotBtn = document.querySelector('[data-astro-rotate="cw"]');
+          rotBtn?.click();
+          await sleep(90);
+          astrolabeRotated = Boolean(document.querySelector('[data-astrolabe-tab] .astroSvg'));
+        }
+
         document.querySelector('.lobbyBackHomeBtnA')?.click();
         await sleep(120);
         const backToPlay = Boolean(document.querySelector('.lobbyStandeeWrap'));
@@ -388,7 +407,16 @@ async function main() {
         const hasPwaLabel = settingsText.includes('PWA 离线缓存已就绪') || settingsText.includes('PWA 静态加速已启用');
         const staticCache = 'caches' in window ? await caches.open('ks-static-v1') : null;
         const staticKeys = staticCache ? (await staticCache.keys()).map((r) => r.url) : [];
-        return { skillPopOpen, modeDrawerOpen, knightsLoaded, backToPlay, hasPwaLabel, staticCount: staticKeys.length };
+        return {
+          skillPopOpen,
+          modeDrawerOpen,
+          knightsLoaded,
+          astrolabeLoaded,
+          astrolabeRotated,
+          backToPlay,
+          hasPwaLabel,
+          staticCount: staticKeys.length,
+        };
       })()`,
       awaitPromise: true,
       returnByValue: true,
@@ -398,6 +426,8 @@ async function main() {
       !ui?.skillPopOpen ||
       !ui?.modeDrawerOpen ||
       !ui?.knightsLoaded ||
+      !ui?.astrolabeLoaded ||
+      !ui?.astrolabeRotated ||
       !ui?.backToPlay ||
       !ui?.hasPwaLabel ||
       !(ui?.staticCount >= 1)
@@ -414,14 +444,14 @@ async function main() {
     }
 
     console.log(
-      `✓ 生产模式 PWA & 大厅交互校验通过 — sw=${swInfo.count}, caches=[${swInfo.caches.join(',')}], staticCached=${ui.staticCount}, knightsLazy=ok, pwaStatus=ok, badResponses=0`,
+      `✓ 生产模式 PWA & 大厅交互校验通过 — sw=${swInfo.count}, caches=[${swInfo.caches.join(',')}], staticCached=${ui.staticCount}, knightsLazy=ok, astrolabeLazy=ok, pwaStatus=ok, badResponses=0`,
     );
 
     // 第三阶段：双端布局、触控热区与移动端横屏 (844×390) 触屏滚屏回归守卫
     const phase3ExceptionsBefore = exceptions.length;
     const phase3ConsoleBefore = consoleErrors.length;
 
-    // 3A) 桌面端 1280×720：设置弹窗与玩法抽屉内无 <30px 微型按钮且严禁越出视口
+    // 3A) 桌面端 1280×720：设置弹窗、玩法抽屉与圣印星盘内无 <30px 微型按钮且严禁越出视口
     const deskAuditRes = await cdp.send('Runtime.evaluate', {
       expression: `(async () => {
         const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -458,7 +488,15 @@ async function main() {
         document.querySelector('.lobbyModeDrawer .lobbySkillPopClose')?.click();
         await sleep(60);
 
-        return { settingsAudit, drawerAudit };
+        document.querySelector('[data-lobby-nav="knights"]')?.click();
+        await sleep(100);
+        document.querySelector('[data-lobby-nav="astrolabe"]')?.click();
+        await sleep(120);
+        const astrolabeAudit = auditBox('[data-astrolabe-tab]');
+        document.querySelector('.lobbyBackHomeBtnA')?.click();
+        await sleep(80);
+
+        return { settingsAudit, drawerAudit, astrolabeAudit };
       })()`,
       awaitPromise: true,
       returnByValue: true,
@@ -470,12 +508,15 @@ async function main() {
       deskAudit.settingsAudit.tinyBtns.length > 0 ||
       !deskAudit?.drawerAudit?.found ||
       deskAudit.drawerAudit.overflow ||
-      deskAudit.drawerAudit.tinyBtns.length > 0
+      deskAudit.drawerAudit.tinyBtns.length > 0 ||
+      !deskAudit?.astrolabeAudit?.found ||
+      deskAudit.astrolabeAudit.overflow ||
+      deskAudit.astrolabeAudit.tinyBtns.length > 0
     ) {
       throw new Error(`桌面端 1280×720 热区/布局守卫失败: ${JSON.stringify(deskAudit)}`);
     }
 
-    // 3B) 移动端横屏 844×390（触摸仿真）：校验零越界、弹窗/抽屉/名册滚屏区均放行 pan-y
+    // 3B) 移动端横屏 844×390（触摸仿真）：校验零越界、弹窗/抽屉/名册/圣印星盘滚屏区均放行 pan-y
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: 844,
       height: 390,
@@ -531,10 +572,18 @@ async function main() {
           }
           await sleep(100);
         }
+
+        document.querySelector('[data-lobby-nav="astrolabe"]')?.click();
+        await sleep(120);
+        const astroBoard = checkBox('[data-astrolabe-tab]');
+        const astroScroller = document.querySelector('.astroDetailScroll, .astroBagList');
+        const astroTouchAction = astroScroller ? getComputedStyle(astroScroller).touchAction : 'missing';
+        const astroHOverflow = document.documentElement.scrollWidth > vw + 2;
+
         document.querySelector('.lobbyBackHomeBtnA')?.click();
         await sleep(100);
 
-        return { vw, vh, hOverflow, drawer, settings, scrollTrap };
+        return { vw, vh, hOverflow, drawer, settings, scrollTrap, astroBoard, astroTouchAction, astroHOverflow };
       })()`,
       awaitPromise: true,
       returnByValue: true,
@@ -544,12 +593,16 @@ async function main() {
     if (
       !mob ||
       mob.hOverflow ||
+      mob.astroHOverflow ||
       !mob.drawer?.found ||
       mob.drawer.overflow ||
       !touchOk(mob.drawer.touchAction) ||
       !mob.settings?.found ||
       mob.settings.overflow ||
       !touchOk(mob.settings.touchAction) ||
+      !mob.astroBoard?.found ||
+      mob.astroBoard.overflow ||
+      !touchOk(mob.astroTouchAction) ||
       mob.scrollTrap
     ) {
       throw new Error(`移动端横屏 844×390 布局与触屏滚屏守卫失败: ${JSON.stringify(mob)}`);
@@ -564,7 +617,7 @@ async function main() {
     }
 
     console.log(
-      `✓ 双端布局与触屏滚屏回归守卫通过 — desktop(1280×720) tinyBtns=0 overflow=0, mobile(${mob.vw}×${mob.vh}) overflow=0 touchScroll=[drawer:${mob.drawer.touchAction}, settings:${mob.settings.touchAction}] scrollTrap=none`,
+      `✓ 双端布局与触屏滚屏回归守卫通过 — desktop(1280×720) tinyBtns=0 overflow=0 (settings+drawer+astrolabe), mobile(${mob.vw}×${mob.vh}) overflow=0 touchScroll=[drawer:${mob.drawer.touchAction}, settings:${mob.settings.touchAction}, astrolabe:${mob.astroTouchAction}] scrollTrap=none`,
     );
   } finally {
     cleanup();

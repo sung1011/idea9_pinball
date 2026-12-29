@@ -235,12 +235,15 @@ export function renderLobbyTopBeam(opts: LobbyTopBeamOpts): void {
     const unseenGear = opts.meta.unseenGearCount();
     const stableBadge =
       opts.meta.claimableMountCodexCount() + (opts.meta.mergeableMountPairCount() > 0 ? 1 : 0);
+    const astroBadge =
+      opts.meta.condensableSigilCount() + opts.meta.unseenAstrolabeCount();
     const subNav = el('nav', 'lobbySubNavPill');
     subNav.setAttribute('aria-label', '大厅分页');
     const items: readonly { id: LobbyTabId; label: string; badge?: number }[] = [
       { id: 'knights', label: '骑士名册' },
       { id: 'forge', label: '铁匠铺', badge: unseenGear },
       { id: 'stable', label: '皇家马厩', badge: stableBadge },
+      { id: 'astrolabe', label: '圣印星盘', badge: astroBadge },
       { id: 'campaign', label: '英雄战役' },
       { id: 'road', label: '荣耀大道', badge: claimCount },
     ];
@@ -251,7 +254,11 @@ export function renderLobbyTopBeam(opts: LobbyTopBeamOpts): void {
       tabBtn.classList.toggle('isOn', activeTab === item.id);
       const tabIsNew =
         activeTab !== item.id &&
-        (item.id === 'campaign' || item.id === 'knights' || item.id === 'forge' || item.id === 'stable') &&
+        (item.id === 'campaign' ||
+          item.id === 'knights' ||
+          item.id === 'forge' ||
+          item.id === 'stable' ||
+          item.id === 'astrolabe') &&
         opts.meta.isLobbyTabNew(item.id);
       tabBtn.dataset.isNew = tabIsNew ? '1' : '0';
       tabBtn.appendChild(el('span', 'lobbyTabLabel', item.label));

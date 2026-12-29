@@ -1,10 +1,14 @@
 import { heroZh, type HeroId } from '../heroes/heroIds';
 import {
+  CREST_CORES,
+  sigilDisplayName,
+  type AstrolabeDropBonus,
+} from '../core/crestAstrolabe';
+import {
   GEAR_RARITY_META,
   GEAR_SLOT_META,
   GEAR_TEMPLATES,
   LANCE_ENGRAVINGS,
-  crestAttuneLevelOf,
   formatGearSubStat,
   lanceMasterySnapshotOf,
   type GearSlot,
@@ -20,7 +24,13 @@ import {
   mountDisplayTitle,
   type MountTier,
 } from '../core/mountStable';
-import { gearItemSvg, gearSlotSvg } from './gearIcons';
+import {
+  astrolabeStarSvg,
+  crestCoreSvg,
+  gearItemSvg,
+  gearSlotSvg,
+  stardustIconSvg,
+} from './gearIcons';
 import {
   catalystHerbSvg,
   createMountVisualBadge,
@@ -34,6 +44,7 @@ export type ChestDropModalData = {
   gear: OwnedGearItem;
   equippedToHero?: HeroId;
   mountBonus?: MountDropBonus;
+  astrolabeBonus?: AstrolabeDropBonus;
 };
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -49,92 +60,74 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-/** 主界面出战骑士立绘旁：三柱战备竖列（枪锋·熟练铭刻 / 坐骑马具·马厩合成 / 圣徽·双印共鸣）。 */
+/** 主界面出战骑士立绘旁：三柱战备竖列（枪锋·铁匠铺 / 坐骑马具·皇家马厩 / 圣徽·圣印星盘）。 */
 export function renderPlayGearRack(opts: {
   meta: MetaStore;
   hero: HeroId;
   showMountAlert?: boolean;
   onOpenForge: (slot: GearSlot) => void;
   onOpenStable: () => void;
+  onOpenAstrolabe: () => void;
 }): HTMLElement {
   const rack = el('aside', 'lobbyGearRackA');
-  rack.setAttribute('aria-label', `${heroZh(opts.hero)}战备三柱（枪锋 / 坐骑马具 / 圣徽）`);
+  rack.setAttribute('aria-label', `${heroZh(opts.hero)}战备三柱（枪锋 / 坐骑马具 / 圣徽星盘）`);
   const state = opts.meta.getState();
   const equipped = opts.meta.getHeroGear(opts.hero);
-  const crestSub = opts.meta.getHeroCrestSub(opts.hero);
-  const crestRes = opts.meta.getHeroCrestResonance(opts.hero);
   const effMount = opts.meta.getHeroEffectiveMount(opts.hero);
+  const astroEval = opts.meta.getHeroAstrolabeEval(opts.hero);
   const ownedCount = state.gearInventory.length;
   const equippedCount =
-    (equipped.lance ? 1 : 0) + (effMount.mount ? 1 : 0) + (equipped.crest ? 1 : 0);
+    (equipped.lance ? 1 : 0) + (effMount.mount ? 1 : 0) + (astroEval.core ? 1 : 0);
 
   const cap = el('div', 'lobbyGearRackCapA', `战备 ${equippedCount}/3`);
   rack.appendChild(cap);
 
-  const renderForgeSlotBtn = (slot: GearSlot): HTMLButtonElement => {
-    const item = equipped[slot];
-    const sm = GEAR_SLOT_META[slot];
-    const btn = el(
-      'button',
-      item
-        ? `lobbyGearSlotBtnA isFilled isRarity-${item.rarity}${slot === 'crest' && crestRes.setId ? ' isResonanceLit' : ''}`
-        : 'lobbyGearSlotBtnA isEmpty',
-    );
-    btn.type = 'button';
-    btn.dataset.lobbyGearSlot = slot;
-    btn.dataset.filled = item ? '1' : '0';
+  // 上槽：枪锋（铁匠铺）
+  const lanceItem = equipped.lance;
+  const sm = GEAR_SLOT_META.lance;
+  const lanceBtn = el(
+    'button',
+    lanceItem ? `lobbyGearSlotBtnA isFilled isRarity-${lanceItem.rarity}` : 'lobbyGearSlotBtnA isEmpty',
+  );
+  lanceBtn.type = 'button';
+  lanceBtn.dataset.lobbyGearSlot = 'lance';
+  lanceBtn.dataset.filled = lanceItem ? '1' : '0';
 
-    if (item) {
-      const tpl = GEAR_TEMPLATES[item.templateId];
-      const rm = GEAR_RARITY_META[item.rarity];
-      const icon = el('span', 'lobbyGearSlotIconA');
-      icon.innerHTML = gearItemSvg(item.templateId, item.rarity, 28);
-      const name = el('span', 'lobbyGearSlotNameA', tpl.name.slice(0, 4));
-      let pipLabel = rm.short;
-      let extraTooltip = '';
-      if (slot === 'lance') {
-        const snap = lanceMasterySnapshotOf(item);
-        pipLabel = snap.level > 1 ? `L${snap.level}` : rm.short;
-        const engDef = item.engravingId ? LANCE_ENGRAVINGS[item.engravingId] : null;
-        extraTooltip = `\n百炼熟练：Lv.${snap.level}「${snap.title}」${engDef ? ` · 铭刻：${engDef.icon}${engDef.name}` : ''}`;
-      } else if (slot === 'crest') {
-        const att = crestAttuneLevelOf(item);
-        pipLabel = crestRes.setId ? '双印' : att > 0 ? `+${att}` : rm.short;
-        const subLine = crestSub
-          ? `\n辅共鸣：${GEAR_TEMPLATES[crestSub.templateId].name} · 【${crestRes.setName}】`
-          : '\n辅共鸣：未装配（前往圣印祭坛装配第 2 枚圣徽激活套装）';
-        const harmLine = crestRes.mountHarmonyActive ? `\n三柱共振：✓ ${crestRes.mountHarmonyName}` : '';
-        extraTooltip = `${att > 0 ? `\n圣印注灵：+${att}` : ''}${subLine}${harmLine}`;
-      }
-      const rDot = el('span', `lobbyGearRarityPip isRarity-${item.rarity}`, pipLabel);
-      btn.append(icon, name, rDot);
-      const subText = item.subStats.length > 0 ? ` · ${item.subStats.map(formatGearSubStat).join(' / ')}` : '';
-      btn.title = `[${rm.label}] ${tpl.name}（${sm.label}）\n${tpl.describe(item.rarity)}${extraTooltip}${subText}\n点击前往铁匠铺培养或更换`;
-    } else {
-      const icon = el('span', 'lobbyGearSlotIconA isMuted');
-      icon.innerHTML = gearSlotSvg(slot, 20);
-      const label = el('span', 'lobbyGearSlotNameA isMuted', sm.label);
-      const hasForSlot = state.gearInventory.some((g) => g.slot === slot);
-      btn.append(icon, label);
-      if (hasForSlot) {
-        btn.appendChild(el('span', 'lobbyGearCanEquipDot', '+'));
-      }
-      btn.title = hasForSlot
-        ? `${sm.label}空位（铁匠铺有可装备${sm.label}，点击装配）`
-        : ownedCount > 0
-          ? `${sm.label}空位 · 点击前往铁匠铺`
-          : `${sm.label}空位 · 对战翻牌或开箱掉落战具后可装配`;
+  if (lanceItem) {
+    const tpl = GEAR_TEMPLATES[lanceItem.templateId];
+    const rm = GEAR_RARITY_META[lanceItem.rarity];
+    const icon = el('span', 'lobbyGearSlotIconA');
+    icon.innerHTML = gearItemSvg(lanceItem.templateId, lanceItem.rarity, 28);
+    const name = el('span', 'lobbyGearSlotNameA', tpl.name.slice(0, 4));
+    const snap = lanceMasterySnapshotOf(lanceItem);
+    const pipLabel = snap.level > 1 ? `L${snap.level}` : rm.short;
+    const engDef = lanceItem.engravingId ? LANCE_ENGRAVINGS[lanceItem.engravingId] : null;
+    const extraTooltip = `\n百炼熟练：Lv.${snap.level}「${snap.title}」${engDef ? ` · 铭刻：${engDef.icon}${engDef.name}` : ''}`;
+    const rDot = el('span', `lobbyGearRarityPip isRarity-${lanceItem.rarity}`, pipLabel);
+    lanceBtn.append(icon, name, rDot);
+    const subText =
+      lanceItem.subStats.length > 0 ? ` · ${lanceItem.subStats.map(formatGearSubStat).join(' / ')}` : '';
+    lanceBtn.title = `[${rm.label}] ${tpl.name}（${sm.label}）\n${tpl.describe(lanceItem.rarity)}${extraTooltip}${subText}\n点击前往皇家铁匠铺锻造或更换`;
+  } else {
+    const icon = el('span', 'lobbyGearSlotIconA isMuted');
+    icon.innerHTML = gearSlotSvg('lance', 20);
+    const label = el('span', 'lobbyGearSlotNameA isMuted', sm.label);
+    const hasLance = ownedCount > 0;
+    lanceBtn.append(icon, label);
+    if (hasLance) {
+      lanceBtn.appendChild(el('span', 'lobbyGearCanEquipDot', '+'));
     }
+    lanceBtn.title = hasLance
+      ? '枪锋空位（铁匠铺有可装备枪锋，点击装配）'
+      : '枪锋空位 · 对战翻牌或开箱掉落枪锋后可装配';
+  }
+  lanceBtn.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    opts.onOpenForge('lance');
+  });
 
-    btn.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      opts.onOpenForge(slot);
-    });
-    return btn;
-  };
-
-  // 中槽：坐骑·马具（统一收口皇家马厩 Merge 培养入口与待办角标，主大厅左侧保持通透）
+  // 中槽：坐骑·马具（皇家马厩）
   const grazing = opts.meta.getStableGrazingPending();
   const mergePairs = opts.meta.mergeableMountPairCount();
   const codexClaimable = opts.meta.claimableMountCodexCount();
@@ -232,11 +225,68 @@ export function renderPlayGearRack(opts: {
     opts.onOpenStable();
   });
 
-  rack.append(renderForgeSlotBtn('lance'), mountBtn, renderForgeSlotBtn('crest'));
+  // 下槽：圣徽·星盘（独立入口直达「圣印星盘」）
+  const hasResLit =
+    astroEval.triadArcs.length > 0 ||
+    astroEval.pointerMatched ||
+    astroEval.diagonalChords.length > 0;
+  const condensable = opts.meta.condensableSigilCount();
+  const unseenAstro = opts.meta.unseenAstrolabeCount();
+  const astroAlertTag = condensable > 0 ? '合' : unseenAstro > 0 ? '新' : '';
+
+  const crestBtn = el(
+    'button',
+    astroEval.core
+      ? `lobbyGearSlotBtnA isFilled isAstrolabeSlot${hasResLit ? ' isResonanceLit' : ''}`
+      : 'lobbyGearSlotBtnA isEmpty isAstrolabeSlot',
+  );
+  crestBtn.type = 'button';
+  crestBtn.dataset.lobbyGearSlot = 'crest';
+  crestBtn.dataset.lobbyAstrolabeEntry = '1';
+  crestBtn.dataset.filled = astroEval.core ? '1' : '0';
+
+  if (astroEval.core) {
+    const icon = el('span', 'lobbyGearSlotIconA');
+    icon.innerHTML = crestCoreSvg(astroEval.core.id, 28);
+    const name = el('span', 'lobbyGearSlotNameA', astroEval.core.name.slice(0, 4));
+    const pipText =
+      astroEval.triadArcs.length > 0
+        ? '圣阵'
+        : astroEval.pointerMatched
+          ? '×1.5'
+          : astroEval.diagonalChords.length > 0
+            ? '星弦'
+            : '星盘';
+    const rDot = el('span', 'lobbyGearRarityPip isRarity-gilded', pipText);
+    crestBtn.append(icon, name, rDot);
+    const slottedCount = astroEval.slotted.filter(Boolean).length;
+    crestBtn.title = `圣印星盘 · 中央徽核【${astroEval.core.name}】\n${astroEval.core.describe(astroEval.coreMul)}\n已镶嵌铭石 ${slottedCount}/${state.astrolabeUnlockedSlots} · 星盘共鸣 ${astroEval.score} · 星尘 ${state.astrolabeStardust}\n点击进入「圣印星盘」嵌纹与旋转校准`;
+  } else {
+    const icon = el('span', 'lobbyGearSlotIconA isMuted');
+    icon.innerHTML = astrolabeStarSvg(22);
+    const label = el('span', 'lobbyGearSlotNameA isMuted', '圣印星盘');
+    crestBtn.append(icon, label);
+    if (state.astrolabeCores.length > 0) {
+      crestBtn.appendChild(el('span', 'lobbyGearCanEquipDot', '+'));
+    }
+    crestBtn.title = `圣印星盘未装配 · 已解锁 ${state.astrolabeCores.length} 款圣徽核、库存 ${state.astrolabeSigils.length} 颗星纹铭石\n点击开启六芒嵌纹法阵！`;
+  }
+
+  if (astroAlertTag) {
+    crestBtn.appendChild(el('span', 'lobbyGearMountAlertDot', astroAlertTag));
+  }
+
+  crestBtn.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    opts.onOpenAstrolabe();
+  });
+
+  rack.append(lanceBtn, mountBtn, crestBtn);
   return rack;
 }
 
-/** 4 槽段位宝箱开箱仪式弹框：展示金币 + 火漆 + 闪耀战具卡，支持一键装备或直达铁匠铺。 */
+/** 4 槽段位宝箱开箱仪式弹框：展示金币 + 火漆 + 枪锋 + 皇家马厩 + 圣印星盘全三柱收获。 */
 export function renderChestDropModal(opts: {
   data: ChestDropModalData;
   hero: HeroId;
@@ -273,6 +323,11 @@ export function renderChestDropModal(opts: {
     catPill.innerHTML = `${catalystHerbSvg(14)}<span>灵犀草 +${data.mountBonus.catalysts}</span>`;
     resRow.appendChild(catPill);
   }
+  if (data.astrolabeBonus && data.astrolabeBonus.stardust > 0) {
+    const dustPill = el('span', 'lobbyChestModalResPill isDust');
+    dustPill.innerHTML = `${stardustIconSvg(14)}<span>星尘 +${data.astrolabeBonus.stardust}</span>`;
+    resRow.appendChild(dustPill);
+  }
 
   const gearBox = el('div', `lobbyChestModalGearBox isRarity-${data.gear.rarity}`);
   const iconBox = el('div', `lobbyChestModalIcon isRarity-${data.gear.rarity}`);
@@ -301,6 +356,24 @@ export function renderChestDropModal(opts: {
       el('span', `mmMountPip isTier-${m.tier}`, `${MOUNT_TIER_META[m.tier].short}`),
       el('strong', '', `皇家马厩喜获「${mountDisplayTitle(m)}」`),
       el('span', 'lobbyChestMountBonusNote', data.mountBonus.note ?? '已送入牧场'),
+    );
+  }
+
+  let astroStrip: HTMLElement | null = null;
+  if (data.astrolabeBonus && (data.astrolabeBonus.sigil || data.astrolabeBonus.unlockedCore)) {
+    const ab = data.astrolabeBonus;
+    astroStrip = el('div', 'lobbyChestMountBonus');
+    const summaryParts: string[] = [];
+    if (ab.unlockedCore) {
+      summaryParts.push(`解锁徽核「${CREST_CORES[ab.unlockedCore].name}」`);
+    }
+    if (ab.sigil) {
+      summaryParts.push(`获「${sigilDisplayName(ab.sigil)}」`);
+    }
+    astroStrip.append(
+      el('span', 'mmMountPip isTier-4', '星盘'),
+      el('strong', '', summaryParts.join(' · ')),
+      el('span', 'lobbyChestMountBonusNote', '已送入圣印星盘'),
     );
   }
 
@@ -339,6 +412,9 @@ export function renderChestDropModal(opts: {
   card.append(ribbon, resRow, gearBox);
   if (mountStrip) {
     card.appendChild(mountStrip);
+  }
+  if (astroStrip) {
+    card.appendChild(astroStrip);
   }
   card.appendChild(actions);
   backdrop.appendChild(card);

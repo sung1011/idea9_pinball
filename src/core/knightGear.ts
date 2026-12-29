@@ -1,7 +1,7 @@
 import { nextRandom } from './rng';
 import type { HeroId } from '../heroes/heroIds';
 
-export const GEAR_SLOTS = ['lance', 'crest'] as const;
+export const GEAR_SLOTS = ['lance'] as const;
 export type GearSlot = (typeof GEAR_SLOTS)[number];
 
 export const GEAR_RARITIES = ['iron', 'steel', 'gilded', 'royal'] as const;
@@ -20,16 +20,25 @@ export function isLegacySaddleTemplateId(v: unknown): v is LegacySaddleTemplateI
   return typeof v === 'string' && v in LEGACY_SADDLE_LINEAGE;
 }
 
+/** 已进化独立为「王庭圣印星盘」的旧版铁匠铺圣徽模板与三大学派无损映射表（供老存档无损迁移用） */
+export const LEGACY_CREST_SCHOOL = {
+  crest_warlord: 'crimson',
+  crest_chalice: 'crimson',
+  crest_aegis: 'bastion',
+  crest_resonance: 'astral',
+  crest_echo: 'astral',
+} as const;
+export type LegacyCrestTemplateId = keyof typeof LEGACY_CREST_SCHOOL;
+
+export function isLegacyCrestTemplateId(v: unknown): v is LegacyCrestTemplateId {
+  return typeof v === 'string' && v in LEGACY_CREST_SCHOOL;
+}
+
 export const GEAR_TEMPLATE_IDS = [
   'lance_siege',
   'lance_rapier',
   'lance_rebound',
   'lance_breaker',
-  'crest_warlord',
-  'crest_chalice',
-  'crest_aegis',
-  'crest_resonance',
-  'crest_echo',
 ] as const;
 export type GearTemplateId = (typeof GEAR_TEMPLATE_IDS)[number];
 
@@ -116,70 +125,6 @@ export const LANCE_ENGRAVINGS: Readonly<Record<LanceEngravingId, LanceEngravingD
   },
 };
 
-export const CREST_SCHOOL_IDS = ['crimson_oath', 'bastion_vow', 'astral_echo'] as const;
-export type CrestSchoolId = (typeof CREST_SCHOOL_IDS)[number];
-
-export type CrestSchoolDef = {
-  id: CrestSchoolId;
-  name: string;
-  short: string;
-  icon: string;
-  accent: string;
-  mountLineages: readonly ('ember' | 'iron' | 'gale' | 'frost')[];
-  mountResonanceName: string;
-  mountResonanceDesc: string;
-};
-
-export const CREST_SCHOOLS: Readonly<Record<CrestSchoolId, CrestSchoolDef>> = {
-  crimson_oath: {
-    id: 'crimson_oath',
-    name: '炽战圣印',
-    short: '炽战',
-    icon: '🔥',
-    accent: '#e04f3e',
-    mountLineages: ['ember'],
-    mountResonanceName: '炎枪炽徽 · 三柱共振',
-    mountResonanceDesc: '配赤焰血统坐骑：满冲锋伤 +5%、开局必杀 +4',
-  },
-  bastion_vow: {
-    id: 'bastion_vow',
-    name: '铁壁誓印',
-    short: '铁壁',
-    icon: '🛡️',
-    accent: '#3b82f6',
-    mountLineages: ['iron'],
-    mountResonanceName: '铁骑金盾 · 三柱共振',
-    mountResonanceDesc: '配玄铁血统坐骑：最大生命 +14、抗击退 +6%',
-  },
-  astral_echo: {
-    id: 'astral_echo',
-    name: '星穹回响印',
-    short: '星穹',
-    icon: '✨',
-    accent: '#8b5cf6',
-    mountLineages: ['gale', 'frost'],
-    mountResonanceName: '风霜星轨 · 三柱共振',
-    mountResonanceDesc: '配苍岚/星霜坐骑：弹墙 +0.35 格/秒、强拧 +0.05s、大招缩冷 +0.3s',
-  },
-};
-
-export const CREST_TEMPLATE_SCHOOL: Readonly<Record<string, CrestSchoolId>> = {
-  crest_warlord: 'crimson_oath',
-  crest_chalice: 'crimson_oath',
-  crest_aegis: 'bastion_vow',
-  crest_resonance: 'astral_echo',
-  crest_echo: 'astral_echo',
-};
-
-export const CREST_ATTUNE_MAX_LEVEL = 3;
-export const CREST_ATTUNE_COSTS: readonly { gold: number; wax: number }[] = [
-  { gold: 70, wax: 2 },
-  { gold: 140, wax: 4 },
-  { gold: 240, wax: 6 },
-];
-/** 圣徽注灵各阶位对本徽主机制的增幅（0/1/2/3 阶） */
-export const CREST_ATTUNE_SCALE = [1, 1.08, 1.16, 1.25] as const;
-
 export type OwnedGearItem = {
   uid: string;
   templateId: GearTemplateId;
@@ -192,16 +137,11 @@ export type OwnedGearItem = {
   masteryXp?: number;
   /** 枪锋专属：Lv.2 解锁的 4 选 1 战术铭刻 */
   engravingId?: LanceEngravingId;
-  /** 圣徽专属：圣印祭坛注灵阶位（0..3） */
-  attuneLevel?: number;
   obtainedAt: number;
   isNew?: boolean;
 };
 
-export type HeroGearLoadout = Partial<Record<GearSlot, string>> & {
-  /** 圣印祭坛副共鸣圣徽（须与主圣徽不同模板，用于点亮双印套装共鸣） */
-  crestSub?: string;
-};
+export type HeroGearLoadout = Partial<Record<GearSlot, string>>;
 
 export type LootDraftSource = 'pvp_loss' | 'pvp_win' | 'pvp_feat' | 'pve_clear' | 'pve_s';
 
@@ -242,8 +182,7 @@ export type GearRarityMeta = {
 };
 
 export const GEAR_SLOT_META: Readonly<Record<GearSlot, { label: string; short: string; focus: string }>> = {
-  lance: { label: '枪锋', short: '枪', focus: '百炼熟练度 · 战术铭刻 · 枪尖压制' },
-  crest: { label: '圣徽', short: '徽', focus: '双印套装共鸣 · 圣印注灵 · 三柱共振' },
+  lance: { label: '枪锋', short: '枪', focus: '铁匠锻造 · 锁条洗练 · 百炼铭刻' },
 };
 
 export const GEAR_RARITY_META: Readonly<Record<GearRarity, GearRarityMeta>> = {
@@ -400,76 +339,6 @@ export const GEAR_TEMPLATES: Readonly<Record<GearTemplateId, GearTemplateDef>> =
       return `对护盾/叠甲/折光或血量低于 45% 的敌骑枪尖增伤 +${dmg}%，并穿透 ${pen}% 护体与折光减伤`;
     },
   },
-  crest_warlord: {
-    id: 'crest_warlord',
-    slot: 'crest',
-    name: '战神怒火徽',
-    tag: '速大开团',
-    flavor: '战神赤金狮首徽记，开闸即蓄满战意，愈战愈勇。',
-    tierValues: [14, 18, 22, 28],
-    auxValues: [4, 5, 6, 8],
-    describe: (r) => {
-      const start = tierAt([14, 18, 22, 28], r);
-      const hit = tierAt([4, 5, 6, 8], r);
-      return `开局与每次复活自带 +${start} 必杀能量；单次承受 ≥20 重击时额外激怒回充 +${hit} 能量`;
-    },
-  },
-  crest_chalice: {
-    id: 'crest_chalice',
-    slot: 'crest',
-    name: '凯旋饮血爵',
-    tag: '杀敌续航',
-    flavor: '圣杯银爵徽记，每破一敌皆化战果为生机与护佑。',
-    tierValues: [24, 30, 38, 46],
-    auxValues: [16, 22, 28, 36],
-    describe: (r) => {
-      const heal = tierAt([24, 30, 38, 46], r);
-      const sh = tierAt([16, 22, 28, 36], r);
-      return `击破敌骑立即回复 ${heal} 点生命，并获得持续 2.2s 的 ${sh} 点凯旋护盾`;
-    },
-  },
-  crest_aegis: {
-    id: 'crest_aegis',
-    slot: 'crest',
-    name: '不屈荆棘章',
-    tag: '绝境反打',
-    flavor: '王庭荆棘盾章，濒危之际迸发冲击震退群敌。',
-    tierValues: [36, 46, 56, 68],
-    auxValues: [2.6, 3.0, 3.4, 3.8],
-    describe: (r) => {
-      const sh = tierAt([36, 46, 56, 68], r);
-      const rad = tierAt([2.6, 3.0, 3.4, 3.8], r).toFixed(1);
-      return `每条命首次跌破 35% 血量时，震退身周 ${rad} 格敌骑并立即获得 1.8s 的 ${sh} 点应急护盾`;
-    },
-  },
-  crest_resonance: {
-    id: 'crest_resonance',
-    slot: 'crest',
-    name: '余震共鸣石',
-    tag: '大招刷新',
-    flavor: '嵌于领口的鸣雷水晶，释放必杀后回荡余威迅速重整战技。',
-    tierValues: [1.1, 1.5, 1.9, 2.4],
-    auxValues: [0.08, 0.11, 0.14, 0.18],
-    describe: (r) => {
-      const cd = tierAt([1.1, 1.5, 1.9, 2.4], r).toFixed(1);
-      const dmg = Math.round(tierAt([0.08, 0.11, 0.14, 0.18], r) * 100);
-      return `施放必杀技瞬间缩短全部普通技能冷却 ${cd}s，并在 3.5s 内枪尖伤害 +${dmg}%`;
-    },
-  },
-  crest_echo: {
-    id: 'crest_echo',
-    slot: 'crest',
-    name: '余韵返冷章',
-    tag: '失手补救',
-    flavor: '校场老将佩戴的青铜回环章，即便一招挥空亦能迅速收势重来。',
-    tierValues: [0.22, 0.28, 0.34, 0.4],
-    auxValues: [0.08, 0.11, 0.14, 0.18],
-    describe: (r) => {
-      const pct = Math.round(tierAt([0.22, 0.28, 0.34, 0.4], r) * 100);
-      const follow = Math.round(tierAt([0.08, 0.11, 0.14, 0.18], r) * 100);
-      return `主动技能挥空/未命中敌骑时，立即返还该技能 ${pct}% 冷却，并使 3s 内下次枪尖普攻增伤 +${follow}%`;
-    },
-  },
 };
 
 export type GearSubStatDef = {
@@ -569,10 +438,6 @@ export function isLanceEngravingId(v: unknown): v is LanceEngravingId {
   return typeof v === 'string' && (LANCE_ENGRAVING_IDS as readonly string[]).includes(v);
 }
 
-export function isCrestSchoolId(v: unknown): v is CrestSchoolId {
-  return typeof v === 'string' && (CREST_SCHOOL_IDS as readonly string[]).includes(v);
-}
-
 export function lanceMasteryXpOf(item: OwnedGearItem | null | undefined): number {
   if (!item || item.slot !== 'lance') {
     return 0;
@@ -633,145 +498,11 @@ export function lanceMasterySnapshotOf(item: OwnedGearItem | null | undefined): 
   };
 }
 
-export function crestSchoolOf(templateId: GearTemplateId): CrestSchoolId | null {
-  return CREST_TEMPLATE_SCHOOL[templateId] ?? null;
-}
-
-export function crestAttuneLevelOf(item: OwnedGearItem | null | undefined): 0 | 1 | 2 | 3 {
-  if (!item || item.slot !== 'crest') {
-    return 0;
-  }
-  const raw = item.attuneLevel ?? 0;
-  if (!Number.isFinite(raw) || raw <= 0) {
-    return 0;
-  }
-  return Math.min(CREST_ATTUNE_MAX_LEVEL, Math.floor(raw)) as 0 | 1 | 2 | 3;
-}
-
-export function crestAttuneCostFor(level: number): { gold: number; wax: number } | null {
-  if (level < 0 || level >= CREST_ATTUNE_MAX_LEVEL) {
-    return null;
-  }
-  return CREST_ATTUNE_COSTS[level] ?? null;
-}
-
-export type CrestResonanceSetId =
-  | 'crimson_2pc'
-  | 'astral_2pc'
-  | 'crimson_bastion'
-  | 'crimson_astral'
-  | 'bastion_astral';
-
-export type CrestResonanceSummary = {
-  primarySchool: CrestSchoolId | null;
-  subSchool: CrestSchoolId | null;
-  setId: CrestResonanceSetId | null;
-  setName: string;
-  setKind: 'none' | 'pure' | 'hybrid';
-  setDesc: string;
-  /** 注灵共鸣增幅倍率（主圣徽每注灵 1 阶使套装共鸣再 +10%） */
-  attuneScale: number;
-  mountHarmonyActive: boolean;
-  mountHarmonyName: string;
-  mountHarmonyDesc: string;
-};
-
-const CREST_SET_META: Readonly<
-  Record<CrestResonanceSetId, { name: string; kind: 'pure' | 'hybrid'; desc: string }>
-> = {
-  crimson_2pc: {
-    name: '炽战双印 · 赤炎战魂',
-    kind: 'pure',
-    desc: '同源双印：开局必杀 +6，击破敌骑额外回血 +14 并获 +10 护盾',
-  },
-  astral_2pc: {
-    name: '星穹双印 · 星轨永动',
-    kind: 'pure',
-    desc: '同源双印：放必杀额外缩冷 0.6s，技能挥空返冷 +8%，强拧窗 +0.06s',
-  },
-  crimson_bastion: {
-    name: '赤壁协鸣 · 血战铁壁',
-    kind: 'hybrid',
-    desc: '跨派双印：最大生命 +18，受重击额外回能 +2，濒危护盾 +14',
-  },
-  crimson_astral: {
-    name: '炽星协鸣 · 烈焰回响',
-    kind: 'hybrid',
-    desc: '跨派双印：开局必杀 +5，枪尖伤 +4%，放必杀后 3.5s 枪尖伤 +7%',
-  },
-  bastion_astral: {
-    name: '壁星协鸣 · 守望星盾',
-    kind: 'hybrid',
-    desc: '跨派双印：最大生命 +16，抗击退 +8%，硬控减免 +8%，放必杀缩冷 +0.4s',
-  },
-};
-
-export function evaluateCrestResonance(
-  primaryCrest: OwnedGearItem | null | undefined,
-  subCrest: OwnedGearItem | null | undefined,
-  mountLineages?: readonly ('ember' | 'iron' | 'gale' | 'frost')[],
-): CrestResonanceSummary {
-  const primarySchool =
-    primaryCrest && primaryCrest.slot === 'crest' ? crestSchoolOf(primaryCrest.templateId) : null;
-  const validSub =
-    primaryCrest &&
-    subCrest &&
-    subCrest.slot === 'crest' &&
-    subCrest.uid !== primaryCrest.uid &&
-    subCrest.templateId !== primaryCrest.templateId
-      ? subCrest
-      : null;
-  const subSchool = validSub ? crestSchoolOf(validSub.templateId) : null;
-
-  let setId: CrestResonanceSetId | null = null;
-  if (primarySchool && subSchool) {
-    if (primarySchool === 'crimson_oath' && subSchool === 'crimson_oath') {
-      setId = 'crimson_2pc';
-    } else if (primarySchool === 'astral_echo' && subSchool === 'astral_echo') {
-      setId = 'astral_2pc';
-    } else {
-      const pair = [primarySchool, subSchool].sort().join('+');
-      if (pair === 'bastion_vow+crimson_oath') {
-        setId = 'crimson_bastion';
-      } else if (pair === 'astral_echo+crimson_oath') {
-        setId = 'crimson_astral';
-      } else if (pair === 'astral_echo+bastion_vow') {
-        setId = 'bastion_astral';
-      }
-    }
-  }
-
-  const attuneLv = crestAttuneLevelOf(primaryCrest);
-  const attuneScale = Number((1 + attuneLv * 0.1).toFixed(2));
-  const setMeta = setId ? CREST_SET_META[setId] : null;
-  const schoolDef = primarySchool ? CREST_SCHOOLS[primarySchool] : null;
-  const mountHarmonyActive = Boolean(
-    schoolDef &&
-      mountLineages &&
-      mountLineages.some((lin) => schoolDef.mountLineages.includes(lin)),
-  );
-
-  return {
-    primarySchool,
-    subSchool,
-    setId,
-    setName: setMeta?.name ?? '未激活双印共鸣',
-    setKind: setMeta?.kind ?? 'none',
-    setDesc: setMeta?.desc ?? '在圣印祭坛装配第 2 枚不同模板圣徽即可激活双印套装共鸣',
-    attuneScale,
-    mountHarmonyActive,
-    mountHarmonyName: schoolDef?.mountResonanceName ?? '三柱血脉共振',
-    mountHarmonyDesc: schoolDef?.mountResonanceDesc ?? '装备主圣徽并与契合血统坐骑同行即可激活',
-  };
-}
-
 export function gearScoreOf(item: OwnedGearItem): number {
   const rankScore = (GEAR_RARITY_META[item.rarity].rank + 1) * 100;
   const subScore = item.subStats.reduce((sum, s) => sum + Math.round(20 + s.rollQuality * 30), 0);
   const masteryBonus =
-    item.slot === 'lance'
-      ? (lanceMasteryLevelForXp(lanceMasteryXpOf(item)) - 1) * 28 + (item.engravingId ? 24 : 0)
-      : crestAttuneLevelOf(item) * 35;
+    (lanceMasteryLevelForXp(lanceMasteryXpOf(item)) - 1) * 28 + (item.engravingId ? 24 : 0);
   return rankScore + subScore + masteryBonus;
 }
 
@@ -1162,13 +893,6 @@ export const EMPTY_GEAR_MODS: Readonly<GearCombatModifiers> = Object.freeze({
   maxHpFlat: 0,
 });
 
-export type CompileGearOpts = {
-  /** 圣印祭坛副共鸣圣徽（与主圣徽不同模板时激活双印套装共鸣并继承 45% 副词条） */
-  crestSub?: OwnedGearItem | null;
-  /** 当前骑士生效坐骑的血统列表（含异变神兽双亲），用于判定三柱血脉共振 */
-  mountLineages?: readonly ('ember' | 'iron' | 'gale' | 'frost')[];
-};
-
 function applyGearSubStats(
   mods: GearCombatModifiers,
   subStats: readonly GearSubStat[],
@@ -1206,17 +930,15 @@ function applyGearSubStats(
 }
 
 /**
- * 将骑士已装备的战具（枪锋百炼熟练度/铭刻 + 圣徽主副双印套装共鸣/注灵 + 坐骑三柱血脉共振）编译为实时战斗修正参数。
+ * 将骑士在皇家铁匠铺装备的枪锋（品质机制 + 副词条 + 百炼熟练度/战术铭刻）编译为实时战斗修正参数。
  * 见习草场（arenaIndex === 0）对副词条与养成增幅施加 0.75× 公平缓和系数，核心机制 100% 完整保留。
  */
 export function compileGearModifiers(
   items: readonly (OwnedGearItem | null | undefined)[],
   arenaIndex = 2,
-  opts?: CompileGearOpts,
 ): GearCombatModifiers {
   const mods: GearCombatModifiers = { ...EMPTY_GEAR_MODS };
   const subScale = arenaIndex <= 0 ? 0.75 : 1;
-  let primaryCrest: OwnedGearItem | null = null;
 
   for (const item of items) {
     if (!item) {
@@ -1226,14 +948,8 @@ export function compileGearModifiers(
     if (!def) {
       continue;
     }
-    const attuneLv = item.slot === 'crest' ? crestAttuneLevelOf(item) : 0;
-    const attuneMul = item.slot === 'crest' ? (CREST_ATTUNE_SCALE[attuneLv] ?? 1) : 1;
-    const v1 = tierAt(def.tierValues, item.rarity) * attuneMul;
-    const v2 = (def.auxValues ? tierAt(def.auxValues, item.rarity) : 0) * attuneMul;
-
-    if (item.slot === 'crest' && !primaryCrest) {
-      primaryCrest = item;
-    }
+    const v1 = tierAt(def.tierValues, item.rarity);
+    const v2 = def.auxValues ? tierAt(def.auxValues, item.rarity) : 0;
 
     switch (item.templateId) {
       case 'lance_siege':
@@ -1252,29 +968,6 @@ export function compileGearModifiers(
       case 'lance_breaker':
         mods.breakerDmgPct += v1;
         mods.breakerPenRatio = Math.max(mods.breakerPenRatio, v2);
-        break;
-      case 'crest_warlord':
-        mods.startUlt += v1;
-        mods.wrathUltOnHit += v2;
-        break;
-      case 'crest_chalice':
-        mods.killHealHp += v1;
-        mods.killShieldHp += v2;
-        break;
-      case 'crest_aegis':
-        mods.aegisShieldHp += v1;
-        mods.aegisPushRadius = Math.max(
-          mods.aegisPushRadius,
-          (def.auxValues ? tierAt(def.auxValues, item.rarity) : 2.6) + attuneLv * 0.15,
-        );
-        break;
-      case 'crest_resonance':
-        mods.ultCdRefundSec += v1;
-        mods.postUltDmgPct += v2;
-        break;
-      case 'crest_echo':
-        mods.missCdRefundRatio = Math.max(mods.missCdRefundRatio, Math.min(0.48, v1));
-        mods.missFollowDmgPct += v2;
         break;
     }
 
@@ -1311,71 +1004,6 @@ export function compileGearModifiers(
     applyGearSubStats(mods, item.subStats, subScale);
   }
 
-  // 圣徽专属养成：辅共鸣圣徽（继承 45% 副词条）+ 双印套装共鸣 + 三柱血脉共振
-  const validSub =
-    primaryCrest &&
-    opts?.crestSub &&
-    opts.crestSub.slot === 'crest' &&
-    opts.crestSub.uid !== primaryCrest.uid &&
-    opts.crestSub.templateId !== primaryCrest.templateId
-      ? opts.crestSub
-      : null;
-
-  if (validSub) {
-    applyGearSubStats(mods, validSub.subStats, subScale * 0.45);
-  }
-
-  const resonance = evaluateCrestResonance(primaryCrest, validSub, opts?.mountLineages);
-  if (resonance.setId) {
-    const rs = resonance.attuneScale * subScale;
-    switch (resonance.setId) {
-      case 'crimson_2pc':
-        mods.startUlt += 6 * rs;
-        mods.killHealHp += 14 * rs;
-        mods.killShieldHp += 10 * rs;
-        break;
-      case 'astral_2pc':
-        mods.ultCdRefundSec += 0.6 * rs;
-        mods.missCdRefundRatio = Math.min(0.52, mods.missCdRefundRatio + 0.08 * rs);
-        mods.fineTuneBonus += 0.06 * rs;
-        break;
-      case 'crimson_bastion':
-        mods.maxHpFlat += 18 * rs;
-        mods.wrathUltOnHit += 2 * rs;
-        mods.aegisShieldHp += 14 * rs;
-        break;
-      case 'crimson_astral':
-        mods.startUlt += 5 * rs;
-        mods.spearDmgPct += 0.04 * rs;
-        mods.postUltDmgPct += 0.07 * rs;
-        break;
-      case 'bastion_astral':
-        mods.maxHpFlat += 16 * rs;
-        mods.kbResistPct += 0.08 * rs;
-        mods.ccResistPct += 0.08 * rs;
-        mods.ultCdRefundSec += 0.4 * rs;
-        break;
-    }
-  }
-
-  if (resonance.mountHarmonyActive && resonance.primarySchool) {
-    switch (resonance.primarySchool) {
-      case 'crimson_oath':
-        mods.fullGallopDmgPct += 0.05 * subScale;
-        mods.startUlt += 4 * subScale;
-        break;
-      case 'bastion_vow':
-        mods.maxHpFlat += 14 * subScale;
-        mods.kbResistPct += 0.06 * subScale;
-        break;
-      case 'astral_echo':
-        mods.wallBounceSpeed += 0.35 * subScale;
-        mods.fineTuneBonus += 0.05 * subScale;
-        mods.ultCdRefundSec += 0.3 * subScale;
-        break;
-    }
-  }
-
   mods.kbResistPct = Math.min(0.55, Math.max(0, mods.kbResistPct));
   mods.ccResistPct = Math.min(0.42, Math.max(0, mods.ccResistPct));
   mods.breakerPenRatio = Math.min(0.55, Math.max(0, mods.breakerPenRatio));
@@ -1385,20 +1013,20 @@ export function compileGearModifiers(
   return mods;
 }
 
-const HERO_BOT_GEAR_PREFS: Readonly<Record<HeroId, readonly [GearTemplateId, GearTemplateId]>> = {
-  hook: ['lance_siege', 'crest_warlord'],
-  ring: ['lance_rebound', 'crest_resonance'],
-  nail: ['lance_breaker', 'crest_aegis'],
-  chain: ['lance_rapier', 'crest_chalice'],
-  arc: ['lance_rapier', 'crest_chalice'],
-  well: ['lance_rebound', 'crest_resonance'],
-  mirror: ['lance_breaker', 'crest_aegis'],
-  quake: ['lance_siege', 'crest_warlord'],
-  gale: ['lance_rebound', 'crest_chalice'],
-  prism: ['lance_rebound', 'crest_echo'],
+const HERO_BOT_LANCE_PREFS: Readonly<Record<HeroId, GearTemplateId>> = {
+  hook: 'lance_siege',
+  ring: 'lance_rebound',
+  nail: 'lance_breaker',
+  chain: 'lance_rapier',
+  arc: 'lance_rapier',
+  well: 'lance_rebound',
+  mirror: 'lance_breaker',
+  quake: 'lance_siege',
+  gale: 'lance_rebound',
+  prism: 'lance_rebound',
 };
 
-/** 白银及以上段位为 AI 骑士装配与段位相称的枪锋与圣徽（马具已并入坐骑，避免 AI 双重叠加）。 */
+/** 白银及以上段位为 AI 骑士装配与段位相称的枪锋（坐骑由皇家马厩生成，圣徽核由圣印星盘生成）。 */
 export function generateBotGearLoadout(
   hero: HeroId,
   arenaIndex: number,
@@ -1407,25 +1035,21 @@ export function generateBotGearLoadout(
   if (arenaIndex < 2) {
     return [];
   }
-  const prefs = HERO_BOT_GEAR_PREFS[hero] ?? HERO_BOT_GEAR_PREFS.hook;
-  const rarity: GearRarity = arenaIndex >= 5 ? 'royal' : arenaIndex >= 4 ? 'gilded' : arenaIndex >= 3 ? 'steel' : 'iron';
-  const count = arenaIndex >= 3 ? 2 : 1;
-  const out: OwnedGearItem[] = [];
-  for (let i = 0; i < count; i += 1) {
-    out.push(
-      rollGearItem({
-        templateId: prefs[i]!,
-        rarity,
-        nowMs: 1000 + i,
-        rng,
-        isNew: false,
-      }),
-    );
-  }
-  return out;
+  const tplId = HERO_BOT_LANCE_PREFS[hero] ?? 'lance_siege';
+  const rarity: GearRarity =
+    arenaIndex >= 5 ? 'royal' : arenaIndex >= 4 ? 'gilded' : arenaIndex >= 3 ? 'steel' : 'iron';
+  return [
+    rollGearItem({
+      templateId: tplId,
+      rarity,
+      nowMs: 1000,
+      rng,
+      isNew: false,
+    }),
+  ];
 }
 
-/** 校验并清洗本地存储读取出的战具对象。 */
+/** 校验并清洗本地存储读取出的枪锋战具对象。 */
 export function sanitizeOwnedGearItem(raw: unknown): OwnedGearItem | null {
   if (!raw || typeof raw !== 'object') {
     return null;
@@ -1471,13 +1095,6 @@ export function sanitizeOwnedGearItem(raw: unknown): OwnedGearItem | null {
       : undefined;
   const engravingId =
     tpl.slot === 'lance' && isLanceEngravingId(obj.engravingId) ? obj.engravingId : undefined;
-  const attuneLevel =
-    tpl.slot === 'crest' &&
-    typeof obj.attuneLevel === 'number' &&
-    Number.isFinite(obj.attuneLevel) &&
-    obj.attuneLevel > 0
-      ? Math.min(CREST_ATTUNE_MAX_LEVEL, Math.floor(obj.attuneLevel))
-      : undefined;
   return {
     uid: obj.uid,
     templateId: tpl.id,
@@ -1487,7 +1104,6 @@ export function sanitizeOwnedGearItem(raw: unknown): OwnedGearItem | null {
     lockedSubIndex,
     ...(masteryXp !== undefined ? { masteryXp } : {}),
     ...(engravingId !== undefined ? { engravingId } : {}),
-    ...(attuneLevel !== undefined ? { attuneLevel } : {}),
     obtainedAt: typeof obj.obtainedAt === 'number' && Number.isFinite(obj.obtainedAt) ? obj.obtainedAt : 0,
     isNew: Boolean(obj.isNew),
   };

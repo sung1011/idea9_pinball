@@ -66,6 +66,11 @@ import {
 } from './core/techIds';
 import { createMetaStore } from './core/metaSave';
 import {
+  botCrestCoreForArena,
+  compileBotAstrolabeModifiers,
+  mergeGearCombatModifiers,
+} from './core/crestAstrolabe';
+import {
   compileGearModifiers,
   generateBotGearLoadout,
   type OwnedGearItem,
@@ -953,13 +958,16 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       const plannedGear = activeBotGearList[idx];
       const gearItems =
         plannedGear !== undefined ? plannedGear : generateBotGearLoadout(ball.hero, arenaIndex);
-      if (gearItems.length === 0) {
+      const hasBotCrest = botCrestCoreForArena(ball.hero, arenaIndex) !== null;
+      if (gearItems.length === 0 && !hasBotCrest) {
         ball.gearMods = undefined;
         ball.gearReboundCritRemain = 0;
         ball.gearUltBuffRemain = 0;
         ball.gearAegisUsed = false;
       } else {
-        attachGearModsToBall(ball, compileGearModifiers(gearItems, arenaIndex), {
+        const lanceMods = compileGearModifiers(gearItems, arenaIndex);
+        const astroMods = compileBotAstrolabeModifiers(ball.hero, arenaIndex);
+        attachGearModsToBall(ball, mergeGearCombatModifiers(lanceMods, astroMods), {
           resetHp: true,
           applyStartUlt: true,
         });
@@ -1196,6 +1204,11 @@ async function boot(bootLoader: BootLoader): Promise<void> {
     },
     onGrantStablePack: () => {
       const res = metaStore.gmGrantStablePack();
+      lobbySync();
+      return res.ok;
+    },
+    onGrantAstrolabePack: () => {
+      const res = metaStore.gmGrantAstrolabePack();
       lobbySync();
       return res.ok;
     },
@@ -1442,6 +1455,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
       playerTitle: mState.equippedTitle,
       playerGear: metaStore.getHeroGearList(player.hero),
       playerMount: metaStore.getHeroEffectiveMount(player.hero).mount,
+      playerCrestCore: metaStore.getHeroAstrolabe(player.hero).coreId,
       kofRedLineup: kofLineup,
       onReady: (plan) => enterBattleWithPlan(plan),
       onCancel: () => returnToLobby(),
@@ -2121,6 +2135,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
           rank: null,
           lootDraft: pveRec.lootDraft ?? null,
           mountBonus: pveRec.mountBonus ?? null,
+          astrolabeBonus: pveRec.astrolabeBonus ?? null,
           note: pveCleared ? clearParts.join(' · ') : '闯关未竟，重整旗鼓再战敌营（不扣排位荣耀杯）',
         };
         settledMatchId = next.matchId;
@@ -2299,6 +2314,7 @@ async function boot(bootLoader: BootLoader): Promise<void> {
           pinballRecord,
           ringTiltRecord,
           mountBonus: rank.mountBonus ?? null,
+          astrolabeBonus: rank.astrolabeBonus ?? null,
         };
         if (rank.settled || rank.duplicate || rank.practice) {
           settledMatchId = next.matchId;

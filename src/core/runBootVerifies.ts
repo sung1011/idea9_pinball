@@ -100,6 +100,7 @@ import { verifyBattle25d } from './verifyBattle25d';
 import { verifyEngineeringUpgrades } from './verifyEngineeringUpgrades';
 import { verifyBootLoader } from '../ui/bootLoader';
 import { registerLobbyTabsSync } from '../ui/lobbyTabLoader';
+import { renderAstrolabeTab } from '../ui/lobbyAstrolabeTab';
 import { buildBountyModalOverlay } from '../ui/lobbyBountyModal';
 import { renderCampaignTabView } from '../ui/lobbyCampaignTab';
 import { renderForgeTab } from '../ui/lobbyForgeTab';
@@ -113,6 +114,7 @@ import { renderStableTab } from '../ui/lobbyStableTab';
  */
 export function runCoreBootVerifies(): void {
   registerLobbyTabsSync({
+    astrolabe: renderAstrolabeTab,
     bounty: buildBountyModalOverlay,
     campaign: renderCampaignTabView,
     forge: renderForgeTab,

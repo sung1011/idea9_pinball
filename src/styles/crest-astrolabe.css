@@ -1,0 +1,1007 @@
+/* ==================== 王庭圣印星盘（圣徽独立强化页签） ==================== */
+
+.lobbyParchmentInner.isAstrolabe {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px 12px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.astroWorkspace {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.astroLeftCol,
+.astroRightCol {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.astroLeftCol {
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+/* 顶部骑士切换 & 坐骑指针条 */
+.astroHeroBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  border: 2px solid #24150b;
+  background: linear-gradient(180deg, #f9e6c7 0%, #e7c592 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 248, 224, 0.7);
+}
+
+.astroHeroArrow {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1.8px solid #24150b;
+  background: linear-gradient(180deg, #6c4322 0%, #442712 100%);
+  color: #fce2aa;
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.astroHeroArrow.isDisabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.astroHeroMid {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.astroHeroAvatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 2px solid #24150b;
+  object-fit: cover;
+  flex: none;
+}
+
+.astroHeroTitleCol {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.astroHeroName {
+  font-size: 13px;
+  font-weight: 900;
+  color: #2b1608;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.astroHeroSub {
+  font-size: 11px;
+  font-weight: 700;
+  color: #6b4320;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.astroQuickLinks {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.astroLinkPill {
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1.6px solid #24150b;
+  background: linear-gradient(180deg, #fff4dc 0%, #efd29c 100%);
+  color: #3b200a;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.astroLinkPill:hover {
+  filter: brightness(1.06);
+}
+
+/* 中央深铜星盘舞台 */
+.astroWheelStage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-radius: 14px;
+  border: 2.2px solid #24150b;
+  background: radial-gradient(circle at 50% 48%, #2e1e17 0%, #1a110e 65%, #110b09 100%);
+  box-shadow:
+    0 5px 14px rgba(15, 9, 4, 0.35),
+    inset 0 1px 0 rgba(246, 208, 128, 0.25);
+  padding: 7px 10px 8px;
+  gap: 4px;
+}
+
+.astroStageTopBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.astroPointerPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1.4px solid rgba(245, 198, 92, 0.42);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e4cfa8;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.astroPointerPill.isMatched {
+  border-color: rgba(251, 191, 36, 0.85);
+  background: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
+}
+
+.astroSlotHintPill {
+  font-size: 11px;
+  font-weight: 800;
+  color: #d6bc93;
+}
+
+.astroSvgWrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.astroSvg {
+  width: min(100%, 306px);
+  max-height: 296px;
+  height: auto;
+  display: block;
+  user-select: none;
+}
+
+@keyframes astroPulseGlow {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+
+@keyframes astroDashFlow {
+  to { stroke-dashoffset: -24; }
+}
+
+.astroWheelGroup {
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-box: view-box;
+  transform-origin: 200px 200px;
+}
+
+.astroSocketUpright {
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-box: view-box;
+  transform-origin: 0px 0px;
+}
+
+.astroSocketNode,
+.astroCenterCoreGroup {
+  cursor: pointer;
+}
+
+.astroChordFlow {
+  stroke-dasharray: 6 6;
+  animation: astroDashFlow 1.6s linear infinite;
+}
+
+.astroTriadPulse {
+  animation: astroPulseGlow 2.4s ease-in-out infinite;
+}
+
+.astroPointerBeam {
+  animation: astroPulseGlow 1.9s ease-in-out infinite;
+}
+
+/* 旋转控制条 */
+.astroRotateBar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.astroRotateBtn {
+  min-height: 31px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1.6px solid rgba(245, 198, 92, 0.65);
+  background: linear-gradient(180deg, rgba(192, 128, 34, 0.36) 0%, rgba(114, 68, 16, 0.45) 100%);
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.astroRotateBtn:hover {
+  filter: brightness(1.12);
+}
+
+.astroRotateBtn:active {
+  transform: translateY(1px);
+}
+
+.astroDegReadout {
+  font-size: 11px;
+  font-weight: 800;
+  color: #d6bc93;
+  font-variant-numeric: tabular-nums;
+}
+
+.astroClearBtn {
+  min-height: 31px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1.4px solid rgba(244, 114, 114, 0.45);
+  background: rgba(127, 29, 29, 0.28);
+  color: #fecaca;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* 5 款中央圣徽核卡槽 */
+.astroCorePickerBox {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px;
+  border-radius: 12px;
+  border: 2px solid #24150b;
+  background: linear-gradient(180deg, #f9e8cc 0%, #ebd0a4 100%);
+}
+
+.astroSectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.astroSectionLabel {
+  font-size: 12px;
+  font-weight: 900;
+  color: #361d0b;
+}
+
+.astroSectionHint {
+  font-size: 11px;
+  font-weight: 700;
+  color: #77512b;
+}
+
+.astroCoreGrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.astroCoreCard {
+  min-height: 62px;
+  padding: 5px 3px;
+  border-radius: 10px;
+  border: 1.8px solid #7d5934;
+  background: rgba(255, 250, 238, 0.85);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.12s ease;
+}
+
+.astroCoreCard:hover {
+  transform: translateY(-1px);
+  border-color: #24150b;
+}
+
+.astroCoreCard.isEquipped {
+  border: 2.2px solid #c26d0b;
+  background: linear-gradient(180deg, #fff6d1 0%, #f9d98c 100%);
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+}
+
+.astroCoreCard.isLocked {
+  opacity: 0.72;
+  border-style: dashed;
+  background: rgba(235, 218, 192, 0.72);
+}
+
+.astroCoreCardIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.astroCoreCardName {
+  font-size: 11px;
+  font-weight: 900;
+  color: #2b1608;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.astroCoreCardSub {
+  font-size: 10px;
+  font-weight: 800;
+  color: #6b4320;
+  white-space: nowrap;
+}
+
+/* ==================== 右列：资源条 + 共鸣明细 + 星纹铭石匣 ==================== */
+.astroBenchResBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 2px solid #24150b;
+  background: linear-gradient(180deg, #3c2214 0%, #24140b 100%);
+  color: #fce2aa;
+}
+
+.astroBenchTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.astroResPills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.astroResChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 224, 150, 0.35);
+  font-size: 11.5px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.astroResChip.isDust {
+  background: rgba(139, 92, 246, 0.28);
+  color: #e9d5ff;
+  border-color: rgba(192, 132, 252, 0.55);
+}
+
+.astroResChip.isBag {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fde68a;
+}
+
+.astroDetailScroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  touch-action: pan-y;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 2px;
+}
+
+/* 实时激活共鸣卡片 */
+.astroResPanel {
+  border-radius: 12px;
+  border: 2px solid #24150b;
+  background: linear-gradient(180deg, #fcf1dc 0%, #f1dab3 100%);
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.astroActiveCoreBox {
+  padding: 7px 8px;
+  border-radius: 9px;
+  border: 1.6px solid rgba(114, 72, 34, 0.45);
+  background: rgba(255, 251, 240, 0.85);
+}
+
+.astroActiveCoreTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.astroActiveCoreName {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #2b1608;
+}
+
+.astroMulPill {
+  padding: 1.5px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  background: rgba(120, 82, 46, 0.14);
+  color: #6b4320;
+}
+
+.astroMulPill.isLit {
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+  color: #261204;
+  border: 1.2px solid #78350f;
+}
+
+.astroActiveCoreDesc {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #4b2d15;
+}
+
+.astroResRows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.astroResRow {
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(114, 72, 34, 0.35);
+  background: rgba(255, 249, 236, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.astroResRow strong {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #2e1808;
+}
+
+.astroResRow span {
+  font-size: 11px;
+  font-weight: 700;
+  color: #664222;
+}
+
+.astroResRow.isDim {
+  border-style: dashed;
+  opacity: 0.78;
+}
+
+.astroResRow.isLit.isSchool-crimson {
+  border-color: rgba(220, 38, 38, 0.62);
+  background: rgba(254, 226, 226, 0.75);
+}
+
+.astroResRow.isLit.isSchool-bastion {
+  border-color: rgba(37, 99, 235, 0.62);
+  background: rgba(219, 234, 254, 0.75);
+}
+
+.astroResRow.isLit.isSchool-astral {
+  border-color: rgba(147, 51, 234, 0.62);
+  background: rgba(243, 232, 255, 0.78);
+}
+
+.astroResRow.isChordLit {
+  border-width: 1.8px;
+  background: rgba(255, 248, 232, 0.94);
+}
+
+.astroStatPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: 2px;
+}
+
+.astroStatChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2.5px 7px;
+  border-radius: 7px;
+  border: 1.2px solid rgba(110, 68, 30, 0.35);
+  background: rgba(255, 251, 240, 0.9);
+  font-size: 11px;
+  font-weight: 700;
+  color: #5e3b1c;
+}
+
+.astroStatChip strong {
+  color: #1f1106;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 星纹铭石匣 */
+.astroBagPanel {
+  border-radius: 12px;
+  border: 2px solid #24150b;
+  background: linear-gradient(180deg, #faf0da 0%, #edd4ab 100%);
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.astroBagHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.astroBagActions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.astroCondenseBtn,
+.astroSalvageToggleBtn {
+  min-height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1.6px solid #24150b;
+  font-size: 11.5px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.astroCondenseBtn {
+  background: #e5d2b2;
+  color: #6b4b2a;
+}
+
+.astroCondenseBtn.isReady {
+  background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.35);
+}
+
+.astroSalvageToggleBtn {
+  background: linear-gradient(180deg, #f3e8ff 0%, #d8b4fe 100%);
+  color: #4c1d95;
+}
+
+.astroSalvageToggleBtn.isOn {
+  background: linear-gradient(180deg, #a855f7 0%, #6d28d9 100%);
+  color: #ffffff;
+}
+
+.astroSlotInspector {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1.4px solid rgba(114, 72, 34, 0.4);
+  background: rgba(255, 250, 238, 0.84);
+}
+
+.astroInspectorText {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #3a210c;
+}
+
+.astroUnlockSlotBtn,
+.astroRemoveBtn {
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1.6px solid #24150b;
+  font-size: 11.5px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.astroUnlockSlotBtn {
+  background: #e4d4f4;
+  color: #5b21b6;
+  opacity: 0.72;
+}
+
+.astroUnlockSlotBtn.isAffordable {
+  background: linear-gradient(180deg, #a855f7 0%, #6d28d9 100%);
+  color: #ffffff;
+  opacity: 1;
+}
+
+.astroRemoveBtn {
+  background: linear-gradient(180deg, #fecaca 0%, #f87171 100%);
+  color: #450a0a;
+}
+
+.astroFilterRow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  touch-action: pan-x;
+}
+
+.astroFilterPill {
+  min-height: 30px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1.5px solid #6b4929;
+  background: rgba(255, 250, 238, 0.8);
+  color: #4e3015;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.astroFilterPill.isOn {
+  border-color: #24150b;
+  background: linear-gradient(180deg, #5d3618 0%, #371e0c 100%);
+  color: #fde68a;
+}
+
+.astroSigilGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.astroEmptyBag {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 12px 6px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #77512b;
+}
+
+.astroSigilCard {
+  position: relative;
+  min-height: 52px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1.8px solid #8c6640;
+  background: rgba(255, 251, 242, 0.9);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.12s ease;
+}
+
+.astroSigilCard:hover {
+  transform: translateY(-1px);
+  border-color: #24150b;
+}
+
+.astroSigilCard.isWornHere.isSchool-crimson {
+  border-color: #dc2626;
+  background: rgba(254, 226, 226, 0.86);
+}
+
+.astroSigilCard.isWornHere.isSchool-bastion {
+  border-color: #2563eb;
+  background: rgba(219, 234, 254, 0.86);
+}
+
+.astroSigilCard.isWornHere.isSchool-astral {
+  border-color: #9333ea;
+  background: rgba(243, 232, 255, 0.88);
+}
+
+.astroSigilCard.isSalvageTarget {
+  border-style: dashed;
+  border-color: #7c3aed;
+  background: rgba(243, 232, 255, 0.72);
+}
+
+.astroSigilCardTop,
+.astroSigilCardBot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.astroSigilName {
+  font-size: 12px;
+  font-weight: 900;
+  color: #281507;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.astroTierBadge {
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 900;
+  flex: none;
+  border: 1px solid rgba(36, 21, 11, 0.35);
+}
+
+.astroTierBadge.isTier-1 {
+  background: #e2e8f0;
+  color: #1e293b;
+}
+
+.astroTierBadge.isTier-2 {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.astroTierBadge.isTier-3 {
+  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+  color: #2b1303;
+}
+
+.astroSigilStat {
+  font-size: 11px;
+  font-weight: 800;
+  color: #5c3818;
+}
+
+.astroSigilOwner {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #7d5832;
+  white-space: nowrap;
+}
+
+.astroSigilOwner.isHere {
+  color: #b45309;
+  font-weight: 900;
+}
+
+.astroSigilOwner.isSalvage {
+  color: #6d28d9;
+  font-weight: 900;
+}
+
+.lobbyNewBadge.isAstroNew {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+}
+
+/* 主界面三柱槽 · 圣印星盘入口态 */
+.lobbyGearSlotBtnA.isAstrolabeSlot.isFilled {
+  border-color: rgba(192, 132, 252, 0.85);
+  box-shadow:
+    0 3px 10px rgba(88, 28, 135, 0.35),
+    inset 0 1px 0 rgba(233, 213, 255, 0.35);
+}
+
+.lobbyGearSlotBtnA.isAstrolabeSlot.isResonanceLit {
+  border-color: #fbbf24;
+  box-shadow:
+    0 0 12px rgba(245, 158, 11, 0.45),
+    inset 0 1px 0 rgba(254, 240, 138, 0.45);
+}
+
+/* 匹配战书卡 · 圣印星盘主徽核徽标 */
+.mmCrestPip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 9.2px;
+  font-weight: 900;
+  color: #fff;
+  background: linear-gradient(135deg, #6d28d9, #4338ca);
+  border: 1px solid rgba(233, 213, 255, 0.55);
+}
+
+.mmCrestPip.isSchool-crimson {
+  background: linear-gradient(135deg, #b91c1c, #ea580c);
+}
+
+.mmCrestPip.isSchool-bastion {
+  background: linear-gradient(135deg, #1d4ed8, #0369a1);
+}
+
+.mmCrestPip.isSchool-astral {
+  background: linear-gradient(135deg, #7c3aed, #a21caf);
+}
+
+/* 宝箱弹窗 & 结算页星盘附赠条 */
+.lobbyChestModalResPill.isDust {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: rgba(139, 92, 246, 0.2);
+  border-color: rgba(168, 85, 247, 0.55);
+  color: #5b21b6;
+}
+
+.lobbyChestAstrolabeBonus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: rgba(124, 58, 237, 0.12);
+  border: 1.5px solid rgba(139, 92, 246, 0.4);
+  font-size: 11.5px;
+  color: #4c1d95;
+}
+
+.resultAstrolabeBonusBar {
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: rgba(124, 58, 237, 0.12);
+  border: 1.4px solid rgba(139, 92, 246, 0.36);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.resultAstrolabeBonusCap {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #5b21b6;
+}
+
+.resultAstrolabeBonusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1.5px 7px;
+  border-radius: 999px;
+  font-size: 10.2px;
+  font-weight: 900;
+  background: rgba(250, 245, 255, 0.94);
+  border: 1px solid rgba(124, 58, 237, 0.32);
+  color: #4c1d95;
+}
+
+.resultAstrolabeBonusPill.isSigil {
+  background: rgba(233, 213, 255, 0.92);
+  border-color: rgba(126, 34, 206, 0.48);
+  color: #3b0764;
+}
+
+.resultAstrolabeBonusPill.isCore {
+  background: linear-gradient(180deg, #fde68a, #f59e0b);
+  border-color: #78350f;
+  color: #451a03;
+}
+
+/* 6 页签顶栏二级胶囊导航紧凑兼容（防止 844×390 横屏溢出） */
+.lobbySubNavPill {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+
+.lobbySubNavPill::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .lobbySubNavBtn {
+    padding: 0 8px;
+    font-size: 11px;
+    height: 34px;
+  }
+}
+
+/* 移动端横屏（844×390 等紧凑视口）自适应 */
+@media (max-height: 500px), (max-width: 900px) {
+  .lobbyParchmentInner.isAstrolabe {
+    padding: 6px 8px 8px;
+  }
+
+  .astroWorkspace {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    gap: 8px;
+  }
+
+  .astroSvg {
+    width: min(100%, 212px);
+    max-height: 204px;
+  }
+
+  .astroHeroBar {
+    padding: 4px 6px;
+  }
+
+  .astroHeroAvatar {
+    width: 28px;
+    height: 28px;
+  }
+
+  .astroWheelStage {
+    padding: 5px 7px 6px;
+  }
+
+  .astroCorePickerBox {
+    padding: 5px 6px;
+  }
+
+  .astroCoreCard {
+    min-height: 50px;
+    padding: 3px 2px;
+  }
+
+  .astroQuickLinks {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .astroWorkspace {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+    touch-action: pan-y;
+  }
+
+  .astroLeftCol,
+  .astroRightCol {
+    overflow: visible;
+  }
+}

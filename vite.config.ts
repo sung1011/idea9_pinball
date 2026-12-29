@@ -16,7 +16,7 @@ function gitShortSha(): string {
 }
 
 const LAZY_DYNAMIC_CHUNK_RE =
-  /\/src\/(core\/(pveChapter\d+|pveTutorial|ironRoyale|ironRally|royalPinball|ringTilt|skillDemoScripts|balanceSimulator|runBootVerifies|runNodeVerifies|verify[^/]+)|render\/(poloView|bombTagView|pveStageView|royaleLootView|rallyTrackView|pinballTableView|ringTiltView|skillDemoSandbox)|ui\/(royaleDraftHud|lobbyForgeTab|lobbyStableTab|lobbyKnightsTab|lobbyCampaignTab|lobbyRoadTab|lobbyBountyModal))\.ts$/;
+  /\/src\/(core\/(pveChapter\d+|pveTutorial|ironRoyale|ironRally|royalPinball|ringTilt|skillDemoScripts|balanceSimulator|runBootVerifies|runNodeVerifies|verify[^/]+)|render\/(poloView|bombTagView|pveStageView|royaleLootView|rallyTrackView|pinballTableView|ringTiltView|skillDemoSandbox)|ui\/(royaleDraftHud|lobbyForgeTab|lobbyStableTab|lobbyAstrolabeTab|lobbyKnightsTab|lobbyCampaignTab|lobbyRoadTab|lobbyBountyModal))\.ts$/;
 
 const GAME_META_CHUNK_RE =
   /\/src\/core\/(metaSave|meta\/[^/]+|dailyBounties|onboardingStage|heroTechSlots|techSave|pwaRegister)\.ts$/;

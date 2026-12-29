@@ -42,17 +42,35 @@ import {
 } from '../rankSystem';
 import { HOOK_TECH_IDS, isHookTechId, isTechBranch, type HookTechId, type TechBranch } from '../techIds';
 import {
+  LEGACY_CREST_SCHOOL,
   LEGACY_SADDLE_LINEAGE,
   isGearRarity,
   isGearSlot,
+  isLegacyCrestTemplateId,
   isLegacySaddleTemplateId,
   sanitizeOwnedGearItem,
   type GearRarity,
   type HeroGearLoadout,
+  type LegacyCrestTemplateId,
   type LootDraftSource,
   type OwnedGearItem,
   type PendingLootDraft,
 } from '../knightGear';
+import {
+  ASTROLABE_INITIAL_UNLOCKED_SLOTS,
+  ASTROLABE_SLOT_COUNT,
+  CREST_CORE_IDS,
+  createSigilStone,
+  createStarterSigils,
+  isCrestCoreId,
+  sanitizeHeroAstrolabeLoadout,
+  sanitizeOwnedSigilStone,
+  type AstrolabeSchoolId,
+  type CrestCoreId,
+  type HeroAstrolabeLoadout,
+  type OwnedSigilStone,
+  type SigilTier,
+} from '../crestAstrolabe';
 import {
   HERO_DEFAULT_MOUNT_GENE,
   MOUNT_DAILY_FREE_SUMMON_LIMIT,
@@ -176,6 +194,11 @@ export function defaultMetaState(): MetaState {
     mountGrazingBankOats: 0,
     mountDailyFreeSummonDate: '',
     mountDailyFreeSummonCount: 0,
+    astrolabeCores: ['crest_warlord'],
+    astrolabeUnlockedSlots: ASTROLABE_INITIAL_UNLOCKED_SLOTS,
+    astrolabeStardust: 30,
+    astrolabeSigils: createStarterSigils(now),
+    heroAstrolabes: {},
   };
 }
 
@@ -629,7 +652,14 @@ export function sanitizeMetaState(raw: RawMetaSave): MetaState {
     }
   }
 
-  const validTabs: readonly NewableLobbyTabId[] = ['play', 'campaign', 'knights', 'forge', 'stable'];
+  const validTabs: readonly NewableLobbyTabId[] = [
+    'play',
+    'campaign',
+    'knights',
+    'forge',
+    'stable',
+    'astrolabe',
+  ];
   const seenTabSet = new Set<NewableLobbyTabId>();
   if (Array.isArray(raw.seenLobbyTabs)) {
     for (const t of raw.seenLobbyTabs) {
@@ -696,14 +726,26 @@ export function sanitizeMetaState(raw: RawMetaSave): MetaState {
     lineage: MountBaseLineage;
     rarity: GearRarity;
   };
+  type LegacyCrestInfo = {
+    uid: string;
+    coreId: LegacyCrestTemplateId;
+    school: AstrolabeSchoolId;
+    rarity: GearRarity;
+    attuneLevel: number;
+  };
   const legacySaddlesByUid = new Map<string, LegacySaddleInfo>();
+  const legacyCrestsByUid = new Map<string, LegacyCrestInfo>();
   let legacyCompGold = 0;
   let legacyCompOats = 0;
   let legacyCompEmblems = 0;
   let legacyCompCatalysts = 0;
+  let legacyCrestStardust = 0;
+  const legacyCrestSigils: OwnedSigilStone[] = [];
+  const legacyCrestUnlockCores = new Set<CrestCoreId>();
 
   const gearInventory: OwnedGearItem[] = [];
   const seenGearUid = new Set<string>();
+  const nowMigrate = Date.now();
   if (Array.isArray(raw.gearInventory)) {
     for (const entry of raw.gearInventory) {
       if (entry && typeof entry === 'object') {
@@ -737,6 +779,50 @@ export function sanitizeMetaState(raw: RawMetaSave): MetaState {
           }
           continue;
         }
+        if (
+          typeof rec.uid === 'string' &&
+          rec.uid &&
+          isLegacyCrestTemplateId(rec.templateId) &&
+          !legacyCrestsByUid.has(rec.uid)
+        ) {
+          const rarity: GearRarity = isGearRarity(rec.rarity) ? rec.rarity : 'iron';
+          const school = LEGACY_CREST_SCHOOL[rec.templateId];
+          const attuneLevel =
+            typeof rec.attuneLevel === 'number' && Number.isFinite(rec.attuneLevel) && rec.attuneLevel > 0
+              ? Math.min(3, Math.floor(rec.attuneLevel))
+              : 0;
+          legacyCrestsByUid.set(rec.uid, {
+            uid: rec.uid,
+            coreId: rec.templateId,
+            school,
+            rarity,
+            attuneLevel,
+          });
+          legacyCrestUnlockCores.add(rec.templateId);
+          const baseDust =
+            rarity === 'royal' ? 75 : rarity === 'gilded' ? 45 : rarity === 'steel' ? 25 : 15;
+          const baseTier: SigilTier = rarity === 'royal' ? 3 : rarity === 'gilded' ? 2 : 1;
+          legacyCrestStardust += baseDust + attuneLevel * 25;
+          legacyCrestSigils.push(
+            createSigilStone({
+              school,
+              tier: baseTier,
+              nowMs: nowMigrate + legacyCrestSigils.length,
+              isNew: true,
+            }),
+          );
+          for (let a = 0; a < attuneLevel; a += 1) {
+            legacyCrestSigils.push(
+              createSigilStone({
+                school,
+                tier: 2,
+                nowMs: nowMigrate + legacyCrestSigils.length,
+                isNew: true,
+              }),
+            );
+          }
+          continue;
+        }
       }
       const clean = sanitizeOwnedGearItem(entry);
       if (clean && !seenGearUid.has(clean.uid)) {
@@ -748,13 +834,13 @@ export function sanitizeMetaState(raw: RawMetaSave): MetaState {
   const gearByUid = new Map<string, OwnedGearItem>(gearInventory.map((g) => [g.uid, g]));
   const equippedGear: Partial<Record<HeroId, HeroGearLoadout>> = {};
   const legacyEquippedSaddleByHero: Partial<Record<HeroId, LegacySaddleInfo>> = {};
+  const legacyEquippedCrestByHero: Partial<Record<HeroId, LegacyCrestInfo>> = {};
   if (raw.equippedGear && typeof raw.equippedGear === 'object') {
     for (const [heroKey, rawLoadout] of Object.entries(raw.equippedGear as Record<string, unknown>)) {
       if (!isHeroId(heroKey) || !rawLoadout || typeof rawLoadout !== 'object') {
         continue;
       }
       const loadout: HeroGearLoadout = {};
-      let rawCrestSubUid: string | null = null;
       for (const [slotKey, uidVal] of Object.entries(rawLoadout as Record<string, unknown>)) {
         if (slotKey === 'saddle' && typeof uidVal === 'string') {
           const legacyInfo = legacySaddlesByUid.get(uidVal);
@@ -763,8 +849,14 @@ export function sanitizeMetaState(raw: RawMetaSave): MetaState {
           }
           continue;
         }
-        if (slotKey === 'crestSub' && typeof uidVal === 'string') {
-          rawCrestSubUid = uidVal;
+        if (slotKey === 'crest' && typeof uidVal === 'string') {
+          const legCrest = legacyCrestsByUid.get(uidVal);
+          if (legCrest) {
+            legacyEquippedCrestByHero[heroKey] = legCrest;
+          }
+          continue;
+        }
+        if (slotKey === 'crestSub') {
           continue;
         }
         if (!isGearSlot(slotKey) || typeof uidVal !== 'string') {
@@ -773,18 +865,6 @@ export function sanitizeMetaState(raw: RawMetaSave): MetaState {
         const item = gearByUid.get(uidVal);
         if (item && item.slot === slotKey) {
           loadout[slotKey] = item.uid;
-        }
-      }
-      if (rawCrestSubUid) {
-        const subItem = gearByUid.get(rawCrestSubUid);
-        const primaryCrest = loadout.crest ? gearByUid.get(loadout.crest) : undefined;
-        if (
-          subItem &&
-          subItem.slot === 'crest' &&
-          (!primaryCrest ||
-            (subItem.uid !== primaryCrest.uid && subItem.templateId !== primaryCrest.templateId))
-        ) {
-          loadout.crestSub = subItem.uid;
         }
       }
       if (Object.keys(loadout).length > 0) {
@@ -974,6 +1054,97 @@ export function sanitizeMetaState(raw: RawMetaSave): MetaState {
     saddleMigrationNotice = `皇家马厩升级为「每位骑士专属坐骑契约 + 御厩共鸣保底」！已释放 4×4 繁育格并额外补发 +${legacyCompOats} 燕麦`;
   }
 
+  // ==================== 王庭圣印星盘状态清洗 + 旧版圣徽无损迁移 ====================
+  const hasAstrolabeField =
+    raw.astrolabeCores !== undefined || raw.astrolabeSigils !== undefined;
+  const astrolabeCoreSet = new Set<CrestCoreId>(['crest_warlord']);
+  if (Array.isArray(raw.astrolabeCores)) {
+    for (const c of raw.astrolabeCores) {
+      if (isCrestCoreId(c)) {
+        astrolabeCoreSet.add(c);
+      }
+    }
+  }
+  for (const c of legacyCrestUnlockCores) {
+    astrolabeCoreSet.add(c);
+  }
+  const astrolabeCores = CREST_CORE_IDS.filter((c) => astrolabeCoreSet.has(c));
+
+  const astrolabeUnlockedSlots = Math.max(
+    ASTROLABE_INITIAL_UNLOCKED_SLOTS,
+    Math.min(
+      ASTROLABE_SLOT_COUNT,
+      nonNegInt(raw.astrolabeUnlockedSlots, ASTROLABE_INITIAL_UNLOCKED_SLOTS),
+    ),
+  );
+
+  const astrolabeSigils: OwnedSigilStone[] = [];
+  const seenSigilUid = new Set<string>();
+  if (Array.isArray(raw.astrolabeSigils)) {
+    for (const entry of raw.astrolabeSigils) {
+      const clean = sanitizeOwnedSigilStone(entry);
+      if (clean && !seenSigilUid.has(clean.uid)) {
+        seenSigilUid.add(clean.uid);
+        astrolabeSigils.push(clean);
+      }
+    }
+  } else if (!hasAstrolabeField) {
+    for (const starter of createStarterSigils(nowSanitize)) {
+      seenSigilUid.add(starter.uid);
+      astrolabeSigils.push(starter);
+    }
+  }
+  for (const migratedSigil of legacyCrestSigils) {
+    if (!seenSigilUid.has(migratedSigil.uid)) {
+      seenSigilUid.add(migratedSigil.uid);
+      astrolabeSigils.push(migratedSigil);
+    }
+  }
+
+  const heroAstrolabes: Partial<Record<HeroId, HeroAstrolabeLoadout>> = {};
+  if (raw.heroAstrolabes && typeof raw.heroAstrolabes === 'object') {
+    for (const [heroKey, rawAstro] of Object.entries(
+      raw.heroAstrolabes as Record<string, unknown>,
+    )) {
+      if (!isHeroId(heroKey)) continue;
+      const cleanAstro = sanitizeHeroAstrolabeLoadout(
+        rawAstro,
+        astrolabeCoreSet,
+        seenSigilUid,
+        astrolabeUnlockedSlots,
+      );
+      if (cleanAstro) {
+        heroAstrolabes[heroKey] = cleanAstro;
+      }
+    }
+  }
+
+  // 若旧档某英雄原已装备铁匠铺圣徽，自动将其主圣徽装配到该英雄的圣印星盘中央并镶嵌前几颗迁移铭石
+  for (const h of HERO_IDS) {
+    const leg = legacyEquippedCrestByHero[h];
+    if (!leg || heroAstrolabes[h]) continue;
+    const pickedSockets: (string | null)[] = Array.from(
+      { length: ASTROLABE_SLOT_COUNT },
+      (_, idx) => (idx < astrolabeUnlockedSlots ? (legacyCrestSigils[idx]?.uid ?? null) : null),
+    );
+    heroAstrolabes[h] = {
+      coreId: leg.coreId,
+      sockets: pickedSockets,
+      wheelStep: 0,
+    };
+  }
+
+  const astrolabeStardust =
+    nonNegInt(raw.astrolabeStardust, hasAstrolabeField ? 0 : 30) + legacyCrestStardust;
+
+  let crestMigrationNotice =
+    typeof raw.crestMigrationNotice === 'string' && raw.crestMigrationNotice.trim()
+      ? raw.crestMigrationNotice.trim()
+      : undefined;
+  if (legacyCrestsByUid.size > 0) {
+    crestMigrationNotice = `圣徽已独立进化为「王庭圣印星盘」！旧版 ${legacyCrestsByUid.size} 枚圣徽已无损转化：永久解锁 ${legacyCrestUnlockCores.size} 款中央徽核 · 获 ${legacyCrestSigils.length} 颗星纹铭石 · +${legacyCrestStardust} 星尘`;
+  }
+
   return {
     version: META_SAVE_VERSION,
     trophies,
@@ -1039,6 +1210,12 @@ export function sanitizeMetaState(raw: RawMetaSave): MetaState {
     mountDailyFreeSummonDate: rawFreeDate,
     mountDailyFreeSummonCount,
     ...(saddleMigrationNotice ? { saddleMigrationNotice } : {}),
+    astrolabeCores,
+    astrolabeUnlockedSlots,
+    astrolabeStardust,
+    astrolabeSigils,
+    heroAstrolabes,
+    ...(crestMigrationNotice ? { crestMigrationNotice } : {}),
   };
 }
 

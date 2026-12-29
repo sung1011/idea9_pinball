@@ -126,6 +126,15 @@ import {
   defaultMetaState,
   sanitizeMetaState,
 } from './meta/sanitize';
+import {
+  ASTROLABE_SLOT_COUNT,
+  CREST_CORE_IDS,
+  createSigilStone,
+  type CrestCoreId,
+  type HeroAstrolabeLoadout,
+  type OwnedSigilStone,
+} from './crestAstrolabe';
+import { createAstrolabeDomainOps, rollAstrolabeReward } from './meta/astrolabeOps';
 import { createBountyDomainOps } from './meta/bountyOps';
 import { createGearDomainOps, pickBestCandidateFromDraft } from './meta/gearOps';
 import {
@@ -241,7 +250,12 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         const parsed = JSON.parse(raw) as RawMetaSave;
         if (parsed && typeof parsed === 'object' && parsed.version === META_SAVE_VERSION) {
           state = sanitizeMetaState(parsed);
-          if (state.saddleMigrationNotice || parsed.heroMounts === undefined) {
+          if (
+            state.saddleMigrationNotice ||
+            state.crestMigrationNotice ||
+            parsed.heroMounts === undefined ||
+            parsed.astrolabeCores === undefined
+          ) {
             try {
               storage.setItem(META_SAVE_KEY, JSON.stringify(state));
             } catch {
@@ -403,6 +417,9 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         state.mountCodex.some((s) => !state.mountCodexClaimed.includes(s))
       );
     }
+    if (tab === 'astrolabe') {
+      return state.astrolabeSigils.some((s) => Boolean(s.isNew));
+    }
     return HERO_IDS.some((h) => isHeroNew(h));
   };
 
@@ -413,7 +430,8 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
   };
   const bountyOps = createBountyDomainOps(domainCtx);
   const stableOps = createStableDomainOps(domainCtx);
-  const gearOps = createGearDomainOps(domainCtx, stableOps.getHeroEffectiveMount);
+  const astrolabeOps = createAstrolabeDomainOps(domainCtx, stableOps.getHeroEffectiveMount);
+  const gearOps = createGearDomainOps(domainCtx, astrolabeOps.getHeroAstrolabeMods);
   const recordsOps = createRecordsDomainOps(domainCtx);
 
   const grantLanceBattleMastery = (
@@ -728,6 +746,15 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         nowMs,
       });
       const totalOats = baseOats + mountGrant.overflowOats;
+      const astroRoll = rollAstrolabeReward({
+        unlockedCores: state.astrolabeCores,
+        source: 'battle_chest',
+        arenaIndex: st.chest.arenaIndex,
+        nowMs,
+      });
+      const nextSigils = astroRoll.addedSigil
+        ? [astroRoll.addedSigil, ...state.astrolabeSigils]
+        : state.astrolabeSigils;
       const ok = persist({
         ...state,
         gold: nextGold,
@@ -738,7 +765,12 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         stableMounts: mountGrant.nextMounts,
         mountCodex: mountGrant.nextCodex,
         mountOats: state.mountOats + totalOats,
-        seenLobbyTabs: state.seenLobbyTabs.filter((t) => t !== 'forge' && t !== 'stable'),
+        astrolabeCores: astroRoll.nextCores,
+        astrolabeStardust: state.astrolabeStardust + astroRoll.bonus.stardust,
+        astrolabeSigils: nextSigils,
+        seenLobbyTabs: state.seenLobbyTabs.filter(
+          (t) => t !== 'forge' && t !== 'stable' && t !== 'astrolabe',
+        ),
       });
       if (!ok) {
         return {
@@ -753,9 +785,12 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       const mountText = mountGrant.hatched
         ? ` · 燕麦 +${totalOats} · 喜获 [${MOUNT_TIER_META[mountGrant.hatched.tier].short}]${mountDisplayTitle(mountGrant.hatched)}`
         : ` · 燕麦 +${totalOats}（马厩满栏自动折燕麦）`;
+      const astroText = astroRoll.bonus.note
+        ? ` · 星尘 +${astroRoll.bonus.stardust} · ${astroRoll.bonus.note}`
+        : ` · 星尘 +${astroRoll.bonus.stardust}`;
       return {
         ok: true,
-        message: `开启「${st.chest.chestName}」！获得 ${st.chest.goldReward} 金币 · 重铸火漆 +${drop.waxGranted} · [${rLabel}]${gName}${mountText}`,
+        message: `开启「${st.chest.chestName}」！获得 ${st.chest.goldReward} 金币 · 重铸火漆 +${drop.waxGranted} · [${rLabel}]${gName}${mountText}${astroText}`,
         goldGranted: st.chest.goldReward,
         goldAfter: nextGold,
         chestName: st.chest.chestName,
@@ -767,6 +802,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
           mount: mountGrant.hatched,
           note: mountGrant.hatched ? '已送入皇家马厩' : '马厩已满，折为燕麦',
         },
+        astrolabeBonus: astroRoll.bonus,
       };
     },
     ...bountyOps,
@@ -1026,6 +1062,15 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       });
       const totalOats = 6 + mountGrant.overflowOats;
       const catalystsGranted = 1;
+      const astroRoll = rollAstrolabeReward({
+        unlockedCores: state.astrolabeCores,
+        source: 'crown_chest',
+        arenaIndex: arenaIdx,
+        nowMs,
+      });
+      const nextSigils = astroRoll.addedSigil
+        ? [astroRoll.addedSigil, ...state.astrolabeSigils]
+        : state.astrolabeSigils;
       const ok = persist({
         ...state,
         gold: nextGold,
@@ -1039,7 +1084,12 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         mountCodex: mountGrant.nextCodex,
         mountOats: state.mountOats + totalOats,
         mountCatalysts: state.mountCatalysts + catalystsGranted,
-        seenLobbyTabs: state.seenLobbyTabs.filter((t) => t !== 'forge' && t !== 'stable'),
+        astrolabeCores: astroRoll.nextCores,
+        astrolabeStardust: state.astrolabeStardust + astroRoll.bonus.stardust,
+        astrolabeSigils: nextSigils,
+        seenLobbyTabs: state.seenLobbyTabs.filter(
+          (t) => t !== 'forge' && t !== 'stable' && t !== 'astrolabe',
+        ),
       });
       if (!ok) {
         return {
@@ -1055,11 +1105,14 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       const mountTxt = mountGrant.hatched
         ? ` · 喜获 [T2]${mountDisplayTitle(mountGrant.hatched)} · 灵犀草 +1`
         : ` · 燕麦 +${totalOats} · 灵犀草 +1`;
+      const astroTxt = astroRoll.bonus.note
+        ? ` · 星尘 +${astroRoll.bonus.stardust} · ${astroRoll.bonus.note}`
+        : ` · 星尘 +${astroRoll.bonus.stardust}`;
       return {
         ok: true,
         message: lockedTitle
-          ? `皇冠宝箱开启！+${goldGranted} 金币 · 火漆 +${drop.waxGranted} · [${rLabel}]${gName}${mountTxt} · 称号「${lockedTitle}」`
-          : `皇冠宝箱开启！+${goldGranted} 金币 · 火漆 +${drop.waxGranted} · [${rLabel}]${gName}${mountTxt}`,
+          ? `皇冠宝箱开启！+${goldGranted} 金币 · 火漆 +${drop.waxGranted} · [${rLabel}]${gName}${mountTxt}${astroTxt} · 称号「${lockedTitle}」`
+          : `皇冠宝箱开启！+${goldGranted} 金币 · 火漆 +${drop.waxGranted} · [${rLabel}]${gName}${mountTxt}${astroTxt}`,
         goldGranted,
         goldAfter: nextGold,
         voucherGranted: 1,
@@ -1072,6 +1125,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
           mount: mountGrant.hatched,
           note: mountGrant.hatched ? '皇冠保底 T2 良驹已入栏' : '马厩已满，折为燕麦',
         },
+        astrolabeBonus: astroRoll.bonus,
       };
     },
     recordMatch(input) {
@@ -1327,6 +1381,21 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
             ? '马厩已满，幼驹已折算为金穗燕麦'
             : undefined,
       };
+      const astroRoll = rollAstrolabeReward({
+        unlockedCores: state.astrolabeCores,
+        source: draftSource,
+        arenaIndex: trophy.arenaBefore.index,
+        nowMs,
+      });
+      const nextAstroSigils = astroRoll.addedSigil
+        ? [astroRoll.addedSigil, ...state.astrolabeSigils]
+        : state.astrolabeSigils;
+      let matchSeenTabs = mountDrop.hatched
+        ? nextSeenTabs.filter((t) => t !== 'stable')
+        : nextSeenTabs;
+      if (astroRoll.addedSigil || astroRoll.bonus.unlockedCore) {
+        matchSeenTabs = matchSeenTabs.filter((t) => t !== 'astrolabe');
+      }
       const nextState: MetaState = {
         ...state,
         trophies: trophy.after,
@@ -1343,9 +1412,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         wonPvpModes: nextWon,
         seenHeroes: nextSeenHeroes,
         seenPvpChoices: nextSeenChoices,
-        seenLobbyTabs: mountDrop.hatched
-          ? nextSeenTabs.filter((t) => t !== 'stable')
-          : nextSeenTabs,
+        seenLobbyTabs: matchSeenTabs,
         history: [historyItem, ...state.history].slice(0, 10),
         lastSettledMatchId: input.matchId,
         dailyBounties: bountyAdvance.next,
@@ -1358,6 +1425,9 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         mountOats: state.mountOats + matchOats,
         mountGrazingBankGold: state.mountGrazingBankGold + pastureTickGold,
         mountGrazingBankOats: state.mountGrazingBankOats + pastureTickOats,
+        astrolabeCores: astroRoll.nextCores,
+        astrolabeStardust: state.astrolabeStardust + astroRoll.bonus.stardust,
+        astrolabeSigils: nextAstroSigils,
       };
       const ok = persist(nextState);
       const nextClaimable = claimableMilestones().length;
@@ -1411,6 +1481,11 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
           ? `马厩附赠 燕麦 +${matchOats} · [${MOUNT_TIER_META[mountDrop.hatched.tier].short}]${mountDisplayTitle(mountDrop.hatched)}`
           : `马厩附赠 燕麦 +${matchOats}`,
       );
+      parts.push(
+        astroRoll.bonus.note
+          ? `星盘附赠 星尘 +${astroRoll.bonus.stardust} · ${astroRoll.bonus.note}`
+          : `星盘附赠 星尘 +${astroRoll.bonus.stardust}`,
+      );
 
       return {
         settled: ok,
@@ -1429,6 +1504,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         chestSlotsFull: chestSlotsFull || undefined,
         lootDraft,
         mountBonus,
+        astrolabeBonus: astroRoll.bonus,
         lanceMastery: lanceMasteryRes.gain,
         note: parts.join(' · '),
       };
@@ -1545,6 +1621,18 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       if (pveMountGrant.hatched) {
         wakeTabs.add('stable');
       }
+      const pveAstroRoll = rollAstrolabeReward({
+        unlockedCores: state.astrolabeCores,
+        source: input.grade === 'S' ? 'pve_s' : 'pve_clear',
+        arenaIndex: pveArenaTier,
+        nowMs: pveNowMs,
+      });
+      if (pveAstroRoll.addedSigil || pveAstroRoll.bonus.unlockedCore) {
+        wakeTabs.add('astrolabe');
+      }
+      const nextPveSigils = pveAstroRoll.addedSigil
+        ? [pveAstroRoll.addedSigil, ...state.astrolabeSigils]
+        : state.astrolabeSigils;
       const pveMountBonus: MountDropBonus = {
         oats: pveOats,
         catalysts: pveCatalysts,
@@ -1574,6 +1662,9 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         mountOats: state.mountOats + pveOats,
         mountCatalysts: state.mountCatalysts + pveCatalysts,
         mountGrazingBankGold: state.mountGrazingBankGold + pvePastureGold,
+        astrolabeCores: pveAstroRoll.nextCores,
+        astrolabeStardust: state.astrolabeStardust + pveAstroRoll.bonus.stardust,
+        astrolabeSigils: nextPveSigils,
       });
       return {
         ...nextRec,
@@ -1581,6 +1672,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         newlyUnlockedPvp: !wasPvpUnlocked && nextHeroSet.size > 0,
         lootDraft: pveLootDraft,
         mountBonus: pveMountBonus,
+        astrolabeBonus: pveAstroRoll.bonus,
         lanceMastery: pveLanceMastery.gain,
       };
     },
@@ -1598,6 +1690,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         : { ok: false, message: statusMessage || '保存失败' };
     },
     ...gearOps,
+    ...astrolabeOps,
     ...stableOps,
     gmAdjustTrophies(delta) {
       const nextTrophies = Math.max(0, Math.floor(state.trophies + delta));
@@ -1727,25 +1820,45 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
                 engravingId: 'ricochet_crest' as const,
               },
               {
-                ...rollGearItem({ templateId: 'crest_warlord', rarity: 'royal', nowMs: now + 2, isNew: true }),
-                attuneLevel: 2,
-              },
-              {
-                ...rollGearItem({ templateId: 'lance_siege', rarity: 'gilded', nowMs: now + 3, isNew: true }),
+                ...rollGearItem({ templateId: 'lance_siege', rarity: 'gilded', nowMs: now + 2, isNew: true }),
                 masteryXp: 90,
                 engravingId: 'heavy_press' as const,
               },
-              {
-                ...rollGearItem({ templateId: 'crest_chalice', rarity: 'gilded', nowMs: now + 4, isNew: true }),
-                attuneLevel: 1,
-              },
-              {
-                ...rollGearItem({ templateId: 'crest_aegis', rarity: 'gilded', nowMs: now + 5, isNew: true }),
-                attuneLevel: 1,
-              },
-              rollGearItem({ templateId: 'lance_rapier', rarity: 'steel', nowMs: now + 6, isNew: true }),
-              rollGearItem({ templateId: 'crest_echo', rarity: 'gilded', nowMs: now + 7, isNew: true }),
+              rollGearItem({ templateId: 'lance_rapier', rarity: 'steel', nowMs: now + 3, isNew: true }),
+              rollGearItem({ templateId: 'lance_breaker', rarity: 'iron', nowMs: now + 4, isNew: true }),
             ];
+      const ensuredAstrolabeSigils: OwnedSigilStone[] =
+        state.astrolabeSigils.length >= 9
+          ? [...state.astrolabeSigils]
+          : [
+              createSigilStone({ templateId: 'crimson_wrath', tier: 2, nowMs: now + 21, isNew: true }),
+              createSigilStone({ templateId: 'crimson_edge', tier: 2, nowMs: now + 22, isNew: true }),
+              createSigilStone({ templateId: 'crimson_charge', tier: 2, nowMs: now + 23, isNew: true }),
+              createSigilStone({ templateId: 'bastion_hp', tier: 2, nowMs: now + 24, isNew: true }),
+              createSigilStone({ templateId: 'bastion_kb', tier: 2, nowMs: now + 25, isNew: true }),
+              createSigilStone({ templateId: 'bastion_cc', tier: 2, nowMs: now + 26, isNew: true }),
+              createSigilStone({ templateId: 'astral_bounce', tier: 2, nowMs: now + 27, isNew: true }),
+              createSigilStone({ templateId: 'astral_tune', tier: 2, nowMs: now + 28, isNew: true }),
+              createSigilStone({ templateId: 'astral_cd', tier: 2, nowMs: now + 29, isNew: true }),
+              ...state.astrolabeSigils,
+            ];
+      const ensuredHeroAstrolabes: Partial<Record<HeroId, HeroAstrolabeLoadout>> = {
+        ...state.heroAstrolabes,
+      };
+      if (!ensuredHeroAstrolabes.hook?.coreId && ensuredAstrolabeSigils.length >= 6) {
+        ensuredHeroAstrolabes.hook = {
+          coreId: 'crest_warlord' as CrestCoreId,
+          sockets: [
+            ensuredAstrolabeSigils[0]!.uid,
+            ensuredAstrolabeSigils[1]!.uid,
+            ensuredAstrolabeSigils[2]!.uid,
+            ensuredAstrolabeSigils[3]!.uid,
+            ensuredAstrolabeSigils[6]!.uid,
+            ensuredAstrolabeSigils[4]!.uid,
+          ],
+          wheelStep: 0,
+        };
+      }
       const ensuredHeroMounts: Partial<Record<HeroId, OwnedMount>> = { ...state.heroMounts };
       if (!ensuredHeroMounts.hook || ensuredHeroMounts.hook.tier < 5) {
         ensuredHeroMounts.hook = createOwnedMount({
@@ -1793,6 +1906,11 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
         gold: Math.max(state.gold, 5000),
         reforgeWax: Math.max(state.reforgeWax, 35),
         gearInventory: ensuredGear,
+        astrolabeCores: [...CREST_CORE_IDS],
+        astrolabeUnlockedSlots: ASTROLABE_SLOT_COUNT,
+        astrolabeStardust: Math.max(state.astrolabeStardust, 220),
+        astrolabeSigils: ensuredAstrolabeSigils,
+        heroAstrolabes: ensuredHeroAstrolabes,
         stableMounts: ensuredMounts,
         heroMounts: ensuredHeroMounts,
         equippedMounts: syncEquippedMountsMap(ensuredHeroMounts),
@@ -1815,6 +1933,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
             t !== 'knights' &&
             t !== 'forge' &&
             t !== 'stable' &&
+            t !== 'astrolabe' &&
             (wasPve || t !== 'campaign'),
         ),
         tutorialCompleted: true,
@@ -1823,7 +1942,7 @@ export function createMetaStore(storage: TechStorage | null = browserMetaStorage
       return ok
         ? {
             ok: true,
-            message: `已满段位（${maxCups} 荣耀杯，全 ${HERO_IDS.length} 骑士、全部 PvP 模式、全 ${HOOK_TECH_IDS.length} 槽双流派强化、全战具与高阶异变神驹已解锁）`,
+            message: `已满段位（${maxCups} 荣耀杯，全 ${HERO_IDS.length} 骑士、全部 PvP 模式、全 ${HOOK_TECH_IDS.length} 槽双流派强化、全枪锋、全圣印星盘与高阶异变神驹已解锁）`,
           }
         : { ok: false, message: statusMessage || '保存失败' };
     },

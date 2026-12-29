@@ -21,7 +21,14 @@ import type {
 } from '../rankSystem';
 import type { CombatTechSnapshot, HookTechId, TechBranch } from '../techIds';
 import type {
-  CrestResonanceSummary,
+  AstrolabeDropBonus,
+  AstrolabeEvaluation,
+  CrestCoreId,
+  HeroAstrolabeLoadout,
+  OwnedSigilStone,
+  SigilTemplateId,
+} from '../crestAstrolabe';
+import type {
   GearCombatModifiers,
   GearSlot,
   HeroGearLoadout,
@@ -90,6 +97,7 @@ export type OpenBattleChestResult = {
   gearGranted?: OwnedGearItem;
   waxGranted?: number;
   mountBonus?: MountDropBonus;
+  astrolabeBonus?: AstrolabeDropBonus;
 };
 
 export type PveChapterRecord = {
@@ -104,6 +112,7 @@ export type PveRunSettlement = PveChapterRecord & {
   newlyUnlockedPvp?: boolean;
   lootDraft?: PendingLootDraft | null;
   mountBonus?: MountDropBonus;
+  astrolabeBonus?: AstrolabeDropBonus;
   lanceMastery?: LanceMasteryGainNote;
 };
 
@@ -118,7 +127,7 @@ export type MatchHistoryItem = {
   at: number;
 };
 
-export type NewableLobbyTabId = 'play' | 'campaign' | 'knights' | 'forge' | 'stable';
+export type NewableLobbyTabId = 'play' | 'campaign' | 'knights' | 'forge' | 'stable' | 'astrolabe';
 
 export type MetaState = {
   version: number;
@@ -157,11 +166,11 @@ export type MetaState = {
   kofLineup: readonly [HeroId, HeroId, HeroId];
   tutorialCompleted: boolean;
   tutorialSeen: boolean;
-  /** 骑士战具军械库（枪锋 / 圣徽；马具已整体进化并入皇家马厩） */
+  /** 皇家铁匠铺枪锋军械库（马具已并入皇家马厩，圣徽已独立进化为王庭圣印星盘） */
   gearInventory: readonly OwnedGearItem[];
-  /** 按英雄独立记忆的 2 槽铁匠铺战具穿戴（枪锋 / 圣徽） */
+  /** 按英雄独立记忆的铁匠铺枪锋穿戴 */
   equippedGear: Readonly<Partial<Record<HeroId, HeroGearLoadout>>>;
-  /** 重铸火漆：用于铁匠铺副词条重铸、锁条洗练与淬火升品 */
+  /** 重铸火漆：100% 专注用于皇家铁匠铺枪锋重铸、淬火升品与百炼铭刻 */
   reforgeWax: number;
   /** 战后翻牌连续未出鎏金及以上品质的幸运保底计数 */
   gearPityCounter: number;
@@ -200,6 +209,18 @@ export type MetaState = {
   mountDailyFreeSummonCount: number;
   /** 旧版马具并入皇家马厩后的一次性无损补偿提示 */
   saddleMigrationNotice?: string;
+  /** 王庭圣印星盘：已永久解锁的中央圣徽核列表 */
+  astrolabeCores: readonly CrestCoreId[];
+  /** 王庭圣印星盘：已解封的外圈星轨孔位数量（初始 4，最高 6） */
+  astrolabeUnlockedSlots: number;
+  /** 王庭圣印星盘：圣印星尘（专用于开孔与铭铸圣徽核，与铁匠铺火漆完全解耦） */
+  astrolabeStardust: number;
+  /** 王庭圣印星盘：星纹铭石库（固定数值，三合一凝练 I→II→III） */
+  astrolabeSigils: readonly OwnedSigilStone[];
+  /** 按英雄独立记忆的圣印星盘配装（中央徽核 + 6 孔铭石 + 旋转校准角） */
+  heroAstrolabes: Readonly<Partial<Record<HeroId, HeroAstrolabeLoadout>>>;
+  /** 旧版铁匠铺圣徽进化为圣印星盘后的一次性无损迁移提示 */
+  crestMigrationNotice?: string;
 };
 
 export type HeroEffectiveMount = {
@@ -305,6 +326,7 @@ export type MetaMatchSettlement = {
   chestSlotsFull?: boolean;
   lootDraft?: PendingLootDraft | null;
   mountBonus?: MountDropBonus;
+  astrolabeBonus?: AstrolabeDropBonus;
   lanceMastery?: LanceMasteryGainNote;
   note: string;
 };
@@ -319,6 +341,7 @@ export type OpenChestResult = {
   gearGranted?: OwnedGearItem;
   waxGranted?: number;
   mountBonus?: MountDropBonus;
+  astrolabeBonus?: AstrolabeDropBonus;
 };
 
 export type RecordPinballRunInput = {
@@ -416,22 +439,18 @@ export type MetaStore = {
   getRingTiltRecord: () => RingTiltPersonalRecord;
   recordRingTiltRun: (input: RecordRingTiltRunInput) => RecordRingTiltRunResult;
   completeTutorial: () => MetaActionResult;
-  /** 骑士战具三柱：枪锋（百炼熟练度与铭刻）/ 圣徽（双印套装共鸣与注灵） */
+  /** 皇家铁匠铺 · 枪锋锻造（品质淬火、锁条洗练、实战百炼熟练度与 4 选 1 战术铭刻） */
   getHeroGear: (hero: HeroId) => Record<GearSlot, OwnedGearItem | null>;
-  getHeroCrestSub: (hero: HeroId) => OwnedGearItem | null;
-  getHeroCrestResonance: (hero: HeroId) => CrestResonanceSummary;
   getHeroGearList: (hero: HeroId) => OwnedGearItem[];
+  /** 合并枪锋（铁匠铺）与圣徽（圣印星盘）的完整战斗修正快照 */
   getHeroGearMods: (hero: HeroId) => GearCombatModifiers;
   unseenGearCount: () => number;
   markAllGearSeen: () => void;
   isGearEquippedByAny: (uid: string) => HeroId[];
   equipGear: (hero: HeroId, uid: string) => MetaActionResult;
   unequipGear: (hero: HeroId, slot: GearSlot) => MetaActionResult;
-  equipCrestSub: (hero: HeroId, uid: string) => MetaActionResult;
-  unequipCrestSub: (hero: HeroId) => MetaActionResult;
   honeLanceMastery: (uid: string) => GearCraftResult;
   engraveLance: (uid: string, engravingId: LanceEngravingId) => GearCraftResult;
-  attuneCrest: (uid: string) => GearCraftResult;
   toggleGearSubLock: (uid: string, subIndex: number) => MetaActionResult;
   reforgeGear: (uid: string, rng?: () => number) => GearCraftResult;
   temperGear: (uid: string, rng?: () => number) => GearCraftResult;
@@ -440,6 +459,29 @@ export type MetaStore = {
   revealPendingLoot: () => PendingLootDraft | null;
   claimPendingLoot: (uid: string, equipToHero?: HeroId) => ClaimLootDraftResult;
   autoClaimPendingLoot: () => ClaimLootDraftResult;
+  /** 王庭圣印星盘 · 圣徽独立强化系统（六芒嵌纹、相邻圣阵、对角星弦、60°旋转对齐坐骑指针、三合一凝练） */
+  getHeroAstrolabe: (hero: HeroId) => HeroAstrolabeLoadout;
+  getHeroAstrolabeEval: (hero: HeroId) => AstrolabeEvaluation;
+  getHeroAstrolabeMods: (hero: HeroId) => GearCombatModifiers;
+  unseenAstrolabeCount: () => number;
+  condensableSigilCount: () => number;
+  markAllAstrolabeSeen: () => void;
+  consumeCrestMigrationNotice: () => string | null;
+  isSigilSocketedByAny: (uid: string) => HeroId[];
+  unlockCrestCore: (coreId: CrestCoreId) => MetaActionResult;
+  equipHeroCrestCore: (hero: HeroId, coreId: CrestCoreId | null) => MetaActionResult;
+  socketHeroSigil: (hero: HeroId, slotIndex: number, sigilUid: string | null) => MetaActionResult;
+  rotateHeroAstrolabe: (hero: HeroId, deltaStep: number) => MetaActionResult;
+  unlockNextAstrolabeSlot: () => MetaActionResult;
+  condenseSigilGroup: (
+    templateId?: SigilTemplateId,
+    tier?: 1 | 2,
+    nowMs?: number,
+    rng?: () => number,
+  ) => { ok: boolean; message: string; promoted?: OwnedSigilStone };
+  salvageSigilStone: (uid: string) => { ok: boolean; message: string; stardustGained: number };
+  clearHeroAstrolabeSockets: (hero: HeroId) => MetaActionResult;
+  gmGrantAstrolabePack: () => MetaActionResult;
   /** 皇家马厩 · 坐骑合成培养系统（马具全面升级为专属契约伴骑） */
   getHeroMount: (hero: HeroId) => OwnedMount | null;
   getHeroEffectiveMount: (hero: HeroId) => HeroEffectiveMount;
@@ -579,6 +621,12 @@ export type RawMetaSave = {
   mountDailyFreeSummonDate?: unknown;
   mountDailyFreeSummonCount?: unknown;
   saddleMigrationNotice?: unknown;
+  astrolabeCores?: unknown;
+  astrolabeUnlockedSlots?: unknown;
+  astrolabeStardust?: unknown;
+  astrolabeSigils?: unknown;
+  heroAstrolabes?: unknown;
+  crestMigrationNotice?: unknown;
 };
 
 

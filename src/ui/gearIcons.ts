@@ -1,4 +1,14 @@
-import { GEAR_RARITY_META, type GearRarity, type GearSlot, type GearTemplateId } from '../core/knightGear';
+import {
+  ASTROLABE_SCHOOLS,
+  CREST_CORES,
+  type CrestCoreId,
+} from '../core/crestAstrolabe';
+import {
+  GEAR_RARITY_META,
+  type GearRarity,
+  type GearSlot,
+  type GearTemplateId,
+} from '../core/knightGear';
 
 /** 铁匠铺主入口：粗深棕描边铁砧与锻锤图标 */
 export function forgeAnvilSvg(size = 20): string {
@@ -21,8 +31,27 @@ export function waxSealSvg(size = 18): string {
   </svg>`;
 }
 
+/** 圣印星盘主图标：黄铜六芒星盘 */
+export function astrolabeStarSvg(size = 20): string {
+  return `<svg viewBox="0 0 28 28" width="${size}" height="${size}" aria-hidden="true">
+    <circle cx="14" cy="14" r="11" fill="#2A1810" stroke="#24150B" stroke-width="2"/>
+    <circle cx="14" cy="14" r="9.2" fill="none" stroke="#F5C65C" stroke-width="1.6"/>
+    <polygon points="14,5.5 21.5,18.5 6.5,18.5" fill="none" stroke="#FDE68A" stroke-width="1.35" stroke-linejoin="round"/>
+    <polygon points="14,22.5 21.5,9.5 6.5,9.5" fill="none" stroke="#C084FC" stroke-width="1.35" stroke-linejoin="round"/>
+    <circle cx="14" cy="14" r="2.7" fill="#F5C65C" stroke="#24150B" stroke-width="1.1"/>
+  </svg>`;
+}
+
+/** 圣印星尘图标 */
+export function stardustIconSvg(size = 16): string {
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">
+    <path d="M12 2.5 L14.8 9.2 L21.5 12 L14.8 14.8 L12 21.5 L9.2 14.8 L2.5 12 L9.2 9.2 Z" fill="#C084FC" stroke="#24150B" stroke-width="1.8" stroke-linejoin="round"/>
+    <circle cx="12" cy="12" r="2.4" fill="#FEF08A"/>
+  </svg>`;
+}
+
 /** 部位空槽简徽：枪锋 / 坐骑马具 / 圣徽 */
-export function gearSlotSvg(slot: GearSlot | 'saddle', size = 22): string {
+export function gearSlotSvg(slot: GearSlot | 'saddle' | 'crest', size = 22): string {
   if (slot === 'lance') {
     return `<svg viewBox="0 0 28 28" width="${size}" height="${size}" aria-hidden="true">
       <path d="M23.5 4.5 L11.5 13 L15 16.5 Z" fill="#E5C158" stroke="#24150B" stroke-width="2" stroke-linejoin="round"/>
@@ -41,18 +70,65 @@ export function gearSlotSvg(slot: GearSlot | 'saddle', size = 22): string {
       <circle cx="17.8" cy="18.2" r="1.2" fill="#24150B"/>
     </svg>`;
   }
-  return `<svg viewBox="0 0 28 28" width="${size}" height="${size}" aria-hidden="true">
-    <path d="M14 3.5 L23 7.2 V14.6 C23 20.2 18.8 23.6 14 25.4 C9.2 23.6 5 20.2 5 14.6 V7.2 Z" fill="#D44432" stroke="#24150B" stroke-width="2.1" stroke-linejoin="round"/>
-    <path d="M14 8 L17.6 14 L14 20 L10.4 14 Z" fill="#FFE066" stroke="#24150B" stroke-width="1.6" stroke-linejoin="round"/>
-  </svg>`;
+  return astrolabeStarSvg(size);
 }
 
-/** 9 款铁匠铺战具（4 枪锋 + 5 圣徽）专属手绘风 SVG 徽记（结合品质配色） */
+/** 5 款中央圣徽核内嵌 SVG 图形片段（供星盘盘心与徽章卡片共用） */
+export function crestCoreGlyph(
+  coreId: CrestCoreId,
+  main: string,
+  hi: string,
+  dark: string,
+): string {
+  switch (coreId) {
+    case 'crest_warlord':
+      return `<path d="M16 4 L25 8.5 V16.5 C25 22.2 20.8 25.8 16 28 C11.2 25.8 7 22.2 7 16.5 V8.5 Z" fill="${dark}" stroke="#24150B" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M16 8.5 C19.5 11.5 21 15 19.5 19 C18.5 21.5 16 23 16 23 C16 23 13.5 21.5 12.5 19 C11 15 12.5 11.5 16 8.5 Z" fill="${main}" stroke="#24150B" stroke-width="1.6"/>
+        <path d="M16 12.5 C17.5 14.5 17.5 17 16 19.2 C14.5 17 14.5 14.5 16 12.5 Z" fill="${hi}"/>`;
+    case 'crest_chalice':
+      return `<path d="M9 6 H23 L21.2 15.2 C20.5 18.8 18.4 20.4 16 20.4 C13.6 20.4 11.5 18.8 10.8 15.2 Z" fill="${main}" stroke="#24150B" stroke-width="2.1" stroke-linejoin="round"/>
+        <path d="M14 20.4 H18 V24 H14 Z" fill="${dark}" stroke="#24150B" stroke-width="1.8"/>
+        <path d="M10.5 24 H21.5 L22.5 26.8 H9.5 Z" fill="${main}" stroke="#24150B" stroke-width="1.9" stroke-linejoin="round"/>
+        <path d="M13 10.5 H19" stroke="${hi}" stroke-width="2.2" stroke-linecap="round"/>`;
+    case 'crest_aegis':
+      return `<path d="M16 4 L25.5 9 V17 C25.5 22.6 21 26 16 28 C11 26 6.5 22.6 6.5 17 V9 Z" fill="${main}" stroke="#24150B" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M16 8 L21.5 11 V16.5 C21.5 20.2 18.8 22.5 16 24 C13.2 22.5 10.5 20.2 10.5 16.5 V11 Z" fill="${hi}" stroke="#24150B" stroke-width="1.6"/>
+        <path d="M16 11.5 V20.5 M12 16 H20" stroke="${dark}" stroke-width="2.4" stroke-linecap="round"/>`;
+    case 'crest_resonance':
+      return `<path d="M16 4 L24 14 L16 27.5 L8 14 Z" fill="${main}" stroke="#24150B" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M16 4 L20.5 14 L16 27.5 L11.5 14 Z" fill="${hi}" opacity="0.72"/>
+        <circle cx="16" cy="14" r="2.6" fill="#FFFFFF" stroke="#24150B" stroke-width="1.4"/>
+        <path d="M5 10 L7 14 L5 18 M27 10 L25 14 L27 18" fill="none" stroke="${hi}" stroke-width="1.8" stroke-linecap="round"/>`;
+    case 'crest_echo':
+      return `<circle cx="16" cy="16" r="10" fill="${dark}" stroke="#24150B" stroke-width="2.2"/>
+        <path d="M10.5 13 A6.5 6.5 0 1 1 11.2 19.6" fill="none" stroke="${main}" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M8.5 10.5 L10.8 14.2 L14.5 12" fill="none" stroke="${hi}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="16" cy="16" r="2.2" fill="${hi}"/>`;
+  }
+}
+
+/** 圣印星盘 5 款中央圣徽核手绘风 SVG 徽记（按学派配色） */
+export function crestCoreSvg(coreId: CrestCoreId, size = 32): string {
+  const core = CREST_CORES[coreId];
+  const sc = ASTROLABE_SCHOOLS[core.school];
+  const dark =
+    core.school === 'crimson' ? '#7A1C16' : core.school === 'bastion' ? '#1E3A8A' : '#4C1D95';
+  const hi = '#FFF2A6';
+  return `<svg viewBox="0 0 32 32" width="${size}" height="${size}" aria-hidden="true">${crestCoreGlyph(coreId, sc.color, hi, dark)}</svg>`;
+}
+
+/** 铁匠铺 4 款枪锋专属手绘风 SVG 徽记（结合品质配色） */
 export function gearItemSvg(templateId: GearTemplateId, rarity: GearRarity, size = 32): string {
   const rm = GEAR_RARITY_META[rarity];
-  const hi = rarity === 'royal' ? '#FFF2A6' : rarity === 'gilded' ? '#F0D4FF' : rarity === 'steel' ? '#CBE6FF' : '#E2E8EE';
+  const hi =
+    rarity === 'royal'
+      ? '#FFF2A6'
+      : rarity === 'gilded'
+        ? '#F0D4FF'
+        : rarity === 'steel'
+          ? '#CBE6FF'
+          : '#E2E8EE';
   const main = rm.accent;
-  const dark = rm.border;
 
   let glyph = '';
   switch (templateId) {
@@ -84,34 +160,6 @@ export function gearItemSvg(templateId: GearTemplateId, rarity: GearRarity, size
         <path d="M13 18 L6 25" stroke="#24150B" stroke-width="4.4" stroke-linecap="round"/>
         <path d="M13 18 L6 25" stroke="#9C5B1A" stroke-width="2" stroke-linecap="round"/>
         <path d="M7 10 L11 11 L9 14" fill="none" stroke="#FFE066" stroke-width="2" stroke-linecap="round"/>`;
-      break;
-    case 'crest_warlord':
-      glyph = `<path d="M16 4 L25 8.5 V16.5 C25 22.2 20.8 25.8 16 28 C11.2 25.8 7 22.2 7 16.5 V8.5 Z" fill="${dark}" stroke="#24150B" stroke-width="2.2" stroke-linejoin="round"/>
-        <path d="M16 8.5 C19.5 11.5 21 15 19.5 19 C18.5 21.5 16 23 16 23 C16 23 13.5 21.5 12.5 19 C11 15 12.5 11.5 16 8.5 Z" fill="${main}" stroke="#24150B" stroke-width="1.6"/>
-        <path d="M16 12.5 C17.5 14.5 17.5 17 16 19.2 C14.5 17 14.5 14.5 16 12.5 Z" fill="${hi}"/>`;
-      break;
-    case 'crest_chalice':
-      glyph = `<path d="M9 6 H23 L21.2 15.2 C20.5 18.8 18.4 20.4 16 20.4 C13.6 20.4 11.5 18.8 10.8 15.2 Z" fill="${main}" stroke="#24150B" stroke-width="2.1" stroke-linejoin="round"/>
-        <path d="M14 20.4 H18 V24 H14 Z" fill="${dark}" stroke="#24150B" stroke-width="1.8"/>
-        <path d="M10.5 24 H21.5 L22.5 26.8 H9.5 Z" fill="${main}" stroke="#24150B" stroke-width="1.9" stroke-linejoin="round"/>
-        <path d="M13 10.5 H19" stroke="${hi}" stroke-width="2.2" stroke-linecap="round"/>`;
-      break;
-    case 'crest_aegis':
-      glyph = `<path d="M16 4 L25.5 9 V17 C25.5 22.6 21 26 16 28 C11 26 6.5 22.6 6.5 17 V9 Z" fill="${main}" stroke="#24150B" stroke-width="2.2" stroke-linejoin="round"/>
-        <path d="M16 8 L21.5 11 V16.5 C21.5 20.2 18.8 22.5 16 24 C13.2 22.5 10.5 20.2 10.5 16.5 V11 Z" fill="${hi}" stroke="#24150B" stroke-width="1.6"/>
-        <path d="M16 11.5 V20.5 M12 16 H20" stroke="${dark}" stroke-width="2.4" stroke-linecap="round"/>`;
-      break;
-    case 'crest_resonance':
-      glyph = `<path d="M16 4 L24 14 L16 27.5 L8 14 Z" fill="${main}" stroke="#24150B" stroke-width="2.2" stroke-linejoin="round"/>
-        <path d="M16 4 L20.5 14 L16 27.5 L11.5 14 Z" fill="${hi}" opacity="0.72"/>
-        <circle cx="16" cy="14" r="2.6" fill="#FFFFFF" stroke="#24150B" stroke-width="1.4"/>
-        <path d="M5 10 L7 14 L5 18 M27 10 L25 14 L27 18" fill="none" stroke="${hi}" stroke-width="1.8" stroke-linecap="round"/>`;
-      break;
-    case 'crest_echo':
-      glyph = `<circle cx="16" cy="16" r="10" fill="${dark}" stroke="#24150B" stroke-width="2.2"/>
-        <path d="M10.5 13 A6.5 6.5 0 1 1 11.2 19.6" fill="none" stroke="${main}" stroke-width="2.6" stroke-linecap="round"/>
-        <path d="M8.5 10.5 L10.8 14.2 L14.5 12" fill="none" stroke="${hi}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="16" cy="16" r="2.2" fill="${hi}"/>`;
       break;
   }
 

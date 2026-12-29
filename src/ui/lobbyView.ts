@@ -19,6 +19,7 @@ import {
 } from '../core/rankSystem';
 import { DEFAULT_ROSTER_SKILL_SLOT } from '../core/skillDemoMeta';
 import type { LobbySkillDemoBridge } from '../render/skillDemoSandbox';
+import type { AstrolabeTabState } from './lobbyAstrolabeTab';
 import { createCrownBurstPlayer } from './lobbyCrownBurst';
 import type { ForgeTabState } from './lobbyForgeTab';
 import { el, formatChestCountdown } from './lobbyIcons';
@@ -42,7 +43,7 @@ import {
 } from './lobbyTabLoader';
 import { renderLobbyTopBeam } from './lobbyTopBeam';
 
-export type LobbyTabId = 'play' | 'campaign' | 'knights' | 'forge' | 'stable' | 'road';
+export type LobbyTabId = 'play' | 'campaign' | 'knights' | 'forge' | 'stable' | 'astrolabe' | 'road';
 
 export type LobbyView = {
   show: (tab?: LobbyTabId) => void;
@@ -110,6 +111,13 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     flashUid: null,
     flashMutated: false,
     pickAction: null,
+  };
+  const astrolabeState: AstrolabeTabState = {
+    hero: opts.getHero(),
+    selectedSlot: 0,
+    filterSchool: 'all',
+    salvageMode: false,
+    prevWheelStepByHero: {},
   };
   let chestDropModal: ChestDropModalData | null = null;
 
@@ -383,6 +391,12 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       const curHero = opts.getHero();
       stableState.hero = unlocked.includes(curHero) ? curHero : (unlocked[0] ?? 'hook');
       opts.meta.markAllMountsSeen();
+    } else if (nextTab === 'astrolabe') {
+      const unlocked = opts.meta.unlockedHeroes();
+      const curHero = opts.getHero();
+      astrolabeState.hero = unlocked.includes(curHero) ? curHero : (unlocked[0] ?? 'hook');
+      astrolabeState.salvageMode = false;
+      opts.meta.markAllAstrolabeSeen();
     } else if (nextTab === 'campaign' && prevTab !== 'campaign') {
       selectedChapterId = pickFrontierCampaignChapter();
       savedCampaignScrollTop = 0;
@@ -392,7 +406,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       nextTab === 'campaign' ||
       nextTab === 'knights' ||
       nextTab === 'forge' ||
-      nextTab === 'stable'
+      nextTab === 'stable' ||
+      nextTab === 'astrolabe'
     ) {
       opts.meta.markLobbyTabSeen(nextTab);
     }
@@ -582,6 +597,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
             switchNavTab('forge');
           },
           onOpenStable: () => openStableForHero(showHero),
+          onOpenAstrolabe: () => openAstrolabeForHero(showHero),
         }),
       );
     }
@@ -600,6 +616,12 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
     stableState.pickAction = null;
     stableState.selectedHeroBound = false;
     switchNavTab('stable');
+  };
+
+  const openAstrolabeForHero = (targetHero: HeroId): void => {
+    astrolabeState.hero = targetHero;
+    astrolabeState.salvageMode = false;
+    switchNavTab('astrolabe');
   };
 
   const renderLazyTabPlaceholder = (key: LobbyLazyModuleKey, label: string): void => {
@@ -726,6 +748,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         stableState.selectedHeroBound = false;
         switchNavTab('stable');
       },
+      onOpenAstrolabe: () => openAstrolabeForHero(forgeState.hero),
     });
     board.appendChild(sheet);
     attachBoardCloseBtn(board);
@@ -752,6 +775,39 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
           opts.onPickHero(nextHero);
         }
       },
+    });
+    board.appendChild(sheet);
+    attachBoardCloseBtn(board);
+    stageBody.appendChild(board);
+  };
+
+  const renderAstrolabeBoard = (): void => {
+    const fn = getCachedLobbyTabs().astrolabe;
+    if (!fn) {
+      renderLazyTabPlaceholder('astrolabe', '王庭圣印星盘');
+      return;
+    }
+    const board = el('div', 'lobbyOakBoard');
+    const sheet = el('div', 'lobbyParchmentInner isAstrolabe');
+    fn({
+      body: sheet,
+      meta: opts.meta,
+      astrolabeState,
+      showToast,
+      onChanged: () => opts.onChanged?.(),
+      onRerender: () => render(),
+      onSwitchHero: (nextHero) => {
+        if (opts.meta.isHeroUnlocked(nextHero)) {
+          opts.onPickHero(nextHero);
+        }
+      },
+      onOpenForge: () => {
+        forgeState.hero = astrolabeState.hero;
+        forgeState.filterSlot = 'lance';
+        forgeState.selectedUid = opts.meta.getHeroGear(astrolabeState.hero).lance?.uid ?? null;
+        switchNavTab('forge');
+      },
+      onOpenStable: () => openStableForHero(astrolabeState.hero),
     });
     board.appendChild(sheet);
     attachBoardCloseBtn(board);
@@ -813,6 +869,8 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       renderForgeBoard();
     } else if (activeTab === 'stable') {
       renderStableBoard();
+    } else if (activeTab === 'astrolabe') {
+      renderAstrolabeBoard();
     } else {
       renderRoadTab();
     }
@@ -915,18 +973,24 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       stableState.flashUid = null;
       stableState.pickAction = null;
       stableState.selectedHeroBound = false;
+      astrolabeState.hero = opts.getHero();
+      astrolabeState.salvageMode = false;
       if (activeTab === 'forge') {
         opts.meta.markAllGearSeen();
       }
       if (activeTab === 'stable') {
         opts.meta.markAllMountsSeen();
       }
+      if (activeTab === 'astrolabe') {
+        opts.meta.markAllAstrolabeSeen();
+      }
       if (
         activeTab === 'play' ||
         activeTab === 'campaign' ||
         activeTab === 'knights' ||
         activeTab === 'forge' ||
-        activeTab === 'stable'
+        activeTab === 'stable' ||
+        activeTab === 'astrolabe'
       ) {
         opts.meta.markLobbyTabSeen(activeTab);
       }
@@ -935,7 +999,9 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       if (!drainAndAnimateAutoCrownChest()) {
         render();
       }
-      const migrationNotice = opts.meta.consumeSaddleMigrationNotice();
+      const saddleMigration = opts.meta.consumeSaddleMigrationNotice();
+      const crestMigration = opts.meta.consumeCrestMigrationNotice();
+      const migrationNotice = [crestMigration, saddleMigration].filter(Boolean).join(' · ');
       if (migrationNotice) {
         showToast(migrationNotice);
       }
@@ -965,6 +1031,7 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
       stableState.flashUid = null;
       stableState.pickAction = null;
       stableState.selectedHeroBound = false;
+      astrolabeState.salvageMode = false;
       inspectModeChoice = null;
       if (tab !== 'road') {
         roadState.openMilestoneId = null;
@@ -983,6 +1050,11 @@ export function createLobbyView(host: HTMLElement, opts: LobbyViewOpts): LobbyVi
         stableState.hero = opts.getHero();
         opts.meta.markAllMountsSeen();
         opts.meta.markLobbyTabSeen('stable');
+      }
+      if (tab === 'astrolabe') {
+        astrolabeState.hero = opts.getHero();
+        opts.meta.markAllAstrolabeSeen();
+        opts.meta.markLobbyTabSeen('astrolabe');
       }
       if (tab === 'campaign' && activeTab !== 'campaign') {
         selectedChapterId = pickFrontierCampaignChapter();

@@ -152,6 +152,7 @@ export function createBountyDomainOps(ctx: MetaDomainCtx): BountyDomainOps {
       const waxGranted = stageView.waxReward;
       const oatsGranted = stageView.oatReward;
       const catalystsGranted = stageView.catalystReward;
+      const stardustGranted = Math.max(12, waxGranted * 10);
       const nextVouchers = ctx.getState().doubleVoucherCount + stageView.doubleVoucher;
       const ok = ctx.persist({
         ...ctx.getState(),
@@ -159,6 +160,7 @@ export function createBountyDomainOps(ctx: MetaDomainCtx): BountyDomainOps {
         reforgeWax: ctx.getState().reforgeWax + waxGranted,
         mountOats: ctx.getState().mountOats + oatsGranted,
         mountCatalysts: ctx.getState().mountCatalysts + catalystsGranted,
+        astrolabeStardust: ctx.getState().astrolabeStardust + stardustGranted,
         doubleVoucherCount: nextVouchers,
         chestSlots: nextSlots,
         dailyBounties: {
@@ -188,6 +190,9 @@ export function createBountyDomainOps(ctx: MetaDomainCtx): BountyDomainOps {
       }
       if (oatsGranted > 0) {
         rewardParts.push(`燕麦 +${oatsGranted}`);
+      }
+      if (stardustGranted > 0) {
+        rewardParts.push(`星尘 +${stardustGranted}`);
       }
       if (catalystsGranted > 0) {
         rewardParts.push(`星霜灵犀草 +${catalystsGranted}`);
@@ -317,12 +322,14 @@ export function createBountyDomainOps(ctx: MetaDomainCtx): BountyDomainOps {
       );
       const nextGold = ctx.getState().gold + totalGold;
       const nextVouchers = ctx.getState().doubleVoucherCount + totalVoucher;
+      const totalStardust = targets.reduce((sum, t) => sum + Math.max(12, t.waxReward * 10), 0);
       const ok = ctx.persist({
         ...ctx.getState(),
         gold: nextGold,
         reforgeWax: ctx.getState().reforgeWax + totalWax,
         mountOats: ctx.getState().mountOats + totalOats,
         mountCatalysts: ctx.getState().mountCatalysts + totalCatalysts,
+        astrolabeStardust: ctx.getState().astrolabeStardust + totalStardust,
         doubleVoucherCount: nextVouchers,
         chestSlots: nextSlots,
         dailyBounties: {
@@ -352,6 +359,9 @@ export function createBountyDomainOps(ctx: MetaDomainCtx): BountyDomainOps {
       }
       if (totalOats > 0) {
         parts.push(`燕麦 +${totalOats}`);
+      }
+      if (totalStardust > 0) {
+        parts.push(`星尘 +${totalStardust}`);
       }
       if (totalCatalysts > 0) {
         parts.push(`星霜灵犀草 +${totalCatalysts}`);

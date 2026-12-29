@@ -53,6 +53,8 @@ export type SettingsActions = {
   onGrantGearPack?: () => boolean;
   /** 仅 GM 页赐予高阶与异变神驹、燕麦与灵犀草（可选）。 */
   onGrantStablePack?: () => boolean;
+  /** 仅 GM 页赐予星尘、圣印星盘印石与解封全部孔位（可选）。 */
+  onGrantAstrolabePack?: () => boolean;
   /** 仅 GM 页解锁所有英雄（可选）。 */
   onUnlockAllHeroes?: () => boolean;
   /** 仅 GM 页解锁全部 PvP 模式（可选）。 */
@@ -595,6 +597,23 @@ export function createSettingsPanel(host: HTMLElement, actions: SettingsActions)
       });
       stableRow.appendChild(stableBtn);
       body.appendChild(stableRow);
+    }
+
+    if (actions.onGrantAstrolabePack) {
+      const astroRow = el('div', 'settingsGmGrant');
+      const astroBtn = el('button', 'settingsGmBtn', '赐予圣印星盘礼包');
+      astroBtn.type = 'button';
+      astroBtn.setAttribute('data-touch-control', '');
+      astroBtn.setAttribute('data-gm-grant', 'astrolabe-pack');
+      astroBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (actions.onGrantAstrolabePack?.()) {
+          spawnGmFloat(astroRow, '圣印星盘礼包已送达');
+        }
+      });
+      astroRow.appendChild(astroBtn);
+      body.appendChild(astroRow);
     }
 
     if (actions.onUnlockAllHeroes) {
