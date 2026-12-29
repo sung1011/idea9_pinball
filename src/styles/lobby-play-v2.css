@@ -1345,13 +1345,15 @@
 }
 
 .lobbySubNavPill {
-  position: absolute;
-  left: 50%;
-  top: 7px;
-  transform: translateX(-50%);
+  position: relative;
+  left: auto;
+  top: auto;
+  transform: none;
+  flex: 0 1 auto;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   padding: 3px;
   border-radius: 999px;
   background: rgba(31, 19, 10, 0.88);

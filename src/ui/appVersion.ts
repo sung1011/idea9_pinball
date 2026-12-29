@@ -51,6 +51,7 @@ export const APP_VERSION = {
 };
 
 export const CHANGE_LOG: readonly ChangeLogItem[] = [
+  { title: '🌿 皇家马厩大幅降噪：文字量锐减逾半，以图标与彩色数值胶囊替代长段说明，一眼扫清属性与操作' },
   { title: '🏇 主大厅减负收口：移除立绘左侧独立「皇家马厩」挂牌，左侧草场视野更通透聚焦骑士立绘' },
   { title: '🛡️ 自动化回归防线升级：新增 6 组 Wave 4 核心机制与模块化单测（总计 32/32 全绿）' },
   { title: '🏗️ 赛局引擎无环解耦：matchSession.ts 瘦身 34%（3359→2202 行），抽离 3 大核心子模块' },

@@ -19,6 +19,9 @@ import {
   mountDisplayTitle,
   mountGrazingGoldPerHour,
   previewMountMerge,
+  type MountBaseLineage,
+  type MountGeneId,
+  type MountHandlingMods,
   type MountSpeciesId,
   type MountTier,
   type OwnedMount,
@@ -40,12 +43,31 @@ export type StableTabState = {
   subTab: StableSubTab;
   flashUid: string | null;
   flashMutated: boolean;
+  helpOpen?: boolean;
   pendingHybrid: {
     sourceUid: string;
     targetUid: string;
     targetHero?: HeroId;
     useCatalyst: boolean;
   } | null;
+};
+
+const LINEAGE_SHORT_STYLE: Readonly<Record<MountBaseLineage, string>> = {
+  ember: '急刹爆发',
+  iron: '重甲稳盘',
+  gale: '轻骑压弯',
+  frost: '弹墙折返',
+};
+
+const GENE_SHORT_EFFECT: Readonly<Record<MountGeneId, string>> = {
+  fiery: '特技提速+4%',
+  steady: '急刹冷缩-0.6s',
+  keen: '特技+2能量',
+  valiant: '残血冷速+25%',
+  lucky: '放牧金币+40%',
+  bountiful: '放牧产燕麦',
+  precocious: '合成20%返T1',
+  pureblood: '杂交异变+18%',
 };
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -61,7 +83,61 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-/** 皇家马厩全屏羊皮纸双栏工作台：左 4×4 繁育牧场合成棋盘（离格契约不占格子），右 每英雄专属契约/共鸣保底/马具物理手感/图鉴/马驿。 */
+/** 将马具物理手感数值转为短小易扫读的标签列表（完整说明放 tooltip）。 */
+function compactHandlingChips(mods: MountHandlingMods): Array<{ label: string; tip: string }> {
+  const chips: Array<{ label: string; tip: string }> = [];
+  if (mods.haunchRateBonus > 0) {
+    chips.push({
+      label: `蓄弹 +${Math.round(mods.haunchRateBonus * 100)}%`,
+      tip: `急刹蓄弹速度 +${Math.round(mods.haunchRateBonus * 100)}%`,
+    });
+  }
+  if (mods.haunchLaunchBurst > 0) {
+    chips.push({
+      label: `爆发 +${mods.haunchLaunchBurst.toFixed(2)}`,
+      tip: `急刹回正起步爆发 +${mods.haunchLaunchBurst.toFixed(2)} 格/秒`,
+    });
+  }
+  if (mods.kbResistPct > 0) {
+    chips.push({
+      label: `抗退 +${Math.round(mods.kbResistPct * 100)}%`,
+      tip: `抗击退 +${Math.round(mods.kbResistPct * 100)}%`,
+    });
+  }
+  if (mods.ccResistPct > 0) {
+    chips.push({
+      label: `免控 +${Math.round(mods.ccResistPct * 100)}%`,
+      tip: `硬控/沉默时长减免 ${Math.round(mods.ccResistPct * 100)}%`,
+    });
+  }
+  if (mods.turnRatePct > 0) {
+    chips.push({
+      label: `压弯 +${Math.round(mods.turnRatePct * 100)}%`,
+      tip: `压弯转向速率 +${Math.round(mods.turnRatePct * 100)}%`,
+    });
+  }
+  if (mods.floorSpeedBonus > 0) {
+    chips.push({
+      label: `巡航 +${mods.floorSpeedBonus.toFixed(2)}`,
+      tip: `最低巡航保底速度 +${mods.floorSpeedBonus.toFixed(2)} 格/秒`,
+    });
+  }
+  if (mods.wallBounceSpeed > 0) {
+    chips.push({
+      label: `弹墙 +${mods.wallBounceSpeed.toFixed(2)}`,
+      tip: `弹墙折返提速 +${mods.wallBounceSpeed.toFixed(2)} 格/秒`,
+    });
+  }
+  if (mods.fineTuneBonus > 0) {
+    chips.push({
+      label: `强拧 +${mods.fineTuneBonus.toFixed(2)}s`,
+      tip: `撞后方向微调强拧窗 +${mods.fineTuneBonus.toFixed(2)} 秒`,
+    });
+  }
+  return chips;
+}
+
+/** 皇家马厩全屏羊皮纸双栏工作台：左 4×4 繁育合成棋盘，右 精简契约/详情/图鉴/马驿面板。 */
 export function renderStableTab(opts: {
   body: HTMLElement;
   meta: MetaStore;
@@ -110,34 +186,51 @@ export function renderStableTab(opts: {
   // ==================== 左栏：4×4 繁育牧场棋盘 ====================
   const leftCol = el('section', 'stableBoardCol');
 
+  // 顶栏：紧凑图标+数字资源条（零横向滚动条，详述收纳在悬浮提示）
   const topStrip = el('div', 'stableTopStrip');
   const resGroup = el('div', 'stableResGroup');
-  const capPill = el('span', 'stableResPill', `繁育格 ${mounts.length}/${STABLE_GRID_SIZE}`);
+
+  const capPill = el('span', 'stableResPill isCap', `格 ${mounts.length}/${STABLE_GRID_SIZE}`);
+  capPill.title = `4×4 繁育牧场占用 ${mounts.length}/${STABLE_GRID_SIZE} 格（已结契坐骑离格出栏不占空间）`;
+
   const oatPill = el('span', 'stableResPill isOat');
-  oatPill.innerHTML = `${oatBundleSvg(15)}<span>燕麦 ${state.mountOats}</span>`;
+  oatPill.innerHTML = `${oatBundleSvg(14)}<span>${state.mountOats}</span>`;
+  oatPill.title = `金穗燕麦 ${state.mountOats} · 每消耗 ${MOUNT_SUMMON_OATS_COST} 束可召驹 1 次`;
+
   const catPill = el('span', 'stableResPill isCat');
-  catPill.innerHTML = `${catalystHerbSvg(15)}<span>灵犀草 ${state.mountCatalysts}</span>`;
+  catPill.innerHTML = `${catalystHerbSvg(14)}<span>${state.mountCatalysts}</span>`;
+  catPill.title = `星霜灵犀草 ${state.mountCatalysts} · T3+ 跨系杂交投入异变率 +45%`;
+
   const embPill = el('span', 'stableResPill isEmb');
-  embPill.innerHTML = `${mountEmblemSvg(15)}<span>徽印 ${state.mountEmblems}</span>`;
+  embPill.innerHTML = `${mountEmblemSvg(14)}<span>${state.mountEmblems}</span>`;
+  embPill.title = `良驹徽印 ${state.mountEmblems} · 可在「马驿」定向兑换 T2 或灵犀草`;
+
+  const pityFull = state.mountPityCount >= MOUNT_PITY_MAX;
   const pityPill = el(
     'span',
-    state.mountPityCount >= MOUNT_PITY_MAX ? 'stableResPill isPityFull' : 'stableResPill isPity',
-    state.mountPityCount >= MOUNT_PITY_MAX
-      ? '灵犀满 · 下次杂交必异变！'
-      : `杂交灵犀 ${state.mountPityCount}/${MOUNT_PITY_MAX}`,
+    pityFull ? 'stableResPill isPityFull' : 'stableResPill isPity',
+    pityFull ? '必异!' : `灵犀 ${state.mountPityCount}/${MOUNT_PITY_MAX}`,
   );
+  pityPill.title = pityFull
+    ? '杂交灵犀保底已满：下次跨系杂交 100% 必出异变神兽！'
+    : `跨系杂交保底 ${state.mountPityCount}/${MOUNT_PITY_MAX} · 集满后下次杂交必出异变神兽`;
+
   resGroup.append(capPill, oatPill, catPill, embPill, pityPill);
 
+  const hasHarvest = grazing.gold > 0 || grazing.oats > 0;
   const harvestBtn = el(
     'button',
-    grazing.gold > 0 || grazing.oats > 0 ? 'stableHarvestBtn isReady' : 'stableHarvestBtn',
-    grazing.gold > 0 || grazing.oats > 0
-      ? `收获放牧 +${grazing.gold}金${grazing.oats > 0 ? ` +${grazing.oats}草` : ''}`
-      : `放牧中 (${grazing.goldPerHour}金/时)`,
+    hasHarvest ? 'stableHarvestBtn isReady' : 'stableHarvestBtn',
+    hasHarvest
+      ? `收 +${grazing.gold}金${grazing.oats > 0 ? ` +${grazing.oats}草` : ''}`
+      : `放牧 ${grazing.goldPerHour}/h`,
   );
   harvestBtn.type = 'button';
   harvestBtn.dataset.stableHarvest = '1';
-  harvestBtn.disabled = grazing.gold <= 0 && grazing.oats <= 0;
+  harvestBtn.disabled = !hasHarvest;
+  harvestBtn.title = hasHarvest
+    ? `收获牧场与离格契约坐骑放牧产出（当前效率 ${grazing.goldPerHour} 金/时，最多累计 12 小时）`
+    : `牧场与契约坐骑自动放牧产出 ${grazing.goldPerHour} 金/时，积累后可点击一键收获`;
   harvestBtn.addEventListener('click', () => {
     const res = meta.harvestStableGrazing();
     showToast(res.message);
@@ -224,7 +317,7 @@ export function renderStableTab(opts: {
     }
   };
 
-  // 4×4 草场围栏棋盘（已结契坐骑已离格，全部 16 格专供繁育合成）
+  // 4×4 草场围栏棋盘（空格去掉重复文字，仅留简洁轮廓，让坐骑成为绝对视觉主角）
   const grid = el('div', 'stablePaddockGrid');
   grid.setAttribute('role', 'grid');
   grid.setAttribute('aria-label', '皇家马厩 4×4 繁育合成棋盘');
@@ -279,7 +372,9 @@ export function renderStableTab(opts: {
 
       const topLeft = el('div', 'stableCellTopLeft');
       if (canFeedActiveHero) {
-        topLeft.appendChild(el('span', 'stableCellTag isFeedHero', '可升主骑'));
+        const feedTag = el('span', 'stableCellTag isFeedHero', '融↑');
+        feedTag.title = `可直接融进 ${heroZh(activeHero)} 专属坐骑升阶`;
+        topLeft.appendChild(feedTag);
       }
       if (mount.locked) {
         topLeft.appendChild(el('span', 'stableCellTag isLocked', '锁'));
@@ -294,9 +389,9 @@ export function renderStableTab(opts: {
       cell.appendChild(tierBadge);
 
       if (mergeRelation === 'same') {
-        cell.appendChild(el('span', 'stableCellMergeHint isSame', '点此合↑'));
+        cell.appendChild(el('span', 'stableCellMergeHint isSame', '合↑'));
       } else if (mergeRelation === 'hybrid') {
-        cell.appendChild(el('span', 'stableCellMergeHint isHybrid', '杂交✦'));
+        cell.appendChild(el('span', 'stableCellMergeHint isHybrid', '杂交'));
       }
 
       const visual = createMountVisualBadge({
@@ -344,8 +439,7 @@ export function renderStableTab(opts: {
         cell.classList.remove('isDragging');
       });
     } else {
-      const grassHint = el('span', 'stableEmptyGrass', '繁育栏');
-      cell.appendChild(grassHint);
+      cell.appendChild(el('span', 'stableEmptyGrass', '+'));
       cell.addEventListener('click', () => {
         if (selectedMount && !stableState.pendingHybrid) {
           const moved = meta.moveStableMount(selectedMount.uid, slotIdx);
@@ -394,7 +488,7 @@ export function renderStableTab(opts: {
   }
   leftCol.appendChild(grid);
 
-  // 底部召唤食槽与一键快合操作栏
+  // 底部简洁操作栏（移除 3 行常驻说明墙，规则按需折叠进 `?` 浮泡）
   const actionBar = el('div', 'stableActionBar');
   const summonPrimaryBtn = el(
     'button',
@@ -407,7 +501,7 @@ export function renderStableTab(opts: {
   summonPrimaryBtn.type = 'button';
   summonPrimaryBtn.dataset.stableSummonPrimary = '1';
   if (freeLeft > 0) {
-    summonPrimaryBtn.innerHTML = `${oatBundleSvg(16)}<span>免费召驹 (${freeLeft}/${MOUNT_DAILY_FREE_SUMMON_LIMIT})</span>`;
+    summonPrimaryBtn.innerHTML = `${oatBundleSvg(15)}<span>免费召驹 ${freeLeft}/${MOUNT_DAILY_FREE_SUMMON_LIMIT}</span>`;
     summonPrimaryBtn.disabled = mounts.length >= STABLE_GRID_SIZE;
     summonPrimaryBtn.addEventListener('click', () => {
       const res = meta.summonStableMount('free');
@@ -421,7 +515,7 @@ export function renderStableTab(opts: {
       }
     });
   } else {
-    summonPrimaryBtn.innerHTML = `${oatBundleSvg(16)}<span>燕麦召驹 (${MOUNT_SUMMON_OATS_COST}草)</span>`;
+    summonPrimaryBtn.innerHTML = `${oatBundleSvg(15)}<span>燕麦召驹 (${MOUNT_SUMMON_OATS_COST})</span>`;
     summonPrimaryBtn.disabled = state.mountOats < MOUNT_SUMMON_OATS_COST || mounts.length >= STABLE_GRID_SIZE;
     summonPrimaryBtn.addEventListener('click', () => {
       const res = meta.summonStableMount('oats');
@@ -436,7 +530,7 @@ export function renderStableTab(opts: {
     });
   }
 
-  const summonGoldBtn = el('button', 'stableSummonBtn isGold', `金币召驹 (${MOUNT_SUMMON_GOLD_COST}金)`);
+  const summonGoldBtn = el('button', 'stableSummonBtn isGold', `${MOUNT_SUMMON_GOLD_COST}金召驹`);
   summonGoldBtn.type = 'button';
   summonGoldBtn.dataset.stableSummonGold = '1';
   summonGoldBtn.disabled = state.gold < MOUNT_SUMMON_GOLD_COST || mounts.length >= STABLE_GRID_SIZE;
@@ -452,7 +546,7 @@ export function renderStableTab(opts: {
     }
   });
 
-  const quickMergeBtn = el('button', 'stableUtilBtn', '一键快合 T1');
+  const quickMergeBtn = el('button', 'stableUtilBtn', '快合 T1');
   quickMergeBtn.type = 'button';
   quickMergeBtn.dataset.stableQuickMerge = '1';
   quickMergeBtn.title = '自动将牧场内未锁定的同血统 T1 幼驹二合一升至 T2';
@@ -466,15 +560,40 @@ export function renderStableTab(opts: {
     }
   });
 
-  const boardTip = el(
-    'span',
-    'stableBoardTip',
-    '已结契坐骑离格出栏不占 4×4 空间；拖拽或点选合成后，可在右侧直接融进骑士专属坐骑！',
+  const helpWrap = el('div', 'stableHelpWrap');
+  const helpBtn = el(
+    'button',
+    stableState.helpOpen ? 'stableHelpBtn isOpen' : 'stableHelpBtn',
+    '?',
   );
-  actionBar.append(summonPrimaryBtn, summonGoldBtn, quickMergeBtn, boardTip);
+  helpBtn.type = 'button';
+  helpBtn.dataset.stableHelpToggle = '1';
+  helpBtn.setAttribute('aria-label', '马厩玩法说明');
+  helpBtn.setAttribute('aria-expanded', stableState.helpOpen ? 'true' : 'false');
+  helpBtn.title = '查看繁育合成、离格契约与御厩共鸣规则';
+  helpBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    stableState.helpOpen = !stableState.helpOpen;
+    onRerender();
+  });
+  helpWrap.appendChild(helpBtn);
+
+  if (stableState.helpOpen) {
+    const pop = el('div', 'stableHelpPopover');
+    pop.dataset.stableHelpPopover = '1';
+    pop.innerHTML = [
+      '<strong>马厩速览</strong>',
+      '<div>• <b>合成</b>：拖拽或连续点选两匹同阶坐骑合升；T3+ 跨血统可触发异变杂交</div>',
+      '<div>• <b>离格契约</b>：结契后坐骑移至右侧骑士专属栏，不占 4×4 格位且照常放牧</div>',
+      '<div>• <b>御厩共鸣</b>：主骑达 T2/T3/T5 为全营地提供 T1/T2/T3 保底（双主 T5 达 T4）</div>',
+    ].join('');
+    helpWrap.appendChild(pop);
+  }
+
+  actionBar.append(summonPrimaryBtn, summonGoldBtn, quickMergeBtn, helpWrap);
   leftCol.appendChild(actionBar);
 
-  // ==================== 右栏：专属契约与牧场详情 / 杂交仪式 / 百骏图鉴 / 马驿兑换 ====================
+  // ==================== 右栏：契约 / 图鉴 / 马驿（首屏零滚动即可操作） ====================
   const rightCol = el('aside', 'stableSideCol');
 
   const subTabs = el('div', 'stableSubTabs');
@@ -488,21 +607,22 @@ export function renderStableTab(opts: {
     b.addEventListener('click', () => {
       stableState.subTab = id;
       stableState.pendingHybrid = null;
+      stableState.helpOpen = false;
       onRerender();
     });
     return b;
   };
   subTabs.append(
-    makeSubTab('detail', '专属契约'),
-    makeSubTab('codex', `百骏图鉴 ${state.mountCodex.length}/10`, codexClaimable),
-    makeSubTab('shop', '马驿兑换'),
+    makeSubTab('detail', '契约'),
+    makeSubTab('codex', `图鉴 ${state.mountCodex.length}/10`, codexClaimable),
+    makeSubTab('shop', '马驿'),
   );
   rightCol.appendChild(subTabs);
 
   const sideBody = el('div', 'stableSideBody');
 
   if (stableState.pendingHybrid) {
-    // ---- 秘典杂交仪式确认面板（支持牧场合成 & 原地融合进骑士契约坐骑） ----
+    // ---- 秘典杂交仪式确认面板（精简视觉版） ----
     const ph = stableState.pendingHybrid;
     const src = mountByUid.get(ph.sourceUid)!;
     const dst = ph.targetHero ? state.heroMounts[ph.targetHero]! : mountByUid.get(ph.targetUid)!;
@@ -520,9 +640,7 @@ export function renderStableTab(opts: {
       el(
         'h3',
         'stableRitualTitle',
-        ph.targetHero
-          ? `秘典杂交 · ${heroZh(ph.targetHero)} 专属坐骑异变仪式`
-          : '秘典杂交 · 跨血统异变仪式',
+        ph.targetHero ? `跨系杂交 · ${heroZh(ph.targetHero)}主骑` : '跨系杂交仪式',
       ),
     );
 
@@ -532,14 +650,14 @@ export function renderStableTab(opts: {
       box.append(
         createMountVisualBadge({ speciesId: m.speciesId, tier: m.tier, size: 'sm' }),
         el('div', 'stableRitualParentName', `${MOUNT_TIER_META[m.tier].short} ${MOUNT_SPECIES[m.speciesId].shortName}`),
-        el('div', 'stableRitualParentRole', `${role} · ${MOUNT_GENE_DEFS[m.primaryGene].name}`),
+        el('div', 'stableRitualParentRole', `${role} · ${MOUNT_GENE_DEFS[m.primaryGene].short}`),
       );
       return box;
     };
     pairRow.append(
-      makeMini(src, '融育副驹'),
+      makeMini(src, '副驹'),
       el('span', 'stableRitualPlus', '+'),
-      makeMini(dst, ph.targetHero ? `${heroZh(ph.targetHero)}主骑` : '留脉主驹'),
+      makeMini(dst, ph.targetHero ? '主骑' : '主驹'),
     );
     ritual.appendChild(pairRow);
 
@@ -566,11 +684,21 @@ export function renderStableTab(opts: {
         },
         meta.currentArena().index,
       )!;
+      const headLine = el('div', 'stableRitualHeadLine');
+      headLine.append(
+        el('span', 'stableRitualTargetName', `T${pv.nextTier} ${hybridSpec.tierTitles[pv.nextTier - 1]}`),
+        el('span', 'stableRitualRate', pv.pityGuaranteed ? '保底 100%' : `异变 ${pct}%`),
+      );
+      const statChips = el('div', 'stableStatChips isCompact');
+      for (const ch of compactHandlingChips(previewMods).slice(0, 4)) {
+        const chip = el('span', 'stableStatChip', ch.label);
+        chip.title = ch.tip;
+        statChips.appendChild(chip);
+      }
       tInfo.append(
-        el('div', 'stableRitualTargetName', `异变目标：[T${pv.nextTier}] ${hybridSpec.tierTitles[pv.nextTier - 1]}`),
-        el('div', 'stableRitualRate', pv.pityGuaranteed ? '灵犀保底已满：100% 必出异变神兽！' : `本次异变成功率：${pct}%`),
-        el('div', 'stableRitualTrait', `融合特技【${hybridSpec.traitName}】：${hybridSpec.traitSummary}`),
-        el('div', 'stableRitualHandling', `双亲马具手感（60%×2）：${describeMountHandling(previewMods).join('；')}`),
+        headLine,
+        el('div', 'stableRitualTrait', `【${hybridSpec.traitName}】${hybridSpec.traitSummary}`),
+        statChips,
       );
       targetBox.append(tBadge, tInfo);
       ritual.appendChild(targetBox);
@@ -588,21 +716,32 @@ export function renderStableTab(opts: {
       }
     });
     const catTxt = el('span', 'stableRitualCatText');
-    catTxt.innerHTML = `${catalystHerbSvg(15)} 投入 <b>星霜灵犀草 ×1</b>（异变率 +45% · 现有 ${state.mountCatalysts}）`;
+    catTxt.innerHTML = `${catalystHerbSvg(14)} 灵犀草 ×1（异变 +45% · 余 ${state.mountCatalysts}）`;
     catRow.append(chk, catTxt);
     ritual.appendChild(catRow);
 
-    const geneHint = el(
-      'div',
-      'stableRitualGeneHint',
-      pv.inheritedSecondaryGene
-        ? `双基因遗传：保留主基因【${MOUNT_GENE_DEFS[pv.keptPrimaryGene].name}】+ 继承副基因【${MOUNT_GENE_DEFS[pv.inheritedSecondaryGene].name}】`
-        : `主基因继承：保留【${MOUNT_GENE_DEFS[pv.keptPrimaryGene].name}】`,
-    );
-    ritual.appendChild(geneHint);
+    const geneRow = el('div', 'stableGeneChips');
+    geneRow.appendChild(el('span', 'stableRitualGeneLabel', '遗传'));
+    const g1 = MOUNT_GENE_DEFS[pv.keptPrimaryGene];
+    const g1Chip = el('span', 'stableGeneChip');
+    const g1Dot = el('span', 'stableGeneChipDot', g1.short);
+    g1Dot.style.backgroundColor = g1.accent;
+    g1Chip.append(g1Dot, el('span', '', GENE_SHORT_EFFECT[g1.id]));
+    g1Chip.title = `保留主基因【${g1.name}】：${g1.desc}`;
+    geneRow.appendChild(g1Chip);
+    if (pv.inheritedSecondaryGene) {
+      const g2 = MOUNT_GENE_DEFS[pv.inheritedSecondaryGene];
+      const g2Chip = el('span', 'stableGeneChip');
+      const g2Dot = el('span', 'stableGeneChipDot', g2.short);
+      g2Dot.style.backgroundColor = g2.accent;
+      g2Chip.append(g2Dot, el('span', '', GENE_SHORT_EFFECT[g2.id]));
+      g2Chip.title = `继承副基因【${g2.name}】：${g2.desc}`;
+      geneRow.appendChild(g2Chip);
+    }
+    ritual.appendChild(geneRow);
 
     const ritualBtns = el('div', 'stableRitualBtns');
-    const confirmBtn = el('button', 'stablePrimaryBtn isHybridConfirm', '开始秘典杂交！');
+    const confirmBtn = el('button', 'stablePrimaryBtn isHybridConfirm', '开始杂交');
     confirmBtn.type = 'button';
     confirmBtn.dataset.confirmHybrid = '1';
     confirmBtn.addEventListener('click', () => {
@@ -622,7 +761,7 @@ export function renderStableTab(opts: {
       }
       onRerender();
     });
-    const cancelBtn = el('button', 'stableGhostBtn', '先等等');
+    const cancelBtn = el('button', 'stableGhostBtn', '取消');
     cancelBtn.type = 'button';
     cancelBtn.addEventListener('click', () => {
       stableState.pendingHybrid = null;
@@ -632,9 +771,8 @@ export function renderStableTab(opts: {
     ritual.appendChild(ritualBtns);
     sideBody.appendChild(ritual);
   } else if (stableState.subTab === 'detail') {
-    // ---- 1) 骑士选择条（每位骑士独立专属契约 / 共鸣标） ----
+    // ---- 1) 骑士快切条 + 右置紧凑共鸣徽标（合二为一，省去整条共鸣横幅） ----
     const heroStrip = el('div', 'stableHeroStrip');
-    heroStrip.appendChild(el('span', 'stableHeroStripCap', '骑士专属坐骑：'));
     const heroBtns = el('div', 'stableHeroList');
     for (const h of unlockedHeroes) {
       const hEff = meta.getHeroEffectiveMount(h);
@@ -658,28 +796,25 @@ export function renderStableTab(opts: {
       });
       heroBtns.appendChild(hb);
     }
-    heroStrip.appendChild(heroBtns);
+
+    const resChip = el(
+      'button',
+      resonanceTier > 0 ? 'stableResonancePill isActive' : 'stableResonancePill',
+      resonanceTier > 0 ? `✦共鸣T${resonanceTier}` : '✦共鸣',
+    );
+    resChip.type = 'button';
+    resChip.dataset.resonanceTier = String(resonanceTier);
+    const resTip =
+      resonanceTier > 0
+        ? `御厩共鸣 T${resonanceTier}：未结契骑士自动保底 T${resonanceTier} 本命坐骑与手感（双主 T5 达 T4 封顶）`
+        : '御厩共鸣未激活：任意骑士主骑升至 T2/T3/T5 即开启全营地 T1/T2/T3 保底';
+    resChip.title = resTip;
+    resChip.addEventListener('click', () => showToast(resTip));
+
+    heroStrip.append(heroBtns, resChip);
     sideBody.appendChild(heroStrip);
 
-    // ---- 2) 御厩共鸣保底横幅 ----
-    const resBar = el(
-      'div',
-      resonanceTier > 0 ? 'stableResonanceBar isActive' : 'stableResonanceBar',
-    );
-    resBar.dataset.resonanceTier = String(resonanceTier);
-    resBar.append(
-      el('span', 'stableResonanceBadge', resonanceTier > 0 ? `✦ 御厩共鸣 T${resonanceTier}` : '✦ 御厩共鸣未激活'),
-      el(
-        'span',
-        'stableResonanceDesc',
-        resonanceTier > 0
-          ? `未结契骑士自动保底 T${resonanceTier} 本命血脉与马具手感（双主 T5 达 T4 封顶）`
-          : '任意骑士契约坐骑升至 T2/T3/T5 即开启全营地 T1/T2/T3 共鸣保底',
-      ),
-    );
-    sideBody.appendChild(resBar);
-
-    // ---- 3) 当前骑士专属契约栏（离格存储，支持原地融合/形态切换/解契回栏） ----
+    // ---- 2) 当前骑士专属契约紧致横条（单行 2 级信息，给下方选马操作卡腾出全部视野） ----
     const pactBox = el(
       'div',
       boundHeroMount
@@ -696,44 +831,50 @@ export function renderStableTab(opts: {
       const effTier = effHeroMount.effectiveTier as MountTier;
       const bTierMeta = MOUNT_TIER_META[boundHeroMount.tier];
 
-      const pactHead = el('div', 'stablePactHead');
+      const pactRow = el('div', 'stablePactRow');
       const pactVisual = createMountVisualBadge({
         speciesId: boundHeroMount.speciesId,
         tier: effTier,
-        size: 'sm',
+        size: 'xs',
         heroOverride: boundHeroMount.useSpeciesSprite ? undefined : activeHero,
       });
+
       const pactInfo = el('div', 'stablePactInfo');
       const pactTitleRow = el('div', 'stablePactTitleRow');
       pactTitleRow.append(
-        el('span', `stableTierChip isMini isTier-${boundHeroMount.tier}`, `${bTierMeta.short} 契约`),
-        el('strong', 'stablePactName', `${heroZh(activeHero)} · ${mountDisplayTitle(boundHeroMount)}`),
+        el('span', `stableTierChip isMini isTier-${boundHeroMount.tier}`, bTierMeta.short),
+        el('strong', 'stablePactName', mountDisplayTitle(boundHeroMount)),
       );
       if (effHeroMount.isResonant && effTier > boundHeroMount.tier) {
-        pactTitleRow.appendChild(el('span', 'stablePactResBoost', `共鸣→T${effTier}`));
+        pactTitleRow.appendChild(el('span', 'stablePactResBoost', `→T${effTier}`));
       }
-      const pactSub = el(
-        'div',
-        'stablePactSub',
-        `【${bSpec.traitName}】· ${describeMountHandling(bMods).join('；')}`,
-      );
-      const pactGeneRow = el('div', 'stablePactGeneRow');
       const pg1 = MOUNT_GENE_DEFS[boundHeroMount.primaryGene];
-      const pg1Tag = el('span', 'stableCellGene', `${pg1.name}`);
+      const pg1Tag = el('span', 'stableCellGene', pg1.short);
       pg1Tag.style.backgroundColor = pg1.accent;
-      pactGeneRow.append(
-        pg1Tag,
-        el('span', 'stablePactGrazeTag', `离格放牧 +${mountGrazingGoldPerHour(boundHeroMount)}金/时`),
-      );
+      pg1Tag.title = `主基因【${pg1.name}】：${pg1.desc}`;
+      pactTitleRow.appendChild(pg1Tag);
       if (boundHeroMount.secondaryGene) {
         const pg2 = MOUNT_GENE_DEFS[boundHeroMount.secondaryGene];
-        const pg2Tag = el('span', 'stableCellGene', pg2.name);
+        const pg2Tag = el('span', 'stableCellGene', pg2.short);
         pg2Tag.style.backgroundColor = pg2.accent;
-        pactGeneRow.insertBefore(pg2Tag, pactGeneRow.lastChild);
+        pg2Tag.title = `副基因【${pg2.name}】：${pg2.desc}`;
+        pactTitleRow.appendChild(pg2Tag);
       }
-      pactInfo.append(pactTitleRow, pactSub, pactGeneRow);
-      pactHead.append(pactVisual, pactInfo);
-      pactBox.appendChild(pactHead);
+      pactTitleRow.appendChild(
+        el('span', 'stablePactGrazeTag', `+${mountGrazingGoldPerHour(boundHeroMount)}/h`),
+      );
+
+      const pactSub = el('div', 'stablePactSubRow');
+      const traitTag = el('span', 'stablePactTraitMini', `【${bSpec.traitName}】`);
+      traitTag.title = `${bSpec.traitName}（冷却 ${bMods.traitCdSec.toFixed(1)}s）：${bSpec.traitSummary}`;
+      pactSub.appendChild(traitTag);
+      for (const ch of compactHandlingChips(bMods).slice(0, 2)) {
+        const c = el('span', 'stablePactStatMini', ch.label);
+        c.title = ch.tip;
+        pactSub.appendChild(c);
+      }
+      pactInfo.title = `${heroZh(activeHero)} 专属契约 · ${mountDisplayTitle(boundHeroMount)}\n特技：${bSpec.traitName} — ${bSpec.traitSummary}\n手感：${describeMountHandling(bMods).join('；')}`;
+      pactInfo.append(pactTitleRow, pactSub);
 
       const pactBtns = el('div', 'stablePactActions');
       const canMorph = bMods.speciesSpriteHeroId !== activeHero;
@@ -741,11 +882,13 @@ export function renderStableTab(opts: {
         const morphBtn = el(
           'button',
           boundHeroMount.useSpeciesSprite ? 'stablePactMiniBtn isMorphOn' : 'stablePactMiniBtn',
-          boundHeroMount.useSpeciesSprite ? '形态：幻化异兽 ⇄' : '形态：本命战兽 ⇄',
+          boundHeroMount.useSpeciesSprite ? '异兽⇄' : '本命⇄',
         );
         morphBtn.type = 'button';
         morphBtn.dataset.toggleMountMorph = '1';
-        morphBtn.title = '切换局内坐骑外观：保留骑士本命战兽剪影（默认），或幻化为血统/异变物种外形';
+        morphBtn.title = boundHeroMount.useSpeciesSprite
+          ? '当前局内显示幻化异兽外观，点击切回骑士本命战兽'
+          : '当前局内显示骑士本命战兽，点击幻化为物种外观';
         morphBtn.addEventListener('click', () => {
           const res = meta.toggleHeroMountAppearance(activeHero);
           showToast(res.message);
@@ -755,14 +898,12 @@ export function renderStableTab(opts: {
           }
         });
         pactBtns.appendChild(morphBtn);
-      } else {
-        pactBtns.appendChild(el('span', 'stablePactNativeNote', '本命血脉同形'));
       }
 
-      const unbindBtn = el('button', 'stablePactMiniBtn isUnbind', '解契回栏');
+      const unbindBtn = el('button', 'stablePactMiniBtn isUnbind', '回栏');
       unbindBtn.type = 'button';
       unbindBtn.dataset.unbindHeroMount = '1';
-      unbindBtn.title = '将专属坐骑送回 4×4 繁育牧场空位（可用于退役或自由调整）';
+      unbindBtn.title = '解除契约并将坐骑放回 4×4 牧场空位';
       unbindBtn.addEventListener('click', () => {
         const res = meta.equipHeroMount(activeHero, null);
         showToast(res.message);
@@ -772,40 +913,50 @@ export function renderStableTab(opts: {
         }
       });
       pactBtns.appendChild(unbindBtn);
-      pactBox.appendChild(pactBtns);
+
+      pactRow.append(pactVisual, pactInfo, pactBtns);
+      pactBox.appendChild(pactRow);
     } else if (effHeroMount.isResonant && effHeroMount.mount && effHeroMount.effectiveTier > 0) {
       const rMount = effHeroMount.mount;
       const rTier = effHeroMount.effectiveTier as MountTier;
       const rSpec = MOUNT_SPECIES[rMount.speciesId];
       const rMods = meta.getHeroMountMods(activeHero)!;
-      const pactHead = el('div', 'stablePactHead');
-      pactHead.append(
+      const pactRow = el('div', 'stablePactRow');
+      const info = el('div', 'stablePactInfo');
+      const titleRow = el('div', 'stablePactTitleRow');
+      titleRow.append(
+        el('span', 'stableTierChip isMini isResonant', `共T${rTier}`),
+        el('strong', 'stablePactName', `${heroZh(activeHero)} · ${rSpec.name}`),
+      );
+      const subRow = el('div', 'stablePactSubRow');
+      subRow.appendChild(el('span', 'stablePactTraitMini', `【${rSpec.traitName}】`));
+      for (const ch of compactHandlingChips(rMods).slice(0, 2)) {
+        const c = el('span', 'stablePactStatMini', ch.label);
+        c.title = ch.tip;
+        subRow.appendChild(c);
+      }
+      info.append(titleRow, subRow);
+      pactRow.append(
         createMountVisualBadge({
           speciesId: rMount.speciesId,
           tier: rTier,
-          size: 'sm',
+          size: 'xs',
           heroOverride: activeHero,
         }),
-        (() => {
-          const info = el('div', 'stablePactInfo');
-          info.append(
-            el('strong', 'stablePactName', `${heroZh(activeHero)} · 御厩共鸣 [T${rTier}] ${rSpec.name}`),
-            el('div', 'stablePactSub', `【${rSpec.traitName}】· ${describeMountHandling(rMods).join('；')}`),
-            el('div', 'stablePactHint', '下方选中牧场坐骑点「缔结契约」，即可自选血统/双基因/异变神兽'),
-          );
-          return info;
-        })(),
+        info,
       );
-      pactBox.appendChild(pactHead);
+      pactBox.appendChild(pactRow);
     } else {
-      pactBox.append(
-        el('strong', 'stablePactName', `${heroZh(activeHero)} · 尚未缔结专属坐骑契约`),
-        el('div', 'stablePactHint', '在左侧 4×4 牧场点选坐骑并点击下方「缔结契约」，移出棋盘腾格且立享马具手感与血脉特技！'),
+      const emptyRow = el('div', 'stablePactEmptyRow');
+      emptyRow.append(
+        el('strong', 'stablePactName', `${heroZh(activeHero)} · 本命战兽`),
+        el('span', 'stablePactHint', '选中左侧坐骑点下方「结契」'),
       );
+      pactBox.appendChild(emptyRow);
     }
     sideBody.appendChild(pactBox);
 
-    // ---- 4) 当前选中的 4×4 牧场坐骑详情与操作卡 ----
+    // ---- 3) 选中牧场坐骑卡（标签化数值 + 零滚动直达操作钮） ----
     if (selectedMount) {
       const spec = MOUNT_SPECIES[selectedMount.speciesId];
       const tMeta = MOUNT_TIER_META[selectedMount.tier];
@@ -827,66 +978,73 @@ export function renderStableTab(opts: {
       const preview = createMountVisualBadge({
         speciesId: selectedMount.speciesId,
         tier: selectedMount.tier,
-        size: 'lg',
+        size: 'md',
       });
-      const titleCol = el('div', 'stableDetailTitleCol');
-      const badgeRow = el('div', 'stableDetailBadges');
-      const linChip = el('span', 'stableLineageChip');
-      linChip.innerHTML = `${lineageCrestSvg(spec.lineage, 13)}<span>${spec.isHybrid ? '跨系异变神兽' : spec.name}</span>`;
-      const tierChip = el('span', `stableTierChip isTier-${selectedMount.tier}`, `${tMeta.short} · ${tMeta.label}`);
-      badgeRow.append(linChip, tierChip);
+      preview.title = `进化形态：${tMeta.armorDesc}`;
 
-      titleCol.append(
-        badgeRow,
+      const titleCol = el('div', 'stableDetailTitleCol');
+      const titleTop = el('div', 'stableDetailTitleTop');
+      titleTop.append(
         el('h3', 'stableDetailName', mountDisplayTitle(selectedMount)),
-        el('div', 'stableDetailArmor', `进化外形：${tMeta.armorDesc}`),
-        el('div', 'stableDetailGraze', `牧场放牧：+${mountGrazingGoldPerHour(selectedMount)} 金币/时`),
+        el('span', `stableTierChip isTier-${selectedMount.tier}`, `${tMeta.short} ${tMeta.label}`),
       );
+
+      const metaRow = el('div', 'stableDetailBadges');
+      const linChip = el('span', 'stableLineageChip');
+      linChip.innerHTML = `${lineageCrestSvg(spec.lineage, 12)}<span>${spec.isHybrid ? '异变神兽' : spec.name}</span>`;
+      const grazeChip = el('span', 'stableGrazeChip', `放牧 +${mountGrazingGoldPerHour(selectedMount)}/h`);
+      metaRow.append(linChip, grazeChip);
+
+      titleCol.append(titleTop, metaRow);
       head.append(preview, titleCol);
       card.appendChild(head);
 
-      // 血脉战斗特技卡
+      // 血脉特技（紧凑单块）
       const traitBox = el('div', 'stableTraitBox');
       const traitHead = el('div', 'stableTraitHead');
       traitHead.append(
-        el('span', 'stableTraitName', `血脉特技 · 【${spec.traitName}】`),
-        el('span', 'stableTraitCd', `冷却 ${mods.traitCdSec.toFixed(1)}s`),
+        el('span', 'stableTraitName', `【${spec.traitName}】`),
+        el('span', 'stableTraitCd', `${mods.traitCdSec.toFixed(1)}s`),
       );
       traitBox.append(traitHead, el('p', 'stableTraitDesc', spec.traitSummary));
       card.appendChild(traitBox);
 
-      // 融合马具物理手感卡
-      const handlingBox = el('div', 'stableHandlingBox');
-      const handlingTitle = spec.isHybrid && spec.parents
-        ? `马具物理手感 · 双亲融合（${MOUNT_SPECIES[spec.parents[0]].shortName}+${MOUNT_SPECIES[spec.parents[1]].shortName}）`
-        : `马具物理手感 · ${MOUNT_LINEAGE_HANDLING_LABEL[spec.lineage].title}`;
-      handlingBox.appendChild(el('div', 'stableHandlingTitle', handlingTitle));
-      for (const line of describeMountHandling(mods)) {
-        handlingBox.appendChild(el('div', 'stableHandlingLine', `• ${line}`));
+      // 马具手感 + 基因词条统一胶囊区（单区扫读，减少盒子堆叠）
+      const attrChips = el('div', 'stableAttrChips');
+      const handlingTitle =
+        spec.isHybrid && spec.parents
+          ? `双亲融合手感（${MOUNT_SPECIES[spec.parents[0]].shortName}+${MOUNT_SPECIES[spec.parents[1]].shortName}）`
+          : MOUNT_LINEAGE_HANDLING_LABEL[spec.lineage].title;
+      attrChips.title = `${handlingTitle}\n${describeMountHandling(mods).join('\n')}`;
+      for (const ch of compactHandlingChips(mods)) {
+        const pill = el('span', 'stableStatChip', ch.label);
+        pill.title = ch.tip;
+        attrChips.appendChild(pill);
       }
-      card.appendChild(handlingBox);
-
-      // 基因词条列表
-      const genesBox = el('div', 'stableGenesBox');
-      const g1 = MOUNT_GENE_DEFS[selectedMount.primaryGene];
-      const renderGeneRow = (g: typeof g1, role: string): HTMLElement => {
-        const row = el('div', 'stableGeneRow');
-        const pill = el('span', 'stableGeneTag', `${role} · ${g.name}`);
-        pill.style.backgroundColor = g.accent;
-        row.append(pill, el('span', 'stableGeneDesc', g.desc));
-        return row;
+      const makeGeneChip = (gid: MountGeneId, role: string): HTMLElement => {
+        const g = MOUNT_GENE_DEFS[gid];
+        const chip = el('span', 'stableGeneChip');
+        const dot = el('span', 'stableGeneChipDot', g.short);
+        dot.style.backgroundColor = g.accent;
+        chip.append(dot, el('span', '', GENE_SHORT_EFFECT[gid]));
+        chip.title = `${role}【${g.name}】：${g.desc}`;
+        return chip;
       };
-      genesBox.appendChild(renderGeneRow(g1, '主基因'));
+      attrChips.appendChild(makeGeneChip(selectedMount.primaryGene, '主基因'));
       if (selectedMount.secondaryGene) {
-        genesBox.appendChild(renderGeneRow(MOUNT_GENE_DEFS[selectedMount.secondaryGene], '副基因'));
+        attrChips.appendChild(makeGeneChip(selectedMount.secondaryGene, '副基因'));
       } else {
-        genesBox.appendChild(
-          el('div', 'stableGeneSlotHint', selectedMount.tier >= 4 ? '与不同基因伙伴合至更高阶可继承双基因' : '升至 T4 名驹解锁双亲双基因遗传槽'),
+        const slotHint = el(
+          'span',
+          'stableGeneLockChip',
+          selectedMount.tier >= 4 ? '合升获副基因' : 'T4副基因',
         );
+        slotHint.title = '升至 T4 名驹后与不同基因坐骑合成可同时继承双基因';
+        attrChips.appendChild(slotHint);
       }
-      card.appendChild(genesBox);
+      card.appendChild(attrChips);
 
-      // 结契 / 原地融合升阶 / 锁马 / 退役按钮区
+      // 操作按钮区（主操作 + 锁定/退役同排紧凑布局，首屏零滚屏直达）
       const btnRow = el('div', 'stableDetailActions');
 
       if (heroMergePv?.canMerge && boundHeroMount) {
@@ -896,26 +1054,29 @@ export function renderStableTab(opts: {
             ? 'stablePrimaryBtn isHybridConfirm'
             : 'stablePrimaryBtn isFeedMerge',
           heroMergePv.mode === 'hybrid'
-            ? `✦ 与 ${heroZh(activeHero)} 主骑秘典杂交 (→T${heroMergePv.nextTier})`
-            : `⬆ 融合进 ${heroZh(activeHero)} 专属坐骑 (→T${heroMergePv.nextTier})`,
+            ? `✦ 杂交主骑 →T${heroMergePv.nextTier}`
+            : `⬆ 融升主骑 →T${heroMergePv.nextTier}`,
         );
         feedBtn.type = 'button';
         feedBtn.dataset.stableFeedHeroBtn = '1';
+        feedBtn.title = `直接将此坐骑融入 ${heroZh(activeHero)} 当前专属坐骑并升至 T${heroMergePv.nextTier}`;
         feedBtn.addEventListener('click', () => {
           attemptMergeIntoHero(activeHero, selectedMount.uid);
         });
         btnRow.appendChild(feedBtn);
       }
 
+      const mainRow = el('div', 'stableDetailMainActions');
       const equipBtn = el(
         'button',
-        heroMergePv?.canMerge ? 'stableGhostBtn' : 'stablePrimaryBtn',
-        boundHeroMount
-          ? `换契给 ${heroZh(activeHero)}（旧骑回栏）`
-          : `与 ${heroZh(activeHero)} 缔结契约（移出棋盘）`,
+        heroMergePv?.canMerge ? 'stableGhostBtn isFlexMain' : 'stablePrimaryBtn isFlexMain',
+        boundHeroMount ? `换契给 ${heroZh(activeHero)}` : `结契给 ${heroZh(activeHero)}`,
       );
       equipBtn.type = 'button';
       equipBtn.dataset.stableEquipBtn = '1';
+      equipBtn.title = boundHeroMount
+        ? `将此坐骑设为 ${heroZh(activeHero)} 专属坐骑，旧坐骑自动回到 4×4 牧场`
+        : `与 ${heroZh(activeHero)} 缔结契约并离格出栏，腾出牧场格位`;
       equipBtn.addEventListener('click', () => {
         const res = meta.equipHeroMount(activeHero, selectedMount.uid);
         showToast(res.message);
@@ -925,11 +1086,14 @@ export function renderStableTab(opts: {
           onRerender();
         }
       });
-      btnRow.appendChild(equipBtn);
 
-      const subRow = el('div', 'stableDetailSubActions');
-      const lockBtn = el('button', selectedMount.locked ? 'stableUtilBtn isLocked' : 'stableUtilBtn', selectedMount.locked ? '已上锁 · 点击解锁' : '上锁防误合');
+      const lockBtn = el(
+        'button',
+        selectedMount.locked ? 'stableUtilBtn isLocked' : 'stableUtilBtn',
+        selectedMount.locked ? '已锁' : '锁定',
+      );
       lockBtn.type = 'button';
+      lockBtn.title = selectedMount.locked ? '点击解除锁定' : '锁定后防止误合成或退役';
       lockBtn.addEventListener('click', () => {
         const res = meta.toggleMountLock(selectedMount.uid);
         showToast(res.message);
@@ -939,9 +1103,10 @@ export function renderStableTab(opts: {
       const hybridMul = spec.isHybrid ? 1.5 : 1;
       const rGold = Math.round(tMeta.retireGold * hybridMul);
       const rEmb = Math.round(tMeta.retireEmblems * hybridMul);
-      const retireBtn = el('button', 'stableDangerBtn', `退役 (+${rGold}金 +${rEmb}印)`);
+      const retireBtn = el('button', 'stableDangerBtn', `退役 +${rGold}金/${rEmb}印`);
       retireBtn.type = 'button';
       retireBtn.disabled = Boolean(selectedMount.locked);
+      retireBtn.title = `退役并返还 ${rGold} 金币与 ${rEmb} 良驹徽印`;
       retireBtn.addEventListener('click', () => {
         const res = meta.retireStableMount(selectedMount.uid);
         showToast(res.message);
@@ -952,21 +1117,17 @@ export function renderStableTab(opts: {
         }
       });
 
-      subRow.append(lockBtn, retireBtn);
-      btnRow.appendChild(subRow);
+      mainRow.append(equipBtn, lockBtn, retireBtn);
+      btnRow.appendChild(mainRow);
       card.appendChild(btnRow);
       sideBody.appendChild(card);
     } else {
       sideBody.appendChild(
-        el(
-          'div',
-          'stableEmptySide',
-          '4×4 繁育牧场当前空着（已结契坐骑均在骑士专属槽中），点击左下「召驹」继续繁育升阶吧！',
-        ),
+        el('div', 'stableEmptySide', '牧场空位充足，点击左下「召驹」开始繁育！'),
       );
     }
   } else if (stableState.subTab === 'codex') {
-    // ---- 百骏图鉴 & 跨系杂交秘典配方（含马具物理手感对照） ----
+    // ---- 图鉴（2 行精简卡，零冗余长句） ----
     const codexWrap = el('div', 'stableCodexWrap');
 
     const renderSpeciesCard = (sid: MountSpeciesId): HTMLElement => {
@@ -980,25 +1141,21 @@ export function renderStableTab(opts: {
       const titleLine = el('div', 'stableCodexTitle');
       titleLine.appendChild(el('span', 'stableCodexName', spec.name));
       if (spec.parents) {
-        titleLine.appendChild(
-          el(
-            'span',
-            'stableCodexFormula',
-            `${MOUNT_SPECIES[spec.parents[0]].shortName} + ${MOUNT_SPECIES[spec.parents[1]].shortName}`,
-          ),
+        const fTag = el(
+          'span',
+          'stableCodexFormula',
+          `${MOUNT_SPECIES[spec.parents[0]].shortName}+${MOUNT_SPECIES[spec.parents[1]].shortName}`,
         );
+        fTag.title = `手感双修：${MOUNT_LINEAGE_HANDLING_LABEL[spec.parents[0]].focus} + ${MOUNT_LINEAGE_HANDLING_LABEL[spec.parents[1]].focus}`;
+        titleLine.appendChild(fTag);
       } else {
-        titleLine.appendChild(
-          el('span', 'stableCodexFormula isBase', MOUNT_LINEAGE_HANDLING_LABEL[spec.lineage].title),
-        );
+        const bTag = el('span', 'stableCodexFormula isBase', LINEAGE_SHORT_STYLE[spec.lineage]);
+        bTag.title = `${MOUNT_LINEAGE_HANDLING_LABEL[spec.lineage].title}：${MOUNT_LINEAGE_HANDLING_LABEL[spec.lineage].focus}`;
+        titleLine.appendChild(bTag);
       }
-      const handlingSummary = spec.parents
-        ? `手感双修：${MOUNT_LINEAGE_HANDLING_LABEL[spec.parents[0]].focus} + ${MOUNT_LINEAGE_HANDLING_LABEL[spec.parents[1]].focus}`
-        : `手感专精：${MOUNT_LINEAGE_HANDLING_LABEL[spec.lineage].focus}`;
       info.append(
         titleLine,
         el('div', 'stableCodexTrait', `【${spec.traitName}】${spec.traitSummary}`),
-        el('div', 'stableCodexHandling', handlingSummary),
       );
 
       const right = el('div', 'stableCodexAction');
@@ -1020,28 +1177,28 @@ export function renderStableTab(opts: {
         });
         right.appendChild(claimBtn);
       } else if (claimed) {
-        right.appendChild(el('span', 'stableCodexDone', '已领赏'));
+        right.appendChild(el('span', 'stableCodexDone', '已领'));
       } else {
-        right.appendChild(el('span', 'stableCodexLocked', spec.isHybrid ? 'T3+ 杂交' : '待召唤'));
+        right.appendChild(el('span', 'stableCodexLocked', spec.isHybrid ? 'T3+杂交' : '待解锁'));
       }
       row.append(visual, info, right);
       return row;
     };
 
-    codexWrap.appendChild(el('div', 'stableCodexSecTitle', '四大基础血统（各自承袭一款经典马具物理手感 · T1 → T6）'));
+    codexWrap.appendChild(el('div', 'stableCodexSecTitle', '基础血统 · T1→T6'));
     for (const id of MOUNT_BASE_LINEAGES) {
       codexWrap.appendChild(renderSpeciesCard(id));
     }
-    codexWrap.appendChild(el('div', 'stableCodexSecTitle', '六大跨系杂交异变神兽（双亲手感 60%×2 融合 · T3+ 异系融育）'));
+    codexWrap.appendChild(el('div', 'stableCodexSecTitle', '异变神兽 · T3+ 跨系杂交'));
     for (const id of MOUNT_HYBRID_SPECIES) {
       codexWrap.appendChild(renderSpeciesCard(id));
     }
     sideBody.appendChild(codexWrap);
   } else {
-    // ---- 皇家马驿：良驹徽印定向补缺兑换 ----
+    // ---- 马驿兑换（精简平衡栏 + 不换行按钮） ----
     const shopWrap = el('div', 'stableShopWrap');
     const bal = el('div', 'stableShopBalance');
-    bal.innerHTML = `${mountEmblemSvg(18)}<span>当前持有良驹徽印：<b>${state.mountEmblems}</b>（退役多余坐骑返还）</span>`;
+    bal.innerHTML = `${mountEmblemSvg(16)}<span>良驹徽印 <b>${state.mountEmblems}</b></span><span class="stableShopBalNote">退役坐骑获取</span>`;
     shopWrap.appendChild(bal);
 
     for (const lin of MOUNT_BASE_LINEAGES) {
@@ -1049,11 +1206,16 @@ export function renderStableTab(opts: {
       const item = el('div', 'stableShopItem');
       const v = createMountVisualBadge({ speciesId: lin, tier: 2, size: 'sm' });
       const info = el('div', 'stableShopInfo');
-      info.append(
-        el('div', 'stableShopName', `[T2] ${spec.tierTitles[1]}（${MOUNT_LINEAGE_HANDLING_LABEL[lin].title}）`),
-        el('div', 'stableShopDesc', `${MOUNT_LINEAGE_HANDLING_LABEL[lin].focus} · 稳定补齐 ${spec.name} 血统`),
+      const nameRow = el('div', 'stableCodexTitle');
+      nameRow.append(
+        el('span', 'stableShopName', `T2 ${spec.tierTitles[1]}`),
+        el('span', 'stableCodexFormula isBase', LINEAGE_SHORT_STYLE[lin]),
       );
-      const buyBtn = el('button', 'stablePrimaryBtn isCompact', `${MOUNT_EMBLEM_T2_COST} 徽印`);
+      info.append(
+        nameRow,
+        el('div', 'stableShopDesc', MOUNT_LINEAGE_HANDLING_LABEL[lin].focus),
+      );
+      const buyBtn = el('button', 'stablePrimaryBtn isCompact isNoWrap', `${MOUNT_EMBLEM_T2_COST} 徽印`);
       buyBtn.type = 'button';
       buyBtn.disabled = state.mountEmblems < MOUNT_EMBLEM_T2_COST || mounts.length >= STABLE_GRID_SIZE;
       buyBtn.addEventListener('click', () => {
@@ -1072,13 +1234,13 @@ export function renderStableTab(opts: {
 
     const catItem = el('div', 'stableShopItem isCatalyst');
     const catIcon = el('div', 'stableShopIconBox');
-    catIcon.innerHTML = catalystHerbSvg(30);
+    catIcon.innerHTML = catalystHerbSvg(26);
     const catInfo = el('div', 'stableShopInfo');
     catInfo.append(
-      el('div', 'stableShopName', '星霜灵犀草 ×1（杂交催化剂）'),
-      el('div', 'stableShopDesc', 'T3+ 跨系杂交时投入，本次隐藏异变概率直接 +45%'),
+      el('div', 'stableShopName', '星霜灵犀草 ×1'),
+      el('div', 'stableShopDesc', 'T3+ 跨系杂交异变率 +45%'),
     );
-    const catBtn = el('button', 'stablePrimaryBtn isCompact', `${MOUNT_EMBLEM_CATALYST_COST} 徽印`);
+    const catBtn = el('button', 'stablePrimaryBtn isCompact isNoWrap', `${MOUNT_EMBLEM_CATALYST_COST} 徽印`);
     catBtn.type = 'button';
     catBtn.disabled = state.mountEmblems < MOUNT_EMBLEM_CATALYST_COST;
     catBtn.addEventListener('click', () => {
